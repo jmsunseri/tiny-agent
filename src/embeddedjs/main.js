@@ -210,8 +210,6 @@ function buildItems() {
 	}
 	if (hintVisible())
 		items.push({ role: "assistant", text: HINT_TEXT, prefix: "Tiny: " });
-	if (pending)
-		items.push({ dots: true });
 }
 
 function measureLine(text, prefix, atStart) {
@@ -280,20 +278,11 @@ function safeBounds(y, height) {
 function layoutPage(start, collect) {
 	const lines = [];
 	let y = CONTENT_TOP;
+	const bottomLimit = H - CONTENT_TOP - (pending ? DOTS_HEIGHT + MESSAGE_GAP : 0);
 	let itemIndex = start.item;
 	let offset = start.offset;
-	let dotsY = null;
 	while (itemIndex < items.length) {
 		const item = items[itemIndex];
-		if (item.dots) {
-			if (y + DOTS_HEIGHT > H - CONTENT_TOP)
-				return { lines, next: { item: itemIndex, offset: 0 }, dotsY: null };
-			dotsY = y + 2;
-			y += DOTS_HEIGHT + MESSAGE_GAP;
-			itemIndex++;
-			offset = 0;
-			continue;
-		}
 		const text = item.prefix + item.text;
 		if (offset >= text.length) {
 			itemIndex++;
@@ -301,8 +290,8 @@ function layoutPage(start, collect) {
 			y += MESSAGE_GAP;
 			continue;
 		}
-		if (y + lineHeight > H - CONTENT_TOP)
-			return { lines, next: { item: itemIndex, offset }, dotsY: null };
+		if (y + lineHeight > bottomLimit)
+			return { lines, next: { item: itemIndex, offset } };
 		const bounds = safeBounds(y, lineHeight);
 		const consumed = consumeLine(text, offset, bounds.width, item.prefix);
 		if (!consumed) {
@@ -331,7 +320,7 @@ function layoutPage(start, collect) {
 			y += MESSAGE_GAP;
 		}
 	}
-	return { lines, next: null, dotsY };
+	return { lines, next: null };
 }
 
 function rebuildPages(goBottom) {
@@ -419,10 +408,14 @@ function drawDots(y) {
 	}
 }
 
+function pendingDotsY() {
+	return H - CONTENT_TOP - DOTS_HEIGHT;
+}
+
 function drawDotsFrame() {
-	if (!currentLayout || currentLayout.dotsY == null)
+	if (!pending)
 		return;
-	const y = currentLayout.dotsY;
+	const y = pendingDotsY();
 	const x = dotsX(y);
 	render.begin(x - 4, y - 2, 32, DOTS_HEIGHT + 4);
 	render.fillRectangle(bgColor, x - 4, y - 2, 32, DOTS_HEIGHT + 4);
@@ -444,8 +437,6 @@ function drawPageAt(index, offset) {
 			render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
 		}
 	}
-	if (page.dotsY != null)
-		drawDots(page.dotsY + offset);
 	return page;
 }
 
@@ -686,6 +677,8 @@ function draw() {
 	drawBar();
 	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
 	currentLayout = drawPageAt(pageIndex, 0);
+	if (pending)
+		drawDots(pendingDotsY());
 	render.clip();
 	render.end();
 }
@@ -702,8 +695,6 @@ function drawLayout(page, offset) {
 			render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
 		}
 	}
-	if (page.dotsY != null)
-		drawDots(page.dotsY + offset);
 }
 
 function drawTransition(fromPage, toPage, progress, direction) {

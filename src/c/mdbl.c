@@ -10,8 +10,8 @@ int main(void) {
   ModdableCreationRecord cr = {
     .recordSize = sizeof(cr),
     .stack = 5120,
-    .slot = 35328,
-    .chunk = 43520,
+    .slot = 36352,
+    .chunk = 42496,
 #ifdef PBL_DEBUG
     .flags = kModdableCreationFlagDebug | kModdableCreationFlagLogInstrumentation,
 #endif

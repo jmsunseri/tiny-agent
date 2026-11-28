@@ -10,6 +10,10 @@ var log = require('../log');
 function run(args, ctx, callback) {
     var key = settings.getBraveKey();
     var query = String(args.query || '').replace(/^\s+|\s+$/g, '');
+    // A keyword-only extraction loses the qualifiers that make a search
+    // useful ("Taiwan dollar" instead of the actual conversion question).
+    if (!query || query.split(/\s+/).length < 3)
+        query = String(ctx.prompt || query).replace(/^\s+|\s+$/g, '');
     if (!query) {
         callback({ ok: false, error: 'What should I search for?' });
         return;
@@ -65,7 +69,8 @@ exports.websearch = {
     fields: {
         query: {
             type: 'text',
-            instructions: 'A short web search query preserving the important terms from the request.'
+            instructions: 'A complete web search query that preserves every important term and qualifier from the request, including names, numbers, currencies, dates, and locations. Do not shorten the request to a keyword or drop words that change the question. For exchange-rate questions, include both currencies and the words "exchange rate".',
+            acceptGrounded: true
         }
     },
     required: ['query'],

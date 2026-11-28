@@ -214,6 +214,10 @@ function runFastPath(ctx, decision, state, callback) {
                 return;
             }
             if (extraction.issues && extraction.issues.length) {
+                if (tool.name === 'websearch' && extraction.issues.some(function(issue) { return issue.field === 'query'; })) {
+                    execute({ query: ctx.prompt });
+                    return;
+                }
                 finish(templates.clarification(tool, extraction.issues), callback);
                 return;
             }

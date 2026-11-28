@@ -41,6 +41,11 @@ function isUncertain(spec, answer) {
     if (isTyped(spec)) {
         return false;
     }
+    // A grounded literal is a real span from the request, even when the
+    // sequence-probability confidence is naturally low for a long phrase.
+    if (spec.acceptGrounded && (answer.grounding_method === 'literal_source' || Array.isArray(answer.span))) {
+        return false;
+    }
     var confidence = typeof answer.confidence === 'number' ? answer.confidence : 1;
     return confidence < CONFIDENCE_THRESHOLD;
 }

@@ -121,6 +121,35 @@ function clayTabsCustomFn() {
 	}
 
 	clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function() {
+		var style = document.createElement("style");
+		style.type = "text/css";
+		style.appendChild(document.createTextNode([
+			".component-input .label { color: #ffffff; font-weight: 600; }",
+			".component-input input {",
+			"  background: #1d1d1d;",
+			"  border: 1px solid #7a7a7a;",
+			"  border-radius: 0.3rem;",
+			"  box-sizing: border-box;",
+			"  color: #ffffff;",
+			"  font-size: 0.95rem;",
+			"  min-height: 2.5rem;",
+			"  padding: 0.55rem 0.6rem;",
+			"}",
+			".component-input input:focus {",
+			"  border: 1px solid #ff4700;",
+			"  outline: none;",
+			"}",
+			".component-input input::placeholder { color: #a0a0a0; }",
+			".component-input .description { color: #b8b8b8; }",
+			".component-select .value {",
+			"  background: #1d1d1d;",
+			"  border: 1px solid #7a7a7a;",
+			"  border-radius: 0.3rem;",
+			"  padding: 0.55rem 0.6rem;",
+			"}",
+		].join("\n")));
+		document.head.appendChild(style);
+
 		var tabs = clayConfig.getItemById("page-tabs");
 		applyVisibility();
 		if (tabs) {

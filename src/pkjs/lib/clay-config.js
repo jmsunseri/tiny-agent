@@ -73,14 +73,14 @@ function buildConfig(settings, turns, lastTest) {
 			messageKey: "CF_ACCOUNT_ID",
 			label: "Cloudflare account ID",
 			defaultValue: settings.CF_ACCOUNT_ID || "",
-			attributes: { placeholder: "e.g. 0123456789abcdef0123456789abcdef" },
+			attributes: { placeholder: "e.g. 0123456789abcdef0123456789abcdef", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
 		{
 			type: "input",
 			messageKey: "CF_API_TOKEN",
 			label: "Cloudflare API token",
 			defaultValue: settings.CF_API_TOKEN || "",
-			attributes: { type: "password", placeholder: "Workers AI token" },
+			attributes: { type: "password", placeholder: "Workers AI API token", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
 		{
 			type: "toggle",
@@ -115,7 +115,7 @@ function buildConfig(settings, turns, lastTest) {
 			messageKey: "BRAVE_API_KEY",
 			label: "Brave Search API key (optional)",
 			defaultValue: settings.BRAVE_API_KEY || "",
-			attributes: { type: "password" },
+			attributes: { type: "password", placeholder: "Optional Brave Search key", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
 		{
 			type: "submit",

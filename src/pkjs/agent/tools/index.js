@@ -32,9 +32,6 @@ function keyPresent(name) {
     if (name === 'BRAVE_API_KEY') {
         return !!settings.getBraveKey();
     }
-    if (name === 'MAPBOX_TOKEN') {
-        return !!settings.getMapboxToken();
-    }
     return !!settings.getString(name, '');
 }
 

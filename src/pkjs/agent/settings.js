@@ -144,10 +144,6 @@ exports.hasCloudflareCredentials = function() {
 exports.getBraveKey = function() {
     return exports.getString('BRAVE_API_KEY', '').replace(/\s+/g, '');
 };
-// Kept for the optional weather geocoder; not exposed in the Clay page.
-exports.getMapboxToken = function() {
-    return '';
-};
 exports.getUnits = function() {
     var units = exports.getString('UNIT_PREFERENCE', '');
     return units === 'metric' || units === 'imperial' ? units : '';

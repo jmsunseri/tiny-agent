@@ -2,8 +2,8 @@
  * Weather via Open-Meteo.
  *
  * Open-Meteo needs no key and accepts lat/lon directly, so "here" works
- * without reverse geocoding. Mapbox is used as an optional nicer geocoder for
- * place names when the user has supplied a token.
+ * without geocoding. Named places are resolved with Open-Meteo's keyless
+ * geocoding API.
  */
 
 var http = require('../http');
@@ -119,29 +119,6 @@ function dayLabel(isoDate, index) {
     return DAYS[date.getDay()];
 }
 
-function mapboxGeocode(query, callback) {
-    var token = settings.getMapboxToken();
-    if (!token) {
-        callback(null);
-        return;
-    }
-    var url = 'https://api.mapbox.com/geocoding/v5/mapbox.places/' +
-        encodeURIComponent(query) + '.json?types=place&limit=1&access_token=' + encodeURIComponent(token);
-    http.getJson(url, null, 15000, function(err, status, text, json) {
-        if (err || status !== 200 || !json || !json.features || !json.features.length) {
-            callback(null);
-            return;
-        }
-        var feature = json.features[0];
-        var center = feature.center || [];
-        callback({
-            lat: center[1],
-            lon: center[0],
-            label: feature.text || query
-        });
-    });
-}
-
 function openMeteoGeocode(query, callback) {
     var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' +
         encodeURIComponent(query) + '&count=1&language=en&format=json';
@@ -181,13 +158,7 @@ function resolvePlace(query, ctx, callback) {
         });
         return;
     }
-    mapboxGeocode(wanted, function(place) {
-        if (place) {
-            callback(null, place);
-            return;
-        }
-        openMeteoGeocode(wanted, callback);
-    });
+    openMeteoGeocode(wanted, callback);
 }
 
 function findDay(days, when) {

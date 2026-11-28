@@ -10,7 +10,6 @@ var SECRET_KEYS = {
     CF_API_TOKEN: true,
     CLOUDFLARE_API_TOKEN: true,
     BRAVE_API_KEY: true,
-    MAPBOX_TOKEN: true,
     IBM_KEY: true
 };
 

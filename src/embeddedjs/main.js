@@ -133,6 +133,7 @@ let alertVibeTimer = null;
 let alertVibeTimeout = null;
 let alertAnimTimer = null;
 let alertAnimStart = 0;
+let alertAnimFrame = 0;
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -152,7 +153,8 @@ const HINT_TEXT = "Add your Cloudflare details in the Pebble app settings.";
 const CHEVRON_TOP = ROUND ? 88 : 14;
 const CHEVRON_BOTTOM = H - (ROUND ? 88 : 14);
 const mic = new Poco.PebbleBitmap(2);
-const pony = new Poco.PebbleDrawCommandSequence(3);
+const alertClock = new Poco.PebbleBitmap(3);
+const alertBgColor = render.makeColor(0x55, 0xAA, 0xFF);
 
 function colorFromHex(value, fallback) {
 	const hex = validColor(value, fallback);
@@ -168,7 +170,6 @@ let barColor = colorFromHex(settings.accent, DEFAULTS.accent);
 let userColor = colorFromHex(settings.userText, DEFAULTS.userText);
 let agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
 const whiteColor = render.makeColor(255, 255, 255);
-const blackColor = render.makeColor(0, 0, 0);
 
 let bodyFont = null;
 let boldFont = null;
@@ -448,14 +449,6 @@ function drawPageAt(index, offset) {
 	return page;
 }
 
-function isLightHex(hex) {
-	const value = validColor(hex, DEFAULTS.accent);
-	const r = parseInt(value.slice(1, 3), 16);
-	const g = parseInt(value.slice(3, 5), 16);
-	const b = parseInt(value.slice(5, 7), 16);
-	return ((r * 299) + (g * 587) + (b * 114)) > 160000;
-}
-
 function fitText(text, font, maxWidth) {
 	let value = String(text || "");
 	if (render.getTextWidth(value, font) <= maxWidth)
@@ -472,20 +465,24 @@ function drawAlertText(text, font, y, color) {
 	render.drawText(value, font, color, x, y);
 }
 
-function alertPonyY() {
-	return ((H - pony.height) >> 1) + 4;
+const SHAKE = [0, -2, 0, 2];
+
+function alertClockY() {
+	return ((H - alertClock.height) >> 1) + 14;
 }
 
-function drawPony() {
-	render.drawDCI(pony, (W - pony.width) >> 1, alertPonyY());
+function drawAlertClock(offset) {
+	const x = (W - alertClock.width) >> 1;
+	const y = alertClockY();
+	render.drawBitmap(alertClock, x + (offset || 0), y, 0, 0, alertClock.width, alertClock.height);
 }
 
-function drawPonyFrame() {
-	const x = (W - pony.width) >> 1;
-	const y = alertPonyY();
-	render.begin(x - 2, y - 2, pony.width + 4, pony.height + 4);
-	render.fillRectangle(barColor, x - 2, y - 2, pony.width + 4, pony.height + 4);
-	render.drawDCI(pony, x, y);
+function drawAlertClockFrame() {
+	const x = (W - alertClock.width) >> 1;
+	const y = alertClockY();
+	render.begin(x - 6, y - 6, alertClock.width + 12, alertClock.height + 12);
+	render.fillRectangle(alertBgColor, x - 6, y - 6, alertClock.width + 12, alertClock.height + 12);
+	drawAlertClock(SHAKE[alertAnimFrame % SHAKE.length]);
 	render.end();
 }
 
@@ -499,33 +496,27 @@ function stopAlertAnimation() {
 function startAlertAnimation() {
 	stopAlertAnimation();
 	alertAnimStart = Date.now();
-	pony.time = 0;
-	const interval = Math.max(50, pony.frameDuration || 100);
+	alertAnimFrame = 0;
 	alertAnimTimer = setInterval(function() {
 		if (!alert)
 			return;
-		const duration = pony.duration || 1000;
-		pony.time = (Date.now() - alertAnimStart) % duration;
-		drawPonyFrame();
-	}, interval);
+		alertAnimFrame = (alertAnimFrame + 1) % SHAKE.length;
+		drawAlertClockFrame();
+	}, 100);
 }
 
 function drawAlert() {
-	const background = barColor;
-	const foreground = isLightHex(settings.accent) ? blackColor : whiteColor;
 	render.begin();
-	render.fillRectangle(background, 0, 0, W, H);
+	render.fillRectangle(alertBgColor, 0, 0, W, H);
 	const title = alert.name || (alert.kind === "alarm" ? "Alarm!" : "Time's up!");
-	const titleY = ROUND ? 48 : 16;
-	drawAlertText(title, alertTitleFont, titleY, foreground);
+	const titleY = ROUND ? 34 : 14;
+	drawAlertText(title, alertTitleFont, titleY, whiteColor);
 	const subtitle = alert.kind === "alarm" ? timeLabel(alert.target) : durationLabel(alert);
-	drawAlertText(subtitle, alertSubFont, titleY + alertTitleFont.height + 6, foreground);
-	const duration = pony.duration || 1000;
-	pony.time = alertAnimTimer ? ((Date.now() - alertAnimStart) % duration) : 0;
-	drawPony();
+	drawAlertText(subtitle, alertSubFont, titleY + alertTitleFont.height + 6, whiteColor);
+	drawAlertClock(SHAKE[alertAnimFrame % SHAKE.length]);
 	const hintY = H - (ROUND ? 48 : 34);
-	drawAlertText("SELECT: dismiss", alertHintFont, hintY, foreground);
-	drawAlertText("UP: snooze 5 min", alertHintFont, hintY + 16, foreground);
+	drawAlertText("SELECT: dismiss", alertHintFont, hintY, whiteColor);
+	drawAlertText("UP: snooze 5 min", alertHintFont, hintY + 16, whiteColor);
 	render.end();
 }
 
@@ -1239,7 +1230,10 @@ watch.addEventListener("didFocus", function(inFocus) {
 /* ------------------------------------------------------------------ */
 
 quickLaunchPending = !!(watch.launch && watch.launch.reason === QUICK_LAUNCH);
+history = [];
 trimHistory();
+if (!settings.configured && !history.length && !quickLaunchPending)
+	setupHintShown = true;
 rebuildFont();
 rebuildPages(true);
 setupMessage();
@@ -1247,6 +1241,3 @@ draw();
 appDisplayed = true;
 setTimeout(maybeQuickLaunch, 150);
 checkDueItems();
-
-if (!settings.configured && !history.length && !quickLaunchPending)
-	showSetupHint();

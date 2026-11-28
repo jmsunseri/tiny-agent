@@ -86,9 +86,9 @@
           "file": "images/mic.png"
         },
         {
-          "type": "raw",
-          "name": "TIRED_PONY",
-          "file": "animations/tired_pony.pdcs"
+          "type": "png",
+          "name": "ALARM_CLOCK",
+          "file": "images/alarm_clock.png"
         }
       ]
     }

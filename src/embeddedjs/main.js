@@ -1,5 +1,4 @@
-import {} from "piu/MC";
-
+import Poco from "commodetto/Poco";
 
 import Button from "pebble/button";
 import Dictation from "pebble/dictation";
@@ -28,7 +27,6 @@ const MESSAGE_KEYS = [
 
 const FONT_STEPS = [14, 18, 24, 28];
 const QUICK_LAUNCH = 5;
-const HISTORY_KEY = "ta.history";
 const SETTINGS_KEY = "ta.settings";
 const TIMERS_KEY = "ta.timers";
 const EVENTS_KEY = "ta.events";
@@ -92,15 +90,6 @@ function saveSettings() {
 	saveJson(SETTINGS_KEY, settings);
 }
 
-function loadHistory() {
-	const stored = loadJson(HISTORY_KEY, []);
-	return Array.isArray(stored) ? stored : [];
-}
-
-function saveHistory() {
-	saveJson(HISTORY_KEY, history);
-}
-
 function loadTimers() {
 	const stored = loadJson(TIMERS_KEY, []);
 	return Array.isArray(stored) ? stored : [];
@@ -124,7 +113,7 @@ function saveEvents() {
 /* ------------------------------------------------------------------ */
 
 let settings = loadSettings();
-let history = loadHistory();
+let history = [];
 let timers = loadTimers();
 let events = loadEvents();
 
@@ -144,203 +133,270 @@ let incomingHistory = null;
 let responseTimer = null;
 let eventInFlight = false;
 let writeRetries = 0;
-let rendered = [];
-let meStyle = null;
-let tinyStyle = null;
-let app = null;
+let scrollY = 0;
 
 /* ------------------------------------------------------------------ */
-/* Layout and Piu objects                                              */
+/* Rendering                                                           */
 /* ------------------------------------------------------------------ */
 
-const W = screen.width;
-const H = screen.height;
+const render = new Poco(screen);
+const W = render.width;
+const H = render.height;
 const ROUND = screen.round;
 const BAR_W = ROUND ? 40 : 34;
 const TEXT_LEFT = ROUND ? 50 : 8;
 const TEXT_RIGHT = ROUND ? 50 : 8;
 const CONTENT_TOP = ROUND ? 30 : 0;
-const CONTENT_RIGHT = ROUND ? 0 : BAR_W;
+const TEXT_WIDTH = ROUND ? W - (TEXT_LEFT * 2) : W - BAR_W - TEXT_LEFT - TEXT_RIGHT;
+const VIEW_H = H - (CONTENT_TOP * 2);
+const MESSAGE_GAP = 6;
+const DOTS_HEIGHT = 16;
+const MIC_SIZE = 16;
+const HINT_TEXT = "Tiny: Add your Cloudflare details in the Pebble app settings.";
+const mic = new Poco.PebbleBitmap(2);
 
-let appSkin = new Skin({ fill: settings.background });
-let barSkin = new Skin({ fill: settings.accent });
-let dotSkin = new Skin({ fill: settings.agentText });
-const micTexture = new Texture(2);
-const micSkin = new Skin({
-	texture: micTexture,
-	width: micTexture.width,
-	height: micTexture.height,
-});
+function colorFromHex(value, fallback) {
+	const hex = validColor(value, fallback);
+	return render.makeColor(
+		parseInt(hex.slice(1, 3), 16),
+		parseInt(hex.slice(3, 5), 16),
+		parseInt(hex.slice(5, 7), 16)
+	);
+}
+
+let bgColor = colorFromHex(settings.background, DEFAULTS.background);
+let barColor = colorFromHex(settings.accent, DEFAULTS.accent);
+let userColor = colorFromHex(settings.userText, DEFAULTS.userText);
+let agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
+
+let bodyFont = null;
+let lineHeight = 18;
+let messageHeights = [];
+let contentHeight = 0;
+let dotsTimer = null;
+let dotsFrame = 0;
 
 function fontSize() {
 	const index = settings.font >= 0 ? settings.font : systemContentSize;
 	return FONT_STEPS[Math.max(0, Math.min(FONT_STEPS.length - 1, index))];
 }
 
-function horizontal() {
-	return ROUND ? "center" : "left";
+function rebuildFont() {
+	const size = fontSize();
+	bodyFont = new render.Font("Gothic-Regular", size);
+	lineHeight = Math.max(size + 2, bodyFont.height);
 }
 
-function makeStyle(color) {
-	return new Style({
-		font: fontSize() + "px Gothic",
-		color,
-		horizontal: horizontal(),
-	});
-}
-
-meStyle = makeStyle(settings.userText);
-tinyStyle = makeStyle(settings.agentText);
-
-const list = new Column(null, {
-	left: 0,
-	right: 0,
-	top: 0,
-});
-
-class ChatScrollerBehavior extends Behavior {
-	onScrollToBottom(scroller) {
-		if (scroller.first)
-			scroller.scrollTo(0, scroller.first.height);
+function wrapText(text) {
+	const lines = [];
+	const words = String(text || "").split(/\s+/);
+	let line = "";
+	for (const word of words) {
+		const candidate = line ? (line + " " + word) : word;
+		if (render.getTextWidth(candidate, bodyFont) <= TEXT_WIDTH) {
+			line = candidate;
+			continue;
+		}
+		if (line)
+			lines.push(line);
+		let rest = word;
+		while (render.getTextWidth(rest, bodyFont) > TEXT_WIDTH) {
+			let cut = rest.length;
+			while (cut > 1 && render.getTextWidth(rest.slice(0, cut), bodyFont) > TEXT_WIDTH)
+				cut--;
+			lines.push(rest.slice(0, cut));
+			rest = rest.slice(cut);
+		}
+		line = rest;
 	}
+	if (line)
+		lines.push(line);
+	return lines;
 }
 
-const scroller = new Scroller(null, {
-	left: 0,
-	right: CONTENT_RIGHT,
-	top: CONTENT_TOP,
-	bottom: CONTENT_TOP,
-	Behavior: ChatScrollerBehavior,
-	contents: [list],
-});
+function messageText(entry) {
+	return (entry.role === "user" ? "Me: " : "Tiny: ") + entry.text;
+}
 
-const bar = new Container(null, {
-	right: 0,
-	top: 0,
-	bottom: 0,
-	width: BAR_W,
-	skin: barSkin,
-	contents: [
-		new Content(null, {
-			skin: micSkin,
-			width: micTexture.width,
-			height: micTexture.height,
-			right: (BAR_W - micTexture.width) >> 1,
-			top: (H - micTexture.height) >> 1,
-		}),
-	],
-});
+function hintVisible() {
+	return !history.length && setupHintShown && !settings.configured;
+}
 
-class DotsBehavior extends Behavior {
-	onDisplaying(row) {
-		row.interval = 60;
-		row.start();
+function measure() {
+	messageHeights = [];
+	let total = 0;
+	for (const entry of history) {
+		const height = (wrapText(messageText(entry)).length * lineHeight) + MESSAGE_GAP;
+		messageHeights.push(height);
+		total += height;
 	}
-	onTimeChanged(row) {
-		const t = row.time % 900;
-		for (let i = 0; i < 3; i++) {
-			const dot = row.content(i);
-			if (!dot)
-				continue;
-			const phase = (t + (i * 300)) % 900;
-			const lift = Math.max(0, 3 - Math.abs(phase - 450) / 150);
-			dot.top = 3 - Math.round(lift);
+	if (hintVisible())
+		total += (wrapText(HINT_TEXT).length * lineHeight) + MESSAGE_GAP;
+	if (pending)
+		total += DOTS_HEIGHT + MESSAGE_GAP;
+	contentHeight = total;
+}
+
+function maxScroll() {
+	return Math.max(0, contentHeight - VIEW_H);
+}
+
+function drawBar() {
+	render.fillRectangle(barColor, W - BAR_W, 0, BAR_W, H);
+	render.drawBitmap(
+		mic,
+		W - BAR_W + ((BAR_W - MIC_SIZE) >> 1),
+		(H - MIC_SIZE) >> 1,
+		0,
+		0,
+		MIC_SIZE,
+		MIC_SIZE
+	);
+}
+
+function drawMessages() {
+	let y = CONTENT_TOP - scrollY;
+	for (let i = 0; i < history.length; i++) {
+		const height = messageHeights[i] || 0;
+		if (y + height > CONTENT_TOP && y < H - CONTENT_TOP) {
+			const entry = history[i];
+			const color = entry.role === "user" ? userColor : agentColor;
+			const lines = wrapText(messageText(entry));
+			let ly = y;
+			for (const line of lines) {
+				if (ly + lineHeight > CONTENT_TOP && ly < H - CONTENT_TOP) {
+					const x = ROUND
+						? TEXT_LEFT + ((TEXT_WIDTH - render.getTextWidth(line, bodyFont)) >> 1)
+						: TEXT_LEFT;
+					render.drawText(line, bodyFont, color, x, ly);
+				}
+				ly += lineHeight;
+			}
+		}
+		y += height;
+	}
+	if (hintVisible()) {
+		const lines = wrapText(HINT_TEXT);
+		let ly = y;
+		for (const line of lines) {
+			if (ly + lineHeight > CONTENT_TOP && ly < H - CONTENT_TOP) {
+				const x = ROUND
+					? TEXT_LEFT + ((TEXT_WIDTH - render.getTextWidth(line, bodyFont)) >> 1)
+					: TEXT_LEFT;
+				render.drawText(line, bodyFont, agentColor, x, ly);
+			}
+			ly += lineHeight;
 		}
 	}
 }
 
-class AppBehavior extends Behavior {
-	onDisplaying(app) {
-		appDisplayed = true;
-		setTimeout(scrollToBottom, 80);
-		setTimeout(maybeQuickLaunch, 150);
+function dotsY() {
+	let y = CONTENT_TOP;
+	for (const height of messageHeights)
+		y += height;
+	return y - scrollY;
+}
+
+function dotsX() {
+	const width = 28;
+	return ROUND ? TEXT_LEFT + ((TEXT_WIDTH - width) >> 1) : TEXT_LEFT + 2;
+}
+
+function drawDots() {
+	const y = dotsY();
+	if (y + DOTS_HEIGHT < CONTENT_TOP || y > H - CONTENT_TOP)
+		return;
+	const x = dotsX();
+	for (let i = 0; i < 3; i++) {
+		const phase = ((dotsFrame * 2) + (i * 3)) % 9;
+		const lift = phase < 5 ? phase : (9 - phase);
+		render.drawCircle(agentColor, x + 4 + (i * 10), y + 9 - lift, 3, 0, 360);
 	}
 }
 
-function makeMessage(entry) {
-	const user = entry.role === "user";
-	const prefix = user ? "Me: " : "Tiny: ";
-	return new Text(entry, {
-		left: TEXT_LEFT,
-		right: TEXT_RIGHT,
-		top: 2,
-		bottom: 5,
-		style: user ? meStyle : tinyStyle,
-		blocks: [{ spans: prefix + entry.text }],
-	});
+function drawDotsFrame() {
+	const y = dotsY();
+	if (y + DOTS_HEIGHT < CONTENT_TOP || y > H - CONTENT_TOP)
+		return;
+	const x = dotsX();
+	render.begin(x - 4, y - 2, 32, DOTS_HEIGHT + 4);
+	render.fillRectangle(bgColor, x - 4, y - 2, 32, DOTS_HEIGHT + 4);
+	drawDots();
+	render.end();
 }
 
-function makeDots() {
-	const row = new Row(null, {
-		left: TEXT_LEFT,
-		right: TEXT_RIGHT,
-		top: 3,
-		bottom: 7,
-		height: 12,
-		Behavior: DotsBehavior,
-		contents: [
-			new Content(null, { skin: dotSkin, width: 6, height: 6, top: 3, left: 3 }),
-			new Content(null, { skin: dotSkin, width: 6, height: 6, top: 3, left: 3 }),
-			new Content(null, { skin: dotSkin, width: 6, height: 6, top: 3, left: 3 }),
-		],
-	});
-	return row;
+function draw() {
+	render.begin();
+	render.fillRectangle(bgColor, 0, 0, W, H);
+	drawBar();
+	render.clip(0, CONTENT_TOP, ROUND ? W : W - BAR_W, VIEW_H);
+	drawMessages();
+	if (pending)
+		drawDots();
+	render.clip();
+	render.end();
 }
 
 function scrollToBottom() {
-	if (!app)
-		return;
-	scroller.defer("onScrollToBottom");
+	scrollY = maxScroll();
+	draw();
 }
 
-function renderHistory() {
-	list.empty();
-	rendered.length = 0;
-	for (const entry of history) {
-		const text = makeMessage(entry);
-		list.add(text);
-		rendered.push({ content: text, role: entry.role });
+function scrollPage(direction) {
+	scrollY = Math.max(0, Math.min(maxScroll(), scrollY + (direction * (VIEW_H - 24))));
+	draw();
+}
+
+function startDots() {
+	stopDots();
+	dotsTimer = setInterval(function() {
+		dotsFrame = (dotsFrame + 1) % 9;
+		drawDotsFrame();
+	}, 120);
+}
+
+function stopDots() {
+	if (dotsTimer) {
+		clearInterval(dotsTimer);
+		dotsTimer = null;
 	}
-	if (!history.length && setupHintShown && !settings.configured)
-		list.add(makeMessage({ role: "assistant", text: "Add your Cloudflare details in the Pebble app settings." }));
-	if (pending)
-		list.add(makeDots());
-	scrollToBottom();
+	dotsFrame = 0;
 }
 
 function applyTheme() {
-	appSkin = new Skin({ fill: settings.background });
-	barSkin = new Skin({ fill: settings.accent });
-	dotSkin = new Skin({ fill: settings.agentText });
-	meStyle = makeStyle(settings.userText);
-	tinyStyle = makeStyle(settings.agentText);
-	if (app) {
-		app.skin = appSkin;
-		app.render();
-	}
-	bar.skin = barSkin;
-	renderHistory();
+	bgColor = colorFromHex(settings.background, DEFAULTS.background);
+	barColor = colorFromHex(settings.accent, DEFAULTS.accent);
+	userColor = colorFromHex(settings.userText, DEFAULTS.userText);
+	agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
+	rebuildFont();
+	measure();
+	if (scrollY > maxScroll())
+		scrollY = maxScroll();
+	draw();
 }
 
-function appendMessage(role, text, local) {
+function refreshHistory(scroll) {
+	measure();
+	if (scroll)
+		scrollY = maxScroll();
+	else if (scrollY > maxScroll())
+		scrollY = maxScroll();
+	draw();
+}
+
+function appendMessage(role, text) {
 	history.push({
 		role,
 		text: String(text || "").slice(0, MAX_TEXT),
 		at: Date.now(),
 	});
 	trimHistory();
-	saveHistory();
-	renderHistory();
+	refreshHistory(true);
 }
 
 function trimHistory() {
 	if (history.length > MAX_MESSAGES)
 		history = history.slice(history.length - MAX_MESSAGES);
-}
-
-function setPending(value) {
-	pending = value;
-	renderHistory();
 }
 
 /* ------------------------------------------------------------------ */
@@ -421,29 +477,22 @@ function setupMessage() {
 			output: 1024,
 			onReadable() {
 				const msg = this.read();
-				if (msg.has("Reply")) {
+				if (msg.has("Reply"))
 					handleReply(msg.get("Reply"), false);
-				}
-				if (msg.has("Error")) {
+				if (msg.has("Error"))
 					handleReply(msg.get("Error"), true);
-				}
-				if (msg.has("HistoryItem")) {
+				if (msg.has("HistoryItem"))
 					handleHistoryItem(msg.get("HistoryItem"));
-				}
-				if (msg.has("HistoryDone")) {
+				if (msg.has("HistoryDone"))
 					handleHistoryDone();
-				}
 				if (msg.has("HistoryReset")) {
 					history = [];
-					saveHistory();
-					renderHistory();
+					refreshHistory(true);
 				}
-				if (msg.has("Settings")) {
+				if (msg.has("Settings"))
 					handleSettings(msg.get("Settings"));
-				}
-				if (msg.has("Command")) {
+				if (msg.has("Command"))
 					handleCommand(msg.get("Command"));
-				}
 			},
 			onWritable() {
 				messageReady = true;
@@ -473,6 +522,7 @@ function handleReply(text, isError) {
 	}
 	pending = false;
 	dictating = false;
+	stopDots();
 	appendMessage("assistant", String(text || (isError ? "Something went wrong." : "")));
 	if (!isError && settings.vibration)
 		Vibes.shortPulse();
@@ -501,8 +551,7 @@ function handleHistoryDone() {
 	if (incomingHistory && incomingHistory.items.length) {
 		history = incomingHistory.items.filter(item => !!item);
 		trimHistory();
-		saveHistory();
-		renderHistory();
+		refreshHistory(true);
 	}
 	incomingHistory = null;
 }
@@ -527,7 +576,6 @@ function handleSettings(raw) {
 	settingsLoaded = true;
 	saveSettings();
 	applyTheme();
-	renderHistory();
 	if (!settings.configured && !history.length)
 		showSetupHint();
 }
@@ -536,7 +584,8 @@ function showSetupHint() {
 	if (setupHintShown || history.length)
 		return;
 	setupHintShown = true;
-	renderHistory();
+	measure();
+	draw();
 }
 
 /* ------------------------------------------------------------------ */
@@ -609,21 +658,22 @@ function sendPrompt(text) {
 	text = String(text || "").trim().slice(0, PROMPT_MAX);
 	if (!text)
 		return;
-	appendMessage("user", text);
+	history.push({ role: "user", text: text, at: Date.now() });
+	trimHistory();
+	measure();
 	pending = true;
-	renderHistory();
+	scrollY = maxScroll();
+	draw();
+	startDots();
 	if (responseTimer)
 		clearTimeout(responseTimer);
-	responseTimer = setTimeout(() => {
+	responseTimer = setTimeout(function() {
 		responseTimer = null;
 		pending = false;
+		stopDots();
 		appendMessage("assistant", "That took too long. Try again.");
 	}, COMMAND_TIMEOUT);
 	enqueue(new Map([["Prompt", text]]));
-}
-
-function scrollPage(direction) {
-	scroller.scrollBy(0, direction * (H - 24));
 }
 
 /* ------------------------------------------------------------------ */
@@ -662,8 +712,8 @@ function itemLabel(timer) {
 	return timer.kind === "alarm" ? timeLabel(timer.target) : durationLabel(timer);
 }
 
-function commandError(message) {
-	return { ok: false, error: message };
+function commandError(messageText) {
+	return { ok: false, error: messageText };
 }
 
 function canSchedule(target) {
@@ -836,21 +886,15 @@ watch.addEventListener("wakeup", handleWakeup);
 /* ------------------------------------------------------------------ */
 
 quickLaunchPending = !!(watch.launch && watch.launch.reason === QUICK_LAUNCH);
-history = loadHistory();
 trimHistory();
+rebuildFont();
+measure();
+scrollY = maxScroll();
 setupMessage();
-applyTheme();
-renderHistory();
+draw();
+appDisplayed = true;
+setTimeout(maybeQuickLaunch, 150);
 checkDueItems();
-
-app = new Application(null, {
-	displayListLength: 2048,
-	touchCount: 0,
-	pixels: W * 4,
-	skin: appSkin,
-	Behavior: AppBehavior,
-	contents: [scroller, bar],
-});
 
 if (!settings.configured && !history.length && !quickLaunchPending)
 	showSetupHint();

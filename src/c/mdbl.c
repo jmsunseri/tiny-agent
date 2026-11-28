@@ -4,14 +4,14 @@ int main(void) {
   Window *w = window_create();
   window_stack_push(w, true);
 
-  // Piu, the conversation history, and the phone bridge need more than the
+  // Poco, the conversation history, and the phone bridge need more than the
   // default 32 kB engine pool. These sizes follow slide-stats, which uses the
   // same Alloy runtime on the same two platforms.
   ModdableCreationRecord cr = {
     .recordSize = sizeof(cr),
     .stack = 5120,
-    .slot = 48640,
-    .chunk = 26624,
+    .slot = 42496,
+    .chunk = 43520,
 #ifdef PBL_DEBUG
     .flags = kModdableCreationFlagDebug | kModdableCreationFlagLogInstrumentation,
 #endif

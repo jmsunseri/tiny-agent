@@ -1,6 +1,6 @@
 # Tiny Agent
 
-A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repebble.com/guides/alloy/) and Piu. You open the app, see your recent conversation, press select, talk, and get a short text answer. Tiny can also set timers, alarms, and reminders.
+A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repebble.com/guides/alloy/) and Poco. You open the app, see your recent conversation, press select, talk, and get a short text answer. Tiny can also set timers, alarms, and reminders.
 
 ![Tiny Agent on Emery](docs/emery.png)
 
@@ -23,7 +23,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 5. Optionally add Brave Search and ExchangeRate-API keys.
 6. Use **Save and test connection** to check the credentials.
 
-The token and the full transcript stay in the phone's local storage. The watch stores only the last five exchanges, the theme, and pending timers.
+The token and the full transcript stay in the phone's local storage. The watch keeps the last five exchanges in memory and re-syncs them from the phone on launch, along with the theme and pending timers.
 
 ## Build and test
 
@@ -40,7 +40,7 @@ Targets: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 ## How it works
 
 ```
-watch (Alloy/Piu)                     phone (PebbleKit JS)
+watch (Alloy/Poco)                    phone (PebbleKit JS)
 ┌──────────────────────┐             ┌──────────────────────────────┐
 │ conversation + mic   │  Prompt →   │ router → extractor → tools   │
 │ dictation            │             │ Cloudflare Workers AI        │
@@ -59,7 +59,7 @@ watch (Alloy/Piu)                     phone (PebbleKit JS)
 
 | Path | Purpose |
 | --- | --- |
-| `src/embeddedjs/main.js` | Piu UI, dictation, phone bridge, wakeup timers |
+| `src/embeddedjs/main.js` | Poco conversation UI, dictation, phone bridge, wakeup timers |
 | `src/c/ffi.c` | Exposes the watch's text-size preference to JavaScript |
 | `src/c/mdbl.c` | Moddable machine heap and FFI wiring |
 | `src/pkjs/index.js` | Clay page, agent entry point, history/settings sync |

@@ -10,7 +10,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits.
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
 - Quick launch starts dictation after the conversation is painted, so back from dictation returns to the conversation.
-- Timers and alarms run on the watch with wakeups; reminders are Pebble timeline pins owned by the phone.
+- Timers and alarms run on the watch with wakeups. Reminders are stored on the phone and scheduled as watch wakeups.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
 - Theme colours and a font-size override in Clay, plus a full conversation history tab.
 
@@ -20,10 +20,10 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 2. Open **Tiny Agent** settings in the Pebble mobile app.
 3. On the **Setup** tab, enter your Cloudflare account ID and an API token with Workers AI access.
 4. Pick the model. Paid accounts default to **DeepSeek V4.1 Flash**; free accounts default to **Gemma 4 26B**.
-5. Optionally add Brave Search and ExchangeRate-API keys.
+5. Optionally add a Brave Search API key.
 6. Use **Save and test connection** to check the credentials.
 
-The token and the full transcript stay in the phone's local storage. The watch keeps the last five exchanges in memory and re-syncs them from the phone on launch, along with the theme and pending timers.
+The token and the full transcript stay in the phone's local storage. The watch keeps the last five exchanges in memory and re-syncs them from the phone on launch, along with the theme and pending timers, alarms, and reminders.
 
 ## Build and test
 
@@ -45,7 +45,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 │ conversation + mic   │  Prompt →   │ router → extractor → tools   │
 │ dictation            │             │ Cloudflare Workers AI        │
 │ timers / wakeups     │  ← Reply    │ full transcript (Clay)       │
-│ last 5 exchanges     │  ← History  │ reminders / timeline pins    │
+│ last 5 exchanges     │  ← History  │ reminders / wakeups          │
 └──────────────────────┘             └──────────────────────────────┘
 ```
 
@@ -66,17 +66,18 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/agent/` | Agent engine, router, extractor, tools, Cloudflare client |
 | `src/pkjs/lib/clay-config.js` | Setup / Options / History / About tabs |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
+| `src/pkjs/lib/reminders.js` | Phone-side reminder storage |
 
 ## Timers and reminders
 
-- Up to 8 timers/alarms, with at least a minute between wakeups.
+- Up to 8 timers, alarms, and reminders, with at least a minute between wakeups.
 - Names are optional.
-- "Cancel that timer" / "cancel that alarm" cancels the most recent one of that type.
+- "Cancel that timer/alarm/reminder" cancels the most recent one of that type.
 - Timer completion adds a normal `Tiny:` line, vibrates, and can launch the app if it was closed.
-- Reminders are timeline pins. Near-term reminders can arrive late; Tiny warns about that.
+- Reminders are stored on the phone and scheduled on the watch as wakeups. The watch limits wakeups to eight, with at least a minute between them, so very close reminders may be slightly late.
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, search from Brave Search, and currency data from ExchangeRate-API. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo and search from Brave Search. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

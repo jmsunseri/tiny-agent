@@ -864,7 +864,7 @@ function timeLabel(target) {
 function itemLabel(timer) {
 	if (timer.name)
 		return timer.name;
-	return timer.kind === "alarm" ? timeLabel(timer.target) : durationLabel(timer);
+	return timer.kind === "timer" ? durationLabel(timer) : timeLabel(timer.target);
 }
 
 function commandError(messageText) {
@@ -873,15 +873,19 @@ function commandError(messageText) {
 
 function canSchedule(target) {
 	if (timers.length >= 8)
-		return "The watch already has 8 timers and alarms.";
+		return "The watch already has 8 timers, alarms, and reminders.";
 	for (const timer of timers) {
 		if (Math.abs(timer.target - target) < 60000)
-			return "Another timer or alarm is already scheduled within a minute of that.";
+			return "Another timer, alarm, or reminder is already scheduled within a minute of that.";
 	}
 	return null;
 }
 
 function scheduleItem(kind, target, seconds, name) {
+	for (const timer of timers) {
+		if (timer.kind === kind && timer.target === target && (timer.name || "") === (name || ""))
+			return { ok: true, data: { id: timer.id, target, name: timer.name } };
+	}
 	const problem = canSchedule(target);
 	if (problem)
 		return commandError(problem);
@@ -904,8 +908,8 @@ function scheduleItem(kind, target, seconds, name) {
 }
 
 function setItem(command) {
-	const kind = command.kind === "alarm" ? "alarm" : "timer";
-	if (kind === "alarm") {
+	const kind = command.kind === "alarm" ? "alarm" : command.kind === "reminder" ? "reminder" : "timer";
+	if (kind !== "timer") {
 		const target = Date.parse(command.time);
 		if (isNaN(target))
 			return commandError("I couldn't understand that time.");
@@ -918,7 +922,7 @@ function setItem(command) {
 }
 
 function listItems(command) {
-	const kind = command.kind === "alarm" ? "alarm" : "timer";
+	const kind = command.kind === "alarm" ? "alarm" : command.kind === "reminder" ? "reminder" : "timer";
 	const now = Date.now();
 	const result = timers
 		.filter(timer => timer.kind === kind && timer.target > now)
@@ -933,7 +937,7 @@ function listItems(command) {
 }
 
 function cancelItem(command) {
-	const kind = command.kind === "alarm" ? "alarm" : "timer";
+	const kind = command.kind === "alarm" ? "alarm" : command.kind === "reminder" ? "reminder" : "timer";
 	const wanted = command.target;
 	let index = -1;
 	if (wanted && wanted !== "last") {
@@ -991,7 +995,8 @@ function checkDueItems() {
 	saveTimers();
 	for (const timer of due) {
 		const label = itemLabel(timer);
-		appendMessage("assistant", (timer.kind === "alarm" ? "Alarm — " : "Timer done — ") + label + ".");
+		const prefix = timer.kind === "alarm" ? "Alarm — " : timer.kind === "reminder" ? "Reminder — " : "Timer done — ";
+		appendMessage("assistant", prefix + label + ".");
 		events.push({
 			type: "completed",
 			kind: timer.kind,

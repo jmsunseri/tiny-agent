@@ -21,14 +21,6 @@ describe("templates", () => {
 		expect(reply.text).toBe("In Paris it is 18°C and clear, feels like 17°C. Wind 12 km/h.");
 	});
 
-	it("formats currency", () => {
-		const reply = templates.forTool("currency", {}, {
-			ok: true,
-			data: { amount: 10, from: "USD", converted: 9.2, to: "EUR" },
-		});
-		expect(reply.text).toBe("10 USD is 9.2 EUR.");
-	});
-
 	it("returns tool text unchanged", () => {
 		expect(templates.forTool("set_timer", {}, { ok: true, text: "Timer set." }).text).toBe("Timer set.");
 	});

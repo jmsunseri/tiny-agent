@@ -118,13 +118,6 @@ function buildConfig(settings, turns, lastTest) {
 			attributes: { type: "password" },
 		},
 		{
-			type: "input",
-			messageKey: "EXCHANGE_RATE_API_KEY",
-			label: "ExchangeRate-API key (optional)",
-			defaultValue: settings.EXCHANGE_RATE_API_KEY || "",
-			attributes: { type: "password" },
-		},
-		{
 			type: "submit",
 			id: "test-connection",
 			defaultValue: "Save and test connection",
@@ -217,7 +210,8 @@ function buildConfig(settings, turns, lastTest) {
 			type: "text",
 			defaultValue: "<strong>Privacy</strong><br>" +
 				"Cloudflare credentials and the full transcript stay in this phone's local storage. " +
-				"The watch stores only the last five exchanges, your theme, and pending timers. " +
+				"The watch keeps the last five exchanges in memory, plus your theme, pending timers, and wakeups. " +
+				"Reminders are stored on this phone and scheduled as watch wakeups. " +
 				"Location is used only when you enable it, and only to answer weather questions.",
 		},
 		{
@@ -226,8 +220,7 @@ function buildConfig(settings, turns, lastTest) {
 				"AI processing is provided by Cloudflare Workers AI and is subject to Cloudflare's terms: " +
 				"https://www.cloudflare.com/website-terms/ and " +
 				"https://developers.cloudflare.com/workers-ai/platform/terms/.<br>" +
-				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search. " +
-				"Currency data is provided by Exchange Rate API.<br><br>" +
+				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search.<br><br>" +
 				"Tiny Agent includes experimental technology and may sometimes provide inaccurate or offensive content. " +
 				"Do not rely on it for medical, legal, financial, or other professional advice. " +
 				"Content is provided for informational purposes only and is not a substitute for advice from a qualified professional.",

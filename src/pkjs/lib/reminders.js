@@ -1,8 +1,7 @@
 /**
- * Reminders are Pebble timeline pins owned by the phone.
+ * Reminders are stored on the phone. The watch schedules a wakeup so it can
+ * alert even when the app is closed.
  */
-
-var timeline = require('../actions/timeline');
 
 var STORAGE_KEY = 'ta.reminders';
 var EXPIRED_TTL = 24 * 60 * 60 * 1000;
@@ -33,29 +32,27 @@ function cleanup(reminders) {
 
 function add(text, time) {
     var reminders = cleanup(load());
-    var date = (new Date(time)).toISOString();
-    var id = 'tiny-reminder-' + Math.random().toString(16).slice(2);
-    var pin = {
-        id: id,
-        time: date,
-        layout: {
-            type: 'genericPin',
-            title: text,
-            tinyIcon: 'system://images/NOTIFICATION_REMINDER'
-        },
-        reminders: [{
-            time: date,
-            layout: {
-                type: 'genericReminder',
-                title: text,
-                tinyIcon: 'system://images/NOTIFICATION_REMINDER'
-            }
-        }]
+    var record = {
+        id: 'tiny-reminder-' + Math.random().toString(16).slice(2),
+        what: text,
+        time: (new Date(time)).toISOString(),
+        watchId: null
     };
-    timeline.insertUserPin(pin);
-    reminders.push({ id: id, time: date, what: text });
+    reminders.push(record);
     save(reminders);
-    return id;
+    return record;
+}
+
+function setWatchId(id, watchId) {
+    var reminders = load();
+    for (var i = 0; i < reminders.length; i++) {
+        if (reminders[i].id === id) {
+            reminders[i].watchId = watchId || null;
+            save(reminders);
+            return true;
+        }
+    }
+    return false;
 }
 
 function remove(id) {
@@ -70,7 +67,6 @@ function remove(id) {
     if (index === -1) {
         return false;
     }
-    timeline.deleteUserPin(id);
     reminders.splice(index, 1);
     save(reminders);
     return true;
@@ -98,6 +94,7 @@ function clear() {
 
 module.exports = {
     add: add,
+    setWatchId: setWatchId,
     remove: remove,
     all: all,
     last: last,

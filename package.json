@@ -37,23 +37,16 @@
         "required": false
       },
       {
-        "name": "Timeline",
-        "reason": "To place reminders on your timeline",
-        "required": false
-      },
-      {
         "name": "Internet",
         "parameters": {
           "domains": [
             "api.cloudflare.com",
             "api.search.brave.com",
             "api.open-meteo.com",
-            "geocoding-api.open-meteo.com",
-            "v6.exchangerate-api.com",
-            "timeline-api.rebble.io"
+            "geocoding-api.open-meteo.com"
           ]
         },
-        "reason": "To run the AI model and the optional tools",
+        "reason": "To run the AI model, weather, and web search",
         "required": true
       }
     ],

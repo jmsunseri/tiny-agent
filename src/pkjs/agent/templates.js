@@ -10,8 +10,6 @@ var QUESTIONS = {
     what: 'What should I remind you about?',
     when: 'When should that happen?',
     location: 'Which place?',
-    from: 'Which currency are you converting from?',
-    to: 'Which currency are you converting to?',
     query: 'What should I search for?',
     name: 'Which one?',
     amount: 'How much?'
@@ -49,10 +47,6 @@ function weatherText(result) {
 exports.forTool = function(name, args, result, ctx) {
     if (name === 'weather') {
         return { text: weatherText(result) };
-    }
-    if (name === 'currency') {
-        var data = result.data;
-        return { text: data.amount + ' ' + data.from + ' is ' + data.converted + ' ' + data.to + '.' };
     }
     if (name === 'websearch') {
         return { text: result.text || 'I found some results, but could not summarise them.' };

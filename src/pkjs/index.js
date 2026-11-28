@@ -10,6 +10,7 @@ const settingsLib = require("./agent/settings");
 const cloudflare = require("./agent/cloudflare");
 const location = require("./location");
 const watch = require("./lib/watch");
+const reminders = require("./lib/reminders");
 const { buildConfig } = require("./lib/clay-config");
 const { tabsComponent, clayTabsCustomFn } = require("./lib/clay-tabs");
 
@@ -138,8 +139,24 @@ function handleEvent(raw) {
 	}
 	if (!event || event.type !== "completed")
 		return;
-	const line = (event.kind === "alarm" ? "Alarm — " : "Timer done — ") + event.text + ".";
-	history.append("assistant", line);
+	const prefix = event.kind === "alarm" ? "Alarm — " : event.kind === "reminder" ? "Reminder — " : "Timer done — ";
+	history.append("assistant", prefix + event.text + ".");
+}
+
+let lastReschedule = 0;
+
+function rescheduleReminders() {
+	const now = Date.now();
+	if (now - lastReschedule < 5000)
+		return;
+	lastReschedule = now;
+	const upcoming = reminders.all();
+	for (const reminder of upcoming) {
+		watch.setReminder(reminder.time, reminder.what, function(result) {
+			if (result && result.ok && result.data && result.data.id)
+				reminders.setWatchId(reminder.id, result.data.id);
+		});
+	}
 }
 
 function runConnectionTest() {
@@ -191,8 +208,10 @@ Pebble.addEventListener("appmessage", function(event) {
 		handlePrompt(payload.Prompt);
 	if (payload.HistoryRequest)
 		handleHistoryRequest();
-	if (payload.SettingsRequest)
+	if (payload.SettingsRequest) {
 		sendSettings();
+		rescheduleReminders();
+	}
 	if (typeof payload.Event === "string")
 		handleEvent(payload.Event);
 });

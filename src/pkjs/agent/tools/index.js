@@ -8,7 +8,6 @@ var time = require('./time');
 var alarms = require('./alarms');
 var reminders = require('./reminders');
 var weather = require('./weather');
-var currency = require('./currency');
 var websearch = require('./websearch');
 
 var TOOLS = [
@@ -23,7 +22,6 @@ var TOOLS = [
     reminders.getReminders,
     reminders.deleteReminder,
     weather.weather,
-    currency.currency,
     websearch.websearch
 ];
 
@@ -33,9 +31,6 @@ var MULTI_CRITERIA = 'The request asks for more than one action or tool, for exa
 function keyPresent(name) {
     if (name === 'BRAVE_API_KEY') {
         return !!settings.getBraveKey();
-    }
-    if (name === 'EXCHANGE_RATE_API_KEY') {
-        return !!settings.getExchangeRateKey();
     }
     if (name === 'MAPBOX_TOKEN') {
         return !!settings.getMapboxToken();

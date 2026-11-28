@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tiny Agent — app icon</title>
+<style>
+  :root {
+    --bg: #eef0f3;
+    --ink: #16181c;
+    --muted: #6b7280;
+    --card: #ffffff;
+    --line: #dfe3e8;
+    --blue: #55aaff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 32px 80px;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 32px; color: var(--muted); max-width: 760px; }
+  h2 {
+    margin: 44px 0 14px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: .09em; color: var(--muted);
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px -16px rgba(16,24,40,.25);
+  }
+  .card .name { font-weight: 600; font-size: 14px; }
+  .card .note { color: var(--muted); font-size: 12px; text-align: center; margin-top: -4px; }
+
+  .stage {
+    background: #eef0f3;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px;
+  }
+  .stage.dark { background: #101214; }
+  .hero { width: 200px; height: 200px; border-radius: 14px; }
+  .face { width: 200px; height: 200px; }
+  .s25 { width: 25px; height: 25px; }
+  .s50 { width: 50px; height: 50px; }
+  .s100 { width: 100px; height: 100px; }
+  .pixelated { image-rendering: pixelated; }
+
+  .sizes { display: flex; align-items: flex-end; gap: 26px; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .sizes figcaption { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .launcher {
+    width: 200px; height: 228px; background: #eef0f3; border-radius: 18px;
+    border: 6px solid #1b1d21; overflow: hidden;
+    font: 13px/1 -apple-system, "Segoe UI", sans-serif;
+  }
+  .launcher .item {
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px;
+  }
+  .launcher .item.active { background: var(--blue); }
+  .launcher .item .label { color: #111; font-weight: 600; }
+  .launcher .item.dim .label { color: #555; font-weight: 500; }
+  .launcher .tile {
+    width: 25px; height: 25px; border-radius: 3px; background: #111;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 15px; line-height: 25px;
+  }
+
+  .notes { max-width: 780px; margin: 18px 0 0; padding: 18px 22px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+  .notes ul { margin: 0; padding-left: 20px; }
+  .notes li { margin: 6px 0; }
+  .notes strong { font-weight: 600; }
+  code { background: #eef0f3; padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>Tiny Agent app icon</h1>
+  <p class="sub">The chosen mouse face on a white tile with a black border — so it reads on both light and dark watch themes.</p>
+
+  <h2>The icon</h2>
+  <div class="row">
+    <div class="card">
+      <div class="stage"><img class="hero" src="icon.svg" alt="Tiny Agent icon"></div>
+      <div class="name">Launcher icon</div>
+      <div class="note">25×25 source, shown large</div>
+    </div>
+    <div class="card">
+      <img class="face" src="mouse.svg" alt="Full mouse face">
+      <div class="name">Source face</div>
+      <div class="note">The drawing it comes from</div>
+    </div>
+  </div>
+
+  <h2>Light and dark</h2>
+  <div class="row">
+    <div class="card">
+      <div class="stage" style="width:140px;height:140px"><img class="s100" src="icon.svg" alt=""></div>
+      <div class="name">On light</div>
+    </div>
+    <div class="card">
+      <div class="stage dark" style="width:140px;height:140px"><img class="s100" src="icon.svg" alt=""></div>
+      <div class="name">On dark</div>
+    </div>
+  </div>
+
+  <h2>At launcher size</h2>
+  <div class="row">
+    <div class="card">
+      <div class="launcher">
+        <div class="item active">
+          <img class="s25" src="icon.svg" alt="">
+          <div class="label">Tiny Agent</div>
+        </div>
+        <div class="item dim">
+          <div class="tile">◔</div>
+          <div class="label">Watchfaces</div>
+        </div>
+        <div class="item dim">
+          <div class="tile">▲</div>
+          <div class="label">Slide Stats</div>
+        </div>
+      </div>
+      <div class="name">Menu mockup</div>
+      <div class="note">Selected row on the Pebble blue</div>
+    </div>
+    <div class="card">
+      <div class="stage" style="width:25px;height:25px;border-radius:3px"><img class="s25" src="icon.svg" alt=""></div>
+      <div class="name">Actual size</div>
+      <div class="note">25×25, no scaling</div>
+    </div>
+    <div class="card">
+      <div class="stage" style="width:200px;height:200px">
+        <img class="pixelated" src="icon.svg" alt="" style="width:200px;height:200px">
+      </div>
+      <div class="name">Pixels, enlarged</div>
+      <div class="note">Nearest-neighbour, 8×</div>
+    </div>
+    <div class="card">
+      <div class="sizes">
+        <figure><div class="stage" style="width:25px;height:25px;border-radius:3px"><img class="s25" src="icon.svg" alt=""></div><figcaption>25</figcaption></figure>
+        <figure><div class="stage" style="width:50px;height:50px;border-radius:6px"><img class="s50" src="icon.svg" alt=""></div><figcaption>50</figcaption></figure>
+        <figure><div class="stage" style="width:100px;height:100px;border-radius:10px"><img class="s100" src="icon.svg" alt=""></div><figcaption>100</figcaption></figure>
+      </div>
+      <div class="name" style="margin-top:2px">Sizes</div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <ul>
+      <li><strong>White tile, black border:</strong> the border keeps the tile defined on light menus, and the white field keeps the black face readable in dark mode.</li>
+      <li><strong>Whiskers:</strong> shortened slightly so they keep a clear gap from the border at 25 px.</li>
+      <li><strong>Source:</strong> <code>design/icon.svg</code>, rendered to <code>resources/images/menu_icon.png</code> at 25×25 RGBA.</li>
+      <li><strong>Kept:</strong> pointed ears, inner ears, eyes, nose, and whiskers. The teeth stay removed.</li>
+    </ul>
+  </div>
+</body>
+</html>

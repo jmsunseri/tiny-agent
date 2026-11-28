@@ -41,12 +41,10 @@ function buildState(prompt, priorContext, locationError) {
     parts.push('Current local time: ' + nowSentence());
     parts.push('Timezone offset (minutes east of UTC): ' + (-(new Date()).getTimezoneOffset()));
     parts.push('Preferred units: ' + (settings.getUnits() || 'automatic'));
-    if (!settings.isLocationEnabled()) {
-        parts.push('Location sharing is off in the app settings.');
-    } else if (location.isReady()) {
+    if (location.isReady()) {
         parts.push('Location available: yes');
     } else if (locationError) {
-        parts.push('Location sharing is enabled, but the phone could not provide a position: ' + (locationError.message || locationError));
+        parts.push('The phone could not provide a position: ' + (locationError.message || locationError));
     } else {
         parts.push('Location available: no');
     }
@@ -69,14 +67,12 @@ function systemPrompt(ctx) {
     } else {
         parts.push('Respond in the user\'s language.');
     }
-    if (settings.isLocationEnabled() && location.isReady()) {
+    if (location.isReady()) {
         parts.push('The user has shared their location.');
-    } else if (settings.isLocationEnabled() && ctx.locationError) {
-        parts.push('The user enabled location, but the phone could not get a position: ' + (ctx.locationError.message || ctx.locationError) + '.');
-    } else if (!settings.isLocationEnabled()) {
-        parts.push('The user has not enabled location sharing in the app settings.');
+    } else if (ctx.locationError) {
+        parts.push('The phone could not get a position: ' + (ctx.locationError.message || ctx.locationError) + '.');
     } else {
-        parts.push('The user has enabled location, but no position is available yet.');
+        parts.push('No position is available yet.');
     }
     return parts.join(' ');
 }
@@ -280,7 +276,7 @@ exports.runTurn = function(opts) {
         });
     }
 
-    if (!settings.isLocationEnabled() || location.isReady()) {
+    if (location.isReady()) {
         continueTurn(null);
         return;
     }

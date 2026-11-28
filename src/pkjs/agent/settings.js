@@ -36,7 +36,6 @@ var DEFAULTS = {
     CF_PAID_PLAN: false,
     CF_MODEL: PAID_DEFAULT,
     CF_REASONING_EFFORT: DEFAULT_EFFORT,
-    LOCATION_ENABLED: false,
     UNIT_PREFERENCE: '',
     VIBRATION: true,
     CONFIRM_TRANSCRIPT: false,
@@ -150,9 +149,6 @@ exports.getUnits = function() {
 };
 exports.getLanguage = function() {
     return exports.getString('LANGUAGE_CODE', '');
-};
-exports.isLocationEnabled = function() {
-    return exports.getBoolean('LOCATION_ENABLED', DEFAULTS.LOCATION_ENABLED);
 };
 exports.getWatchSettings = function() {
     return {

@@ -7,7 +7,6 @@ const settings = {
 	CF_PAID_PLAN: true,
 	CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
 	CF_REASONING_EFFORT: "low",
-	LOCATION_ENABLED: false,
 	UNIT_PREFERENCE: "auto",
 	VIBRATION: true,
 	CONFIRM_TRANSCRIPT: false,

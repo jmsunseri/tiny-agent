@@ -145,11 +145,8 @@ function buildConfig(settings, turns) {
 		{ type: "color", messageKey: "themeUserText", label: "Your text", defaultValue: userText, sunlight: false },
 		{ type: "color", messageKey: "themeAgentText", label: "Tiny's text", defaultValue: agentText, sunlight: false },
 		{
-			type: "toggle",
-			messageKey: "LOCATION_ENABLED",
-			label: "Share phone location for weather",
-			defaultValue: isOn(settings.LOCATION_ENABLED, false),
-			description: "After enabling this, allow location access for the Pebble app on your phone. Weather for named cities works without it.",
+			type: "text",
+			defaultValue: "Location uses your phone's built-in location permission. Tiny asks for a fresh position when you ask about the weather here. Named cities work without it.",
 		},
 		{
 			type: "select",
@@ -211,7 +208,7 @@ function buildConfig(settings, turns) {
 				"Cloudflare credentials and the full transcript stay in this phone's local storage. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
-				"Location is used only when you enable it, and only to answer weather questions.",
+				"Location uses the Pebble app's location permission and is used only to answer weather questions.",
 		},
 		{
 			type: "text",

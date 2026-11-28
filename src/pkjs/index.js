@@ -145,8 +145,7 @@ Pebble.addEventListener("ready", function(event) {
 	console.log("tiny-agent pkjs: ready");
 	moddableProxy.readyReceived(event);
 	history.begin();
-	if (settingsLib.isLocationEnabled())
-		location.update();
+	location.update();
 });
 
 Pebble.addEventListener("appmessage", function(event) {
@@ -210,7 +209,6 @@ Pebble.addEventListener("webviewclosed", function(event) {
 	}
 
 	sendSettings();
-	if (settingsLib.isLocationEnabled())
-		location.update();
+	location.update();
 
 });

@@ -145,10 +145,6 @@ function resolvePlace(query, ctx, callback) {
     var lower = wanted.toLowerCase();
     if (!wanted || lower === 'here' || lower === 'my location' || lower === 'current location' ||
         lower === 'weather' || lower === 'temperature' || lower === 'forecast' || lower === 'outside') {
-        if (!settings.isLocationEnabled()) {
-            callback({ code: 'no-location', message: 'Turn on "Share phone location" in Tiny Agent settings, then allow location access for the Pebble app. Or name a city.' });
-            return;
-        }
         if (ctx && ctx.locationError) {
             callback({ code: 'no-location', message: ctx.locationError.message || 'I couldn\'t get your location. Or name a city.' });
             return;

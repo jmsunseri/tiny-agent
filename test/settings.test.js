@@ -76,7 +76,4 @@ describe("settings", () => {
 		expect(settings.getUnits()).toBe("");
 	});
 
-	it("defaults location off", () => {
-		expect(settings.isLocationEnabled()).toBe(false);
-	});
 });

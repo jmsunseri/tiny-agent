@@ -137,6 +137,8 @@ let items = [];
 let pages = [];
 let pageIndex = 0;
 let currentLayout = null;
+let transitionTimer = null;
+let transitionTarget = 0;
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -423,31 +425,80 @@ function drawDotsFrame() {
 	render.end();
 }
 
-function drawPage() {
-	const start = pages[Math.min(pageIndex, pages.length - 1)] || { item: 0, offset: 0 };
+function drawPageAt(index, offset) {
+	const start = pages[Math.min(index, pages.length - 1)] || { item: 0, offset: 0 };
 	const page = layoutPage(start, true);
 	for (const line of page.lines)
-		render.drawText(line.text, bodyFont, line.color, line.x, line.y);
+		render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
 	if (page.dotsY != null)
-		drawDots(page.dotsY);
+		drawDots(page.dotsY + offset);
 	return page;
 }
 
 function draw() {
+	if (transitionTimer) {
+		clearTimeout(transitionTimer);
+		transitionTimer = null;
+	}
 	render.begin();
 	render.fillRectangle(bgColor, 0, 0, W, H);
 	drawBar();
 	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
-	currentLayout = drawPage();
+	currentLayout = drawPageAt(pageIndex, 0);
 	render.clip();
 	render.end();
+}
+
+function drawTransition(fromIndex, toIndex, progress, direction) {
+	const eased = 1 - Math.pow(1 - progress, 2);
+	const fromOffset = direction > 0 ? -H * eased : H * eased;
+	const toOffset = direction > 0 ? H * (1 - eased) : -H * (1 - eased);
+	render.begin();
+	render.fillRectangle(bgColor, 0, 0, W, H);
+	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
+	drawPageAt(fromIndex, fromOffset);
+	drawPageAt(toIndex, toOffset);
+	render.clip();
+	drawBar();
+	render.end();
+}
+
+function animatePage(fromIndex, toIndex, direction) {
+	const steps = 7;
+	let step = 0;
+	transitionTarget = toIndex;
+	function tick() {
+		step++;
+		drawTransition(fromIndex, toIndex, step / steps, direction);
+		if (step >= steps) {
+			transitionTimer = null;
+			draw();
+			if (pending)
+				startDots();
+			return;
+		}
+		transitionTimer = setTimeout(tick, 18);
+	}
+	tick();
 }
 
 function scrollPage(direction) {
 	if (!pages.length)
 		return;
-	pageIndex = Math.max(0, Math.min(pages.length - 1, pageIndex + direction));
-	draw();
+	if (transitionTimer) {
+		clearTimeout(transitionTimer);
+		transitionTimer = null;
+		pageIndex = transitionTarget;
+		draw();
+	}
+	const target = Math.max(0, Math.min(pages.length - 1, pageIndex + direction));
+	if (target === pageIndex)
+		return;
+	const from = pageIndex;
+	if (pending)
+		stopDots();
+	pageIndex = target;
+	animatePage(from, target, direction);
 }
 
 function startDots() {

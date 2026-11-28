@@ -256,7 +256,24 @@ function drawChevron(cx, cy, up) {
 }
 
 function drawBar() {
-	render.fillRectangle(barColor, W - BAR_W, 0, BAR_W, H);
+	if (ROUND) {
+		// Follow the round display with the bar's inner edge, like slide-stats.
+		const barLeft = W - BAR_W;
+		const diameter = H * 19 / 9;
+		const radius = diameter / 2;
+		const cx = barLeft + radius;
+		const cy = H / 2;
+		for (let y = 0; y < H; y++) {
+			const dy = y - cy;
+			const left = cx - Math.sqrt((radius * radius) - (dy * dy));
+			const start = Math.max(barLeft, Math.ceil(left));
+			if (start < W)
+				render.fillRectangle(barColor, start, y, W - start, 1);
+		}
+	}
+	else {
+		render.fillRectangle(barColor, W - BAR_W, 0, BAR_W, H);
+	}
 	render.drawBitmap(
 		mic,
 		W - BAR_W + ((BAR_W - MIC_SIZE) >> 1),

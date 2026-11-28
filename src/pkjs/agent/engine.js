@@ -31,7 +31,7 @@ function nowSentence() {
     return (new Date()).toString();
 }
 
-function buildState(prompt, priorContext) {
+function buildState(prompt, priorContext, locationError) {
     var parts = [];
     if (priorContext) {
         parts.push('Previous conversation:');
@@ -41,7 +41,15 @@ function buildState(prompt, priorContext) {
     parts.push('Current local time: ' + nowSentence());
     parts.push('Timezone offset (minutes east of UTC): ' + (-(new Date()).getTimezoneOffset()));
     parts.push('Preferred units: ' + (settings.getUnits() || 'automatic'));
-    parts.push('Location available: ' + (settings.isLocationEnabled() && location.isReady() ? 'yes' : 'no'));
+    if (!settings.isLocationEnabled()) {
+        parts.push('Location sharing is off in the app settings.');
+    } else if (location.isReady()) {
+        parts.push('Location available: yes');
+    } else if (locationError) {
+        parts.push('Location sharing is enabled, but the phone could not provide a position: ' + (locationError.message || locationError));
+    } else {
+        parts.push('Location available: no');
+    }
     parts.push('');
     parts.push('User: ' + prompt);
     return parts.join('\n');
@@ -63,8 +71,12 @@ function systemPrompt(ctx) {
     }
     if (settings.isLocationEnabled() && location.isReady()) {
         parts.push('The user has shared their location.');
+    } else if (settings.isLocationEnabled() && ctx.locationError) {
+        parts.push('The user enabled location, but the phone could not get a position: ' + (ctx.locationError.message || ctx.locationError) + '.');
+    } else if (!settings.isLocationEnabled()) {
+        parts.push('The user has not enabled location sharing in the app settings.');
     } else {
-        parts.push('The user has not shared their location.');
+        parts.push('The user has enabled location, but no position is available yet.');
     }
     return parts.join(' ');
 }
@@ -232,13 +244,15 @@ exports.runTurn = function(opts) {
         return;
     }
 
-    var priorContext = history.recentContext();
-    history.begin(opts.threadId);
-    history.append('user', prompt);
-    var state = buildState(prompt, priorContext);
-    var criteria = tools.criteria();
+    function continueTurn(locationError) {
+        ctx.locationError = locationError || null;
+        var priorContext = history.recentContext();
+        history.begin(opts.threadId);
+        history.append('user', prompt);
+        var state = buildState(prompt, priorContext, ctx.locationError);
+        var criteria = tools.criteria();
 
-    router.decide(state, criteria, function(err, decision) {
+        router.decide(state, criteria, function(err, decision) {
         if (err) {
             log.warn('router.failed', err);
             runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
@@ -263,6 +277,15 @@ exports.runTurn = function(opts) {
             }
             finish(text, callback);
         });
+        });
+    }
+
+    if (!settings.isLocationEnabled() || location.isReady()) {
+        continueTurn(null);
+        return;
+    }
+    location.request(function(error) {
+        continueTurn(error || null);
     });
 };
 

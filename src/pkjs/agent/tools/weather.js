@@ -149,6 +149,10 @@ function resolvePlace(query, ctx, callback) {
             callback({ code: 'no-location', message: 'Turn on "Share phone location" in Tiny Agent settings, then allow location access for the Pebble app. Or name a city.' });
             return;
         }
+        if (ctx && ctx.locationError) {
+            callback({ code: 'no-location', message: ctx.locationError.message || 'I couldn\'t get your location. Or name a city.' });
+            return;
+        }
         location.request(function(error, pos) {
             if (error) {
                 callback({ code: 'no-location', message: error.message || 'I couldn\'t get your location. Or name a city.' });

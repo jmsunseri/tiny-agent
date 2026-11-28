@@ -139,6 +139,10 @@ let pageIndex = 0;
 let currentLayout = null;
 let transitionTimer = null;
 let transitionTarget = 0;
+let alert = null;
+let alertQueue = [];
+let alertVibeTimer = null;
+let alertVibeTimeout = null;
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -173,9 +177,13 @@ let barColor = colorFromHex(settings.accent, DEFAULTS.accent);
 let userColor = colorFromHex(settings.userText, DEFAULTS.userText);
 let agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
 const whiteColor = render.makeColor(255, 255, 255);
+const blackColor = render.makeColor(0, 0, 0);
 
 let bodyFont = null;
 let boldFont = null;
+let alertTitleFont = null;
+let alertSubFont = null;
+let alertHintFont = null;
 let lineHeight = 18;
 let dotsTimer = null;
 let dotsFrame = 0;
@@ -189,6 +197,9 @@ function rebuildFont() {
 	const size = fontSize();
 	bodyFont = new render.Font("Gothic-Regular", size);
 	boldFont = new render.Font("Gothic-Bold", size);
+	alertTitleFont = new render.Font("Gothic-Bold", 28);
+	alertSubFont = new render.Font("Gothic-Regular", 18);
+	alertHintFont = new render.Font("Gothic-Regular", 14);
 	lineHeight = Math.max(size + 2, bodyFont.height);
 }
 
@@ -212,8 +223,10 @@ function buildItems() {
 }
 
 function measureLine(text, prefix, atStart) {
-	if (atStart && prefix && text.startsWith(prefix))
-		return render.getTextWidth(prefix, boldFont) + render.getTextWidth(text.slice(prefix.length), bodyFont);
+	if (atStart && prefix && text.startsWith(prefix)) {
+		const rest = text.slice(prefix.length);
+		return render.getTextWidth(prefix, boldFont) + (rest ? render.getTextWidth(rest, bodyFont) : 0);
+	}
 	return render.getTextWidth(text, bodyFont);
 }
 
@@ -431,9 +444,11 @@ function drawPageAt(index, offset) {
 	for (const line of page.lines) {
 		if (line.prefix) {
 			render.drawText(line.prefix, boldFont, line.color, line.x, line.y + offset);
-			render.drawText(line.text.slice(line.prefix.length), bodyFont, line.color, line.x + render.getTextWidth(line.prefix, boldFont), line.y + offset);
+			const rest = line.text.slice(line.prefix.length);
+			if (rest)
+				render.drawText(rest, bodyFont, line.color, line.x + render.getTextWidth(line.prefix, boldFont), line.y + offset);
 		}
-		else {
+		else if (line.text) {
 			render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
 		}
 	}
@@ -442,7 +457,131 @@ function drawPageAt(index, offset) {
 	return page;
 }
 
+function isLightHex(hex) {
+	const value = validColor(hex, DEFAULTS.accent);
+	const r = parseInt(value.slice(1, 3), 16);
+	const g = parseInt(value.slice(3, 5), 16);
+	const b = parseInt(value.slice(5, 7), 16);
+	return ((r * 299) + (g * 587) + (b * 114)) > 160000;
+}
+
+function fitText(text, font, maxWidth) {
+	let value = String(text || "");
+	if (render.getTextWidth(value, font) <= maxWidth)
+		return value;
+	while (value.length > 1 && render.getTextWidth(value + "...", font) > maxWidth)
+		value = value.slice(0, -1);
+	return value + "...";
+}
+
+function drawAlertText(text, font, y, color) {
+	const maxWidth = W - (ROUND ? 60 : 16);
+	const value = fitText(text, font, maxWidth);
+	const x = (W - render.getTextWidth(value, font)) >> 1;
+	render.drawText(value, font, color, x, y);
+}
+
+function drawBell(cx, cy, color) {
+	render.drawCircle(color, cx, cy - 6, 14, 0, 360);
+	render.fillRectangle(color, cx - 18, cy + 4, 36, 4);
+	render.fillRectangle(color, cx - 2, cy - 25, 4, 5);
+	render.drawCircle(color, cx, cy + 12, 5, 0, 360);
+}
+
+function drawAlert() {
+	const background = barColor;
+	const foreground = isLightHex(settings.accent) ? blackColor : whiteColor;
+	render.begin();
+	render.fillRectangle(background, 0, 0, W, H);
+	const title = alert.name || (alert.kind === "alarm" ? "Alarm!" : "Time's up!");
+	const titleY = ROUND ? 48 : 16;
+	drawAlertText(title, alertTitleFont, titleY, foreground);
+	const subtitle = alert.kind === "alarm" ? timeLabel(alert.target) : durationLabel(alert);
+	drawAlertText(subtitle, alertSubFont, titleY + alertTitleFont.height + 6, foreground);
+	drawBell(W >> 1, (H >> 1) + 4, foreground);
+	const hintY = H - (ROUND ? 48 : 34);
+	drawAlertText("SELECT: dismiss", alertHintFont, hintY, foreground);
+	drawAlertText("UP: snooze 5 min", alertHintFont, hintY + 16, foreground);
+	render.end();
+}
+
+function stopAlertVibe() {
+	if (alertVibeTimer) {
+		clearInterval(alertVibeTimer);
+		alertVibeTimer = null;
+	}
+	if (alertVibeTimeout) {
+		clearTimeout(alertVibeTimeout);
+		alertVibeTimeout = null;
+	}
+	try {
+		Vibes.cancel();
+	}
+	catch (error) {}
+}
+
+function startAlertVibe() {
+	stopAlertVibe();
+	if (!settings.vibration)
+		return;
+	Vibes.doublePulse();
+	alertVibeTimer = setInterval(function() {
+		Vibes.doublePulse();
+	}, 2500);
+	alertVibeTimeout = setTimeout(stopAlertVibe, 10 * 60 * 1000);
+}
+
+function showNextAlert() {
+	stopDots();
+	if (transitionTimer) {
+		clearTimeout(transitionTimer);
+		transitionTimer = null;
+	}
+	alert = alertQueue.shift() || null;
+	if (alert) {
+		startAlertVibe();
+		draw();
+	}
+	else {
+		stopAlertVibe();
+		draw();
+	}
+}
+
+function dismissAlert() {
+	if (!alert)
+		return;
+	alert = null;
+	stopAlertVibe();
+	if (alertQueue.length)
+		showNextAlert();
+	else
+		draw();
+}
+
+function snoozeAlert() {
+	if (!alert)
+		return;
+	const current = alert;
+	alert = null;
+	stopAlertVibe();
+	scheduleItem(current.kind, Date.now() + (5 * 60 * 1000), 300, current.name);
+	if (alertQueue.length)
+		showNextAlert();
+	else
+		draw();
+}
+
 function draw() {
+	if (alert) {
+		if (transitionTimer) {
+			clearTimeout(transitionTimer);
+			transitionTimer = null;
+		}
+		drawAlert();
+		return;
+	}
+
 	if (transitionTimer) {
 		clearTimeout(transitionTimer);
 		transitionTimer = null;
@@ -731,9 +870,9 @@ function handleSettings(raw) {
 		settings.font = -1;
 	settingsLoaded = true;
 	saveSettings();
-	applyTheme();
 	if (!settings.configured && !history.length)
-		showSetupHint();
+		setupHintShown = true;
+	applyTheme();
 }
 
 function showSetupHint() {
@@ -769,7 +908,7 @@ catch (error) {
 }
 
 function startDictation() {
-	if (pending || dictating)
+	if (alert || pending || dictating)
 		return;
 	if (!dictation) {
 		appendMessage("assistant", "Dictation is not available on this watch.");
@@ -790,7 +929,7 @@ function startDictation() {
 }
 
 function maybeQuickLaunch() {
-	if (!quickLaunchPending || !appDisplayed)
+	if (alert || !quickLaunchPending || !appDisplayed)
 		return;
 	if ((!messageReady || !settingsLoaded) && quickLaunchAttempts < 20) {
 		quickLaunchAttempts++;
@@ -1002,11 +1141,17 @@ function checkDueItems() {
 			text: label,
 			at: new Date(timer.target).toISOString(),
 		});
+		alertQueue.push({
+			kind: timer.kind,
+			name: timer.name,
+			target: timer.target,
+			seconds: timer.seconds,
+		});
 	}
 	saveEvents();
-	if (settings.vibration)
-		Vibes.doublePulse();
 	flushEvents();
+	if (!alert && alertQueue.length)
+		showNextAlert();
 }
 
 function handleWakeup() {
@@ -1022,6 +1167,20 @@ new Button({
 	raw: true,
 	single: { repeat: 180 },
 	onPush(down, type, recognizer) {
+		if (alert) {
+			if (recognizer === "raw") {
+				if ((type === "select" && !down) || (type === "back" && down))
+					dismissAlert();
+				return;
+			}
+			if (!down)
+				return;
+			if (type === "up")
+				snoozeAlert();
+			else if (type === "down")
+				dismissAlert();
+			return;
+		}
 		if (recognizer === "raw") {
 			if (type === "select" && !down)
 				startDictation();

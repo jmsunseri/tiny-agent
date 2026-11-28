@@ -217,10 +217,13 @@ function consumeLine(text, offset, width) {
 	let end = offset;
 	let lastSpace = -1;
 	let best = offset;
+	let overflow = false;
 	while (end < text.length) {
 		const candidate = text.slice(offset, end + 1);
-		if (render.getTextWidth(candidate, bodyFont) > width)
+		if (render.getTextWidth(candidate, bodyFont) > width) {
+			overflow = true;
 			break;
+		}
 		best = end + 1;
 		if (text[end] === " ")
 			lastSpace = end;
@@ -228,7 +231,7 @@ function consumeLine(text, offset, width) {
 	}
 	if (best === offset)
 		best = offset + 1;
-	else if (lastSpace > offset)
+	else if (overflow && lastSpace > offset)
 		best = lastSpace;
 	const line = text.slice(offset, best).trimEnd();
 	let next = best;

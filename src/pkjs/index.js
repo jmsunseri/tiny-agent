@@ -124,7 +124,7 @@ function handleHistoryRequest() {
 			setTimeout(next, 40);
 		});
 	}
-	next();
+	setTimeout(next, 300);
 }
 
 Pebble.addEventListener("ready", function(event) {

@@ -2,14 +2,15 @@
 
 A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repebble.com/guides/alloy/) and Poco. You open the app, see your recent conversation, press select, talk, and get a short text answer. Tiny can also set timers, alarms, and reminders.
 
-![Tiny Agent on Emery](docs/emery.png)
+| Emery (Pebble Time 2) | Gabbro (Pebble Round 2) |
+| --- | --- |
+| ![Tiny Agent on Emery](docs/emery.png) | ![Tiny Agent on Gabbro](docs/gabbro.png) |
 
 ## Features
 
 - Conversation is the whole UI: no home screen, no menus, no cards.
 - Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits.
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
-- Quick launch starts dictation after the conversation is painted, so back from dictation returns to the conversation.
 - Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
 - Theme colours and a font-size override in Clay, plus a full conversation history tab.
@@ -74,7 +75,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 - Up to 8 timers and alarms, with at least a minute between wakeups.
 - Names are optional.
 - "Cancel that timer/alarm" cancels the most recent one of that type; reminders can also be deleted by voice.
-- Timer completion adds a normal `Tiny:` line, vibrates, and can launch the app if it was closed.
+- Timer completion shows the alarm alert, vibrates, and can launch the app if it was closed.
 - Reminders are timeline pins inserted through the Rebble timeline service. The phone also keeps a local list for listing and deleting them. Timeline reminders close to the current time can arrive late, and Tiny warns when that applies.
 
 ## Privacy and legal

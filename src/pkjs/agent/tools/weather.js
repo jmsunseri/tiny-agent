@@ -168,11 +168,17 @@ function resolvePlace(query, ctx, callback) {
     var lower = wanted.toLowerCase();
     if (!wanted || lower === 'here' || lower === 'my location' || lower === 'current location' ||
         lower === 'weather' || lower === 'temperature' || lower === 'forecast' || lower === 'outside') {
-        if (settings.isLocationEnabled() && location.isReady()) {
-            callback(null, { lat: location.getPos().lat, lon: location.getPos().lon, label: 'Here' });
-        } else {
-            callback({ code: 'no-location', message: 'I don\'t have your location. Turn on location access or name a city.' });
+        if (!settings.isLocationEnabled()) {
+            callback({ code: 'no-location', message: 'Turn on "Share phone location" in Tiny Agent settings, then allow location access for the Pebble app. Or name a city.' });
+            return;
         }
+        location.request(function(error, pos) {
+            if (error) {
+                callback({ code: 'no-location', message: error.message || 'I couldn\'t get your location. Or name a city.' });
+                return;
+            }
+            callback(null, { lat: pos.lat, lon: pos.lon, label: 'Here' });
+        });
         return;
     }
     mapboxGeocode(wanted, function(place) {

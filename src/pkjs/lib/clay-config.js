@@ -149,6 +149,7 @@ function buildConfig(settings, turns) {
 			messageKey: "LOCATION_ENABLED",
 			label: "Share phone location for weather",
 			defaultValue: isOn(settings.LOCATION_ENABLED, false),
+			description: "After enabling this, allow location access for the Pebble app on your phone. Weather for named cities works without it.",
 		},
 		{
 			type: "select",

@@ -1,51 +1,122 @@
 /**
- * Copyright 2025 Google LLC
+ * Phone location for weather questions.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * PebbleKit JS exposes the standard browser geolocation API. The one-shot
+ * update at startup can race the permission prompt or the first GPS fix, so
+ * weather requests ask for a fresh position and wait for it.
  */
 
-var cachedLon = undefined;
-var cachedLat = undefined;
+var cachedLat;
+var cachedLon;
+var cachedAt = 0;
+var pending = null;
+var REQUEST_TIMEOUT = 12000;
+
+function restore() {
+    if (typeof cachedLat === 'number' && typeof cachedLon === 'number')
+        return;
+    var lat = parseFloat(localStorage.getItem('oldLat'));
+    var lon = parseFloat(localStorage.getItem('oldLon'));
+    var at = parseInt(localStorage.getItem('oldLocationAt'), 10);
+    if (isFinite(lat) && isFinite(lon)) {
+        cachedLat = lat;
+        cachedLon = lon;
+        cachedAt = isFinite(at) ? at : 0;
+    }
+}
+
+function save(position) {
+    cachedLat = position.coords.latitude;
+    cachedLon = position.coords.longitude;
+    cachedAt = Date.now();
+    localStorage.setItem('oldLat', cachedLat);
+    localStorage.setItem('oldLon', cachedLon);
+    localStorage.setItem('oldLocationAt', cachedAt);
+}
+
+function errorMessage(error, fallback) {
+    if (error && error.code === 1)
+        return "Location permission was denied. Allow location access for the Pebble app on your phone.";
+    if (error && error.code === 2)
+        return "The phone couldn't get a location fix. Move somewhere with a clearer view of the sky and try again.";
+    if (error && error.code === 3)
+        return "Getting your location took too long. Try again in a moment.";
+    return fallback || "I couldn't get your location.";
+}
+
+function finish(error, value) {
+    var callbacks = pending;
+    pending = null;
+    if (!callbacks)
+        return;
+    for (var i = 0; i < callbacks.length; i++)
+        callbacks[i](error, value);
+}
+
+function request(callback) {
+    restore();
+    if (typeof cachedLat === 'number' && typeof cachedLon === 'number' && Date.now() - cachedAt < 60000) {
+        callback(null, { lat: cachedLat, lon: cachedLon });
+        return;
+    }
+    if (pending) {
+        pending.push(callback);
+        return;
+    }
+    pending = [callback];
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        finish({ code: 0, message: "Location isn't available on this phone." });
+        return;
+    }
+    var done = false;
+    var timer = setTimeout(function() {
+        if (done)
+            return;
+        done = true;
+        finish({ code: 3, message: "Getting your location took too long. Try again in a moment." });
+    }, REQUEST_TIMEOUT);
+    function complete(error, value) {
+        if (done)
+            return;
+        done = true;
+        clearTimeout(timer);
+        finish(error, value);
+    }
+    try {
+        navigator.geolocation.getCurrentPosition(function(position) {
+            save(position);
+            console.log("tiny-agent location: " + cachedLat + ", " + cachedLon);
+            complete(null, { lat: cachedLat, lon: cachedLon });
+        }, function(error) {
+            console.log("tiny-agent location failed: " + JSON.stringify(error));
+            complete({ code: error && error.code, message: errorMessage(error) });
+        }, {
+            enableHighAccuracy: true,
+            maximumAge: 60000,
+            timeout: 10000,
+        });
+    }
+    catch (error) {
+        console.log("tiny-agent location exception: " + error);
+        complete({ code: 0, message: "Location isn't available on this phone." });
+    }
+}
 
 exports.update = function() {
-    // start with whatever we knew before, if anything.
-    var oldLon = localStorage.getItem('oldLon');
-    var oldLat = localStorage.getItem('oldLat');
-    if (oldLon && oldLat) {
-        cachedLon = parseFloat(oldLon);
-        cachedLat = parseFloat(oldLat);
-        console.log("Cached location restored: (" + cachedLat + ", " + cachedLon + ")");
-    }
+    request(function() {});
+};
 
-    navigator.geolocation.getCurrentPosition(function(pos) {
-        cachedLat = pos.coords.latitude;
-        cachedLon = pos.coords.longitude;
-        console.log("position updated: (" + cachedLat + ", " + cachedLon + ")");
-        localStorage.setItem('oldLon', cachedLon);
-        localStorage.setItem('oldLat', cachedLat);
-    }, function (err) {
-        console.log("Failed to update location: " + err);
-    }, {
-        enableHighAccuracy: true,
-        maximumAge: 300000,
-        timeout: 30000,
-    });
-}
+exports.request = request;
 
 exports.isReady = function() {
-    return typeof cachedLon === 'number' && typeof cachedLat === 'number';
-}
+    restore();
+    return typeof cachedLat === 'number' && typeof cachedLon === 'number' &&
+        cachedAt > 0 && Date.now() - cachedAt < 15 * 60 * 1000;
+};
 
 exports.getPos = function() {
-    return {lon: cachedLon, lat: cachedLat};
-}
+    restore();
+    return { lon: cachedLon, lat: cachedLat };
+};
+
+exports.errorMessage = errorMessage;

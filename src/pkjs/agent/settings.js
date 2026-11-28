@@ -22,11 +22,6 @@ var MODELS = [
         paid: true
     },
     {
-        id: '@cf/qwen/qwen3.8-27b',
-        label: 'Qwen 3.8 27B',
-        paid: false
-    },
-    {
         id: '@cf/google/gemma-4-26b-a4b-it',
         label: 'Gemma 4 26B',
         paid: false
@@ -38,7 +33,7 @@ var FREE_DEFAULT = '@cf/google/gemma-4-26b-a4b-it';
 var DEFAULT_EFFORT = 'low';
 
 var DEFAULTS = {
-    CF_PAID_PLAN: true,
+    CF_PAID_PLAN: false,
     CF_MODEL: PAID_DEFAULT,
     CF_REASONING_EFFORT: DEFAULT_EFFORT,
     LOCATION_ENABLED: false,
@@ -94,6 +89,8 @@ function fontIndex(value) {
 }
 
 exports.MODELS = MODELS;
+exports.PAID_DEFAULT = PAID_DEFAULT;
+exports.FREE_DEFAULT = FREE_DEFAULT;
 exports.DEFAULTS = DEFAULTS;
 exports.getSettings = readSettings;
 exports.getString = function(key, fallback) {
@@ -121,6 +118,9 @@ exports.getModelId = function() {
     }
     if (chosen.paid && !paid) {
         return FREE_DEFAULT;
+    }
+    if (!chosen.paid && paid) {
+        return PAID_DEFAULT;
     }
     return chosen.id;
 };

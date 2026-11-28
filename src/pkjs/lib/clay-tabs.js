@@ -106,12 +106,16 @@ function clayTabsCustomFn() {
 	function applyVisibility() {
 		var tabs = clayConfig.getItemById("page-tabs");
 		var tab = tabs ? tabs.get() : "setup";
+		var plan = clayConfig.getItemById("plan-toggle");
+		var paid = plan ? !!plan.get() : false;
 		var items = clayConfig.getAllItems();
 		for (var i = 0; i < items.length; i++) {
 			var group = items[i].config.group;
 			if (!group)
 				continue;
 			var visible = group === tab;
+			if (items[i].config.id === "model-select")
+				visible = visible && paid;
 			if (visible)
 				items[i].show();
 			else
@@ -159,12 +163,10 @@ function clayTabsCustomFn() {
 			});
 		}
 
-		var test = clayConfig.getItemById("test-connection");
-		var testFlag = clayConfig.getItemById("test-flag");
-		if (test) {
-			test.on("click", function() {
-				if (testFlag)
-					testFlag.set(true);
+		var plan = clayConfig.getItemById("plan-toggle");
+		if (plan) {
+			plan.on("change", function() {
+				applyVisibility();
 			});
 		}
 

@@ -67,9 +67,6 @@ exports.setAlarm = function(time, name, callback) {
     send({ action: 'set', kind: 'alarm', time: time, name: name || null }, callback);
 };
 
-exports.setReminder = function(time, name, callback) {
-    send({ action: 'set', kind: 'reminder', time: time, name: name || null }, callback);
-};
 
 exports.list = function(kind, callback) {
     send({ action: 'list', kind: kind }, callback);

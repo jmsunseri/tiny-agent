@@ -873,10 +873,10 @@ function commandError(messageText) {
 
 function canSchedule(target) {
 	if (timers.length >= 8)
-		return "The watch already has 8 timers, alarms, and reminders.";
+		return "The watch already has 8 timers and alarms.";
 	for (const timer of timers) {
 		if (Math.abs(timer.target - target) < 60000)
-			return "Another timer, alarm, or reminder is already scheduled within a minute of that.";
+			return "Another timer or alarm is already scheduled within a minute of that.";
 	}
 	return null;
 }
@@ -908,8 +908,8 @@ function scheduleItem(kind, target, seconds, name) {
 }
 
 function setItem(command) {
-	const kind = command.kind === "alarm" ? "alarm" : command.kind === "reminder" ? "reminder" : "timer";
-	if (kind !== "timer") {
+	const kind = command.kind === "alarm" ? "alarm" : "timer";
+	if (kind === "alarm") {
 		const target = Date.parse(command.time);
 		if (isNaN(target))
 			return commandError("I couldn't understand that time.");
@@ -922,7 +922,7 @@ function setItem(command) {
 }
 
 function listItems(command) {
-	const kind = command.kind === "alarm" ? "alarm" : command.kind === "reminder" ? "reminder" : "timer";
+	const kind = command.kind === "alarm" ? "alarm" : "timer";
 	const now = Date.now();
 	const result = timers
 		.filter(timer => timer.kind === kind && timer.target > now)
@@ -937,7 +937,7 @@ function listItems(command) {
 }
 
 function cancelItem(command) {
-	const kind = command.kind === "alarm" ? "alarm" : command.kind === "reminder" ? "reminder" : "timer";
+	const kind = command.kind === "alarm" ? "alarm" : "timer";
 	const wanted = command.target;
 	let index = -1;
 	if (wanted && wanted !== "last") {
@@ -995,8 +995,7 @@ function checkDueItems() {
 	saveTimers();
 	for (const timer of due) {
 		const label = itemLabel(timer);
-		const prefix = timer.kind === "alarm" ? "Alarm — " : timer.kind === "reminder" ? "Reminder — " : "Timer done — ";
-		appendMessage("assistant", prefix + label + ".");
+		appendMessage("assistant", (timer.kind === "alarm" ? "Alarm — " : "Timer done — ") + label + ".");
 		events.push({
 			type: "completed",
 			kind: timer.kind,

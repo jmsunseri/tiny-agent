@@ -10,7 +10,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits.
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
 - Quick launch starts dictation after the conversation is painted, so back from dictation returns to the conversation.
-- Timers and alarms run on the watch with wakeups. Reminders are stored on the phone and scheduled as watch wakeups.
+- Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
 - Theme colours and a font-size override in Clay, plus a full conversation history tab.
 
@@ -19,11 +19,11 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 1. Install the app on the watch and open it.
 2. Open **Tiny Agent** settings in the Pebble mobile app.
 3. On the **Setup** tab, enter your Cloudflare account ID and an API token with Workers AI access.
-4. Pick the model. Paid accounts default to **DeepSeek V4.1 Flash**; free accounts default to **Gemma 4 26B**.
-5. Optionally add a Brave Search API key.
+4. The app defaults to the **free plan** and **Gemma 4 26B**. Turn on **Workers Paid** to choose DeepSeek, Inkling, or GLM.
+5. Optionally add a Brave Search API key. Use **Save** at the bottom of the settings page.
 6. Use **Save and test connection** to check the credentials.
 
-The token and the full transcript stay in the phone's local storage. The watch keeps the last five exchanges in memory and re-syncs them from the phone on launch, along with the theme and pending timers, alarms, and reminders.
+The token and the full transcript stay in the phone's local storage. The watch keeps the last five exchanges in memory and re-syncs them from the phone on launch, along with the theme and pending timers and alarms.
 
 ## Build and test
 
@@ -45,7 +45,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 │ conversation + mic   │  Prompt →   │ router → extractor → tools   │
 │ dictation            │             │ Cloudflare Workers AI        │
 │ timers / wakeups     │  ← Reply    │ full transcript (Clay)       │
-│ last 5 exchanges     │  ← History  │ reminders / wakeups          │
+│ last 5 exchanges     │  ← History  │ reminders / timeline pins    │
 └──────────────────────┘             └──────────────────────────────┘
 ```
 
@@ -66,18 +66,19 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/agent/` | Agent engine, router, extractor, tools, Cloudflare client |
 | `src/pkjs/lib/clay-config.js` | Setup / Options / History / About tabs |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
-| `src/pkjs/lib/reminders.js` | Phone-side reminder storage |
+| `src/pkjs/lib/reminders.js` | Phone-side reminder list |
+| `src/pkjs/actions/timeline.js` | Rebble timeline pin insertion/deletion |
 
 ## Timers and reminders
 
-- Up to 8 timers, alarms, and reminders, with at least a minute between wakeups.
+- Up to 8 timers and alarms, with at least a minute between wakeups.
 - Names are optional.
-- "Cancel that timer/alarm/reminder" cancels the most recent one of that type.
+- "Cancel that timer/alarm" cancels the most recent one of that type; reminders can also be deleted by voice.
 - Timer completion adds a normal `Tiny:` line, vibrates, and can launch the app if it was closed.
-- Reminders are stored on the phone and scheduled on the watch as wakeups. The watch limits wakeups to eight, with at least a minute between them, so very close reminders may be slightly late.
+- Reminders are timeline pins inserted through the Rebble timeline service. The phone also keeps a local list for listing and deleting them. Timeline reminders close to the current time can arrive late, and Tiny warns when that applies.
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo and search from Brave Search. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, search from Brave Search, and reminders use the Rebble timeline service. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

@@ -47,6 +47,11 @@ describe("settings", () => {
 		expect(watch.configured).toBe(true);
 	});
 
+	it("defaults to the free plan and only lists Gemma as free", () => {
+		expect(settings.hasPaidPlan()).toBe(false);
+		expect(settings.MODELS.filter(item => !item.paid).map(item => item.id)).toEqual([settings.FREE_DEFAULT]);
+	});
+
 	it("picks the paid default for a paid account", () => {
 		setClays({ CF_PAID_PLAN: true, CF_MODEL: "" });
 		expect(settings.getModelId()).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
@@ -55,6 +60,11 @@ describe("settings", () => {
 	it("falls back to Gemma on a free account", () => {
 		setClays({ CF_PAID_PLAN: false, CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017" });
 		expect(settings.getModelId()).toBe("@cf/google/gemma-4-26b-a4b-it");
+	});
+
+	it("uses a paid model when the paid plan is enabled", () => {
+		setClays({ CF_PAID_PLAN: true, CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" });
+		expect(settings.getModelId()).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
 	});
 
 	it("normalises units", () => {

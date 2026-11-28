@@ -51,9 +51,10 @@ function historyHtml(turns) {
 	return lines.join("<hr>");
 }
 
-function buildConfig(settings, turns, lastTest) {
-	const paid = isOn(settings.CF_PAID_PLAN, true);
-	const model = settings.CF_MODEL || (paid ? settingsLib.DEFAULTS.CF_MODEL : "@cf/google/gemma-4-26b-a4b-it");
+function buildConfig(settings, turns) {
+	const paid = isOn(settings.CF_PAID_PLAN, false);
+	const paidModels = settingsLib.MODELS.filter(item => item.paid);
+	const model = paidModels.some(item => item.id === settings.CF_MODEL) ? settings.CF_MODEL : settingsLib.PAID_DEFAULT;
 	const effort = settings.CF_REASONING_EFFORT || "low";
 	const units = settings.UNIT_PREFERENCE || "";
 	const font = settings.FONT_OVERRIDE || "system";
@@ -84,16 +85,22 @@ function buildConfig(settings, turns, lastTest) {
 		},
 		{
 			type: "toggle",
+			id: "plan-toggle",
 			messageKey: "CF_PAID_PLAN",
 			label: "Workers Paid plan",
 			defaultValue: paid,
 		},
 		{
 			type: "select",
+			id: "model-select",
 			messageKey: "CF_MODEL",
 			label: "Language model",
 			defaultValue: model,
-			options: settingsLib.MODELS.map(item => ({ label: item.label, value: item.id })),
+			options: paidModels.map(item => ({ label: item.label, value: item.id })),
+		},
+		{
+			type: "text",
+			defaultValue: "Free plan uses Gemma 4 26B. Paid plans can choose DeepSeek, Inkling, or GLM.",
 		},
 		{
 			type: "select",
@@ -107,20 +114,11 @@ function buildConfig(settings, turns, lastTest) {
 			],
 		},
 		{
-			type: "text",
-			defaultValue: lastTest ? "<strong>Last test:</strong> " + esc(lastTest) : "No connection test run yet.",
-		},
-		{
 			type: "input",
 			messageKey: "BRAVE_API_KEY",
 			label: "Brave Search API key (optional)",
 			defaultValue: settings.BRAVE_API_KEY || "",
 			attributes: { type: "password", placeholder: "Optional Brave Search key", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
-		},
-		{
-			type: "submit",
-			id: "test-connection",
-			defaultValue: "Save and test connection",
 		},
 	], "setup");
 
@@ -197,7 +195,7 @@ function buildConfig(settings, turns, lastTest) {
 		{
 			type: "text",
 			defaultValue: "<strong>Tiny Agent " + esc(settings.VERSION || "0.1.0") + "</strong><br>" +
-				"A voice-first AI assistant for Pebble, built with Alloy and Piu.",
+				"A voice-first AI assistant for Pebble, built with Alloy and Poco.",
 		},
 		{
 			type: "text",
@@ -210,8 +208,8 @@ function buildConfig(settings, turns, lastTest) {
 			type: "text",
 			defaultValue: "<strong>Privacy</strong><br>" +
 				"Cloudflare credentials and the full transcript stay in this phone's local storage. " +
-				"The watch keeps the last five exchanges in memory, plus your theme, pending timers, and wakeups. " +
-				"Reminders are stored on this phone and scheduled as watch wakeups. " +
+				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
+				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
 				"Location is used only when you enable it, and only to answer weather questions.",
 		},
 		{
@@ -220,7 +218,8 @@ function buildConfig(settings, turns, lastTest) {
 				"AI processing is provided by Cloudflare Workers AI and is subject to Cloudflare's terms: " +
 				"https://www.cloudflare.com/website-terms/ and " +
 				"https://developers.cloudflare.com/workers-ai/platform/terms/.<br>" +
-				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search.<br><br>" +
+				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search. " +
+				"Reminders use the Rebble timeline service at timeline-api.rebble.io.<br><br>" +
 				"Tiny Agent includes experimental technology and may sometimes provide inaccurate or offensive content. " +
 				"Do not rely on it for medical, legal, financial, or other professional advice. " +
 				"Content is provided for informational purposes only and is not a substitute for advice from a qualified professional.",
@@ -253,14 +252,7 @@ function buildConfig(settings, turns, lastTest) {
 		...options,
 		...historyTab,
 		...about,
-		// Hidden submit flags. They are submitted with the form but never shown.
-		{
-			type: "toggle",
-			id: "test-flag",
-			messageKey: "TEST_CONNECTION",
-			defaultValue: false,
-			group: "hidden",
-		},
+		// Hidden submit flag for the history tab.
 		{
 			type: "toggle",
 			id: "clear-flag",
@@ -268,6 +260,7 @@ function buildConfig(settings, turns, lastTest) {
 			defaultValue: false,
 			group: "hidden",
 		},
+		{ type: "submit", id: "save", defaultValue: "Save" },
 	];
 }
 

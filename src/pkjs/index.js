@@ -7,10 +7,8 @@ const moddableProxy = require("@moddable/pebbleproxy");
 const engine = require("./agent/engine");
 const history = require("./agent/history");
 const settingsLib = require("./agent/settings");
-const cloudflare = require("./agent/cloudflare");
 const location = require("./location");
 const watch = require("./lib/watch");
-const reminders = require("./lib/reminders");
 const { buildConfig } = require("./lib/clay-config");
 const { tabsComponent, clayTabsCustomFn } = require("./lib/clay-tabs");
 
@@ -139,57 +137,8 @@ function handleEvent(raw) {
 	}
 	if (!event || event.type !== "completed")
 		return;
-	const prefix = event.kind === "alarm" ? "Alarm — " : event.kind === "reminder" ? "Reminder — " : "Timer done — ";
-	history.append("assistant", prefix + event.text + ".");
-}
-
-let lastReschedule = 0;
-
-function rescheduleReminders() {
-	const now = Date.now();
-	if (now - lastReschedule < 5000)
-		return;
-	lastReschedule = now;
-	const upcoming = reminders.all();
-	for (const reminder of upcoming) {
-		watch.setReminder(reminder.time, reminder.what, function(result) {
-			if (result && result.ok && result.data && result.data.id)
-				reminders.setWatchId(reminder.id, result.data.id);
-		});
-	}
-}
-
-function runConnectionTest() {
-	const current = readSettings();
-	if (!current.CF_ACCOUNT_ID || !current.CF_API_TOKEN) {
-		finishConnectionTest("Add your Cloudflare account ID and API token first.");
-		return;
-	}
-	cloudflare.chat(settingsLib.getModelId(), [
-		{ role: "system", content: "Reply with the single word OK." },
-		{ role: "user", content: "ping" }
-	], [], function(error, response) {
-		if (error) {
-			finishConnectionTest("Failed: " + (error.message || error));
-			return;
-		}
-		const text = response && response.text ? String(response.text).slice(0, 60) : "OK";
-		finishConnectionTest("OK — " + settingsLib.getModelId() + " replied \"" + text + "\".");
-	});
-}
-
-function finishConnectionTest(message) {
-	const current = readSettings();
-	current.lastTest = message;
-	saveSettings(current);
-	console.log("tiny-agent connection test: " + message);
-	try {
-		if (typeof Pebble.showSimpleNotificationOnPebble === "function")
-			Pebble.showSimpleNotificationOnPebble("Tiny Agent connection test", message);
-	}
-	catch (error) {
-		console.log("tiny-agent: test notification failed: " + error);
-	}
+	const line = (event.kind === "alarm" ? "Alarm — " : "Timer done — ") + event.text + ".";
+	history.append("assistant", line);
 }
 
 Pebble.addEventListener("ready", function(event) {
@@ -208,10 +157,8 @@ Pebble.addEventListener("appmessage", function(event) {
 		handlePrompt(payload.Prompt);
 	if (payload.HistoryRequest)
 		handleHistoryRequest();
-	if (payload.SettingsRequest) {
+	if (payload.SettingsRequest)
 		sendSettings();
-		rescheduleReminders();
-	}
 	if (typeof payload.Event === "string")
 		handleEvent(payload.Event);
 });
@@ -219,7 +166,7 @@ Pebble.addEventListener("appmessage", function(event) {
 Pebble.addEventListener("showConfiguration", function() {
 	const current = readSettings();
 	const turns = history.load().turns || [];
-	clay.config = buildConfig(current, turns, current.lastTest);
+	clay.config = buildConfig(current, turns);
 	clay.setSettings(current);
 	try {
 		if (typeof Pebble.getActiveWatchInfo === "function") {
@@ -250,9 +197,7 @@ Pebble.addEventListener("webviewclosed", function(event) {
 		const value = raw[key];
 		values[key] = value && typeof value === "object" && "value" in value ? value.value : value;
 	}
-	const testRequested = !!values.TEST_CONNECTION && values.TEST_CONNECTION !== "false" && values.TEST_CONNECTION !== 0;
 	const clearRequested = !!values.CLEAR_HISTORY && values.CLEAR_HISTORY !== "false" && values.CLEAR_HISTORY !== 0;
-	delete values.TEST_CONNECTION;
 	delete values.CLEAR_HISTORY;
 
 	const current = readSettings();
@@ -268,6 +213,4 @@ Pebble.addEventListener("webviewclosed", function(event) {
 	if (settingsLib.isLocationEnabled())
 		location.update();
 
-	if (testRequested)
-		runConnectionTest();
 });

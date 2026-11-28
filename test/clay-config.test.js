@@ -17,18 +17,17 @@ const settings = {
 	themeUserText: "#0000AA",
 	themeAgentText: "#AA0000",
 	VERSION: "0.1.0",
-	lastTest: "",
 };
 
 describe("Clay config", () => {
 	it("builds four tabs", () => {
-		const config = clayConfig.buildConfig(settings, [], "");
+		const config = clayConfig.buildConfig(settings, []);
 		const tabs = config.find(item => item.id === "page-tabs");
 		expect(tabs.options.map(option => option.value)).toEqual(["setup", "options", "history", "about"]);
 	});
 
 	it("puts every visible item in a tab group", () => {
-		const config = clayConfig.buildConfig(settings, [], "");
+		const config = clayConfig.buildConfig(settings, []);
 		const groups = new Set(config.filter(item => item.group).map(item => item.group));
 		expect(groups.has("setup")).toBe(true);
 		expect(groups.has("options")).toBe(true);
@@ -41,14 +40,10 @@ describe("Clay config", () => {
 		const config = clayConfig.buildConfig(settings, [
 			{ role: "user", text: "hello", at: 1 },
 			{ role: "assistant", text: "hi", at: 2 },
-		], "");
+		]);
 		const historyItem = config.find(item => item.group === "history" && typeof item.defaultValue === "string" && item.defaultValue.includes("<strong>Me"));
 		expect(historyItem.defaultValue).toContain("<strong>Me:</strong> hello");
 		expect(historyItem.defaultValue).toContain("<strong>Tiny:</strong> hi");
 	});
 
-	it("shows the last connection test result", () => {
-		const config = clayConfig.buildConfig(Object.assign({}, settings, { lastTest: "OK" }), [], "OK");
-		expect(config.some(item => typeof item.defaultValue === "string" && item.defaultValue.includes("Last test"))).toBe(true);
-	});
 });

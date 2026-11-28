@@ -1,10 +1,8 @@
 /**
- * Reminders. The phone owns the list; the watch schedules the wakeup so it can
- * alert even when the app is closed.
+ * Reminders. These are timeline pins managed by the phone.
  */
 
 var lib = require('../../lib/reminders');
-var watch = require('../../lib/watch');
 var timeTool = require('./time');
 
 function formatWhen(value) {
@@ -26,26 +24,17 @@ function setReminder(args, ctx, callback) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
         when = date.toISOString();
     }
-    var record;
     try {
-        record = lib.add(args.what, when);
+        lib.add(args.what, when);
     } catch (error) {
-        callback({ ok: false, error: 'I couldn\'t save that reminder: ' + error.message });
+        callback({ ok: false, error: 'I couldn\'t add that reminder: ' + error.message });
         return;
     }
-    watch.setReminder(when, args.what, function(result) {
-        var scheduled = !!(result && result.ok);
-        if (scheduled && result.data && result.data.id)
-            lib.setWatchId(record.id, result.data.id);
-        var text = 'Reminder set: ' + args.what + ' on ' + formatWhen(when) + '.';
-        if (!scheduled)
-            text += ' It is saved on this phone; it will be scheduled when the watch is connected.';
-        callback({
-            ok: true,
-            text: text,
-            data: { what: args.what, when: when, watchId: scheduled ? result.data.id : null }
-        });
-    });
+    var text = 'Reminder set: ' + args.what + ' on ' + formatWhen(when) + '.';
+    if ((new Date(when)).getTime() < (new Date()).getTime() + 3600000) {
+        text += ' Timeline reminders close to now can arrive late.';
+    }
+    callback({ ok: true, text: text, data: { what: args.what, when: when } });
 }
 
 function getReminders(args, ctx, callback) {
@@ -93,15 +82,13 @@ function deleteReminder(args, ctx, callback) {
         callback({ ok: false, error: 'I couldn\'t remove that reminder: ' + error.message });
         return;
     }
-    watch.cancel('reminder', match.watchId || match.what || 'last', function() {
-        callback({ ok: true, text: 'Reminder deleted.', data: { deleted: match } });
-    });
+    callback({ ok: true, text: 'Reminder deleted.', data: { deleted: match } });
 }
 
 exports.setReminder = {
     name: 'set_reminder',
     description: 'Set a reminder for a future time.',
-    criteria: 'Remind the user to do something at a future time.',
+    criteria: 'Remind the user to do something at a future time, or add a reminder to the timeline.',
     fields: {
         what: {
             type: 'text',

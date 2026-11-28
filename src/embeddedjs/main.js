@@ -153,6 +153,8 @@ const MESSAGE_GAP = 6;
 const DOTS_HEIGHT = 16;
 const MIC_SIZE = 16;
 const HINT_TEXT = "Tiny: Add your Cloudflare details in the Pebble app settings.";
+const CHEVRON_TOP = ROUND ? 88 : 14;
+const CHEVRON_BOTTOM = H - (ROUND ? 88 : 14);
 const mic = new Poco.PebbleBitmap(2);
 
 function colorFromHex(value, fallback) {
@@ -168,6 +170,7 @@ let bgColor = colorFromHex(settings.background, DEFAULTS.background);
 let barColor = colorFromHex(settings.accent, DEFAULTS.accent);
 let userColor = colorFromHex(settings.userText, DEFAULTS.userText);
 let agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
+const whiteColor = render.makeColor(255, 255, 255);
 
 let bodyFont = null;
 let lineHeight = 18;
@@ -241,6 +244,17 @@ function maxScroll() {
 	return Math.max(0, contentHeight - VIEW_H);
 }
 
+function drawChevron(cx, cy, up) {
+	if (up) {
+		render.drawLine(cx - 4, cy + 2, cx, cy - 2, whiteColor, 2);
+		render.drawLine(cx, cy - 2, cx + 4, cy + 2, whiteColor, 2);
+	}
+	else {
+		render.drawLine(cx - 4, cy - 2, cx, cy + 2, whiteColor, 2);
+		render.drawLine(cx, cy + 2, cx + 4, cy - 2, whiteColor, 2);
+	}
+}
+
 function drawBar() {
 	render.fillRectangle(barColor, W - BAR_W, 0, BAR_W, H);
 	render.drawBitmap(
@@ -252,6 +266,12 @@ function drawBar() {
 		MIC_SIZE,
 		MIC_SIZE
 	);
+	const cx = W - (BAR_W >> 1);
+	const max = maxScroll();
+	if (scrollY > 0)
+		drawChevron(cx, CHEVRON_TOP, true);
+	if (scrollY < max)
+		drawChevron(cx, CHEVRON_BOTTOM, false);
 }
 
 function drawMessages() {

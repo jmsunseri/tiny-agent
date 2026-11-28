@@ -25,7 +25,6 @@ const MESSAGE_KEYS = [
 ];
 
 const FONT_STEPS = [14, 18, 24, 28];
-const QUICK_LAUNCH = 5;
 const SETTINGS_KEY = "ta.settings";
 const TIMERS_KEY = "ta.timers";
 
@@ -108,11 +107,7 @@ let timers = loadTimers();
 let pending = false;
 let dictating = false;
 let dictationTimer = null;
-let quickLaunchPending = false;
-let quickLaunchAttempts = 0;
 let setupHintShown = false;
-let appDisplayed = false;
-let settingsLoaded = false;
 let message = null;
 let messageReady = false;
 let outQueue = [];
@@ -121,6 +116,11 @@ let settingsRequested = false;
 let incomingHistory = null;
 let responseTimer = null;
 let writeRetries = 0;
+let historyLoading = true;
+let historyError = false;
+let loadingTimer = null;
+let loadingFrame = 0;
+let historyTimeout = null;
 let items = [];
 let pages = [];
 let pageIndex = 0;
@@ -590,7 +590,106 @@ function snoozeAlert() {
 		draw();
 }
 
+function drawLoading() {
+	render.begin();
+	render.fillRectangle(bgColor, 0, 0, W, H);
+	drawBar();
+	const contentW = ROUND ? W : W - BAR_W;
+	const cx = contentW >> 1;
+	const cy = H >> 1;
+	const phase = loadingFrame % 6;
+	for (let i = 0; i < 3; i++) {
+		const p = (phase + (i * 2)) % 6;
+		const lift = p < 3 ? p : 6 - p;
+		render.drawCircle(agentColor, cx - 14 + (i * 14), cy - lift, 5, 0, 360);
+	}
+	render.end();
+}
+
+function drawHistoryError() {
+	render.begin();
+	render.fillRectangle(bgColor, 0, 0, W, H);
+	drawBar();
+	const contentW = ROUND ? W : W - BAR_W;
+	const line1 = "Connect your phone";
+	const line2 = "to load your conversation";
+	const x1 = (contentW - render.getTextWidth(line1, alertSubFont)) >> 1;
+	const x2 = (contentW - render.getTextWidth(line2, alertHintFont)) >> 1;
+	render.drawText(line1, alertSubFont, agentColor, x1, (H >> 1) - 18);
+	render.drawText(line2, alertHintFont, agentColor, x2, (H >> 1) + 8);
+	render.end();
+}
+
+function startLoadingAnimation() {
+	if (loadingTimer)
+		return;
+	loadingFrame = 0;
+	loadingTimer = setInterval(function() {
+		if (!historyLoading || alert)
+			return;
+		loadingFrame = (loadingFrame + 1) % 6;
+		drawLoading();
+	}, 100);
+}
+
+function stopLoadingAnimation() {
+	if (loadingTimer) {
+		clearInterval(loadingTimer);
+		loadingTimer = null;
+	}
+}
+
+function finishHistoryWait(timedOut) {
+	if (!historyLoading)
+		return;
+	historyLoading = false;
+	historyError = false;
+	stopLoadingAnimation();
+	if (historyTimeout) {
+		clearTimeout(historyTimeout);
+		historyTimeout = null;
+	}
+	if (timedOut && !history.length) {
+		if (!settings.configured)
+			setupHintShown = true;
+		else
+			historyError = true;
+		rebuildPages(true);
+	}
+	draw();
+}
+
 function draw() {
+	if (alert) {
+		if (transitionTimer) {
+			clearTimeout(transitionTimer);
+			transitionTimer = null;
+		}
+		drawAlert();
+		return;
+	}
+	if (historyLoading) {
+		drawLoading();
+		return;
+	}
+	if (!history.length && historyError) {
+		drawHistoryError();
+		return;
+	}
+
+	if (transitionTimer) {
+		clearTimeout(transitionTimer);
+		transitionTimer = null;
+	}
+	render.begin();
+	render.fillRectangle(bgColor, 0, 0, W, H);
+	drawBar();
+	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
+	currentLayout = drawPageAt(pageIndex, 0);
+	render.clip();
+	render.end();
+}
+
 	if (alert) {
 		if (transitionTimer) {
 			clearTimeout(transitionTimer);
@@ -814,7 +913,6 @@ function setupMessage() {
 				writeRetries = 0;
 				requestSync();
 				flushQueue();
-				maybeQuickLaunch();
 			},
 			onSuspend() {
 				messageReady = false;
@@ -829,6 +927,13 @@ function setupMessage() {
 }
 
 function handleReply(text, isError) {
+	historyLoading = false;
+	historyError = false;
+	stopLoadingAnimation();
+	if (historyTimeout) {
+		clearTimeout(historyTimeout);
+		historyTimeout = null;
+	}
 	if (responseTimer) {
 		clearTimeout(responseTimer);
 		responseTimer = null;
@@ -861,10 +966,20 @@ function handleHistoryItem(raw) {
 }
 
 function handleHistoryDone() {
+	historyLoading = false;
+	historyError = false;
+	stopLoadingAnimation();
+	if (historyTimeout) {
+		clearTimeout(historyTimeout);
+		historyTimeout = null;
+	}
 	if (incomingHistory && incomingHistory.items.length) {
 		history = incomingHistory.items.filter(item => !!item);
 		trimHistory();
 		refreshHistory(true);
+	}
+	else {
+		draw();
 	}
 	incomingHistory = null;
 }
@@ -886,19 +1001,10 @@ function handleSettings(raw) {
 	settings.agentText = validColor(settings.agentText, DEFAULTS.agentText);
 	if (settings.font < -1 || settings.font > 3)
 		settings.font = -1;
-	settingsLoaded = true;
 	saveSettings();
 	if (!settings.configured && !history.length)
 		setupHintShown = true;
 	applyTheme();
-}
-
-function showSetupHint() {
-	if (setupHintShown || history.length)
-		return;
-	setupHintShown = true;
-	rebuildPages(true);
-	draw();
 }
 
 /* ------------------------------------------------------------------ */
@@ -934,7 +1040,7 @@ catch (error) {
 }
 
 function startDictation() {
-	if (alert || pending || dictating)
+	if (alert || historyLoading || pending || dictating)
 		return;
 	if (!dictation) {
 		appendMessage("assistant", "Dictation is not available on this watch.");
@@ -958,21 +1064,6 @@ function startDictation() {
 		dictating = false;
 		console.log("tiny-agent: dictation failed: " + error);
 	}
-}
-
-function maybeQuickLaunch() {
-	if (alert || !quickLaunchPending || !appDisplayed)
-		return;
-	if ((!messageReady || !settingsLoaded) && quickLaunchAttempts < 20) {
-		quickLaunchAttempts++;
-		setTimeout(maybeQuickLaunch, 250);
-		return;
-	}
-	quickLaunchPending = false;
-	if (settings.configured && messageReady)
-		startDictation();
-	else if (!settings.configured)
-		showSetupHint();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1229,15 +1320,17 @@ watch.addEventListener("didFocus", function(inFocus) {
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
 
-quickLaunchPending = !!(watch.launch && watch.launch.reason === QUICK_LAUNCH);
 history = [];
 trimHistory();
-if (!settings.configured && !history.length && !quickLaunchPending)
+if (!settings.configured && !history.length)
 	setupHintShown = true;
 rebuildFont();
 rebuildPages(true);
 setupMessage();
+startLoadingAnimation();
+historyTimeout = setTimeout(function() {
+	historyTimeout = null;
+	finishHistoryWait(true);
+}, 8000);
 draw();
-appDisplayed = true;
-setTimeout(maybeQuickLaunch, 150);
 checkDueItems();

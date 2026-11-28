@@ -263,20 +263,16 @@ function safeBounds(y, height) {
 
 function layoutPage(start, collect) {
 	const lines = [];
-	const starts = [];
 	let y = CONTENT_TOP;
 	let itemIndex = start.item;
 	let offset = start.offset;
 	let dotsY = null;
-	let lastLineBottom = CONTENT_TOP;
-	let lineCount = 0;
 	while (itemIndex < items.length) {
 		const item = items[itemIndex];
 		if (item.dots) {
 			if (y + DOTS_HEIGHT > H - CONTENT_TOP)
-				return { lines, starts, lineCount, next: { item: itemIndex, offset: 0 }, dotsY: null, usedBottom: lastLineBottom };
+				return { lines, next: { item: itemIndex, offset: 0 }, dotsY: null };
 			dotsY = y + 2;
-			lastLineBottom = y + DOTS_HEIGHT;
 			y += DOTS_HEIGHT + MESSAGE_GAP;
 			itemIndex++;
 			offset = 0;
@@ -290,8 +286,7 @@ function layoutPage(start, collect) {
 			continue;
 		}
 		if (y + lineHeight > H - CONTENT_TOP)
-			return { lines, starts, lineCount, next: { item: itemIndex, offset }, dotsY: null, usedBottom: lastLineBottom };
-		starts.push({ item: itemIndex, offset });
+			return { lines, next: { item: itemIndex, offset }, dotsY: null };
 		const bounds = safeBounds(y, lineHeight);
 		const consumed = consumeLine(text, offset, bounds.width);
 		if (!consumed) {
@@ -311,8 +306,6 @@ function layoutPage(start, collect) {
 				y,
 				color: item.role === "user" ? userColor : agentColor,
 			});
-		lastLineBottom = y + lineHeight;
-		lineCount++;
 		y += lineHeight;
 		offset = consumed.next;
 		if (offset >= text.length) {
@@ -321,7 +314,7 @@ function layoutPage(start, collect) {
 			y += MESSAGE_GAP;
 		}
 	}
-	return { lines, starts, lineCount, next: null, dotsY, usedBottom: lastLineBottom };
+	return { lines, next: null, dotsY };
 }
 
 function rebuildPages(goBottom) {
@@ -329,19 +322,14 @@ function rebuildPages(goBottom) {
 	pages = [];
 	let start = { item: 0, offset: 0 };
 	let guard = 0;
-	while (start && guard++ < 300) {
+	while (start && guard++ < 200) {
 		pages.push(start);
 		const page = layoutPage(start, false);
 		if (!page.next)
 			break;
 		if (page.next.item === start.item && page.next.offset === start.offset)
 			break;
-		const starts = page.starts || [];
-		const overlap = Math.min(3, Math.max(1, starts.length - 1));
-		const nextStart = starts.length > overlap ? starts[starts.length - overlap] : page.next;
-		if (nextStart.item === start.item && nextStart.offset === start.offset)
-			break;
-		start = nextStart;
+		start = page.next;
 	}
 	if (!pages.length)
 		pages.push({ item: 0, offset: 0 });

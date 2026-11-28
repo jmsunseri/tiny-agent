@@ -690,28 +690,6 @@ function draw() {
 	render.end();
 }
 
-	if (alert) {
-		if (transitionTimer) {
-			clearTimeout(transitionTimer);
-			transitionTimer = null;
-		}
-		drawAlert();
-		return;
-	}
-
-	if (transitionTimer) {
-		clearTimeout(transitionTimer);
-		transitionTimer = null;
-	}
-	render.begin();
-	render.fillRectangle(bgColor, 0, 0, W, H);
-	drawBar();
-	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
-	currentLayout = drawPageAt(pageIndex, 0);
-	render.clip();
-	render.end();
-}
-
 function drawLayout(page, offset) {
 	for (const line of page.lines) {
 		if (line.prefix) {

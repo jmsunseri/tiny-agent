@@ -119,6 +119,7 @@ let events = loadEvents();
 
 let pending = false;
 let dictating = false;
+let dictationTimer = null;
 let quickLaunchPending = false;
 let quickLaunchAttempts = 0;
 let setupHintShown = false;
@@ -595,27 +596,45 @@ function draw() {
 	render.end();
 }
 
-function drawTransition(fromIndex, toIndex, progress, direction) {
+function drawLayout(page, offset) {
+	for (const line of page.lines) {
+		if (line.prefix) {
+			render.drawText(line.prefix, boldFont, line.color, line.x, line.y + offset);
+			const rest = line.text.slice(line.prefix.length);
+			if (rest)
+				render.drawText(rest, bodyFont, line.color, line.x + render.getTextWidth(line.prefix, boldFont), line.y + offset);
+		}
+		else if (line.text) {
+			render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
+		}
+	}
+	if (page.dotsY != null)
+		drawDots(page.dotsY + offset);
+}
+
+function drawTransition(fromPage, toPage, progress, direction) {
 	const eased = 1 - Math.pow(1 - progress, 2);
 	const fromOffset = direction > 0 ? -H * eased : H * eased;
 	const toOffset = direction > 0 ? H * (1 - eased) : -H * (1 - eased);
 	render.begin();
 	render.fillRectangle(bgColor, 0, 0, W, H);
 	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
-	drawPageAt(fromIndex, fromOffset);
-	drawPageAt(toIndex, toOffset);
+	drawLayout(fromPage, fromOffset);
+	drawLayout(toPage, toOffset);
 	render.clip();
 	drawBar();
 	render.end();
 }
 
 function animatePage(fromIndex, toIndex, direction) {
-	const steps = 7;
+	const fromPage = layoutPage(pages[fromIndex], true);
+	const toPage = layoutPage(pages[toIndex], true);
+	const steps = 5;
 	let step = 0;
 	transitionTarget = toIndex;
 	function tick() {
 		step++;
-		drawTransition(fromIndex, toIndex, step / steps, direction);
+		drawTransition(fromPage, toPage, step / steps, direction);
 		if (step >= steps) {
 			transitionTimer = null;
 			draw();
@@ -623,7 +642,7 @@ function animatePage(fromIndex, toIndex, direction) {
 				startDots();
 			return;
 		}
-		transitionTimer = setTimeout(tick, 18);
+		transitionTimer = setTimeout(tick, 12);
 	}
 	tick();
 }
@@ -893,12 +912,20 @@ try {
 		byteLength: PROMPT_MAX,
 		onReadable() {
 			dictating = false;
+			if (dictationTimer) {
+				clearTimeout(dictationTimer);
+				dictationTimer = null;
+			}
 			const text = this.read();
 			if (text && String(text).trim())
 				sendPrompt(String(text).trim());
 		},
 		onError(status) {
 			dictating = false;
+			if (dictationTimer) {
+				clearTimeout(dictationTimer);
+				dictationTimer = null;
+			}
 			console.log("tiny-agent: dictation error " + status);
 		},
 	});
@@ -920,6 +947,12 @@ function startDictation() {
 	});
 	try {
 		dictating = true;
+		if (dictationTimer)
+			clearTimeout(dictationTimer);
+		dictationTimer = setTimeout(function() {
+			dictationTimer = null;
+			dictating = false;
+		}, 30000);
 		dictation.start();
 	}
 	catch (error) {
@@ -1198,6 +1231,16 @@ new Button({
 });
 
 watch.addEventListener("wakeup", handleWakeup);
+
+watch.addEventListener("didFocus", function(inFocus) {
+	if (!inFocus)
+		return;
+	dictating = false;
+	if (dictationTimer) {
+		clearTimeout(dictationTimer);
+		dictationTimer = null;
+	}
+});
 
 /* ------------------------------------------------------------------ */
 /* Start                                                               */

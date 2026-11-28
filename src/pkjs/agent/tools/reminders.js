@@ -13,16 +13,60 @@ function formatWhen(value) {
     return timeTool.formatDate(date) + ' at ' + timeTool.formatTime(date);
 }
 
+var NUMBER_WORDS = {
+    a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8,
+    nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20,
+    thirty: 30, forty: 40, fortyfive: 45, fifty: 50, sixty: 60, ninety: 90
+};
+
+function secondsFromPrompt(prompt) {
+    var text = String(prompt || '');
+    var match = text.match(/\b(?:in|after|for)\s+(\d+|[a-z-]+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)\b/i);
+    if (!match)
+        match = text.match(/\b(\d+|[a-z-]+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)\s+from\s+now\b/i);
+    if (!match)
+        return 0;
+    var raw = match[1].toLowerCase().replace(/-/g, '');
+    var count = /^\d+$/.test(raw) ? parseInt(raw, 10) : (NUMBER_WORDS[raw] || 0);
+    if (!count)
+        return 0;
+    var unit = match[2].toLowerCase();
+    if (unit.indexOf('sec') === 0)
+        return count;
+    if (unit.indexOf('min') === 0)
+        return count * 60;
+    if (unit.indexOf('hour') === 0 || unit.indexOf('hr') === 0)
+        return count * 3600;
+    if (unit.indexOf('day') === 0)
+        return count * 86400;
+    return 0;
+}
+
 function setReminder(args, ctx, callback) {
-    if (!args.what || !args.when) {
-        callback({ ok: false, error: 'What should I remind you about, and when?' });
+    if (!args.what) {
+        callback({ ok: false, error: 'What should I remind you about?' });
         return;
     }
-    var when = args.when;
-    var date = new Date(when);
-    if (!isNaN(date.getTime()) && date.getTime() <= (new Date()).getTime()) {
-        date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
+    var seconds = Number(args.in_seconds);
+    if (!isFinite(seconds) || seconds <= 0)
+        seconds = secondsFromPrompt(ctx.prompt);
+    var when;
+    if (seconds > 0) {
+        when = new Date(Date.now() + (seconds * 1000)).toISOString();
+    }
+    else if (args.when) {
+        var date = new Date(args.when);
+        if (isNaN(date.getTime())) {
+            callback({ ok: false, error: 'I couldn\'t understand that time.' });
+            return;
+        }
+        if (date.getTime() <= (new Date()).getTime())
+            date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
         when = date.toISOString();
+    }
+    else {
+        callback({ ok: false, error: 'When should I remind you?' });
+        return;
     }
     try {
         lib.add(args.what, when);
@@ -96,10 +140,15 @@ exports.setReminder = {
         },
         when: {
             type: 'datetime',
-            instructions: 'The local date and time the reminder should arrive, in ISO 8601. If the time has already passed today, use tomorrow.'
+            instructions: 'The local absolute date and time the reminder should arrive, in ISO 8601. Leave this null when the user gives a relative time such as "in ten minutes"; use in_seconds instead.'
+        },
+        in_seconds: {
+            type: 'number',
+            integer: true,
+            instructions: 'For relative times such as "in ten minutes", "in an hour", or "in two days", the number of seconds from now. Convert the duration to seconds. Leave null when an absolute date/time was given.'
         }
     },
-    required: ['what', 'when'],
+    required: ['what'],
     requiresKeys: [],
     thought: function() {
         return 'Setting the reminder...';

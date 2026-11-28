@@ -1,0 +1,92 @@
+{
+  "name": "tiny-agent",
+  "author": "Justin Sunseri",
+  "version": "0.1.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@moddable/pebbleproxy": "^0.2.2",
+    "@rebble/clay": "^1.1.0"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.5"
+  },
+  "pebble": {
+    "displayName": "Tiny Agent",
+    "uuid": "f496553b-b92b-4475-871d-7d1cbc24ba7c",
+    "projectType": "moddable",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "gabbro"
+    ],
+    "capabilities": [
+      "configurable"
+    ],
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To answer weather questions about where you are",
+        "required": false
+      },
+      {
+        "name": "Timeline",
+        "reason": "To place reminders on your timeline",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.cloudflare.com",
+            "api.search.brave.com",
+            "api.open-meteo.com",
+            "geocoding-api.open-meteo.com",
+            "v6.exchangerate-api.com",
+            "timeline-api.rebble.io"
+          ]
+        },
+        "reason": "To run the AI model and the optional tools",
+        "required": true
+      }
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "Prompt",
+      "Reply",
+      "Error",
+      "HistoryRequest",
+      "HistoryItem",
+      "HistoryDone",
+      "HistoryReset",
+      "SettingsRequest",
+      "Settings",
+      "Command",
+      "CommandResult",
+      "Event"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "png",
+          "name": "MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        },
+        {
+          "type": "png",
+          "name": "MIC_ICON",
+          "file": "images/mic.png"
+        }
+      ]
+    }
+  }
+}

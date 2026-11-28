@@ -1,0 +1,256 @@
+/**
+ * Timers and alarms. The watch is the source of truth; this module turns tool
+ * calls into watch commands and formats the deterministic replies.
+ */
+
+var watch = require('../../lib/watch');
+var timeTool = require('./time');
+
+function plural(value, one, many) {
+    return value + ' ' + (value === 1 ? one : many);
+}
+
+function durationLabel(seconds) {
+    var value = Math.max(0, Math.round(seconds));
+    var hours = Math.floor(value / 3600);
+    var minutes = Math.floor((value % 3600) / 60);
+    var secs = value % 60;
+    var parts = [];
+    if (hours) {
+        parts.push(plural(hours, 'hour', 'hours'));
+    }
+    if (minutes) {
+        parts.push(plural(minutes, 'minute', 'minutes'));
+    }
+    if (secs || !parts.length) {
+        parts.push(plural(secs, 'second', 'seconds'));
+    }
+    return parts.join(' ');
+}
+
+function secondsLabel(seconds) {
+    var value = Math.max(0, Math.round(seconds));
+    var mins = Math.floor(value / 60);
+    var secs = value % 60;
+    if (!mins) {
+        return secs + 's';
+    }
+    return mins + 'm ' + (secs < 10 ? '0' : '') + secs + 's';
+}
+
+function setTimer(args, ctx, callback) {
+    var seconds = Math.round(Number(args.duration_seconds));
+    if (!isFinite(seconds) || seconds <= 0) {
+        callback({ ok: false, error: 'How long should the timer be?' });
+        return;
+    }
+    var name = args.name ? String(args.name) : null;
+    watch.setTimer(seconds, name, function(result) {
+        if (!result || !result.ok) {
+            callback({ ok: false, error: (result && result.error) || 'The watch could not set that timer.' });
+            return;
+        }
+        callback({
+            ok: true,
+            text: 'Timer set for ' + durationLabel(seconds) + '.',
+            data: { seconds: seconds, name: name || '' }
+        });
+    });
+}
+
+function setAlarm(args, ctx, callback) {
+    if (!args.time) {
+        callback({ ok: false, error: 'What time should the alarm be set for?' });
+        return;
+    }
+    var date = new Date(args.time);
+    if (isNaN(date.getTime())) {
+        callback({ ok: false, error: 'I couldn\'t understand that time.' });
+        return;
+    }
+    if (date.getTime() <= (new Date()).getTime()) {
+        date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
+    }
+    var name = args.name ? String(args.name) : null;
+    watch.setAlarm(date.toISOString(), name, function(result) {
+        if (!result || !result.ok) {
+            callback({ ok: false, error: (result && result.error) || 'The watch could not set that alarm.' });
+            return;
+        }
+        callback({
+            ok: true,
+            text: 'Alarm set for ' + timeTool.formatTime(date) + '.',
+            data: { time: date.toISOString(), name: name || '' }
+        });
+    });
+}
+
+function getTimers(args, ctx, callback) {
+    watch.list('timer', function(result) {
+        if (!result || !result.ok) {
+            callback({ ok: false, error: (result && result.error) || 'I couldn\'t read the timers.' });
+            return;
+        }
+        var timers = (result.data || []);
+        if (!timers.length) {
+            callback({ ok: true, text: 'No timers are running.', data: { timers: [] } });
+            return;
+        }
+        var parts = [];
+        for (var i = 0; i < timers.length && i < 4; i++) {
+            var label = timers[i].name ? timers[i].name + ': ' : '';
+            parts.push(label + secondsLabel(timers[i].secondsLeft));
+        }
+        callback({
+            ok: true,
+            text: timers.length === 1 ? 'Timer: ' + parts[0] + ' left.' : 'Timers: ' + parts.join(', ') + '.',
+            data: { timers: timers }
+        });
+    });
+}
+
+function getAlarms(args, ctx, callback) {
+    watch.list('alarm', function(result) {
+        if (!result || !result.ok) {
+            callback({ ok: false, error: (result && result.error) || 'I couldn\'t read the alarms.' });
+            return;
+        }
+        var alarms = (result.data || []);
+        if (!alarms.length) {
+            callback({ ok: true, text: 'No alarms are set.', data: { alarms: [] } });
+            return;
+        }
+        var parts = [];
+        for (var i = 0; i < alarms.length && i < 5; i++) {
+            var date = new Date(alarms[i].target);
+            var label = alarms[i].name ? alarms[i].name + ' at ' : '';
+            parts.push(label + timeTool.formatTime(date));
+        }
+        callback({
+            ok: true,
+            text: alarms.length + (alarms.length === 1 ? ' alarm: ' : ' alarms: ') + parts.join(', ') + '.',
+            data: { alarms: alarms }
+        });
+    });
+}
+
+function cancelTimer(args, ctx, callback) {
+    var target = args.name ? String(args.name) : 'last';
+    watch.cancel('timer', target, function(result) {
+        if (!result || !result.ok) {
+            callback({ ok: false, error: (result && result.error) || 'I couldn\'t find that timer.' });
+            return;
+        }
+        callback({ ok: true, text: 'Timer cancelled.', data: { cancelled: result.data } });
+    });
+}
+
+function cancelAlarm(args, ctx, callback) {
+    var target = args.name ? String(args.name) : 'last';
+    watch.cancel('alarm', target, function(result) {
+        if (!result || !result.ok) {
+            callback({ ok: false, error: (result && result.error) || 'I couldn\'t find that alarm.' });
+            return;
+        }
+        callback({ ok: true, text: 'Alarm cancelled.', data: { cancelled: result.data } });
+    });
+}
+
+var nameField = {
+    type: 'text',
+    instructions: 'Optional short name for this item. Leave it out unless the user gave one.'
+};
+
+exports.setTimer = {
+    name: 'set_timer',
+    description: 'Start a countdown timer.',
+    criteria: 'Start a timer that counts down for a number of minutes or hours.',
+    fields: {
+        duration_seconds: {
+            type: 'number',
+            integer: true,
+            instructions: 'How many seconds from now until the timer should fire. Convert minutes and hours to seconds.'
+        },
+        name: nameField
+    },
+    required: ['duration_seconds'],
+    requiresKeys: [],
+    thought: function() {
+        return 'Setting a timer...';
+    },
+    run: setTimer
+};
+
+exports.setAlarm = {
+    name: 'set_alarm',
+    description: 'Set an alarm for a clock time.',
+    criteria: 'Set an alarm for a specific clock time, such as 7am or 18:30.',
+    fields: {
+        time: {
+            type: 'datetime',
+            instructions: 'The local date and time the alarm should fire, in ISO 8601. If the user names a time that has already passed today, use tomorrow.'
+        },
+        name: nameField
+    },
+    required: ['time'],
+    requiresKeys: [],
+    thought: function() {
+        return 'Setting an alarm...';
+    },
+    run: setAlarm
+};
+
+exports.getTimers = {
+    name: 'get_timers',
+    description: 'List the timers that are currently running.',
+    criteria: 'Ask how much time is left on a timer, or list running timers.',
+    fields: null,
+    required: [],
+    requiresKeys: [],
+    thought: function() {
+        return 'Checking the timers...';
+    },
+    run: getTimers
+};
+
+exports.getAlarms = {
+    name: 'get_alarms',
+    description: 'List the alarms that are currently set.',
+    criteria: 'Ask what alarms are set, or how long until an alarm.',
+    fields: null,
+    required: [],
+    requiresKeys: [],
+    thought: function() {
+        return 'Checking the alarms...';
+    },
+    run: getAlarms
+};
+
+exports.cancelTimer = {
+    name: 'cancel_timer',
+    description: 'Cancel a running timer.',
+    criteria: 'Cancel or stop a timer, especially "that timer" or the most recent one.',
+    fields: { name: nameField },
+    required: [],
+    requiresKeys: [],
+    thought: function() {
+        return 'Cancelling the timer...';
+    },
+    run: cancelTimer
+};
+
+exports.cancelAlarm = {
+    name: 'cancel_alarm',
+    description: 'Cancel an alarm.',
+    criteria: 'Cancel or stop an alarm, especially "that alarm" or the most recent one.',
+    fields: { name: nameField },
+    required: [],
+    requiresKeys: [],
+    thought: function() {
+        return 'Cancelling the alarm...';
+    },
+    run: cancelAlarm
+};
+
+exports.durationLabel = durationLabel;
+exports.secondsLabel = secondsLabel;

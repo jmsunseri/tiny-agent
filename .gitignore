@@ -1,0 +1,6 @@
+build/
+node_modules/
+.lock-waf_linux_build
+*.pyc
+.DS_Store
+src/c/mc.ffi.c

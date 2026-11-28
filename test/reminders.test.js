@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const lib = require("../src/pkjs/lib/reminders.js");
+const reminders = require("../src/pkjs/agent/tools/reminders.js");
+const original = Object.assign({}, lib);
+
+beforeEach(() => {
+	localStorage.clear();
+	Object.assign(lib, original);
+});
+
+describe("reminder tools", () => {
+	it("adds a reminder", async () => {
+		let added = null;
+		lib.add = (what, when) => {
+			added = { what, when };
+			return "id";
+		};
+		const when = new Date(Date.now() + 7200000).toISOString();
+		const result = await new Promise(resolve => reminders.setReminder.run({ what: "milk", when }, {}, resolve));
+		expect(added.what).toBe("milk");
+		expect(result.ok).toBe(true);
+		expect(result.text).toContain("Reminder set: milk");
+	});
+
+	it("lists reminders", async () => {
+		lib.all = () => [{ id: "1", what: "milk", time: new Date(Date.now() + 3600000).toISOString() }];
+		const result = await new Promise(resolve => reminders.getReminders.run({}, {}, resolve));
+		expect(result.ok).toBe(true);
+		expect(result.text).toContain("1 reminder");
+	});
+
+	it("deletes the most recent reminder by default", async () => {
+		let removed = null;
+		lib.last = () => ({ id: "r1", what: "milk" });
+		lib.remove = id => {
+			removed = id;
+			return true;
+		};
+		const result = await new Promise(resolve => reminders.deleteReminder.run({}, {}, resolve));
+		expect(removed).toBe("r1");
+		expect(result.text).toBe("Reminder deleted.");
+	});
+
+	it("reports an empty list", async () => {
+		lib.all = () => [];
+		const result = await new Promise(resolve => reminders.getReminders.run({}, {}, resolve));
+		expect(result.text).toBe("You have no reminders.");
+	});
+});

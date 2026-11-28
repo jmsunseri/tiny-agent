@@ -1,0 +1,271 @@
+/**
+ * The on-phone agent loop.
+ *
+ * Fast path: the router picks a tool, the extractor fills its arguments, the
+ * phone runs the tool, and a deterministic template answers. The chat model is
+ * used only for open-ended, multi-step, ambiguous, or synthesis requests.
+ */
+
+var settings = require('./settings');
+var history = require('./history');
+var router = require('./router');
+var extract = require('./extract');
+var templates = require('./templates');
+var tools = require('./tools');
+var cloudflare = require('./cloudflare');
+var log = require('./log');
+var location = require('../location');
+
+var MAX_CHAT_ROUNDS = 10;
+var MAX_TEXT = 700;
+
+function truncate(text, limit) {
+    var value = String(text || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (value.length > (limit || MAX_TEXT)) {
+        value = value.substring(0, (limit || MAX_TEXT) - 3) + '...';
+    }
+    return value;
+}
+
+function nowSentence() {
+    return (new Date()).toString();
+}
+
+function buildState(prompt, priorContext) {
+    var parts = [];
+    if (priorContext) {
+        parts.push('Previous conversation:');
+        parts.push(priorContext);
+        parts.push('');
+    }
+    parts.push('Current local time: ' + nowSentence());
+    parts.push('Timezone offset (minutes east of UTC): ' + (-(new Date()).getTimezoneOffset()));
+    parts.push('Preferred units: ' + (settings.getUnits() || 'automatic'));
+    parts.push('Location available: ' + (settings.isLocationEnabled() && location.isReady() ? 'yes' : 'no'));
+    parts.push('');
+    parts.push('User: ' + prompt);
+    return parts.join('\n');
+}
+
+function systemPrompt(ctx) {
+    var parts = [];
+    parts.push('You are Tiny, a helpful assistant running on a Pebble smartwatch.');
+    parts.push('The user\'s text is transcribed from voice input.');
+    parts.push('Be extremely brief: at most 60 words, no markdown, no lists.');
+    parts.push('Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool.');
+    parts.push('Alarms, timers, and reminders are different things; use the matching tool.');
+    parts.push('Current local time: ' + nowSentence() + '.');
+    parts.push('Preferred units: ' + (ctx.units || 'automatic') + '.');
+    if (ctx.language) {
+        parts.push('Respond in the language for the locale ' + ctx.language + '.');
+    } else {
+        parts.push('Respond in the user\'s language.');
+    }
+    if (settings.isLocationEnabled() && location.isReady()) {
+        parts.push('The user has shared their location.');
+    } else {
+        parts.push('The user has not shared their location.');
+    }
+    return parts.join(' ');
+}
+
+function synthesisMessages(prompt, tool, result) {
+    return [{
+        role: 'system',
+        content: 'You answer a question using only the tool result provided. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. Answer in the same language as the question.'
+    }, {
+        role: 'user',
+        content: 'Question: ' + prompt + '\nTool: ' + tool.name + '\nResult: ' + JSON.stringify(result.data || result.text || result)
+    }];
+}
+
+function runChat(ctx, options, callback) {
+    options = options || {};
+    var messages = [{ role: 'system', content: systemPrompt(ctx) }].concat(history.recentMessages(4));
+    var schemas = tools.chatTools();
+    var model = settings.getModelId();
+
+    function step(round) {
+        if (round >= MAX_CHAT_ROUNDS) {
+            callback(null, 'I couldn\'t finish that. Try asking in a simpler way.');
+            return;
+        }
+        cloudflare.chat(model, messages, schemas, function(err, response) {
+            if (err) {
+                callback(err);
+                return;
+            }
+            if (response.toolCalls && response.toolCalls.length) {
+                var call = response.toolCalls[0];
+                var args = call.arguments || {};
+                var tool = tools.get(call.name);
+                log.info('chat.tool', { round: round, call: call });
+                messages.push({
+                    role: 'assistant',
+                    content: JSON.stringify({ name: call.name, arguments: args })
+                });
+                tools.execute(call.name, args, ctx, function(result) {
+                    if (options.allowEarlyFinish && result.ok && tool && !tool.alwaysSynthesis) {
+                        var reply = templates.forTool(call.name, args, result, ctx);
+                        finish(reply.text, callback);
+                        return;
+                    }
+                    var payload = result.ok ?
+                        (result.data || { text: result.text || '' }) :
+                        { error: result.error || 'Tool failed.' };
+                    messages.push({
+                        role: 'tool',
+                        content: JSON.stringify(payload)
+                    });
+                    step(round + 1);
+                });
+                return;
+            }
+            var text = response.text || '';
+            if (!text) {
+                text = 'I\'m not sure how to answer that.';
+            }
+            callback(null, text);
+        });
+    }
+
+    step(0);
+}
+
+function synthesize(ctx, tool, result, callback) {
+    cloudflare.chat(settings.getModelId(), synthesisMessages(ctx.prompt, tool, result), [], function(err, response) {
+        if (err) {
+            callback(err);
+            return;
+        }
+        callback(null, response.text || '');
+    });
+}
+
+function finish(text, callback) {
+    var clean = truncate(text);
+    history.append('assistant', clean);
+    callback(null, clean);
+}
+
+function warnAndDone(message, callback) {
+    var clean = truncate(message);
+    history.append('assistant', clean);
+    callback(null, clean);
+}
+
+function runFastPath(ctx, decision, state, callback) {
+    var tool = tools.get(decision.tool);
+    if (!tool) {
+        runChat(ctx, { allowEarlyFinish: !decision.needsSynthesis }, function(err, text) {
+            if (err) {
+                warnAndDone(err.message || 'That tool is not available.', callback);
+                return;
+            }
+            finish(text, callback);
+        });
+        return;
+    }
+
+    function execute(args) {
+        tools.execute(tool.name, args, ctx, function(result) {
+            if (!result.ok) {
+                finish(templates.errorText(result), callback);
+                return;
+            }
+            if (decision.needsSynthesis || tool.alwaysSynthesis) {
+                synthesize(ctx, tool, result, function(synthErr, text) {
+                    var template = templates.forTool(tool.name, args, result, ctx);
+                    if (synthErr || !text) {
+                        if (synthErr) {
+                            log.warn('synthesis.failed', synthErr);
+                        }
+                        finish(template.text, callback);
+                        return;
+                    }
+                    finish(text, callback);
+                });
+                return;
+            }
+            var reply = templates.forTool(tool.name, args, result, ctx);
+            finish(reply.text, callback);
+        });
+    }
+
+    if (tool.fields && Object.keys(tool.fields).length) {
+        extract.run(tool, state, function(err, extraction) {
+            if (err) {
+                log.warn('extract.failed', err);
+                runChat(ctx, { allowEarlyFinish: !decision.needsSynthesis }, function(chatErr, text) {
+                    if (chatErr) {
+                        warnAndDone(chatErr.message || 'I couldn\'t work out the details.', callback);
+                        return;
+                    }
+                    finish(text, callback);
+                });
+                return;
+            }
+            if (extraction.issues && extraction.issues.length) {
+                finish(templates.clarification(tool, extraction.issues), callback);
+                return;
+            }
+            execute(extraction.args);
+        });
+        return;
+    }
+
+    execute({});
+}
+
+exports.runTurn = function(opts) {
+    var callback = opts.done || function() {};
+    var prompt = String(opts.prompt || '');
+    var ctx = {
+        units: settings.getUnits(),
+        language: settings.getLanguage(),
+        prompt: prompt
+    };
+
+    log.info('turn.start', { prompt: prompt });
+    if (!settings.hasCloudflareCredentials()) {
+        warnAndDone('Add your Cloudflare account ID and API token in the Pebble app settings.', callback);
+        return;
+    }
+
+    var priorContext = history.recentContext();
+    history.begin(opts.threadId);
+    history.append('user', prompt);
+    var state = buildState(prompt, priorContext);
+    var criteria = tools.criteria();
+
+    router.decide(state, criteria, function(err, decision) {
+        if (err) {
+            log.warn('router.failed', err);
+            runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                if (chatErr) {
+                    warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                    return;
+                }
+                finish(text, callback);
+            });
+            return;
+        }
+        if (decision.kind === 'tool') {
+            runFastPath(ctx, decision, state, callback);
+            return;
+        }
+        runChat(ctx, {
+            allowEarlyFinish: decision.reason === 'low-confidence' && !decision.needsSynthesis
+        }, function(chatErr, text) {
+            if (chatErr) {
+                warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                return;
+            }
+            finish(text, callback);
+        });
+    });
+};
+
+exports.MAX_CHAT_ROUNDS = MAX_CHAT_ROUNDS;
+exports.buildState = buildState;
+exports.truncate = truncate;

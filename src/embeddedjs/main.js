@@ -175,6 +175,7 @@ let agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
 const whiteColor = render.makeColor(255, 255, 255);
 
 let bodyFont = null;
+let boldFont = null;
 let lineHeight = 18;
 let dotsTimer = null;
 let dotsFrame = 0;
@@ -187,6 +188,7 @@ function fontSize() {
 function rebuildFont() {
 	const size = fontSize();
 	bodyFont = new render.Font("Gothic-Regular", size);
+	boldFont = new render.Font("Gothic-Bold", size);
 	lineHeight = Math.max(size + 2, bodyFont.height);
 }
 
@@ -209,7 +211,13 @@ function buildItems() {
 		items.push({ dots: true });
 }
 
-function consumeLine(text, offset, width) {
+function measureLine(text, prefix, atStart) {
+	if (atStart && prefix && text.startsWith(prefix))
+		return render.getTextWidth(prefix, boldFont) + render.getTextWidth(text.slice(prefix.length), bodyFont);
+	return render.getTextWidth(text, bodyFont);
+}
+
+function consumeLine(text, offset, width, prefix) {
 	while (offset < text.length && text[offset] === " ")
 		offset++;
 	if (offset >= text.length)
@@ -220,7 +228,7 @@ function consumeLine(text, offset, width) {
 	let overflow = false;
 	while (end < text.length) {
 		const candidate = text.slice(offset, end + 1);
-		if (render.getTextWidth(candidate, bodyFont) > width) {
+		if (measureLine(candidate, prefix, offset === 0) > width) {
 			overflow = true;
 			break;
 		}
@@ -291,14 +299,14 @@ function layoutPage(start, collect) {
 		if (y + lineHeight > H - CONTENT_TOP)
 			return { lines, next: { item: itemIndex, offset }, dotsY: null };
 		const bounds = safeBounds(y, lineHeight);
-		const consumed = consumeLine(text, offset, bounds.width);
+		const consumed = consumeLine(text, offset, bounds.width, item.prefix);
 		if (!consumed) {
 			itemIndex++;
 			offset = 0;
 			y += MESSAGE_GAP;
 			continue;
 		}
-		const width = render.getTextWidth(consumed.line, bodyFont);
+		const width = measureLine(consumed.line, item.prefix, offset === 0);
 		const x = ROUND
 			? bounds.left + Math.max(0, ((bounds.width - width) >> 1))
 			: bounds.left;
@@ -308,6 +316,7 @@ function layoutPage(start, collect) {
 				x,
 				y,
 				color: item.role === "user" ? userColor : agentColor,
+				prefix: offset === 0 ? item.prefix : "",
 			});
 		y += lineHeight;
 		offset = consumed.next;
@@ -419,8 +428,15 @@ function drawDotsFrame() {
 function drawPageAt(index, offset) {
 	const start = pages[Math.min(index, pages.length - 1)] || { item: 0, offset: 0 };
 	const page = layoutPage(start, true);
-	for (const line of page.lines)
-		render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
+	for (const line of page.lines) {
+		if (line.prefix) {
+			render.drawText(line.prefix, boldFont, line.color, line.x, line.y + offset);
+			render.drawText(line.text.slice(line.prefix.length), bodyFont, line.color, line.x + render.getTextWidth(line.prefix, boldFont), line.y + offset);
+		}
+		else {
+			render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
+		}
+	}
 	if (page.dotsY != null)
 		drawDots(page.dotsY + offset);
 	return page;

@@ -133,7 +133,10 @@ let incomingHistory = null;
 let responseTimer = null;
 let eventInFlight = false;
 let writeRetries = 0;
-let scrollY = 0;
+let items = [];
+let pages = [];
+let pageIndex = 0;
+let currentLayout = null;
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -144,15 +147,12 @@ const W = render.width;
 const H = render.height;
 const ROUND = screen.round;
 const BAR_W = ROUND ? 40 : 34;
-const TEXT_LEFT = ROUND ? 50 : 8;
-const TEXT_RIGHT = ROUND ? 50 : 8;
-const CONTENT_TOP = ROUND ? 30 : 0;
-const TEXT_WIDTH = ROUND ? W - (TEXT_LEFT * 2) : W - BAR_W - TEXT_LEFT - TEXT_RIGHT;
-const VIEW_H = H - (CONTENT_TOP * 2);
-const MESSAGE_GAP = 6;
+const CONTENT_TOP = ROUND ? 18 : 0;
+const PAD = 4;
+const MESSAGE_GAP = 4;
 const DOTS_HEIGHT = 16;
 const MIC_SIZE = 16;
-const HINT_TEXT = "Tiny: Add your Cloudflare details in the Pebble app settings.";
+const HINT_TEXT = "Add your Cloudflare details in the Pebble app settings.";
 const CHEVRON_TOP = ROUND ? 88 : 14;
 const CHEVRON_BOTTOM = H - (ROUND ? 88 : 14);
 const mic = new Poco.PebbleBitmap(2);
@@ -174,8 +174,6 @@ const whiteColor = render.makeColor(255, 255, 255);
 
 let bodyFont = null;
 let lineHeight = 18;
-let messageHeights = [];
-let contentHeight = 0;
 let dotsTimer = null;
 let dotsFrame = 0;
 
@@ -190,58 +188,165 @@ function rebuildFont() {
 	lineHeight = Math.max(size + 2, bodyFont.height);
 }
 
-function wrapText(text) {
-	const lines = [];
-	const words = String(text || "").split(/\s+/);
-	let line = "";
-	for (const word of words) {
-		const candidate = line ? (line + " " + word) : word;
-		if (render.getTextWidth(candidate, bodyFont) <= TEXT_WIDTH) {
-			line = candidate;
-			continue;
-		}
-		if (line)
-			lines.push(line);
-		let rest = word;
-		while (render.getTextWidth(rest, bodyFont) > TEXT_WIDTH) {
-			let cut = rest.length;
-			while (cut > 1 && render.getTextWidth(rest.slice(0, cut), bodyFont) > TEXT_WIDTH)
-				cut--;
-			lines.push(rest.slice(0, cut));
-			rest = rest.slice(cut);
-		}
-		line = rest;
-	}
-	if (line)
-		lines.push(line);
-	return lines;
-}
-
-function messageText(entry) {
-	return (entry.role === "user" ? "Me: " : "Tiny: ") + entry.text;
-}
-
 function hintVisible() {
 	return !history.length && setupHintShown && !settings.configured;
 }
 
-function measure() {
-	messageHeights = [];
-	let total = 0;
+function buildItems() {
+	items = [];
 	for (const entry of history) {
-		const height = (wrapText(messageText(entry)).length * lineHeight) + MESSAGE_GAP;
-		messageHeights.push(height);
-		total += height;
+		items.push({
+			role: entry.role,
+			text: entry.text,
+			prefix: entry.role === "user" ? "Me: " : "Tiny: ",
+		});
 	}
 	if (hintVisible())
-		total += (wrapText(HINT_TEXT).length * lineHeight) + MESSAGE_GAP;
+		items.push({ role: "assistant", text: HINT_TEXT, prefix: "Tiny: " });
 	if (pending)
-		total += DOTS_HEIGHT + MESSAGE_GAP;
-	contentHeight = total;
+		items.push({ dots: true });
 }
 
-function maxScroll() {
-	return Math.max(0, contentHeight - VIEW_H);
+function consumeLine(text, offset, width) {
+	while (offset < text.length && text[offset] === " ")
+		offset++;
+	if (offset >= text.length)
+		return null;
+	let end = offset;
+	let lastSpace = -1;
+	let best = offset;
+	while (end < text.length) {
+		const candidate = text.slice(offset, end + 1);
+		if (render.getTextWidth(candidate, bodyFont) > width)
+			break;
+		best = end + 1;
+		if (text[end] === " ")
+			lastSpace = end;
+		end++;
+	}
+	if (best === offset)
+		best = offset + 1;
+	else if (lastSpace > offset)
+		best = lastSpace;
+	const line = text.slice(offset, best).trimEnd();
+	let next = best;
+	while (next < text.length && text[next] === " ")
+		next++;
+	return { line, next };
+}
+
+function safeBounds(y, height) {
+	if (!ROUND)
+		return { left: 8, right: W - BAR_W - 8, width: W - BAR_W - 16 };
+	const cx = W / 2;
+	const cy = H / 2;
+	const r = W / 2;
+	const barLeft = W - BAR_W;
+	const barRadius = H * 19 / 18;
+	const barCx = barLeft + barRadius;
+	let left = 0;
+	let right = W;
+	for (const yy of [y, y + height - 1]) {
+		const dy = yy - cy;
+		const half = Math.sqrt(Math.max(0, (r * r) - (dy * dy)));
+		left = Math.max(left, cx - half + PAD);
+		const barHalf = Math.sqrt(Math.max(0, (barRadius * barRadius) - (dy * dy)));
+		const barEdge = Math.max(barLeft, barCx - barHalf);
+		right = Math.min(right, Math.min(cx + half, barEdge) - PAD);
+	}
+	if (right <= left)
+		return { left: cx, right: cx, width: 0 };
+	return { left, right, width: right - left };
+}
+
+function layoutPage(start, collect) {
+	const lines = [];
+	const starts = [];
+	let y = CONTENT_TOP;
+	let itemIndex = start.item;
+	let offset = start.offset;
+	let dotsY = null;
+	let lastLineBottom = CONTENT_TOP;
+	let lineCount = 0;
+	while (itemIndex < items.length) {
+		const item = items[itemIndex];
+		if (item.dots) {
+			if (y + DOTS_HEIGHT > H - CONTENT_TOP)
+				return { lines, starts, lineCount, next: { item: itemIndex, offset: 0 }, dotsY: null, usedBottom: lastLineBottom };
+			dotsY = y + 2;
+			lastLineBottom = y + DOTS_HEIGHT;
+			y += DOTS_HEIGHT + MESSAGE_GAP;
+			itemIndex++;
+			offset = 0;
+			continue;
+		}
+		const text = item.prefix + item.text;
+		if (offset >= text.length) {
+			itemIndex++;
+			offset = 0;
+			y += MESSAGE_GAP;
+			continue;
+		}
+		if (y + lineHeight > H - CONTENT_TOP)
+			return { lines, starts, lineCount, next: { item: itemIndex, offset }, dotsY: null, usedBottom: lastLineBottom };
+		starts.push({ item: itemIndex, offset });
+		const bounds = safeBounds(y, lineHeight);
+		const consumed = consumeLine(text, offset, bounds.width);
+		if (!consumed) {
+			itemIndex++;
+			offset = 0;
+			y += MESSAGE_GAP;
+			continue;
+		}
+		const width = render.getTextWidth(consumed.line, bodyFont);
+		const x = ROUND
+			? bounds.left + Math.max(0, ((bounds.width - width) >> 1))
+			: bounds.left;
+		if (collect)
+			lines.push({
+				text: consumed.line,
+				x,
+				y,
+				color: item.role === "user" ? userColor : agentColor,
+			});
+		lastLineBottom = y + lineHeight;
+		lineCount++;
+		y += lineHeight;
+		offset = consumed.next;
+		if (offset >= text.length) {
+			itemIndex++;
+			offset = 0;
+			y += MESSAGE_GAP;
+		}
+	}
+	return { lines, starts, lineCount, next: null, dotsY, usedBottom: lastLineBottom };
+}
+
+function rebuildPages(goBottom) {
+	buildItems();
+	pages = [];
+	let start = { item: 0, offset: 0 };
+	let guard = 0;
+	while (start && guard++ < 300) {
+		pages.push(start);
+		const page = layoutPage(start, false);
+		if (!page.next)
+			break;
+		if (page.next.item === start.item && page.next.offset === start.offset)
+			break;
+		const starts = page.starts || [];
+		const overlap = Math.min(3, Math.max(1, starts.length - 1));
+		const nextStart = starts.length > overlap ? starts[starts.length - overlap] : page.next;
+		if (nextStart.item === start.item && nextStart.offset === start.offset)
+			break;
+		start = nextStart;
+	}
+	if (!pages.length)
+		pages.push({ item: 0, offset: 0 });
+	if (goBottom)
+		pageIndex = pages.length - 1;
+	else
+		pageIndex = Math.min(pageIndex, pages.length - 1);
 }
 
 function drawChevron(cx, cy, up) {
@@ -257,7 +362,6 @@ function drawChevron(cx, cy, up) {
 
 function drawBar() {
 	if (ROUND) {
-		// Follow the round display with the bar's inner edge, like slide-stats.
 		const barLeft = W - BAR_W;
 		const diameter = H * 19 / 9;
 		const radius = diameter / 2;
@@ -284,66 +388,23 @@ function drawBar() {
 		MIC_SIZE
 	);
 	const cx = W - (BAR_W >> 1);
-	const max = maxScroll();
-	if (scrollY > 0)
+	if (pageIndex > 0)
 		drawChevron(cx, CHEVRON_TOP, true);
-	if (scrollY < max)
+	if (pageIndex < pages.length - 1)
 		drawChevron(cx, CHEVRON_BOTTOM, false);
 }
 
-function drawMessages() {
-	let y = CONTENT_TOP - scrollY;
-	for (let i = 0; i < history.length; i++) {
-		const height = messageHeights[i] || 0;
-		if (y + height > CONTENT_TOP && y < H - CONTENT_TOP) {
-			const entry = history[i];
-			const color = entry.role === "user" ? userColor : agentColor;
-			const lines = wrapText(messageText(entry));
-			let ly = y;
-			for (const line of lines) {
-				if (ly + lineHeight > CONTENT_TOP && ly < H - CONTENT_TOP) {
-					const x = ROUND
-						? TEXT_LEFT + ((TEXT_WIDTH - render.getTextWidth(line, bodyFont)) >> 1)
-						: TEXT_LEFT;
-					render.drawText(line, bodyFont, color, x, ly);
-				}
-				ly += lineHeight;
-			}
-		}
-		y += height;
-	}
-	if (hintVisible()) {
-		const lines = wrapText(HINT_TEXT);
-		let ly = y;
-		for (const line of lines) {
-			if (ly + lineHeight > CONTENT_TOP && ly < H - CONTENT_TOP) {
-				const x = ROUND
-					? TEXT_LEFT + ((TEXT_WIDTH - render.getTextWidth(line, bodyFont)) >> 1)
-					: TEXT_LEFT;
-				render.drawText(line, bodyFont, agentColor, x, ly);
-			}
-			ly += lineHeight;
-		}
-	}
-}
-
-function dotsY() {
-	let y = CONTENT_TOP;
-	for (const height of messageHeights)
-		y += height;
-	return y - scrollY;
-}
-
-function dotsX() {
+function dotsX(y) {
 	const width = 28;
-	return ROUND ? TEXT_LEFT + ((TEXT_WIDTH - width) >> 1) : TEXT_LEFT + 2;
+	if (ROUND) {
+		const bounds = safeBounds(y, DOTS_HEIGHT);
+		return bounds.left + Math.max(0, ((bounds.width - width) >> 1));
+	}
+	return 10;
 }
 
-function drawDots() {
-	const y = dotsY();
-	if (y + DOTS_HEIGHT < CONTENT_TOP || y > H - CONTENT_TOP)
-		return;
-	const x = dotsX();
+function drawDots(y) {
+	const x = dotsX(y);
 	for (let i = 0; i < 3; i++) {
 		const phase = ((dotsFrame * 2) + (i * 3)) % 9;
 		const lift = phase < 5 ? phase : (9 - phase);
@@ -352,35 +413,40 @@ function drawDots() {
 }
 
 function drawDotsFrame() {
-	const y = dotsY();
-	if (y + DOTS_HEIGHT < CONTENT_TOP || y > H - CONTENT_TOP)
+	if (!currentLayout || currentLayout.dotsY == null)
 		return;
-	const x = dotsX();
+	const y = currentLayout.dotsY;
+	const x = dotsX(y);
 	render.begin(x - 4, y - 2, 32, DOTS_HEIGHT + 4);
 	render.fillRectangle(bgColor, x - 4, y - 2, 32, DOTS_HEIGHT + 4);
-	drawDots();
+	drawDots(y);
 	render.end();
+}
+
+function drawPage() {
+	const start = pages[Math.min(pageIndex, pages.length - 1)] || { item: 0, offset: 0 };
+	const page = layoutPage(start, true);
+	for (const line of page.lines)
+		render.drawText(line.text, bodyFont, line.color, line.x, line.y);
+	if (page.dotsY != null)
+		drawDots(page.dotsY);
+	return page;
 }
 
 function draw() {
 	render.begin();
 	render.fillRectangle(bgColor, 0, 0, W, H);
 	drawBar();
-	render.clip(0, CONTENT_TOP, ROUND ? W : W - BAR_W, VIEW_H);
-	drawMessages();
-	if (pending)
-		drawDots();
+	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
+	currentLayout = drawPage();
 	render.clip();
 	render.end();
 }
 
-function scrollToBottom() {
-	scrollY = maxScroll();
-	draw();
-}
-
 function scrollPage(direction) {
-	scrollY = Math.max(0, Math.min(maxScroll(), scrollY + (direction * (VIEW_H - 24))));
+	if (!pages.length)
+		return;
+	pageIndex = Math.max(0, Math.min(pages.length - 1, pageIndex + direction));
 	draw();
 }
 
@@ -406,18 +472,13 @@ function applyTheme() {
 	userColor = colorFromHex(settings.userText, DEFAULTS.userText);
 	agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
 	rebuildFont();
-	measure();
-	if (scrollY > maxScroll())
-		scrollY = maxScroll();
+	const atBottom = pageIndex >= pages.length - 1;
+	rebuildPages(atBottom);
 	draw();
 }
 
-function refreshHistory(scroll) {
-	measure();
-	if (scroll)
-		scrollY = maxScroll();
-	else if (scrollY > maxScroll())
-		scrollY = maxScroll();
+function refreshHistory(goBottom) {
+	rebuildPages(goBottom);
 	draw();
 }
 
@@ -621,7 +682,7 @@ function showSetupHint() {
 	if (setupHintShown || history.length)
 		return;
 	setupHintShown = true;
-	measure();
+	rebuildPages(true);
 	draw();
 }
 
@@ -697,9 +758,8 @@ function sendPrompt(text) {
 		return;
 	history.push({ role: "user", text: text, at: Date.now() });
 	trimHistory();
-	measure();
 	pending = true;
-	scrollY = maxScroll();
+	rebuildPages(true);
 	draw();
 	startDots();
 	if (responseTimer)
@@ -925,8 +985,7 @@ watch.addEventListener("wakeup", handleWakeup);
 quickLaunchPending = !!(watch.launch && watch.launch.reason === QUICK_LAUNCH);
 trimHistory();
 rebuildFont();
-measure();
-scrollY = maxScroll();
+rebuildPages(true);
 setupMessage();
 draw();
 appDisplayed = true;

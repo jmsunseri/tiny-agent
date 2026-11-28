@@ -22,14 +22,12 @@ const MESSAGE_KEYS = [
 	"Settings",
 	"Command",
 	"CommandResult",
-	"Event",
 ];
 
 const FONT_STEPS = [14, 18, 24, 28];
 const QUICK_LAUNCH = 5;
 const SETTINGS_KEY = "ta.settings";
 const TIMERS_KEY = "ta.timers";
-const EVENTS_KEY = "ta.events";
 
 const DEFAULTS = {
 	background: "#FFFFFF",
@@ -99,15 +97,6 @@ function saveTimers() {
 	saveJson(TIMERS_KEY, timers);
 }
 
-function loadEvents() {
-	const stored = loadJson(EVENTS_KEY, []);
-	return Array.isArray(stored) ? stored : [];
-}
-
-function saveEvents() {
-	saveJson(EVENTS_KEY, events);
-}
-
 /* ------------------------------------------------------------------ */
 /* State                                                               */
 /* ------------------------------------------------------------------ */
@@ -115,7 +104,6 @@ function saveEvents() {
 let settings = loadSettings();
 let history = [];
 let timers = loadTimers();
-let events = loadEvents();
 
 let pending = false;
 let dictating = false;
@@ -132,7 +120,6 @@ let historyRequested = false;
 let settingsRequested = false;
 let incomingHistory = null;
 let responseTimer = null;
-let eventInFlight = false;
 let writeRetries = 0;
 let items = [];
 let pages = [];
@@ -144,6 +131,8 @@ let alert = null;
 let alertQueue = [];
 let alertVibeTimer = null;
 let alertVibeTimeout = null;
+let alertAnimTimer = null;
+let alertAnimStart = 0;
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -163,6 +152,7 @@ const HINT_TEXT = "Add your Cloudflare details in the Pebble app settings.";
 const CHEVRON_TOP = ROUND ? 88 : 14;
 const CHEVRON_BOTTOM = H - (ROUND ? 88 : 14);
 const mic = new Poco.PebbleBitmap(2);
+const pony = new Poco.PebbleDrawCommandSequence(3);
 
 function colorFromHex(value, fallback) {
 	const hex = validColor(value, fallback);
@@ -482,11 +472,42 @@ function drawAlertText(text, font, y, color) {
 	render.drawText(value, font, color, x, y);
 }
 
-function drawBell(cx, cy, color) {
-	render.drawCircle(color, cx, cy - 6, 14, 0, 360);
-	render.fillRectangle(color, cx - 18, cy + 4, 36, 4);
-	render.fillRectangle(color, cx - 2, cy - 25, 4, 5);
-	render.drawCircle(color, cx, cy + 12, 5, 0, 360);
+function alertPonyY() {
+	return ((H - pony.height) >> 1) + 4;
+}
+
+function drawPony() {
+	render.drawDCI(pony, (W - pony.width) >> 1, alertPonyY());
+}
+
+function drawPonyFrame() {
+	const x = (W - pony.width) >> 1;
+	const y = alertPonyY();
+	render.begin(x - 2, y - 2, pony.width + 4, pony.height + 4);
+	render.fillRectangle(barColor, x - 2, y - 2, pony.width + 4, pony.height + 4);
+	render.drawDCI(pony, x, y);
+	render.end();
+}
+
+function stopAlertAnimation() {
+	if (alertAnimTimer) {
+		clearInterval(alertAnimTimer);
+		alertAnimTimer = null;
+	}
+}
+
+function startAlertAnimation() {
+	stopAlertAnimation();
+	alertAnimStart = Date.now();
+	pony.time = 0;
+	const interval = Math.max(50, pony.frameDuration || 100);
+	alertAnimTimer = setInterval(function() {
+		if (!alert)
+			return;
+		const duration = pony.duration || 1000;
+		pony.time = (Date.now() - alertAnimStart) % duration;
+		drawPonyFrame();
+	}, interval);
 }
 
 function drawAlert() {
@@ -499,7 +520,9 @@ function drawAlert() {
 	drawAlertText(title, alertTitleFont, titleY, foreground);
 	const subtitle = alert.kind === "alarm" ? timeLabel(alert.target) : durationLabel(alert);
 	drawAlertText(subtitle, alertSubFont, titleY + alertTitleFont.height + 6, foreground);
-	drawBell(W >> 1, (H >> 1) + 4, foreground);
+	const duration = pony.duration || 1000;
+	pony.time = alertAnimTimer ? ((Date.now() - alertAnimStart) % duration) : 0;
+	drawPony();
 	const hintY = H - (ROUND ? 48 : 34);
 	drawAlertText("SELECT: dismiss", alertHintFont, hintY, foreground);
 	drawAlertText("UP: snooze 5 min", alertHintFont, hintY + 16, foreground);
@@ -541,6 +564,7 @@ function showNextAlert() {
 	alert = alertQueue.shift() || null;
 	if (alert) {
 		startAlertVibe();
+		startAlertAnimation();
 		draw();
 	}
 	else {
@@ -554,6 +578,7 @@ function dismissAlert() {
 		return;
 	alert = null;
 	stopAlertVibe();
+	stopAlertAnimation();
 	if (alertQueue.length)
 		showNextAlert();
 	else
@@ -566,6 +591,7 @@ function snoozeAlert() {
 	const current = alert;
 	alert = null;
 	stopAlertVibe();
+	stopAlertAnimation();
 	scheduleItem(current.kind, Date.now() + (5 * 60 * 1000), 300, current.name);
 	if (alertQueue.length)
 		showNextAlert();
@@ -736,13 +762,10 @@ function flushQueue() {
 	}
 	catch (error) {
 		messageReady = false;
-		eventInFlight = false;
 		writeRetries++;
 		if (writeRetries > 5) {
 			console.log("tiny-agent: dropping unsendable message: " + error);
 			outQueue.shift();
-			if (item.payload.has("Event"))
-				eventInFlight = false;
 			if (item.payload.has("HistoryRequest"))
 				historyRequested = false;
 			if (item.payload.has("SettingsRequest"))
@@ -768,19 +791,6 @@ function requestSync() {
 		settingsRequested = true;
 		enqueue(new Map([["SettingsRequest", 1]]));
 	}
-}
-
-function flushEvents() {
-	if (!events.length || eventInFlight)
-		return;
-	eventInFlight = true;
-	const event = events[0];
-	enqueue(new Map([["Event", JSON.stringify(event)]]), function() {
-		events.shift();
-		saveEvents();
-		eventInFlight = false;
-		flushEvents();
-	});
 }
 
 function setupMessage() {
@@ -811,14 +821,12 @@ function setupMessage() {
 			onWritable() {
 				messageReady = true;
 				writeRetries = 0;
-				flushEvents();
 				requestSync();
 				flushQueue();
 				maybeQuickLaunch();
 			},
 			onSuspend() {
 				messageReady = false;
-				eventInFlight = false;
 				historyRequested = false;
 				settingsRequested = false;
 			},
@@ -1033,12 +1041,6 @@ function timeLabel(target) {
 	return hours + ":" + (minutes < 10 ? "0" : "") + minutes + " " + suffix;
 }
 
-function itemLabel(timer) {
-	if (timer.name)
-		return timer.name;
-	return timer.kind === "timer" ? durationLabel(timer) : timeLabel(timer.target);
-}
-
 function commandError(messageText) {
 	return { ok: false, error: messageText };
 }
@@ -1166,14 +1168,6 @@ function checkDueItems() {
 	timers = timers.filter(timer => timer.target > now + 1000);
 	saveTimers();
 	for (const timer of due) {
-		const label = itemLabel(timer);
-		appendMessage("assistant", (timer.kind === "alarm" ? "Alarm — " : "Timer done — ") + label + ".");
-		events.push({
-			type: "completed",
-			kind: timer.kind,
-			text: label,
-			at: new Date(timer.target).toISOString(),
-		});
 		alertQueue.push({
 			kind: timer.kind,
 			name: timer.name,
@@ -1181,8 +1175,6 @@ function checkDueItems() {
 			seconds: timer.seconds,
 		});
 	}
-	saveEvents();
-	flushEvents();
 	if (!alert && alertQueue.length)
 		showNextAlert();
 }

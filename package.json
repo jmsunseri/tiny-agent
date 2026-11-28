@@ -70,8 +70,7 @@
       "SettingsRequest",
       "Settings",
       "Command",
-      "CommandResult",
-      "Event"
+      "CommandResult"
     ],
     "resources": {
       "media": [
@@ -85,6 +84,11 @@
           "type": "png",
           "name": "MIC_ICON",
           "file": "images/mic.png"
+        },
+        {
+          "type": "raw",
+          "name": "TIRED_PONY",
+          "file": "animations/tired_pony.pdcs"
         }
       ]
     }

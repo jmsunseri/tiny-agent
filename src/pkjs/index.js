@@ -127,20 +127,6 @@ function handleHistoryRequest() {
 	next();
 }
 
-function handleEvent(raw) {
-	let event;
-	try {
-		event = JSON.parse(raw);
-	}
-	catch (error) {
-		return;
-	}
-	if (!event || event.type !== "completed")
-		return;
-	const line = (event.kind === "alarm" ? "Alarm — " : "Timer done — ") + event.text + ".";
-	history.append("assistant", line);
-}
-
 Pebble.addEventListener("ready", function(event) {
 	console.log("tiny-agent pkjs: ready");
 	moddableProxy.readyReceived(event);
@@ -158,8 +144,6 @@ Pebble.addEventListener("appmessage", function(event) {
 		handleHistoryRequest();
 	if (payload.SettingsRequest)
 		sendSettings();
-	if (typeof payload.Event === "string")
-		handleEvent(payload.Event);
 });
 
 Pebble.addEventListener("showConfiguration", function() {

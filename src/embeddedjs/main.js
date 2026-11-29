@@ -118,6 +118,8 @@ function saveCachedHistory() {
 
 let settings = loadSettings();
 let history = [];
+let historyIsCache = false;
+let pageBreakItem = null;
 let timers = loadTimers();
 
 let pending = false;
@@ -299,6 +301,8 @@ function layoutPage(start, collect) {
 	let itemIndex = start.item;
 	let offset = start.offset;
 	while (itemIndex < items.length) {
+		if (pageBreakItem != null && itemIndex === pageBreakItem && offset === 0 && lineCount)
+			return { lines, next: { item: pageBreakItem, offset: 0 } };
 		const item = items[itemIndex];
 		const text = item.prefix + item.text;
 		if (offset >= text.length) {
@@ -821,6 +825,8 @@ function appendMessage(role, text) {
 		text: String(text || "").slice(0, MAX_TEXT),
 		at: Date.now(),
 	});
+	historyIsCache = false;
+	pageBreakItem = null;
 	trimHistory();
 	saveCachedHistory();
 	refreshHistory(true);
@@ -903,6 +909,8 @@ function setupMessage() {
 					handleHistoryDone();
 				if (msg.has("HistoryReset")) {
 					history = [];
+					historyIsCache = false;
+					pageBreakItem = null;
 					refreshHistory(true);
 					saveCachedHistory();
 				}
@@ -978,8 +986,18 @@ function handleHistoryDone() {
 		historyTimeout = null;
 	}
 	if (incomingHistory && incomingHistory.items.length) {
-		history = incomingHistory.items.filter(item => !!item);
+		const incoming = incomingHistory.items.filter(item => !!item);
+		const cacheCount = historyIsCache ? history.length : 0;
+		const tail = incoming.length - cacheCount;
+		const start = pages[pageIndex] || { item: 0, offset: 0 };
+		history = incoming;
 		trimHistory();
+		historyIsCache = false;
+		// Keep the page being read at the same start item while the older
+		// history is paged in before it.
+		pageBreakItem = (cacheCount && tail >= 0 &&
+			pageIndex === pages.length - 1 && !start.offset && start.item < cacheCount)
+			? tail + start.item : null;
 		saveCachedHistory();
 		refreshHistory(true);
 	}
@@ -1083,6 +1101,8 @@ function sendPrompt(text) {
 	if (!text)
 		return;
 	history.push({ role: "user", text: text, at: Date.now() });
+	historyIsCache = false;
+	pageBreakItem = null;
 	trimHistory();
 	pending = true;
 	rebuildPages(true);
@@ -1351,6 +1371,7 @@ watch.addEventListener("didFocus", function(inFocus) {
 
 history = loadCachedHistory();
 trimHistory();
+historyIsCache = history.length > 0;
 if (!settings.configured && !history.length)
 	setupHintShown = true;
 rebuildFont();

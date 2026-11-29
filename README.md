@@ -76,7 +76,7 @@ Web search works in two modes:
 
 Each Brave plan includes **$5 in free credits every month**, about 1,000 Search requests. Brave does not offer a standalone free plan, and a card is required to activate one.
 
-The API tokens and the full transcript stay in the phone's local storage. The watch keeps the last five exchanges in memory and re-syncs them from the phone on launch, along with the theme and pending timers and alarms.
+The API tokens and the full transcript stay in the phone's local storage. The watch caches the last two messages so the conversation page is never empty on launch, then re-syncs the authoritative last five exchanges from the phone, along with the theme and pending timers and alarms.
 
 ## Build and test
 

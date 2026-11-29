@@ -27,6 +27,9 @@ const MESSAGE_KEYS = [
 const FONT_STEPS = [14, 18, 24, 28];
 const SETTINGS_KEY = "ta.settings";
 const TIMERS_KEY = "ta.timers";
+const HISTORY_KEY = "ta.history";
+// Two messages are enough to keep the conversation page from opening empty.
+const HISTORY_CACHE_MESSAGES = 2;
 
 const DEFAULTS = {
 	background: "#FFFFFF",
@@ -96,6 +99,18 @@ function saveTimers() {
 	saveJson(TIMERS_KEY, timers);
 }
 
+function loadCachedHistory() {
+	const cached = loadJson(HISTORY_KEY, []);
+	return Array.isArray(cached) ? cached.slice(-HISTORY_CACHE_MESSAGES) : [];
+}
+
+function saveCachedHistory() {
+	const cached = history.slice(-HISTORY_CACHE_MESSAGES);
+	for (const entry of cached)
+		entry.text = String(entry.text || "").slice(0, MAX_TEXT);
+	saveJson(HISTORY_KEY, cached);
+}
+
 /* ------------------------------------------------------------------ */
 /* State                                                               */
 /* ------------------------------------------------------------------ */
@@ -107,6 +122,7 @@ let timers = loadTimers();
 let pending = false;
 let dictating = false;
 let dictationTimer = null;
+let queuedPrompts = [];
 let setupHintShown = false;
 let message = null;
 let messageReady = false;
@@ -277,6 +293,7 @@ function safeBounds(y, height) {
 
 function layoutPage(start, collect) {
 	const lines = [];
+	let lineCount = 0;
 	let y = CONTENT_TOP;
 	const bottomLimit = H - CONTENT_TOP - (pending ? DOTS_HEIGHT + MESSAGE_GAP : 0);
 	let itemIndex = start.item;
@@ -300,6 +317,13 @@ function layoutPage(start, collect) {
 			y += MESSAGE_GAP;
 			continue;
 		}
+		// Never begin a message on the final line of a page when the message
+		// continues below it. Otherwise the page shows only that first line,
+		// and the newest page would open there. A message that ends on the line
+		// may stay, and an empty page keeps the line so pagination progresses.
+		const finalLine = y + (lineHeight * 2) > bottomLimit;
+		if (offset === 0 && lineCount && finalLine && consumed.next < text.length)
+			return { lines, next: { item: itemIndex, offset: 0 } };
 		const width = measureLine(consumed.line, item.prefix, offset === 0);
 		const x = ROUND
 			? bounds.left + Math.max(0, ((bounds.width - width) >> 1))
@@ -313,6 +337,7 @@ function layoutPage(start, collect) {
 				prefix: offset === 0 ? item.prefix : "",
 			});
 		y += lineHeight;
+		lineCount++;
 		offset = consumed.next;
 		if (offset >= text.length) {
 			itemIndex++;
@@ -633,7 +658,7 @@ function startLoadingAnimation() {
 		return;
 	loadingFrame = 0;
 	loadingTimer = setInterval(function() {
-		if (!historyLoading || alert)
+		if (!historyLoading || history.length || alert || dictating)
 			return;
 		loadingFrame = (loadingFrame + 1) % 6;
 		drawLoading();
@@ -665,6 +690,7 @@ function finishHistoryWait(timedOut) {
 		rebuildPages(true);
 	}
 	draw();
+	flushQueuedPrompts();
 }
 
 function draw() {
@@ -676,7 +702,7 @@ function draw() {
 		drawAlert();
 		return;
 	}
-	if (historyLoading) {
+	if (historyLoading && !history.length) {
 		drawLoading();
 		return;
 	}
@@ -808,6 +834,7 @@ function appendMessage(role, text) {
 	});
 	trimHistory();
 	refreshHistory(true);
+	saveCachedHistory();
 }
 
 function trimHistory() {
@@ -888,6 +915,7 @@ function setupMessage() {
 				if (msg.has("HistoryReset")) {
 					history = [];
 					refreshHistory(true);
+					saveCachedHistory();
 				}
 				if (msg.has("Settings"))
 					handleSettings(msg.get("Settings"));
@@ -930,6 +958,7 @@ function handleReply(text, isError) {
 	appendMessage("assistant", String(text || (isError ? "Something went wrong." : "")));
 	if (!isError && settings.vibration)
 		Vibes.shortPulse();
+	flushQueuedPrompts();
 }
 
 function handleHistoryItem(raw) {
@@ -963,11 +992,13 @@ function handleHistoryDone() {
 		history = incomingHistory.items.filter(item => !!item);
 		trimHistory();
 		refreshHistory(true);
+		saveCachedHistory();
 	}
 	else {
 		draw();
 	}
 	incomingHistory = null;
+	flushQueuedPrompts();
 }
 
 function handleSettings(raw) {
@@ -1009,7 +1040,7 @@ try {
 			}
 			const text = this.read();
 			if (text && String(text).trim())
-				sendPrompt(String(text).trim());
+				queuePrompt(String(text).trim());
 		},
 		onError(status) {
 			dictating = false;
@@ -1026,7 +1057,7 @@ catch (error) {
 }
 
 function startDictation() {
-	if (alert || historyLoading || pending || dictating)
+	if (alert || pending || dictating)
 		return;
 	if (!dictation) {
 		appendMessage("assistant", "Dictation is not available on this watch.");
@@ -1077,6 +1108,22 @@ function sendPrompt(text) {
 		appendMessage("assistant", "That took too long. Try again.");
 	}, COMMAND_TIMEOUT);
 	enqueue(new Map([["Prompt", text]]));
+	saveCachedHistory();
+}
+
+function queuePrompt(text) {
+	// Dictation can start while history is still syncing. Hold the transcript
+	// until the sync finishes so it does not get replaced by the loaded turns.
+	if (historyLoading) {
+		queuedPrompts.push(text);
+		return;
+	}
+	sendPrompt(text);
+}
+
+function flushQueuedPrompts() {
+	while (!historyLoading && !pending && queuedPrompts.length)
+		sendPrompt(queuedPrompts.shift());
 }
 
 /* ------------------------------------------------------------------ */
@@ -1306,7 +1353,7 @@ watch.addEventListener("didFocus", function(inFocus) {
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
 
-history = [];
+history = loadCachedHistory();
 trimHistory();
 if (!settings.configured && !history.length)
 	setupHintShown = true;

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Agent loop</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #59636e;
+    --border: #d0d7de;
+    --code-bg: #f6f8fa;
+    --accent: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --fg: #e6edf3;
+      --muted: #8d96a0;
+      --border: #30363d;
+      --code-bg: #161b22;
+      --accent: #4493f8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 32px 24px 96px;
+  }
+  h1, h2, h3 { line-height: 1.25; scroll-margin-top: 20px; }
+  h1 { font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: .35em; }
+  h2 { margin-top: 2.2em; border-bottom: 1px solid var(--border); padding-bottom: .3em; }
+  h3 { margin-top: 1.6em; }
+  a { color: var(--accent); }
+  p, li { max-width: 80ch; }
+  code {
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: .1em .35em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow: auto;
+  }
+  pre code { background: none; border: 0; padding: 0; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1em 0;
+    font-size: .94em;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 7px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: var(--code-bg); }
+  blockquote {
+    margin: 1em 0;
+    padding: .1em 1em;
+    border-left: 4px solid var(--border);
+    color: var(--muted);
+  }
+  .mermaid {
+    margin: 1.4em 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--code-bg);
+    overflow: auto;
+    text-align: center;
+  }
+  #status {
+    color: var(--muted);
+    font-size: .9em;
+    margin-bottom: 1.5em;
+  }
+  #status.error { color: #cf222e; }
+  nav.toc {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    background: var(--code-bg);
+    margin: 1.5em 0;
+  }
+  nav.toc strong { display: block; margin-bottom: .35em; }
+  nav.toc a { display: block; padding: 2px 0; text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <div id="status">Loading <code>agent-loop.md</code>…</div>
+  <article id="content"></article>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@15/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+(async function () {
+  const status = document.getElementById('status');
+  const content = document.getElementById('content');
+
+  function fail(message) {
+    status.className = 'error';
+    status.textContent = message;
+  }
+
+  if (!window.marked) {
+    fail('Could not load the Markdown renderer. Check the network connection.');
+    return;
+  }
+
+  let markdown;
+  try {
+    const response = await fetch('./agent-loop.md', { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error('HTTP ' + response.status);
+    }
+    markdown = await response.text();
+  } catch (error) {
+    fail('Could not read agent-loop.md: ' + error.message);
+    return;
+  }
+
+  marked.setOptions({ gfm: true, breaks: false });
+  content.innerHTML = marked.parse(markdown);
+
+  // Turn fenced ```mermaid blocks into Mermaid containers.
+  content.querySelectorAll('pre code.language-mermaid').forEach(function (code) {
+    const diagram = document.createElement('div');
+    diagram.className = 'mermaid';
+    diagram.textContent = code.textContent;
+    code.parentElement.replaceWith(diagram);
+  });
+
+  // Build a small table of contents from h2 headings.
+  const headings = content.querySelectorAll('h2');
+  if (headings.length) {
+    const nav = document.createElement('nav');
+    nav.className = 'toc';
+    const label = document.createElement('strong');
+    label.textContent = 'On this page';
+    nav.appendChild(label);
+    headings.forEach(function (heading, index) {
+      const id = 'section-' + index;
+      heading.id = id;
+      const link = document.createElement('a');
+      link.href = '#' + id;
+      link.textContent = heading.textContent;
+      nav.appendChild(link);
+    });
+    const title = content.querySelector('h1');
+    if (title) {
+      title.insertAdjacentElement('afterend', nav);
+    } else {
+      content.prepend(nav);
+    }
+    status.remove();
+  } else {
+    status.remove();
+  }
+
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'
+    });
+    try {
+      await mermaid.run({ querySelector: '.mermaid' });
+    } catch (error) {
+      console.error('Mermaid rendering failed', error);
+      const warning = document.createElement('p');
+      warning.className = 'error';
+      warning.textContent = 'One or more diagrams could not be rendered: ' + error.message;
+      content.prepend(warning);
+    }
+  } else {
+    const warning = document.createElement('p');
+    warning.textContent = 'Mermaid could not be loaded; diagram source is shown below.';
+    content.prepend(warning);
+  }
+})();
+</script>
+</body>
+</html>

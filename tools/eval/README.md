@@ -44,6 +44,7 @@ npm run eval          # payload A/B, every effort, every question
 npm run eval:pairs    # follow-up pairs: fast vs history shapes
 npm run eval:analyze  # table of every report in tools/eval/out
 npm run eval:router   # where the router sends each follow-up
+npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:notes    # note cleanup, note updates, and note routing
 npm run eval:catalog  # free, ZDR, Cloudflare-hosted models vs the registry
 ```
@@ -90,7 +91,7 @@ npm run eval:notes -- --dry
 
 ## Curating cases
 
-Edit `cases.mjs`. It holds two lists:
+Edit `cases.mjs`. It holds three lists:
 
 - `QUESTIONS` — single-turn probes. `text` is searched and synthesised; `probe`
   is a note for whoever reads the report.
@@ -98,6 +99,9 @@ Edit `cases.mjs`. It holds two lists:
   searched separately. `search1`/`search2` are the resolved queries Clairic
   would produce, while `q2` is the raw follow-up that production puts in the
   synthesis "Question:" line. `expect` records what a correct answer needs.
+- `MULTI` — mixed-action prompts for `eval:multi`. These check whether the
+  router sends requests that need more than one tool to the `multi` path,
+  which production rejects with "One thing at a time please."
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.

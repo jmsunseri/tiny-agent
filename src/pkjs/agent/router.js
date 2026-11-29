@@ -1,8 +1,8 @@
 /**
  * Clef router.
  *
- * clef-flash handles the hot path. If it is not confident about a tool, full
- * Clef gets one cheap second opinion before we fall back to the chat model.
+ * One full-Clef call per turn. Clef scores every tool plus chat and multi;
+ * a confident tool takes the fast path, everything else goes to chat.
  */
 
 var cloudflare = require('./cloudflare');
@@ -75,13 +75,6 @@ function evaluate(result, toolCriteria) {
     return decision;
 }
 
-function shouldAskFullClef(decision) {
-    return decision.kind === 'chat' &&
-        decision.reason === 'low-confidence' &&
-        decision.tool !== 'chat' &&
-        decision.tool !== 'multi';
-}
-
 exports.decide = function(state, toolCriteria, callback) {
     var questions = buildQuestions(toolCriteria);
     cloudflare.clef(state, questions, function(err, result) {
@@ -89,31 +82,10 @@ exports.decide = function(state, toolCriteria, callback) {
             callback(err);
             return;
         }
-        var flashDecision = evaluate(result, toolCriteria);
-        flashDecision.via = 'clef-flash';
-        log.info('router.decision', flashDecision);
-
-        if (!shouldAskFullClef(flashDecision)) {
-            callback(null, flashDecision);
-            return;
-        }
-
-        cloudflare.clefFull(state, questions, function(fullErr, fullResult) {
-            if (fullErr) {
-                log.warn('router.tiebreak.failed', fullErr);
-                callback(null, flashDecision);
-                return;
-            }
-            var fullDecision = evaluate(fullResult, toolCriteria);
-            fullDecision.via = 'clef';
-            fullDecision.flash = {
-                tool: flashDecision.tool,
-                topProbability: flashDecision.topProbability,
-                margin: flashDecision.margin
-            };
-            log.info('router.tiebreak', fullDecision);
-            callback(null, fullDecision);
-        });
+        var decision = evaluate(result, toolCriteria);
+        decision.via = 'clef';
+        log.info('router.decision', decision);
+        callback(null, decision);
     });
 };
 
@@ -122,4 +94,3 @@ exports.CHAT_MARGIN = CHAT_MARGIN;
 exports.chooseKind = chooseKind;
 exports.buildQuestions = buildQuestions;
 exports.evaluate = evaluate;
-exports.shouldAskFullClef = shouldAskFullClef;

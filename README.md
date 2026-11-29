@@ -19,15 +19,15 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 
 Most assistants send every request to a large language model and wait for it to generate tokens. Tiny Agent splits the turn into three jobs, and only the last one uses a traditional LLM:
 
-1. **Clef-flash decides what the request is.** The phone sends the conversation state and a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass. This is the router.
+1. **Clef decides what the request is.** The phone sends the conversation state and a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass. This is the router.
 2. **Clairic extracts the arguments.** For the chosen tool, the phone sends the state and a schema of typed fields. Clairic returns one typed value per field — a text span, a number, a date, a time, a duration — with `confidence` and `p_null`. This is the extractor.
-3. **The LLM writes the answer, only when needed.** Open-ended, ambiguous, multi-step, and web-synthesis requests go to a normal chat model (Gemma 4 26B by default). Deterministic tool calls — timers, alarms, weather, reminders — run the tool and answer from a template without invoking the LLM at all. Notes are saved locally first, so the reply is "Noted" before the optional cleanup or update model finishes.
+3. **The LLM writes the answer, only when needed.** Open-ended, ambiguous, and web-synthesis requests go to a normal chat model (Gemma 4 26B by default). Requests that need more than one tool are rejected early with "One thing at a time please." Deterministic tool calls — timers, alarms, weather, reminders — run the tool and answer from a template without invoking the LLM at all. Notes are saved locally first, so the reply is "Noted" before the optional cleanup or update model finishes.
 
 Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes "set a timer for ten minutes" or "what's the weather in Paris?" feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
 
 ### What are Clef and Clairic?
 
-- **Clef** is Cloudflare's open-weight decision model. You give it a state and a schema of typed questions (`noul`, `choice`, or `score`), and it returns a calibrated probability for every allowed answer. Tiny Agent uses `@cf/cloudflare/clef-flash`, the 9B latency-optimised version, for the hot path.
+- **Clef** is Cloudflare's open-weight decision model. You give it a state and a schema of typed questions (`noul`, `choice`, or `score`), and it returns a calibrated probability for every allowed answer. Tiny Agent uses full `@cf/cloudflare/clef` on every turn; each user supplies their own Workers AI token, so the smaller `clef-flash` variant is not needed.
 - **Clairic** is Cloudflare's System One extraction model. You give it a state and a schema of typed fields (`text`, `number`, `date`, `time`, `datetime`, `duration`, `list`, `estimate`, `forecast`), and it returns one typed value per field, plus `confidence` and `p_null`. It does not generate tokens: it reads the input in one pass and decodes each answer under the rules of its type. Tiny Agent uses `@cf/cloudflare/clairic` for tool arguments such as `what`, `when`, `query`, and `in_seconds`.
 
 The chat model is a normal System Two model. The dropdown lists all six: **Gemma 4 26B**, **Granite 4.0 H Micro**, and **GLM-4.7 Flash** on the free tier, plus **DeepSeek V4.1 Flash**, **Inkling 2 Small**, and **GLM 5.3** on Workers Paid. All are Cloudflare-hosted with zero data retention.
@@ -36,7 +36,7 @@ The chat model is a normal System Two model. The dropdown lists all six: **Gemma
 
 Clef and Clairic are hosted on **Cloudflare Workers AI**, and the phone calls them directly through the Workers AI REST API. There is no separate inference server to run: one Cloudflare account and one API token cover the router, the extractor, and the chat model. That is why Tiny Agent uses Cloudflare rather than a generic LLM endpoint — the two System One models sit behind the same API as the LLM, and they are what make the fast path possible.
 
-A **free Cloudflare account** includes **10,000 Neurons per day**, Cloudflare's GPU-compute unit, reset at 00:00 UTC. The fast path is deliberately cheap: the router is a 9B model and Clairic has no output-token charge, so a typical turn costs on the order of tens of Neurons. For normal personal use that is enough — you do not need Workers Paid. Heavy use can hit the daily cap, at which point Workers Paid costs $0.011 per 1,000 Neurons above the free allowance. See the [Workers AI pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/) for current rates.
+A **free Cloudflare account** includes **10,000 Neurons per day**, Cloudflare's GPU-compute unit, reset at 00:00 UTC. The fast path stays cheap: Clef and Clairic answer in a single pass and generate no output tokens, so a normal personal workload fits comfortably in the free allowance. Heavy use can hit the daily cap, at which point Workers Paid costs $0.011 per 1,000 Neurons above the free allowance. See the [Workers AI pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/) for current rates.
 
 ## Setup
 

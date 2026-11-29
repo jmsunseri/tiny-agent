@@ -3,7 +3,8 @@
  *
  * Fast path: the router picks a tool, the extractor fills its arguments, the
  * phone runs the tool, and a deterministic template answers. The chat model is
- * used only for open-ended, multi-step, ambiguous, or synthesis requests.
+ * used only for open-ended, ambiguous, or synthesis requests. Mixed-tool
+ * requests fail fast with "One thing at a time please."
  */
 
 var settings = require('./settings');
@@ -18,6 +19,7 @@ var location = require('../location');
 
 var MAX_CHAT_ROUNDS = 10;
 var MAX_TEXT = 700;
+var MULTI_REPLY = 'One thing at a time please.';
 
 function truncate(text, limit) {
     var value = String(text || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
@@ -27,8 +29,24 @@ function truncate(text, limit) {
     return value;
 }
 
+function pad(value) {
+    return value < 10 ? '0' + value : '' + value;
+}
+
+// ISO-style local time with the offset in +HH:MM notation at the end, so the
+// model can tell both what time it is for the user and how far they are from
+// UTC without a separate minutes-east-of-UTC value.
+function formatLocalTime(date) {
+    var offset = -date.getTimezoneOffset();
+    var sign = offset >= 0 ? '+' : '-';
+    var absolute = Math.abs(offset);
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+        'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()) +
+        sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
+}
+
 function nowSentence() {
-    return (new Date()).toString();
+    return formatLocalTime(new Date());
 }
 
 function buildState(prompt, priorContext, locationError) {
@@ -39,7 +57,6 @@ function buildState(prompt, priorContext, locationError) {
         parts.push('');
     }
     parts.push('Current local time: ' + nowSentence());
-    parts.push('Timezone offset (minutes east of UTC): ' + (-(new Date()).getTimezoneOffset()));
     parts.push('Preferred units: ' + (settings.getUnits() || 'automatic'));
     if (location.isReady()) {
         parts.push('Location available: yes');
@@ -132,8 +149,28 @@ function needsPriorContext(prompt) {
     return PRIOR_REFERENCE.test(text) || PRIOR_TOPIC.test(text) || PRIOR_OPENER.test(text);
 }
 
+// Synthesis gets the same clock and location context as the chat prompt, so
+// "today", "tonight" and "here" can be resolved against the user's actual
+// position instead of guessed from the search snippets alone. The time carries
+// its UTC offset in +HH:MM notation, e.g. 2026-11-30T01:02:03+08:00.
+function synthesisContext() {
+    var parts = [];
+    parts.push('Current local time: ' + nowSentence() + '.');
+    if (location.isReady()) {
+        var pos = location.getPos();
+        if (pos && typeof pos.lat === 'number' && typeof pos.lon === 'number') {
+            parts.push('User location (latitude, longitude): ' + pos.lat.toFixed(4) + ', ' + pos.lon.toFixed(4) + '.');
+        } else {
+            parts.push('User location: unavailable.');
+        }
+    } else {
+        parts.push('User location: unavailable.');
+    }
+    return parts.join(' ');
+}
+
 function synthesisPrompt(tool, result) {
-    var prompt = SYNTHESIS_PROMPT;
+    var prompt = SYNTHESIS_PROMPT + ' ' + synthesisContext();
     if (tool.synthesisNote) {
         var note = typeof tool.synthesisNote === 'function' ? tool.synthesisNote(result) : tool.synthesisNote;
         if (note) {
@@ -354,6 +391,10 @@ exports.runTurn = function(opts) {
             });
             return;
         }
+        if (decision.kind === 'multi') {
+            warnAndDone(MULTI_REPLY, callback);
+            return;
+        }
         if (decision.kind === 'tool') {
             runFastPath(ctx, decision, state, callback);
             return;
@@ -380,9 +421,13 @@ exports.runTurn = function(opts) {
 };
 
 exports.MAX_CHAT_ROUNDS = MAX_CHAT_ROUNDS;
+exports.MULTI_REPLY = MULTI_REPLY;
 exports.buildState = buildState;
 exports.truncate = truncate;
+exports.nowSentence = nowSentence;
+exports.formatLocalTime = formatLocalTime;
 exports.synthesisMessages = synthesisMessages;
+exports.synthesisContext = synthesisContext;
 exports.synthesisPayload = synthesisPayload;
 exports.priorExchange = priorExchange;
 exports.needsPriorContext = needsPriorContext;

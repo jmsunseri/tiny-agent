@@ -21,6 +21,25 @@ afterEach(() => {
 });
 
 describe("cloudflare client", () => {
+	it("routes with the full Clef model", async () => {
+		let sent = null;
+		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
+			sent = body;
+			callback(null, 200, "{}", {
+				success: true,
+				result: { answers: { tool: { choice: "chat" } } },
+			});
+		});
+
+		const result = await new Promise(resolve => {
+			cloudflare.clef("User: hello", {}, (err, value) => resolve({ err, value }));
+		});
+
+		expect(result.err).toBe(null);
+		expect(sent.model).toBe("clef");
+		expect(sent.state).toBe("User: hello");
+	});
+
 	it("does not send app-only extraction options to Clairic", async () => {
 		let sent = null;
 		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {

@@ -13,9 +13,32 @@ var SECRET_KEYS = {
     IBM_KEY: true
 };
 
+// Keep ordinary structures (search hits, model responses, tool schemas)
+// readable. Beyond this depth the subtree is serialised as compact JSON
+// instead of being replaced by a useless "[deep]" marker.
+var MAX_DEPTH = 10;
+var MAX_COMPACT = 2000;
+
+function compact(value) {
+    try {
+        var text = JSON.stringify(value, function(key, item) {
+            if (SECRET_KEYS[key]) {
+                return item ? '***redacted***' : '';
+            }
+            return item;
+        });
+        if (typeof text !== 'string') {
+            return String(value);
+        }
+        return text.length > MAX_COMPACT ? text.substring(0, MAX_COMPACT) + '...' : text;
+    } catch (e) {
+        return '[unserializable]';
+    }
+}
+
 function scrub(value, depth) {
-    if (depth > 4) {
-        return '[deep]';
+    if (depth > MAX_DEPTH) {
+        return compact(value);
     }
     if (value === null || typeof value === 'undefined') {
         return value;

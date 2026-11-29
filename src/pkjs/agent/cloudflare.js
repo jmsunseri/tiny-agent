@@ -226,10 +226,6 @@ exports.errorFromResponse = errorFromResponse;
 exports.isPlanProblem = isPlanProblem;
 
 exports.clef = function(state, questions, callback) {
-    runClef('@cf/cloudflare/clef-flash', 'clef-flash', state, questions, callback);
-};
-
-exports.clefFull = function(state, questions, callback) {
     runClef('@cf/cloudflare/clef', 'clef', state, questions, callback);
 };
 

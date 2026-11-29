@@ -165,6 +165,34 @@ describe("web search provider fallback", () => {
 		expect(calls).toHaveLength(1);
 	});
 
+	it("requests and keeps Brave extra snippets for synthesis", async () => {
+		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		let requested = "";
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			requested = url;
+			callback(null, 200, "{}", {
+				web: {
+					results: [{
+						title: "Saints vs. Bengals",
+						url: "https://example.com/game",
+						description: "Week 12 matchup.",
+						extra_snippets: ["Kickoff is at 1:00 PM ET.", "The game is in Cincinnati."],
+					}],
+				},
+			});
+		});
+
+		const found = await runSearch("Saints game time today");
+		expect(requested).toContain("extra_snippets=true");
+		expect(found.data.results[0].extra_snippets).toEqual([
+			"Kickoff is at 1:00 PM ET.",
+			"The game is in Cincinnati.",
+		]);
+		const payload = websearch.synthesisData(found);
+		expect(payload.results[0].description).toContain("Week 12 matchup.");
+		expect(payload.results[0].description).toContain("Kickoff is at 1:00 PM ET.");
+	});
+
 	it("does not use Wikipedia when Brave returns nothing", async () => {
 		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
 		const calls = [];

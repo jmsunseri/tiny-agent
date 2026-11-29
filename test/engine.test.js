@@ -1,11 +1,16 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const engine = require("../src/pkjs/agent/engine.js");
+const location = require("../src/pkjs/location.js");
 
 beforeEach(() => {
 	localStorage.clear();
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
 });
 
 describe("agent engine", () => {
@@ -69,6 +74,25 @@ describe("agent engine", () => {
 		expect(messages).toHaveLength(2);
 		expect(JSON.stringify(messages)).not.toContain("save that information");
 		expect(messages[0].content).toContain("Do not offer to save a note");
+	});
+
+	it("formats local time with a +HH:MM offset", () => {
+		const date = new Date(2026, 10, 30, 1, 2, 3);
+		expect(engine.formatLocalTime(date)).toMatch(/^2026-11-30T01:02:03[+-]\d{2}:\d{2}$/);
+	});
+
+	it("puts local time, offset, and position in the synthesis system prompt", () => {
+		vi.spyOn(location, "isReady").mockReturnValue(true);
+		vi.spyOn(location, "getPos").mockReturnValue({ lat: 25.033, lon: 121.5654 });
+		const messages = engine.synthesisMessages("when is the game?", { name: "websearch" }, { ok: true, data: {} });
+		const system = messages[0].content;
+		expect(system).toMatch(/Current local time: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\./);
+		expect(system).toContain("User location (latitude, longitude): 25.0330, 121.5654.");
+	});
+
+	it("marks the synthesis location unavailable without a position", () => {
+		const messages = engine.synthesisMessages("when is the game?", { name: "websearch" }, { ok: true, data: {} });
+		expect(messages[0].content).toContain("User location: unavailable.");
 	});
 
 	it("recognises follow-ups but not independent questions", () => {

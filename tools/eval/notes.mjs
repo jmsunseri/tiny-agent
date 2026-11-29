@@ -145,6 +145,7 @@ const noteTools = require('../../src/pkjs/agent/tools/notes.js');
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 const tools = require('../../src/pkjs/agent/tools/index.js');
 const router = require('../../src/pkjs/agent/router.js');
+const engine = require('../../src/pkjs/agent/engine.js');
 const extract = require('../../src/pkjs/agent/extract.js');
 const notesStore = require('../../src/pkjs/lib/notes.js');
 
@@ -248,9 +249,7 @@ function buildState(prompt, prior) {
             parts.push((turn.role === 'user' ? 'User: ' : 'Assistant: ') + turn.content);
         parts.push('');
     }
-    const now = new Date();
-    parts.push('Current local time: ' + now.toString());
-    parts.push('Timezone offset (minutes east of UTC): ' + (-now.getTimezoneOffset()));
+    parts.push('Current local time: ' + engine.nowSentence());
     parts.push('Preferred units: automatic');
     parts.push('Location available: no');
     parts.push('');

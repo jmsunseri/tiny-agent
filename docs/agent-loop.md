@@ -7,14 +7,15 @@ extra detail on the `websearch` and notes tool calls.
 
 The loop is deliberately split into three jobs:
 
-1. **Route** with `clef-flash`. The phone sends the conversation state and a
+1. **Route** with full `clef`. The phone sends the conversation state and a
    schema with one `choice` question listing every available tool, plus a
    `noul` question asking whether the result needs synthesis.
 2. **Extract** arguments with `clairic` when the chosen tool declares typed
    fields. Clairic returns one value per field with `confidence` and
    `p_null`.
 3. **Answer**. Deterministic tools reply from a template. Open-ended,
-   ambiguous, multi-step, and synthesis requests go to the chat model.
+   ambiguous, and synthesis requests go to the chat model. Requests that need
+   more than one tool fail fast with "One thing at a time please."
 
 The watch is a thin client: it sends the dictation transcript as `Prompt` and
 renders `Reply`. The phone owns routing, tools, history, and storage.
@@ -31,13 +32,11 @@ flowchart TD
     D1 --> E
     D -- yes --> E["history.begin(threadId)<br/>append user turn"]
     E --> F["buildState()<br/>prior 4 turns, local time, tz,<br/>units, location, user prompt"]
-    F --> G["Clef-flash router<br/>choice + needs_synthesis"]
+    F --> G["Clef router<br/>choice + needs_synthesis"]
     G -- "router error" --> J
-    G --> H{"confident tool?<br/>top probability ≥ 0.60<br/>and margin over chat ≥ 0.15"}
-    H -- "no, and choice is not chat/multi" --> H1["Clef full tiebreak"]
-    H -- "yes, or choice is chat/multi" --> I
-    H1 --> I{"decision.kind"}
-    I -- "chat / multi /<br/>unknown tool" --> J["Chat fallback"]
+    G --> I{"decision.kind"}
+    I -- "multi" --> I1["Reply: One thing<br/>at a time please."]
+    I -- "chat /<br/>unknown tool" --> J["Chat fallback"]
     I -- "tool" --> K["Fast path"]
 
     K --> L{"tool.fields?"}
@@ -57,6 +56,7 @@ flowchart TD
     R1 --> T
     Q1 --> T
     N1 --> T
+    I1 --> T
 
     J --> U["Chat loop, round 0"]
     U --> V{"round < MAX_CHAT_ROUNDS (10)?"}
@@ -75,11 +75,15 @@ flowchart TD
 Key invariants:
 
 - The **fast path is the common path**: router → extractor → tool →
-  deterministic template. The chat model is only invoked for `chat`/`multi`,
+  deterministic template. The chat model is only invoked for `chat`,
   low-confidence routing, or synthesis.
-- The router is `clef-flash`; if it is unsure of a tool it asks full `clef`
-  once. If that fails, the flash decision is used.
-- `TOOL_THRESHOLD = 0.60`, `CHAT_MARGIN = 0.15` (`router.js`).
+- The router makes one full-`clef` call per turn. There is no flash model and
+  no tiebreak pass.
+- `TOOL_THRESHOLD = 0.60`, `CHAT_MARGIN = 0.15` (`router.js`). A tool is only
+  accepted when its probability clears both; `chat` and `multi` are accepted
+  directly as model choices.
+- `multi` is accepted by the router but never executed. The engine replies
+  "One thing at a time please." without calling a tool or the chat model.
 - The extractor uses `NULL_THRESHOLD = 0.15` and
   `CONFIDENCE_THRESHOLD = 0.50`. A grounded literal span bypasses the
   uncertainty test for fields marked `acceptGrounded`.
@@ -87,8 +91,8 @@ Key invariants:
   call; the tool result is appended as JSON and the loop repeats.
 - `finish()` truncates to 700 characters, appends the assistant turn to
   history, and sends the reply to the watch.
-- Router failure, unknown tool, or `multi` all fall through to chat. `multi`
-  has no special orchestration beyond multiple chat rounds.
+- Router failure falls through to chat with early finish disabled. An unknown
+  tool choice becomes chat. `multi` fails fast instead.
 - History is bounded. `buildState()` sees the last four turns (two
   exchanges), capped at 2,000 characters. The chat fallback also receives the
   last four turns.
@@ -150,9 +154,10 @@ Details worth knowing:
   runs `execute({ query: ctx.prompt })` (`engine.js` lines 305–310).
 - **Brave request**:
   `https://api.search.brave.com/res/v1/web/search`, `count=5`,
-  `text_decorations=false`, `result_filter=web`, 20 s timeout,
-  `X-Subscription-Token` header. HTML tags are stripped from descriptions.
-  Returns up to 5 `{title, url, description}`.
+  `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
+  timeout, `X-Subscription-Token` header. HTML tags are stripped from
+  descriptions and extra snippets. Returns up to 5
+  `{title, url, description, extra_snippets}`.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall
@@ -163,9 +168,15 @@ Details worth knowing:
   answered from Wikipedia. Without a key, Wikipedia is used.
 - **`alwaysSynthesis: true`**: raw snippets are never shown directly. Even
   “search for X” goes through the synthesis model.
-- **Projection before synthesis**: `synthesisData()` drops `query` and `url`,
-  leaving only `title` and `description`. The comment estimates ~20% fewer
-  prompt tokens with no correctness change.
+- **Projection before synthesis**: `synthesisData()` drops `query` and `url`.
+  Each result keeps its `title` and a text block made from the description plus
+  up to three Brave `extra_snippets`, capped at 600 characters. The extra
+  passages are what let the model answer when the value sits below the
+  one-line snippet, as with a kickoff time.
+- **Synthesis context**: the synthesis system prompt carries the current local
+  time with its UTC offset (`2026-11-30T01:02:03+08:00`) and the user's
+  latitude/longitude when a position is available, so “today”, “tonight”, and
+  “here” can be resolved rather than guessed.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: say you could not
@@ -313,7 +324,7 @@ Details:
 | --- | --- |
 | `src/pkjs/index.js` | Watch bridge, prompt entry point, reply/error delivery |
 | `src/pkjs/agent/engine.js` | Turn orchestration, fast path, chat loop, synthesis |
-| `src/pkjs/agent/router.js` | Clef routing, confidence thresholds, tiebreak |
+| `src/pkjs/agent/router.js` | Clef routing and confidence thresholds |
 | `src/pkjs/agent/extract.js` | Clairic argument extraction and field checks |
 | `src/pkjs/agent/cloudflare.js` | Workers AI HTTP client and response parsing |
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |

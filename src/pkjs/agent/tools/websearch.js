@@ -10,6 +10,44 @@ var log = require('../log');
 var wikipedia = require('./wikipedia');
 
 var MAX_RESULTS = 5;
+// Brave can return a few extra passages from each page. They are the cheapest
+// way to get past the one-line description when the answer (a kickoff time,
+// an exchange rate) lives a sentence or two further down the page.
+var MAX_EXTRA_SNIPPETS = 3;
+var MAX_RESULT_TEXT = 600;
+
+function plainText(value) {
+    return String(value || '')
+        .replace(/<[^>]*>/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/^\s+|\s+$/g, '');
+}
+
+// Flatten the description and Brave's extra snippets into the single text
+// block the synthesis model sees. Capping keeps one verbose result from
+// crowding the other four out of the prompt.
+function resultText(raw) {
+    raw = raw || {};
+    var parts = [];
+    var description = plainText(raw.description);
+    if (description) {
+        parts.push(description);
+    }
+    var extras = raw.extra_snippets;
+    if (Object.prototype.toString.call(extras) === '[object Array]') {
+        for (var i = 0; i < extras.length && i < MAX_EXTRA_SNIPPETS; i++) {
+            var extra = plainText(extras[i]);
+            if (extra && parts.indexOf(extra) === -1) {
+                parts.push(extra);
+            }
+        }
+    }
+    var text = parts.join(' ');
+    if (text.length > MAX_RESULT_TEXT) {
+        text = text.substring(0, MAX_RESULT_TEXT - 3) + '...';
+    }
+    return text;
+}
 
 function queryFor(args, ctx) {
     var query = String(args.query || '').replace(/^\s+|\s+$/g, '');
@@ -24,7 +62,7 @@ function queryFor(args, ctx) {
 function braveSearch(query, callback) {
     var key = settings.getBraveKey();
     var url = 'https://api.search.brave.com/res/v1/web/search?q=' +
-        encodeURIComponent(query) + '&count=5&text_decorations=false&result_filter=web';
+        encodeURIComponent(query) + '&count=5&text_decorations=false&result_filter=web&extra_snippets=true';
     http.getJson(url, {
         'Accept': 'application/json',
         'X-Subscription-Token': key
@@ -48,10 +86,21 @@ function braveSearch(query, callback) {
         var raw = (json.web && json.web.results) || [];
         var results = [];
         for (var i = 0; i < raw.length && i < MAX_RESULTS; i++) {
+            var extras = [];
+            var incoming = raw[i].extra_snippets;
+            if (Object.prototype.toString.call(incoming) === '[object Array]') {
+                for (var j = 0; j < incoming.length && j < MAX_EXTRA_SNIPPETS; j++) {
+                    var extra = plainText(incoming[j]);
+                    if (extra) {
+                        extras.push(extra);
+                    }
+                }
+            }
             results.push({
                 title: raw[i].title || '',
                 url: raw[i].url || '',
-                description: (raw[i].description || '').replace(/<[^>]*>/g, '')
+                description: plainText(raw[i].description || ''),
+                extra_snippets: extras
             });
         }
         if (!results.length) {
@@ -65,7 +114,7 @@ function braveSearch(query, callback) {
 function firstResultText(source, results) {
     var first = results[0] || {};
     var prefix = source === 'wikipedia' ? 'Wikipedia: ' : 'Top result: ';
-    return prefix + first.title + '. ' + (first.description || '');
+    return prefix + first.title + '. ' + resultText(first);
 }
 
 function wikipediaSearch(query, callback) {
@@ -155,7 +204,7 @@ exports.websearch = {
         for (var i = 0; i < raw.length; i++) {
             results.push({
                 title: raw[i].title || '',
-                description: raw[i].description || ''
+                description: resultText(raw[i])
             });
         }
         return { results: results };

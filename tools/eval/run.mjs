@@ -37,6 +37,16 @@ import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
 
 const CACHE_PATH = path.join(OUT_DIR, 'brave-cache.json');
 
+function localTime(date) {
+    const pad = value => value < 10 ? '0' + value : '' + value;
+    const offset = -date.getTimezoneOffset();
+    const sign = offset >= 0 ? '+' : '-';
+    const absolute = Math.abs(offset);
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+        'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()) +
+        sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
+}
+
 const SYSTEM_PROMPT =
     'You answer a question using the tool result provided. ' +
     'Use the previous exchange only when the current question clearly refers back to it. ' +
@@ -45,7 +55,8 @@ const SYSTEM_PROMPT =
     'Do not offer to save a note unless the current question asks for one. ' +
     'Be brief: at most 50 words, no markdown. ' +
     'Do not mention JSON or tool names. If the result contains a clear value, lead with it. ' +
-    'Answer in the same language as the question.';
+    'Answer in the same language as the question. ' +
+    'Current local time: ' + localTime(new Date()) + '. User location: unavailable.';
 
 
 const args = new Set(process.argv.slice(2));
@@ -117,7 +128,7 @@ async function braveSearch(creds, query, attempt) {
     lastBraveAt = Date.now();
 
     const url = 'https://api.search.brave.com/res/v1/web/search?q=' +
-        encodeURIComponent(query) + '&count=5&text_decorations=false&result_filter=web';
+        encodeURIComponent(query) + '&count=5&text_decorations=false&result_filter=web&extra_snippets=true';
     const res = await fetch(url, {
         headers: {
             'Accept': 'application/json',
@@ -145,7 +156,10 @@ function normalize(query, json) {
         results.push({
             title: raw[i].title || '',
             url: raw[i].url || '',
-            description: (raw[i].description || '').replace(/<[^>]*>/g, '')
+            description: (raw[i].description || '').replace(/<[^>]*>/g, ''),
+            extra_snippets: (raw[i].extra_snippets || []).slice(0, 3)
+                .map(snippet => String(snippet).replace(/<[^>]*>/g, ''))
+                .filter(Boolean)
         });
     }
     return { query, results };
@@ -158,7 +172,11 @@ function payloadA(data) {
 function payloadB(data) {
     return {
         results: data.results.map(function(r) {
-            return { title: r.title, description: r.description };
+            const text = [r.description].concat(r.extra_snippets || []).filter(Boolean).join(' ');
+            return {
+                title: r.title,
+                description: text.length > 600 ? text.substring(0, 597) + '...' : text
+            };
         })
     };
 }

@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadCredentials, OUT_DIR, die } from './config.mjs';
+import { MULTI } from './cases.mjs';
 
 const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
@@ -33,11 +34,12 @@ function newestPairsReport() {
 }
 
 const { creds, source } = loadCredentials(argValue('config', null));
-const reportPath = argValue('report', newestPairsReport());
-if (!reportPath || !fs.existsSync(reportPath)) {
+const MULTI_MODE = args.includes('--multi');
+const reportPath = MULTI_MODE ? null : argValue('report', newestPairsReport());
+if (!MULTI_MODE && (!reportPath || !fs.existsSync(reportPath))) {
     die('no pairs report. Run "node tools/eval/run.mjs --mode=pairs" first.');
 }
-const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+const report = reportPath ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : null;
 
 // settings.readSettings() JSON.parses localStorage; hand it the real values
 // (never printed) so tools.criteria() matches production.
@@ -115,17 +117,16 @@ globalThis.Pebble = {
 
 const tools = require('../../src/pkjs/agent/tools/index.js');
 const router = require('../../src/pkjs/agent/router.js');
+const engine = require('../../src/pkjs/agent/engine.js');
 
 function buildState(prompt, priorContext) {
-    const now = new Date();
     const parts = [];
     if (priorContext) {
         parts.push('Previous conversation:');
         parts.push(priorContext);
         parts.push('');
     }
-    parts.push('Current local time: ' + now.toString());
-    parts.push('Timezone offset (minutes east of UTC): ' + (-now.getTimezoneOffset()));
+    parts.push('Current local time: ' + engine.nowSentence());
     parts.push('Preferred units: automatic');
     parts.push('Location available: no');
     parts.push('');
@@ -135,22 +136,38 @@ function buildState(prompt, priorContext) {
 
 const criteria = tools.criteria();
 console.log('credentials: ' + source);
-console.log('report: ' + reportPath);
+console.log('report: ' + (reportPath || '(multi probes)'));
 console.log('router criteria: ' + Object.keys(criteria).join(', '));
 console.log('');
 
-for (const pair of report.perPair) {
-    const prior = 'User: ' + pair.q1 + '\nAssistant: ' + String(pair.turn1.text || '').trim();
-    const state = buildState(pair.q2, prior);
+const probes = MULTI_MODE
+    ? MULTI.map(item => ({
+        id: item.id,
+        prompt: item.prompt,
+        prior: null,
+        expect: item.expect,
+    }))
+    : report.perPair.map(pair => ({
+        id: pair.id,
+        prompt: pair.q2,
+        prior: 'User: ' + pair.q1 + '\nAssistant: ' + String(pair.turn1.text || '').trim(),
+        expect: null,
+    }));
+
+let multiCount = 0;
+for (const probe of probes) {
+    const state = buildState(probe.prompt, probe.prior);
     const decision = await new Promise(resolve => {
         router.decide(state, criteria, (err, result) => resolve({ err, result }));
     });
     if (decision.err) {
-        console.log(pair.id + '  ERROR ' + (decision.err.message || JSON.stringify(decision.err)));
+        console.log(probe.id + '  ERROR ' + (decision.err.message || JSON.stringify(decision.err)));
         continue;
     }
     const d = decision.result;
-    console.log(pair.id + '  "' + pair.q2 + '"');
+    if (d.kind === 'multi') multiCount++;
+    console.log(probe.id + '  "' + probe.prompt + '"');
+    if (probe.expect) console.log('    expect: ' + probe.expect);
     console.log('    kind=' + d.kind + '  tool=' + (d.tool || '-') +
         '  needsSynthesis=' + d.needsSynthesis +
         '  via=' + (d.via || '-') +
@@ -163,4 +180,9 @@ for (const pair of report.perPair) {
     console.log(d.kind === 'tool'
         ? '    -> fast path: synthesis gets the previous exchange (current behaviour)'
         : '    -> chat path: history.recentMessages(4) is included');
+}
+
+if (MULTI_MODE) {
+    console.log('');
+    console.log('multi route: ' + multiCount + '/' + probes.length);
 }

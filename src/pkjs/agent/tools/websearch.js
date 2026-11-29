@@ -11,42 +11,14 @@ var log = require('../log');
 var wikipedia = require('./wikipedia');
 
 var MAX_RESULTS = 10;
-// Clef ranks all snippets from both date queries. Keep ten for synthesis:
-// the specific "how to watch" page can rank below several generic schedule
-// pages, and dropping it would lose the only explicit game time.
+// Clef ranks the snippets and keeps the most likely candidates. If Clef
+// fails, every result is kept so the answer cannot be dropped.
 var MAX_SYNTHESIS_RESULTS = 10;
 // Brave's extra snippets are only returned on its AI plans. Keep asking for
 // them when they are available, but do not depend on them: on the free plan
 // the description is the only evidence we get.
 var MAX_EXTRA_SNIPPETS = 3;
 var MAX_RESULT_TEXT = 600;
-
-var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'];
-var RELATIVE_TIME = /\b(?:today|tonight|tomorrow|yesterday|this (?:morning|afternoon|evening|week|weekend)|next (?:week|weekend)|right now|currently)\b/i;
-var TIME_INTENT = /\b(?:what time|when (?:is|does|do|are)|kickoff|start time|game time|schedule)\b/i;
-var EXPLICIT_DATE = /\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
-
-function dateLabel(date) {
-    return MONTHS[date.getMonth()] + ' ' + date.getDate() + ' ' + date.getFullYear();
-}
-
-function utcDateLabel(date) {
-    return MONTHS[date.getUTCMonth()] + ' ' + date.getUTCDate() + ' ' + date.getUTCFullYear();
-}
-
-// "today" is resolved by the search engine against its own clock, which can
-// be a day away from the user's. Anchor relative-time queries to the date the
-// user actually means so schedules and event times appear in the snippets.
-function relativeDate(query, now) {
-    var date = new Date((now || new Date()).getTime());
-    if (/\btomorrow\b/i.test(query)) {
-        date.setDate(date.getDate() + 1);
-    } else if (/\byesterday\b/i.test(query)) {
-        date.setDate(date.getDate() - 1);
-    }
-    return date;
-}
 
 function plainText(value) {
     return String(value || '')
@@ -83,97 +55,12 @@ function resultText(raw) {
 
 function queryFor(args, ctx) {
     var query = String(args.query || '').replace(/^\s+|\s+$/g, '');
-    var prompt = String(ctx.prompt || '').replace(/^\s+|\s+$/g, '');
     // A keyword-only extraction loses the qualifiers that make a search
     // useful ("Taiwan dollar" instead of the actual conversion question).
     if (!query || query.split(/\s+/).length < 3) {
-        query = String(prompt || query).replace(/^\s+|\s+$/g, '');
-    }
-    // A follow-up like "what time is that game?" is extracted as just the
-    // subject ("New Orleans Pelicans"). Put the time intent back before
-    // anchoring the date.
-    if (TIME_INTENT.test(prompt) && !TIME_INTENT.test(query) &&
-        !EXPLICIT_DATE.test(query) && query.split(/\s+/).length <= 4) {
-        query += ' time';
-    }
-    if (RELATIVE_TIME.test(query) && !EXPLICIT_DATE.test(query)) {
-        query += ' ' + dateLabel(relativeDate(query));
-    }
-    if (TIME_INTENT.test(prompt) && !RELATIVE_TIME.test(query) && !EXPLICIT_DATE.test(query)) {
-        query += ' ' + dateLabel(new Date());
+        query = String(ctx.prompt || query).replace(/^\s+|\s+$/g, '');
     }
     return query;
-}
-
-var ALTERNATE_SEARCH_DELAY = 1200;
-
-// Near midnight the user's local date and the UTC date differ. Search both as
-// ordinary single-date queries and merge the results; a US game that is
-// "today" in UTC can already be "tomorrow" in Asia, and vice versa.
-function queryVariants(args, ctx) {
-    var query = queryFor(args, ctx);
-    var variants = [query];
-    if (EXPLICIT_DATE.test(String(args.query || ''))) {
-        return variants;
-    }
-    var target = relativeDate(query);
-    var local = dateLabel(target);
-    var utc = utcDateLabel(target);
-    if (local !== utc && query.indexOf(local) !== -1) {
-        var prompt = String(ctx.prompt || '');
-        var alternate = prompt && prompt.split(/\s+/).length > 4 &&
-            !/\b(?:that|this|it|those|these|same)\b/i.test(prompt) ?
-            prompt + ' ' + utc :
-            query.replace(local, utc);
-        variants.push(alternate);
-    }
-    return variants;
-}
-
-function mergeResults(first, second) {
-    var all = first.concat(second || []);
-    var out = [];
-    var seen = {};
-    for (var i = 0; i < all.length; i++) {
-        var key = all[i].url || all[i].title;
-        if (seen[key]) {
-            continue;
-        }
-        seen[key] = true;
-        out.push(all[i]);
-    }
-    return out;
-}
-
-function searchQueries(queries, callback) {
-    braveSearch(queries[0], function(err, first) {
-        if (err) {
-            callback(err);
-            return;
-        }
-        if (queries.length < 2) {
-            callback(null, { results: first, alternate: [] });
-            return;
-        }
-        setTimeout(function() {
-            braveSearch(queries[1], function(secondErr, second) {
-                if (secondErr) {
-                    log.warn('websearch.alternate.failed', secondErr);
-                    callback(null, { results: first, alternate: [] });
-                    return;
-                }
-                var alternate = second.slice(0, 3);
-                var alternateDate = utcDateLabel(relativeDate(queries[1]));
-                for (var i = 0; i < alternate.length; i++) {
-                    alternate[i]._alternateDate = alternateDate;
-                }
-                callback(null, {
-                    results: mergeResults(first, second),
-                    alternate: alternate
-                });
-            });
-        }, ALTERNATE_SEARCH_DELAY);
-    });
 }
 
 function braveSearch(query, callback) {
@@ -323,8 +210,7 @@ function wikipediaSearch(query, callback) {
 }
 
 function run(args, ctx, callback) {
-    var queries = queryVariants(args, ctx);
-    var query = queries[0];
+    var query = queryFor(args, ctx);
     if (!query) {
         callback({ ok: false, error: 'What should I search for?' });
         return;
@@ -338,39 +224,23 @@ function run(args, ctx, callback) {
         return;
     }
 
-    searchQueries(queries, function(err, found) {
+    braveSearch(query, function(err, results) {
         if (err) {
             log.warn('websearch.brave.failed', err);
             callback({ ok: false, error: err.message || 'Web search failed.' });
             return;
         }
-        rankResults(query, found.results, function(ranked) {
-            var chosen = ranked.slice();
-            for (var i = 0; i < found.alternate.length; i++) {
-                var alt = found.alternate[i];
-                var key = alt.url || alt.title;
-                var present = false;
-                for (var j = 0; j < chosen.length; j++) {
-                    if ((chosen[j].url || chosen[j].title) === key) {
-                        present = true;
-                        break;
-                    }
-                }
-                if (!present) {
-                    chosen.push(alt);
-                }
-            }
+        rankResults(query, results, function(ranked) {
             log.info('websearch.result', {
                 query: query,
-                queries: queries,
                 source: 'brave',
-                candidates: found.results.length,
-                count: chosen.length
+                candidates: results.length,
+                count: ranked.length
             });
             callback({
                 ok: true,
-                data: { query: query, queries: queries, source: 'brave', results: chosen },
-                text: firstResultText('brave', chosen)
+                data: { query: query, source: 'brave', results: ranked },
+                text: firstResultText('brave', ranked)
             });
         });
     });
@@ -420,9 +290,6 @@ exports.websearch = {
 };
 
 exports.queryFor = queryFor;
-exports.queryVariants = queryVariants;
-exports.dateLabel = dateLabel;
-exports.utcDateLabel = utcDateLabel;
 exports.braveSearch = braveSearch;
 exports.rankResults = rankResults;
 exports.snippetCriteria = snippetCriteria;

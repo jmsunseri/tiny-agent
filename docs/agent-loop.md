@@ -152,23 +152,10 @@ Details worth knowing:
   empty or fewer-than-3-word query with the full `ctx.prompt`. In the fast
   path, an uncertain/missing `query` is not clarified: the engine directly
   runs `execute({ query: ctx.prompt })` (`engine.js` lines 305–310).
-- **Relative dates are anchored.** When a query says “today”, “tonight”,
-  “tomorrow”, or “yesterday”, `queryFor()` appends the user's local date
-  before the Brave request. The search engine otherwise resolves “today”
-  against its own clock and returns generic schedule pages. The same query
-  with the date attached puts the kickoff time in the snippet.
-- **Short follow-ups keep the time intent.** If the current prompt asks for a
-  time but the extracted query is only a short subject such as “New Orleans
-  Pelicans”, `queryFor()` adds `time` and the local date. A follow-up like
-  “well what time is that game?” therefore searches “New Orleans Pelicans time
-  November 30 2026” instead of only the team name.
-- **Near midnight, search both dates.** When the user's local date and the UTC
-  date differ, `queryVariants()` runs the prompt with each date as a separate
-  ordinary query, waits for the Free-plan one-request-per-second limit, and
-  merges the results. The first three results from the UTC query are kept even
-  if Clef ranks them below the top ten, and their undated times inherit that
-  query's date. This is what finds a US Sunday game that is already Monday in
-  Asia.
+- **The query is searched as-is.** The search layer does not append date
+  words, duplicate searches, infer a timezone from a network name, or parse
+  “today”/“tomorrow”/“yesterday”. Relative-date handling belongs in a
+  structured event pipeline, not in query string rewriting.
 - **Brave request**:
   `https://api.search.brave.com/res/v1/web/search`, `count=10`,
   `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
@@ -179,9 +166,8 @@ Details worth knowing:
   must still carry the answer.
 - **Clef ranks the snippets.** A choice question over `r1`…`rN` asks Clef
   which result most likely contains the exact answer, not just a page about
-  the topic. The top ten are kept for synthesis, plus any forced results from
-  the UTC-date query. If Clef fails or returns no probabilities, every result
-  is used so the answer cannot be dropped.
+  the topic. The top ten are kept for synthesis. If Clef fails or returns no
+  probabilities, every result is used so the answer cannot be dropped.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall
@@ -199,24 +185,15 @@ Details worth knowing:
   one-line snippet, as with a kickoff time.
 - **Synthesis context**: the synthesis system prompt carries the user's
   current local time with its `+HH:MM` offset and their latitude/longitude
-  when a position is available. The tool converts another timezone's clock
-  time into that local date, so the model can compare the converted time with
-  “today” without doing the arithmetic itself.
-- **Deterministic time conversion**: synthesis is given a `convert_time` tool.
-  For ordinary snippets such as “9:00 PM CST on November 30”, the engine
-  extracts every time, timezone and nearby date, runs the conversions
-  locally, and puts a list at the top of the user message. When the question
-  asks about “today” and one conversion is today, it rewrites that event to
-  put the local time first and drops other dated events, so a later game on
-  the same source date cannot crowd it out. Example:
-  “TODAY: 5:00 PM CST on 2026-11-29 is Monday, November 30 at 7:00 AM
-  (+08:00), today.” Ordinary snippets with a time but no date are ignored,
-  because generic schedule pages often list “4:30 PM ET” without an event
-  date. The exception is a US sports page (“NFL/NBA/…”, “CBS/FOX/ESPN”) with a
-  date nearby and an unzoned time such as “1:00 PM, CBS”: that defaults to ET.
-  If extraction fails but the evidence still contains a time and timezone, the
-  engine forces one tool call instead. The tool handles ET/CT/MT/PT/UTC,
-  numeric offsets, and US daylight saving.
+  when a position is available.
+- **Generic time conversion**: synthesis is given a `convert_time` tool. It
+  handles ET/CT/MT/PT/UTC, numeric offsets, and US daylight saving, and the
+  model can call it when it needs the arithmetic done. The search layer does
+  no time extraction or timezone inference.
+- **Known limitation**: the Free Brave plan returns one short description per
+  result. A structured-event pipeline (JSON-LD event dates from result pages,
+  or the Brave LLM Context endpoint) is the next step; the search layer no
+  longer guesses dates from snippets.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names

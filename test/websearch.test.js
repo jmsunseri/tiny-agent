@@ -88,63 +88,17 @@ describe("web search synthesis payload", () => {
 	});
 });
 
-describe("web search query anchoring", () => {
-	function expectedDate(offset) {
-		const date = new Date();
-		date.setDate(date.getDate() + offset);
-		const months = ["January", "February", "March", "April", "May", "June",
-			"July", "August", "September", "October", "November", "December"];
-		return `${months[date.getMonth()]} ${date.getDate()} ${date.getFullYear()}`;
-	}
-
-	it("anchors 'today' to the user's local date", () => {
-		const query = websearchModule.queryFor(
-			{ query: "What time is the Saints game today?" },
-			{ prompt: "What time is the Saints game today?" },
-		);
-		expect(query).toBe("What time is the Saints game today? " + expectedDate(0));
-	});
-
-	it("anchors 'tomorrow' to tomorrow's local date", () => {
-		const query = websearchModule.queryFor(
-			{ query: "Saints game tomorrow" },
-			{ prompt: "Saints game tomorrow" },
-		);
-		expect(query).toBe("Saints game tomorrow " + expectedDate(1));
-	});
-
-	it("adds the UTC-date query when the local and UTC dates differ", () => {
-		const local = websearchModule.dateLabel(new Date());
-		const utc = websearchModule.utcDateLabel(new Date());
-		const variants = websearchModule.queryVariants(
-			{ query: "New Orleans Saints game today" },
-			{ prompt: "Is there a New Orleans Saints game today?" },
-		);
-		expect(variants[0]).toContain(local);
-		if (local === utc) {
-			expect(variants).toHaveLength(1);
-		} else {
-			expect(variants).toHaveLength(2);
-			expect(variants[1]).toContain(utc);
-		}
-	});
-
-	it("puts the time intent back into a short follow-up query", () => {
-		const query = websearchModule.queryFor(
-			{ query: "New Orleans Pelicans" },
-			{ prompt: "Well what time is that game?" },
-		);
-		expect(query).toBe("New Orleans Pelicans time " + expectedDate(0));
-	});
-
-	it("does not add a second date to an explicit query", () => {
-		const query = "Saints game today November 29 2026";
+describe("web search query", () => {
+	it("leaves a complete extracted query unchanged", () => {
+		const query = "New Orleans Saints game today";
 		expect(websearchModule.queryFor({ query }, { prompt: query })).toBe(query);
 	});
 
-	it("leaves non-time queries alone", () => {
-		const query = "official Moddable SDK website";
-		expect(websearchModule.queryFor({ query }, { prompt: query })).toBe(query);
+	it("falls back to the prompt for a short query", () => {
+		expect(websearchModule.queryFor(
+			{ query: "Pelicans" },
+			{ prompt: "Are the New Orleans Pelicans playing today?" },
+		)).toBe("Are the New Orleans Pelicans playing today?");
 	});
 });
 

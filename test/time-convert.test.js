@@ -46,51 +46,6 @@ describe("time conversion tool", () => {
 		expect(result.text).toBe("Thursday, January 1 at 2:30 PM (+05:30)");
 	});
 
-	it("extracts a time and date from an event snippet", () => {
-		const extracted = timeConvert.extract(
-			"Pelicans · @Golden 1 Center · November 30, 2026 · 9:00 PM CST · Arena: Golden 1 Center",
-			"November 30 2026",
-		);
-		expect(extracted).toMatchObject({ time: "9:00 PM", from: "CST", date: "2026-11-30" });
-	});
-
-	it("extracts every game time from a schedule snippet", () => {
-		const all = timeConvert.extractAll(
-			"Pelicans vs Trail Blazers Nov 29, 5:00 PM CST. Mon. Nov 30, 9:00 PM CST Pelicans vs Kings.",
-			"November 30 2026",
-		);
-		expect(all).toHaveLength(2);
-		expect(all[0]).toMatchObject({ time: "5:00 PM", from: "CST", date: "2026-11-29" });
-		expect(all[1]).toMatchObject({ time: "9:00 PM", from: "CST", date: "2026-11-30" });
-	});
-
-	it("extracts an unzoned US sports time with the expected zone", () => {
-		const all = timeConvert.extractTimes(
-			"Saints at Bengals, Sunday, November 29th, 1:00 PM, CBS",
-			"ET",
-		);
-		expect(all).toHaveLength(1);
-		expect(all[0]).toMatchObject({ time: "1:00 PM", from: "ET", date: "2026-11-29" });
-	});
-
-	it("does not attach the query date to an undated generic time", () => {
-		const all = timeConvert.extractAll(
-			"In Week 16, games are on Saturday at 4:30 PM ET and 8:00 PM ET.",
-			"November 30 2026",
-		);
-		expect(all).toHaveLength(2);
-		expect(all[0].date).toBeUndefined();
-		expect(all[1].date).toBeUndefined();
-	});
-
-	it("uses a date near the time before the query fallback", () => {
-		const extracted = timeConvert.extract(
-			"Saints vs. Bengals kicks off Sunday, Nov. 29, at 1 p.m. ET on CBS.",
-			"November 30 2026",
-		);
-		expect(extracted).toMatchObject({ time: "1 p.m.", from: "ET", date: "2026-11-29" });
-	});
-
 	it("rejects an unknown timezone", () => {
 		const result = timeConvert.convert({
 			time: "1:00 PM",

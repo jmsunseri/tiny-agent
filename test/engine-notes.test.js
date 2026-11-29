@@ -84,6 +84,23 @@ describe("engine note turns", () => {
 		expect(notes.all()[0].text).toBe("I want pizza for dinner.");
 	});
 
+	it("saves the previous assistant reply for a 'save that' request", async () => {
+		localStorage.setItem("clay-settings", JSON.stringify({
+			CF_ACCOUNT_ID: "account",
+			CF_API_TOKEN: "token",
+			CF_PAID_PLAN: false,
+			NOTE_AI_CLEAN: false,
+		}));
+		const history = require("../src/pkjs/agent/history.js");
+		history.begin();
+		history.append("user", "Who does the voice for the Chief?");
+		history.append("assistant", "Lil Rel Howery provides the voice for the Chief.");
+		install({ tool: "save_note", args: {} });
+		const result = await turn("Could you save that information to a note?");
+		expect(result).toEqual({ error: null, text: "Noted" });
+		expect(notes.all()[0].text).toBe("Lil Rel Howery provides the voice for the Chief.");
+	});
+
 	it("updates a note optimistically and reports a failure later", async () => {
 		const note = notes.add("Groceries: milk", false);
 		install({

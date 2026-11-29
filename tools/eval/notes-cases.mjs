@@ -222,6 +222,16 @@ export const ROUTER = [
         args: { content: ['spare key'] },
     },
     {
+        id: 'route-save-that',
+        prompt: 'Could you save that information to a note?',
+        tool: 'save_note',
+        prior: [
+            { role: 'user', content: 'Who does the voice for the Chief in the Dogman movie?' },
+            { role: 'assistant', content: 'Lil Rel Howery provides the voice for the Chief in the Dog Man movie.' },
+        ],
+        args: { content: ['Lil Rel Howery'] },
+    },
+    {
         id: 'route-append',
         prompt: 'add carrots to my grocery list',
         tool: 'update_note',

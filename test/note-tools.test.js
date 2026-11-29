@@ -70,6 +70,47 @@ describe("note tools", () => {
 		]));
 	});
 
+	it("lets save_note accept a conversational reference", () => {
+		expect(noteTools.saveNote.required).toEqual([]);
+	});
+
+	it("saves the last assistant reply when the request refers to it", async () => {
+		setSettings({ NOTE_AI_CLEAN: false });
+		const history = require("../src/pkjs/agent/history.js");
+		history.begin();
+		history.append("user", "Who does the voice for the Chief?");
+		history.append("assistant", "Lil Rel Howery provides the voice for the Chief.");
+		history.append("user", "Could you save that information to a note?");
+		const result = await run(noteTools.saveNote, {}, { prompt: "Could you save that information to a note?" });
+		expect(result.text).toBe("Noted");
+		expect(notes.all()[0].text).toBe("Lil Rel Howery provides the voice for the Chief.");
+	});
+
+	it("asks for content when there is no previous reply to save", async () => {
+		const result = await run(noteTools.saveNote, {}, { prompt: "save that to a note" });
+		expect(result).toEqual({ ok: false, error: "What should the note say?" });
+	});
+
+	it("does not treat an unrelated previous answer as a bare note request", async () => {
+		setSettings({ NOTE_AI_CLEAN: false });
+		const history = require("../src/pkjs/agent/history.js");
+		history.begin();
+		history.append("assistant", "It is sunny and 22 degrees.");
+		history.append("user", "make a note");
+		const result = await run(noteTools.saveNote, {}, { prompt: "make a note" });
+		expect(result.ok).toBe(false);
+	});
+
+	it("does not save a bare acknowledgement as the note", async () => {
+		setSettings({ NOTE_AI_CLEAN: false });
+		const history = require("../src/pkjs/agent/history.js");
+		history.begin();
+		history.append("assistant", "Noted");
+		history.append("user", "save that to a note");
+		const result = await run(noteTools.saveNote, {}, { prompt: "save that to a note" });
+		expect(result.ok).toBe(false);
+	});
+
 	it("answers Noted before the cleanup lands and keeps the raw text meanwhile", async () => {
 		const result = await run(noteTools.saveNote, { content: "Umm make a note that I want pizza" }, {});
 		expect(result).toEqual({ ok: true, text: "Noted", data: expect.any(Object) });

@@ -240,29 +240,35 @@ function runEdit(note, change, polish) {
     });
 }
 
-function buildState(prompt) {
+function buildState(prompt, prior) {
+    const parts = [];
+    if (prior && prior.length) {
+        parts.push('Previous conversation:');
+        for (const turn of prior)
+            parts.push((turn.role === 'user' ? 'User: ' : 'Assistant: ') + turn.content);
+        parts.push('');
+    }
     const now = new Date();
-    return [
-        'Current local time: ' + now.toString(),
-        'Timezone offset (minutes east of UTC): ' + (-now.getTimezoneOffset()),
-        'Preferred units: automatic',
-        'Location available: no',
-        '',
-        'User: ' + prompt,
-    ].join('\n');
+    parts.push('Current local time: ' + now.toString());
+    parts.push('Timezone offset (minutes east of UTC): ' + (-now.getTimezoneOffset()));
+    parts.push('Preferred units: automatic');
+    parts.push('Location available: no');
+    parts.push('');
+    parts.push('User: ' + prompt);
+    return parts.join('\n');
 }
 
-function decide(prompt) {
+function decide(prompt, prior) {
     return new Promise(resolve => {
-        router.decide(buildState(prompt), tools.criteria(), (err, decision) => {
+        router.decide(buildState(prompt, prior), tools.criteria(), (err, decision) => {
             resolve({ err, decision });
         });
     });
 }
 
-function extractArgs(tool, prompt) {
+function extractArgs(tool, prompt, prior) {
     return new Promise(resolve => {
-        extract.run(tool, buildState(prompt), (err, result) => {
+        extract.run(tool, buildState(prompt, prior), (err, result) => {
             resolve({ err, result });
         });
     });
@@ -302,10 +308,11 @@ function block(text) {
 }
 
 async function runRouterCase(testCase) {
-    const result = await decide(testCase.prompt);
+    const result = await decide(testCase.prompt, testCase.prior);
     const decision = result.decision || {};
     const failures = [];
     let extracted = '';
+    let answers = {};
     if (result.err) {
         failures.push('router failed: ' + (result.err.message || result.err));
     } else if (decision.kind !== 'tool') {
@@ -315,11 +322,12 @@ async function runRouterCase(testCase) {
     } else {
         const tool = tools.get(testCase.tool);
         if (tool && tool.fields) {
-            const extraction = await extractArgs(tool, testCase.prompt);
+            const extraction = await extractArgs(tool, testCase.prompt, testCase.prior);
             if (extraction.err) {
                 failures.push('extract failed: ' + (extraction.err.message || extraction.err));
             } else {
                 const args = (extraction.result && extraction.result.args) || {};
+                answers = (extraction.result && extraction.result.answers) || {};
                 extracted = JSON.stringify(args);
                 const issues = (extraction.result && extraction.result.issues) || [];
                 for (const issue of issues)
@@ -337,6 +345,7 @@ async function runRouterCase(testCase) {
         input: testCase.prompt,
         output: decision.tool || decision.kind || '',
         extracted: extracted,
+        answers: answers,
         note: testCase.note || '',
         failures: failures,
         ms: 0,
@@ -437,6 +446,8 @@ async function main() {
                 lines.push('- error: ' + item.error);
             if (item.change)
                 lines.push('- change: ' + JSON.stringify(item.change));
+            if (item.answers && Object.keys(item.answers).length)
+                lines.push('- answers: ' + JSON.stringify(item.answers));
             lines.push('');
             lines.push(block(item.input));
             lines.push('');

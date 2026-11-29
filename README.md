@@ -135,7 +135,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 
 ## Notes
 
-Say "make a note that...", "remember that...", or "jot this down" and Tiny saves the note on the phone and replies "Noted". Notes live in phone storage, most recently changed first, in the **Notes** tab in Clay. Tap a note to expand it. Each note has a Delete control, but deletions are pending until you tap **Save**.
+Say "make a note that...", "remember that...", or "jot this down" and Tiny saves the note on the phone and replies "Noted". After a reply, "save that to a note" saves the answer itself; a bare "make a note" with no content still asks what the note should say. Notes live in phone storage, most recently changed first, in the **Notes** tab in Clay. Tap a note to expand it. Each note has a Delete control, but deletions are pending until you tap **Save**.
 
 - **Updating**: "add carrots to my grocery list" finds the most recently changed matching note and applies the change. The updated note moves back to the top of the list. The model may add, remove, reorder, correct, or replace items, so "add carrots and remove celery" works. With no matching note, Tiny starts a new one from the words you used to refer to it.
 - **Cleanup**: the **Use AI to clean up note text** toggle (on by default) removes fillers and false starts and resolves corrections such as "never mind, burgers instead". With it off, the extracted text is stored exactly as dictated. There is no regex-based text surgery either way.

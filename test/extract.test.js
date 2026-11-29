@@ -24,6 +24,39 @@ describe("extraction", () => {
 		});
 	});
 
+	it("accepts a literal span that appears in the state without grounding metadata", () => {
+		const tool = {
+			fields: { change: { type: "text", acceptGrounded: true } },
+			required: ["change"]
+		};
+		const state = "User: put bread in the thing with the milk";
+		const answer = {
+			value: "put bread in the thing with the milk",
+			p_null: 0.01,
+			confidence: 0.2
+		};
+		expect(extract.checkFields(tool, { change: answer }, state)).toEqual([]);
+		expect(extract.buildArgs(tool, { change: answer }, state)).toEqual({
+			change: "put bread in the thing with the milk"
+		});
+	});
+
+	it("accepts a literal span even when p_null is just over the threshold", () => {
+		const tool = {
+			fields: { change: { type: "text", acceptGrounded: true } },
+			required: ["change"]
+		};
+		const state = "User: put bread in the thing with the milk";
+		const answer = {
+			value: "put bread in the thing with the milk",
+			p_null: 0.18,
+			confidence: 0.62,
+			grounding_method: "literal_source",
+			span: [6, 42]
+		};
+		expect(extract.checkFields(tool, { change: answer }, state)).toEqual([]);
+	});
+
 	it("still flags low-confidence text that is not marked as grounded", () => {
 		const tool = {
 			fields: { query: { type: "text" } },

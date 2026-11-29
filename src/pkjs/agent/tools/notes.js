@@ -12,6 +12,7 @@
 
 var notes = require('../../lib/notes');
 var settings = require('../settings');
+var history = require('../history');
 var cloudflare = require('../cloudflare');
 var log = require('../log');
 
@@ -247,8 +248,39 @@ function runEdit(id, change, ctx, done) {
     });
 }
 
+var ACKS = { Noted: true, Deleted: true, Undone: true };
+
+// Only reach for the previous reply when the request points at it. A bare
+// "make a note" with no content must still ask rather than saving an unrelated
+// older answer.
+function refersToPrevious(prompt) {
+    return /\b(that|this|the answer|the information|the result|your (reply|answer|response)|what you (said|found|answered))\b/i.test(String(prompt || ''));
+}
+
+/**
+ * "Save that to a note" refers to the previous turn, not the current sentence.
+ * The extractor usually returns no content for that phrasing, so fall back to
+ * the last assistant reply. Command acknowledgements are not useful notes.
+ */
+function lastAssistantText() {
+    var recent = history.recentMessages(6);
+    for (var i = recent.length - 1; i >= 0; i--) {
+        if (recent[i].role !== 'assistant') {
+            continue;
+        }
+        var text = tidy(recent[i].content);
+        if (text && !ACKS[text]) {
+            return text;
+        }
+    }
+    return '';
+}
+
 function saveNote(args, ctx, callback) {
     var content = tidy(args.content);
+    if (!content && ctx && refersToPrevious(ctx.prompt)) {
+        content = lastAssistantText();
+    }
     if (!content) {
         callback({ ok: false, error: 'What should the note say?' });
         return;
@@ -386,10 +418,10 @@ exports.saveNote = {
         content: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'The note content exactly as the user dictated it, without the command words. For example "I want to have pizza for dinner".'
+            instructions: 'The note content exactly as the user dictated it, without the command words. When the request refers back to the conversation ("save that to a note", "remember this", "note that down"), use the information in the assistant\'s most recent reply. For example "I want to have pizza for dinner".'
         }
     },
-    required: ['content'],
+    required: [],
     requiresKeys: [],
     noSynthesis: true,
     thought: function() {
@@ -411,7 +443,7 @@ exports.updateNote = {
         change: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'The change to make, exactly as the user stated it. For example "add carrots and remove celery". Do not include the note reference.'
+            instructions: 'The change to make, exactly as the user stated it. When the request refers to the previous reply ("add that to my list"), use the information in the assistant\'s most recent reply. For example "add carrots and remove celery". Do not include the note reference.'
         }
     },
     required: ['find', 'change'],

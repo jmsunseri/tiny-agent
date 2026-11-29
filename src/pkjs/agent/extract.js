@@ -30,7 +30,20 @@ function isMissing(field, answers) {
     return answer.value === null || typeof answer.value === 'undefined';
 }
 
-function isUncertain(spec, answer) {
+function isGrounded(value, state) {
+    return typeof value === 'string' && value.length > 0 &&
+        String(state || '').indexOf(value) !== -1;
+}
+
+function isUncertain(spec, answer, state) {
+    // A grounded literal is a real span from the request. Accept it before the
+    // absence score: a long literal phrase can push p_null slightly over the
+    // threshold even though the words are visibly there. Check the text itself
+    // too, because grounding metadata is not always present.
+    if (spec.acceptGrounded && (answer.grounding_method === 'literal_source' ||
+        Array.isArray(answer.span) || isGrounded(answer.value, state))) {
+        return false;
+    }
     var pNull = typeof answer.p_null === 'number' ? answer.p_null : 0;
     if (pNull > NULL_THRESHOLD) {
         return true;
@@ -39,11 +52,6 @@ function isUncertain(spec, answer) {
     // probability of that exact guess, which is naturally low for clock times.
     // p_null is the meaningful signal there; don't demand 80% on "six a.m.".
     if (isTyped(spec)) {
-        return false;
-    }
-    // A grounded literal is a real span from the request, even when the
-    // sequence-probability confidence is naturally low for a long phrase.
-    if (spec.acceptGrounded && (answer.grounding_method === 'literal_source' || Array.isArray(answer.span))) {
         return false;
     }
     var confidence = typeof answer.confidence === 'number' ? answer.confidence : 1;
@@ -64,7 +72,7 @@ function coerce(field, spec, value) {
     return value;
 }
 
-function checkFields(tool, answers) {
+function checkFields(tool, answers, state) {
     var issues = [];
     var required = tool.required || [];
     var all = tool.fields || {};
@@ -76,7 +84,7 @@ function checkFields(tool, answers) {
             continue;
         }
         var answer = answers[field];
-        if (isUncertain(spec, answer)) {
+        if (isUncertain(spec, answer, state)) {
             issues.push({
                 field: field,
                 reason: 'uncertain',
@@ -89,7 +97,7 @@ function checkFields(tool, answers) {
     return issues;
 }
 
-function buildArgs(tool, answers) {
+function buildArgs(tool, answers, state) {
     var args = {};
     var fields = tool.fields || {};
     var required = tool.required || [];
@@ -103,7 +111,7 @@ function buildArgs(tool, answers) {
         }
         // Optional fields still need to clear the same bar, otherwise a noisy
         // "Six a" comes back as the alarm's name.
-        if (required.indexOf(field) === -1 && isUncertain(fields[field], answer)) {
+        if (required.indexOf(field) === -1 && isUncertain(fields[field], answer, state)) {
             continue;
         }
         args[field] = coerce(field, fields[field], answer.value);
@@ -136,8 +144,8 @@ exports.run = function(tool, state, callback) {
             return;
         }
         var answers = result.answers || {};
-        var issues = checkFields(tool, answers);
-        var args = buildArgs(tool, answers);
+        var issues = checkFields(tool, answers, state);
+        var args = buildArgs(tool, answers, state);
         log.info('extract.result', {
             tool: tool.name,
             args: args,

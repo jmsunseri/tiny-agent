@@ -115,7 +115,6 @@ function saveCachedHistory() {
 
 let settings = loadSettings();
 let history = [];
-let historyIsCache = false;
 let timers = loadTimers();
 
 let pending = false;
@@ -868,7 +867,6 @@ function appendMessage(role, text) {
 		text: String(text || "").slice(0, MAX_TEXT),
 		at: Date.now(),
 	});
-	historyIsCache = false;
 	trimHistory();
 	saveCachedHistory();
 	refreshHistory(true);
@@ -920,7 +918,9 @@ function flushQueue() {
 }
 
 function requestSync() {
-	if (!historyRequested) {
+	// Do not stream the transcript into the watch. A history request means the
+	// cache had no complete last turn; the phone answers with that turn only.
+	if (!history.length && !historyRequested) {
 		historyRequested = true;
 		enqueue(new Map([["HistoryRequest", 1]]));
 	}
@@ -948,7 +948,6 @@ function setupMessage() {
 					handleHistoryDone();
 				if (msg.has("HistoryReset")) {
 					history = [];
-					historyIsCache = false;
 					refreshHistory(true);
 					saveCachedHistory();
 				}
@@ -1023,30 +1022,10 @@ function handleHistoryDone() {
 		historyTimeout = null;
 	}
 	if (incomingHistory && incomingHistory.items.length) {
-		const incoming = incomingHistory.items.filter(item => !!item);
-		const cacheCount = historyIsCache ? history.length : 0;
-		const tail = incoming.length - cacheCount;
-		const start = pages[pageIndex] || { item: 0, offset: 0 };
-		history = incoming;
+		history = incomingHistory.items.filter(item => !!item);
 		trimHistory();
-		historyIsCache = false;
-		if (cacheCount && tail >= 0 && pageIndex === pages.length - 1 && !start.offset && start.item < cacheCount) {
-			// Keep the page being read exactly where it is; the page above is
-			// preloaded in the background.
-			const pin = tail + start.item;
-			buildItems();
-			pages = [{ item: pin, offset: 0 }];
-			pageIndex = 0;
-			lazyPages = true;
-			noOlder = false;
-			saveCachedHistory();
-			draw();
-			preloadOlder();
-		}
-		else {
-			saveCachedHistory();
-			refreshHistory(true);
-		}
+		saveCachedHistory();
+		refreshHistory(true);
 	}
 	else {
 		draw();
@@ -1145,7 +1124,6 @@ function sendPrompt(text) {
 	if (!text)
 		return;
 	history.push({ role: "user", text: text, at: Date.now() });
-	historyIsCache = false;
 	trimHistory();
 	pending = true;
 	rebuildPages(true);
@@ -1414,16 +1392,24 @@ watch.addEventListener("didFocus", function(inFocus) {
 
 history = loadCachedHistory();
 trimHistory();
-historyIsCache = history.length > 0;
+// The cache holds exactly the last turn. If both messages are present, show
+// them immediately and never ask the phone for the transcript. If the cache
+// is empty or partial, show the loading indicator and ask for just that turn.
+const hasCachedTurn = history.length >= 2;
+if (!hasCachedTurn)
+	history = [];
+historyLoading = !hasCachedTurn;
 if (!settings.configured && !history.length)
 	setupHintShown = true;
 rebuildFont();
 rebuildPages(true);
 setupMessage();
-startLoadingAnimation();
-historyTimeout = setTimeout(function() {
-	historyTimeout = null;
-	finishHistoryWait(true);
-}, 8000);
+if (historyLoading) {
+	startLoadingAnimation();
+	historyTimeout = setTimeout(function() {
+		historyTimeout = null;
+		finishHistoryWait(true);
+	}, 8000);
+}
 draw();
 checkDueItems();

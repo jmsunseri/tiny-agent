@@ -134,7 +134,10 @@ function handlePrompt(text) {
 
 function handleHistoryRequest() {
 	const all = history.load().turns || [];
-	const turns = all.slice(-10);
+	// The watch caches the last turn and only requests history when that cache
+	// is missing or partial. Send that turn only; the full transcript stays on
+	// the phone.
+	const turns = all.slice(-2);
 	if (!turns.length) {
 		send({ HistoryReset: 1 });
 		send({ HistoryDone: 1 });

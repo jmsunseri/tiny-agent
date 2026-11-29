@@ -7,19 +7,39 @@
 
 var http = require('./http');
 var settings = require('./settings');
+var models = require('./models');
 var log = require('./log');
 
 var API_BASE = 'https://api.cloudflare.com/client/v4/accounts/';
 
-function errorFromResponse(status, json, fallback) {
-    var message = fallback;
+function firstError(json) {
     if (json && json.errors && json.errors.length) {
-        message = json.errors[0].message || message;
-    } else if (json && json.error) {
-        message = json.error;
+        var error = json.errors[0] || {};
+        if (error.message) {
+            return String(error.message);
+        }
     }
-    if (status === 401 || status === 403) {
-        message = 'Cloudflare rejected the API token (HTTP ' + status + '). Check the token and its Workers AI permission.';
+    if (json && typeof json.error === 'string') {
+        return json.error;
+    }
+    return '';
+}
+
+function isPlanProblem(detail) {
+    return /not available on the .*plan/i.test(detail) || /upgrade to access/i.test(detail);
+}
+
+function errorFromResponse(status, json, fallback) {
+    var detail = firstError(json);
+    var message = detail || fallback;
+    if (status === 401) {
+        message = 'Cloudflare rejected the API token (HTTP 401). Check the token and its Workers AI permission.';
+    } else if (status === 403) {
+        // A 403 is not always a bad token: paid models on a free account also
+        // come back 403, so read the error body before blaming the token.
+        message = isPlanProblem(detail) ?
+            'That model needs the Workers Paid plan. Upgrade the account in the Cloudflare dashboard, then enable "Workers Paid plan" in settings.' :
+            'Cloudflare refused the request (HTTP 403). The token may be missing the Workers AI permission.';
     } else if (status === 429) {
         message = 'Cloudflare rate limit hit. Wait a moment and try again.';
     } else if (status === 410) {
@@ -114,37 +134,97 @@ exports.isConfigured = function() {
     return settings.hasCloudflareCredentials();
 };
 
-exports.chat = function(modelId, messages, tools, callback) {
-    var cf = settings.getCloudflare();
+function buildBody(model, messages, tools, effort) {
     var body = {
         messages: messages,
         stream: false,
-        max_tokens: 700,
+        // max_tokens is deprecated in favour of max_completion_tokens.
+        max_completion_tokens: model.maxCompletionTokens(effort),
         parallel_tool_calls: false
     };
+    // Each model decides which reasoning controls it accepts and how the
+    // app's effort levels map onto them. Nothing here switches on model ids.
+    var reasoning = model.reasoning(effort);
+    for (var key in reasoning) {
+        if (Object.prototype.hasOwnProperty.call(reasoning, key)) {
+            body[key] = reasoning[key];
+        }
+    }
     if (tools && tools.length) {
         body.tools = tools;
     }
-    if (cf.effort && modelId.indexOf('gemma') === -1) {
-        body.reasoning_effort = cf.effort;
-        if (modelId.indexOf('qwen') !== -1 && cf.effort === 'high') {
-            body.reasoning_effort = 'xhigh';
-        }
+    return body;
+}
+
+function parseResult(result) {
+    var choice = result && result.choices && result.choices[0];
+    var finishReason = choice ? choice.finish_reason : null;
+    return {
+        text: responseText(result),
+        toolCalls: normalizeToolCalls(result),
+        usage: (result && result.usage) || null,
+        finishReason: finishReason,
+        truncated: finishReason === 'length'
+    };
+}
+
+exports.chat = function(modelId, messages, tools, options, callback) {
+    if (typeof options === 'function') {
+        callback = options;
+        options = {};
     }
-    log.info('cf.chat', { model: modelId, messages: messages, tools: tools || [], effort: cf.effort });
-    runRaw(modelId, body, function(err, result) {
-        if (err) {
-            callback(err);
-            return;
+    options = options || {};
+    var cf = settings.getCloudflare();
+    var model = models.find(modelId) || models.defaultFor(cf.paid);
+    // The app no longer exposes a reasoning setting. Conversation uses the
+    // registry default; synthesis asks for "none" explicitly.
+    var effort = models.normalizeEffort(options.effort || models.DEFAULT_EFFORT);
+
+    function attempt(budget, retried) {
+        var body = buildBody(model, messages, tools, effort);
+        if (budget) {
+            body.max_completion_tokens = budget;
         }
-        callback(null, {
-            text: responseText(result),
-            toolCalls: normalizeToolCalls(result),
-            usage: result.usage || null,
-            raw: result
+        log.info('cf.chat', {
+            model: model.id,
+            effort: effort,
+            budget: body.max_completion_tokens,
+            messages: messages,
+            tools: tools || []
         });
-    });
+        runRaw(model.id, body, function(err, result) {
+            if (err) {
+                callback(err);
+                return;
+            }
+            var parsed = parseResult(result);
+            // A reasoning model can spend the whole ceiling thinking and then
+            // return no answer at all. One retry with a bigger ceiling is much
+            // cheaper than falling back to a template.
+            if (!retried && parsed.truncated && !parsed.text && body.max_completion_tokens < 4096) {
+                var doubled = Math.min(body.max_completion_tokens * 2, 4096);
+                log.warn('cf.truncated', {
+                    model: model.id,
+                    effort: effort,
+                    from: body.max_completion_tokens,
+                    to: doubled
+                });
+                attempt(doubled, true);
+                return;
+            }
+            parsed.model = model.id;
+            parsed.effort = effort;
+            parsed.retried = !!retried;
+            callback(null, parsed);
+        });
+    }
+
+    attempt(null, false);
 };
+
+exports.buildBody = buildBody;
+exports.errorFromResponse = errorFromResponse;
+exports.isPlanProblem = isPlanProblem;
 
 exports.clef = function(state, questions, callback) {
     runClef('@cf/cloudflare/clef-flash', 'clef-flash', state, questions, callback);

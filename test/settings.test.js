@@ -62,9 +62,14 @@ describe("settings", () => {
 		expect(settings.getModelId()).toBe("@cf/google/gemma-4-26b-a4b-it");
 	});
 
-	it("uses a paid model when the paid plan is enabled", () => {
+	it("keeps the free model selectable on a paid plan", () => {
 		setClays({ CF_PAID_PLAN: true, CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" });
-		expect(settings.getModelId()).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
+		expect(settings.getModelId()).toBe("@cf/google/gemma-4-26b-a4b-it");
+	});
+
+	it("ignores a stored reasoning level", () => {
+		setClays({ CF_REASONING_EFFORT: "high" });
+		expect(settings.getCloudflare()).not.toHaveProperty("effort");
 	});
 
 	it("normalises units", () => {

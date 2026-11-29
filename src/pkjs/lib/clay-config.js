@@ -53,9 +53,15 @@ function historyHtml(turns) {
 
 function buildConfig(settings, turns) {
 	const paid = isOn(settings.CF_PAID_PLAN, false);
-	const paidModels = settingsLib.MODELS.filter(item => item.paid);
-	const model = paidModels.some(item => item.id === settings.CF_MODEL) ? settings.CF_MODEL : settingsLib.PAID_DEFAULT;
-	const effort = settings.CF_REASONING_EFFORT || "low";
+	// A free account can only reach free models, so do not offer it things
+	// that will 403. A paid account can still choose the free one.
+	const availableModels = paid
+		? settingsLib.MODELS
+		: settingsLib.MODELS.filter(item => !item.paid);
+	const fallbackModel = paid ? settingsLib.PAID_DEFAULT : settingsLib.FREE_DEFAULT;
+	const model = availableModels.some(item => item.id === settings.CF_MODEL)
+		? settings.CF_MODEL
+		: fallbackModel;
 	const units = settings.UNIT_PREFERENCE || "";
 	const font = settings.FONT_OVERRIDE || "system";
 	const background = settings.themeBackground || DEFAULT_THEME.background;
@@ -96,22 +102,7 @@ function buildConfig(settings, turns) {
 			messageKey: "CF_MODEL",
 			label: "Language model",
 			defaultValue: model,
-			options: paidModels.map(item => ({ label: item.label, value: item.id })),
-		},
-		{
-			type: "text",
-			defaultValue: "Free plan uses Gemma 4 26B. Paid plans can choose DeepSeek, Inkling, or GLM.",
-		},
-		{
-			type: "select",
-			messageKey: "CF_REASONING_EFFORT",
-			label: "Reasoning effort",
-			defaultValue: effort,
-			options: [
-				{ label: "None", value: "none" },
-				{ label: "Low", value: "low" },
-				{ label: "High", value: "high" },
-			],
+			options: availableModels.map(item => ({ label: item.label, value: item.id })),
 		},
 		{
 			type: "input",

@@ -28,4 +28,35 @@ describe("agent engine", () => {
 	it("truncates long replies", () => {
 		expect(engine.truncate("x".repeat(800))).toHaveLength(700);
 	});
+
+	it("collects the previous exchange and drops the current prompt", () => {
+		const history = require("../src/pkjs/agent/history.js");
+		history.clear();
+		history.append("user", "How tall is Mount Kilimanjaro?");
+		history.append("assistant", "5,895 meters.");
+		history.append("user", "Is that taller than Denali?");
+		expect(engine.priorExchange()).toEqual([
+			{ role: "user", content: "How tall is Mount Kilimanjaro?" },
+			{ role: "assistant", content: "5,895 meters." },
+		]);
+	});
+
+	it("has no prior exchange on the first question", () => {
+		const history = require("../src/pkjs/agent/history.js");
+		history.clear();
+		history.append("user", "Who is the CEO of Cloudflare?");
+		expect(engine.priorExchange()).toEqual([]);
+	});
+
+	it("prepends the prior exchange to the synthesis prompt", () => {
+		const tool = { name: "websearch", synthesisData: () => ({ results: [] }) };
+		const messages = engine.synthesisMessages("Is that taller?", tool, { ok: true, data: {} }, [
+			{ role: "user", content: "How tall is Kilimanjaro?" },
+			{ role: "assistant", content: "5,895 meters." },
+		]);
+		expect(messages).toHaveLength(4);
+		expect(messages[1]).toEqual({ role: "user", content: "How tall is Kilimanjaro?" });
+		expect(messages[2]).toEqual({ role: "assistant", content: "5,895 meters." });
+		expect(messages[3].content).toContain("Question: Is that taller?");
+	});
 });

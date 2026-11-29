@@ -6,7 +6,6 @@ const settings = {
 	CF_API_TOKEN: "def",
 	CF_PAID_PLAN: true,
 	CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-	CF_REASONING_EFFORT: "low",
 	UNIT_PREFERENCE: "auto",
 	VIBRATION: true,
 	CONFIRM_TRANSCRIPT: false,
@@ -43,6 +42,31 @@ describe("Clay config", () => {
 		const historyItem = config.find(item => item.group === "history" && typeof item.defaultValue === "string" && item.defaultValue.includes("<strong>Me"));
 		expect(historyItem.defaultValue).toContain("<strong>Me:</strong> hello");
 		expect(historyItem.defaultValue).toContain("<strong>Tiny:</strong> hi");
+	});
+
+	it("offers every model to a paid account, including the free one", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const select = config.find(item => item.messageKey === "CF_MODEL");
+		expect(select.options).toHaveLength(4);
+		expect(select.options.map(option => option.value)).toContain("@cf/google/gemma-4-26b-a4b-it");
+	});
+
+	it("keeps Gemma selected when a paid account chose it", () => {
+		const config = clayConfig.buildConfig({ ...settings, CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" }, []);
+		const select = config.find(item => item.messageKey === "CF_MODEL");
+		expect(select.defaultValue).toBe("@cf/google/gemma-4-26b-a4b-it");
+	});
+
+	it("only offers the free model on a free account", () => {
+		const config = clayConfig.buildConfig({ ...settings, CF_PAID_PLAN: false }, []);
+		const select = config.find(item => item.messageKey === "CF_MODEL");
+		expect(select.options.map(option => option.value)).toEqual(["@cf/google/gemma-4-26b-a4b-it"]);
+		expect(select.defaultValue).toBe("@cf/google/gemma-4-26b-a4b-it");
+	});
+
+	it("does not render a reasoning control", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		expect(config.some(item => item.messageKey === "CF_REASONING_EFFORT")).toBe(false);
 	});
 
 });

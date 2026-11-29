@@ -77,14 +77,47 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-function synthesisMessages(prompt, tool, result) {
-    return [{
-        role: 'system',
-        content: 'You answer a question using only the tool result provided. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. Answer in the same language as the question.'
-    }, {
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided, plus the previous exchange when the question refers back to it. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. Answer in the same language as the question.';
+
+function synthesisPayload(tool, result) {
+    // A tool may narrow what the synthesis model sees. The raw tool result is
+    // still logged and used by templates; only the LLM gets the projection.
+    if (tool.synthesisData) {
+        return tool.synthesisData(result);
+    }
+    return result.data || result.text || result;
+}
+
+// The fast path used to answer follow-ups with no conversation at all, so
+// "is that taller than Denali?" had no referent. The router sends three of
+// five such follow-ups here, so the previous exchange is now included. The
+// current user prompt was appended at the start of the turn, hence the pop.
+function priorExchange() {
+    var recent = history.recentMessages(3);
+    while (recent.length && recent[recent.length - 1].role === 'user') {
+        recent.pop();
+    }
+    if (recent.length >= 2) {
+        var pair = recent.slice(-2);
+        if (pair[0].role === 'user' && pair[1].role === 'assistant') {
+            return pair;
+        }
+    }
+    return [];
+}
+
+function synthesisMessages(prompt, tool, result, prior) {
+    var messages = [{ role: 'system', content: SYNTHESIS_PROMPT }];
+    if (prior && prior.length) {
+        for (var i = 0; i < prior.length; i++) {
+            messages.push(prior[i]);
+        }
+    }
+    messages.push({
         role: 'user',
-        content: 'Question: ' + prompt + '\nTool: ' + tool.name + '\nResult: ' + JSON.stringify(result.data || result.text || result)
-    }];
+        content: 'Question: ' + prompt + '\nTool: ' + tool.name + '\nResult: ' + JSON.stringify(synthesisPayload(tool, result))
+    });
+    return messages;
 }
 
 function runChat(ctx, options, callback) {
@@ -130,6 +163,12 @@ function runChat(ctx, options, callback) {
                 return;
             }
             var text = response.text || '';
+            if (!text && response.truncated) {
+                log.warn('chat.truncated', {
+                    finishReason: response.finishReason,
+                    retried: response.retried
+                });
+            }
             if (!text) {
                 text = 'I\'m not sure how to answer that.';
             }
@@ -141,10 +180,22 @@ function runChat(ctx, options, callback) {
 }
 
 function synthesize(ctx, tool, result, callback) {
-    cloudflare.chat(settings.getModelId(), synthesisMessages(ctx.prompt, tool, result), [], function(err, response) {
+    // Synthesis is a rewrite of a tool result, not a reasoning task: the
+    // question and the evidence are both already in the prompt. Measured on
+    // Gemma, turning thinking off cut the reply from ~8s to ~1.2s and removed
+    // the empty-reply failures, with no change in answer quality. So this call
+    // always asks for the lowest effort, independent of the chat setting.
+    cloudflare.chat(settings.getModelId(), synthesisMessages(ctx.prompt, tool, result, priorExchange()), [], { effort: 'none' }, function(err, response) {
         if (err) {
             callback(err);
             return;
+        }
+        if (response.truncated) {
+            log.warn('synthesis.truncated', {
+                tool: tool.name,
+                finishReason: response.finishReason,
+                retried: response.retried
+            });
         }
         callback(null, response.text || '');
     });
@@ -292,3 +343,6 @@ exports.runTurn = function(opts) {
 exports.MAX_CHAT_ROUNDS = MAX_CHAT_ROUNDS;
 exports.buildState = buildState;
 exports.truncate = truncate;
+exports.synthesisMessages = synthesisMessages;
+exports.synthesisPayload = synthesisPayload;
+exports.priorExchange = priorExchange;

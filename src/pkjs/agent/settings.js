@@ -5,37 +5,15 @@
  * only receives the small display subset in getWatchSettings().
  */
 
-var MODELS = [
-    {
-        id: '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
-        label: 'DeepSeek V4.1 Flash',
-        paid: true
-    },
-    {
-        id: '@cf/thinkingmachines/inkling-2-small',
-        label: 'Inkling 2 Small',
-        paid: true
-    },
-    {
-        id: '@cf/zai-org/glm-5.3',
-        label: 'GLM-5.3',
-        paid: true
-    },
-    {
-        id: '@cf/google/gemma-4-26b-a4b-it',
-        label: 'Gemma 4 26B',
-        paid: false
-    }
-];
+var models = require('./models');
 
-var PAID_DEFAULT = '@cf/deepseek-ai/deepseek-v4.1-flash-1017';
-var FREE_DEFAULT = '@cf/google/gemma-4-26b-a4b-it';
-var DEFAULT_EFFORT = 'low';
+var MODELS = models.MODELS;
+var PAID_DEFAULT = models.PAID_DEFAULT;
+var FREE_DEFAULT = models.FREE_DEFAULT;
 
 var DEFAULTS = {
     CF_PAID_PLAN: false,
     CF_MODEL: PAID_DEFAULT,
-    CF_REASONING_EFFORT: DEFAULT_EFFORT,
     UNIT_PREFERENCE: '',
     VIBRATION: true,
     CONFIRM_TRANSCRIPT: false,
@@ -57,15 +35,6 @@ function readSettings() {
 function value(key) {
     var settings = readSettings();
     return Object.prototype.hasOwnProperty.call(settings, key) ? settings[key] : DEFAULTS[key];
-}
-
-function modelById(id) {
-    for (var i = 0; i < MODELS.length; i++) {
-        if (MODELS[i].id === id) {
-            return MODELS[i];
-        }
-    }
-    return null;
 }
 
 function normalizeHex(value, fallback) {
@@ -109,31 +78,18 @@ exports.getBoolean = function(key, fallback) {
 exports.hasPaidPlan = function() {
     return exports.getBoolean('CF_PAID_PLAN', DEFAULTS.CF_PAID_PLAN);
 };
-exports.getModelId = function() {
-    var paid = exports.hasPaidPlan();
-    var chosen = modelById(exports.getString('CF_MODEL', ''));
-    if (!chosen) {
-        return paid ? PAID_DEFAULT : FREE_DEFAULT;
-    }
-    if (chosen.paid && !paid) {
-        return FREE_DEFAULT;
-    }
-    if (!chosen.paid && paid) {
-        return PAID_DEFAULT;
-    }
-    return chosen.id;
+exports.getModel = function() {
+    return models.resolveForPlan(exports.getString('CF_MODEL', ''), exports.hasPaidPlan());
 };
-exports.getReasoningEffort = function() {
-    var effort = exports.getString('CF_REASONING_EFFORT', DEFAULT_EFFORT);
-    return effort === 'none' || effort === 'low' || effort === 'high' ? effort : DEFAULT_EFFORT;
+exports.getModelId = function() {
+    return exports.getModel().id;
 };
 exports.getCloudflare = function() {
     return {
         accountId: exports.getString('CF_ACCOUNT_ID', '').replace(/\s+/g, ''),
         token: exports.getString('CF_API_TOKEN', '').replace(/\s+/g, ''),
         paid: exports.hasPaidPlan(),
-        model: exports.getModelId(),
-        effort: exports.getReasoningEffort()
+        model: exports.getModelId()
     };
 };
 exports.hasCloudflareCredentials = function() {

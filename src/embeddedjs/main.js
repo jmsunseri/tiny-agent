@@ -430,7 +430,7 @@ function drawBar() {
 		MIC_SIZE
 	);
 	const cx = W - (BAR_W >> 1);
-	if (pageIndex > 0 || (!noOlder && pages.length && pages[0].item > 0 && !pages[0].offset))
+	if (pageIndex > 0)
 		drawChevron(cx, CHEVRON_TOP, true);
 	if (pageIndex < pages.length - 1)
 		drawChevron(cx, CHEVRON_BOTTOM, false);
@@ -759,6 +759,7 @@ function animatePage(fromIndex, toIndex, direction) {
 		if (step >= steps) {
 			transitionTimer = null;
 			draw();
+			preloadOlder();
 			if (pending)
 				startDots();
 			return;
@@ -766,6 +767,46 @@ function animatePage(fromIndex, toIndex, direction) {
 		transitionTimer = setTimeout(tick, 12);
 	}
 	tick();
+}
+
+function preloadOlder() {
+	if (!pages.length || noOlder)
+		return;
+	if (!lazyPages && pages.length > 1 && pageIndex === pages.length - 1) {
+		pages = [pages[pageIndex]];
+		pageIndex = 0;
+		lazyPages = true;
+	}
+	if (pageIndex > 0)
+		return;
+	const cur = pages[0];
+	const end = cur.item;
+	if (end <= 0 || cur.offset)
+		return;
+	let start = end - 1;
+	let page = layoutPage({ item: start, offset: 0, end }, false);
+	if (page.next && page.next.item !== end)
+		return;
+	while (start > 0) {
+		const prev = layoutPage({ item: start - 1, offset: 0, end }, false);
+		if (prev.next && prev.next.item !== end)
+			break;
+		start--;
+		page = prev;
+	}
+	if (start === 0) {
+		const bottomLimit = H - CONTENT_TOP - (pending ? DOTS_HEIGHT + MESSAGE_GAP : 0);
+		if (page.bottom < bottomLimit - lineHeight) {
+			noOlder = true;
+			draw();
+			return;
+		}
+	}
+	pages.unshift({ item: start, offset: 0, end });
+	pageIndex++;
+	lazyPages = true;
+	noOlder = false;
+	draw();
 }
 
 function scrollPage(direction) {
@@ -776,43 +817,6 @@ function scrollPage(direction) {
 		transitionTimer = null;
 		pageIndex = transitionTarget;
 		draw();
-	}
-	if (direction < 0) {
-		if (!lazyPages && pageIndex === pages.length - 1 && pages.length > 1) {
-			pages = [pages[pageIndex]];
-			pageIndex = 0;
-		}
-		if (pageIndex === 0) {
-			if (noOlder)
-				return;
-			const cur = pages[0];
-			const end = cur.item;
-			if (end <= 0 || cur.offset)
-				return;
-			let start = end - 1;
-			let page = layoutPage({ item: start, offset: 0, end }, false);
-			if (page.next && page.next.item !== end)
-				return;
-			while (start > 0) {
-				const prev = layoutPage({ item: start - 1, offset: 0, end }, false);
-				if (prev.next && prev.next.item !== end)
-					break;
-				start--;
-				page = prev;
-			}
-			if (start === 0) {
-				const bottomLimit = H - CONTENT_TOP - (pending ? DOTS_HEIGHT + MESSAGE_GAP : 0);
-				if (page.bottom < bottomLimit - lineHeight) {
-					noOlder = true;
-					draw();
-					return;
-				}
-			}
-			pages.unshift({ item: start, offset: 0, end });
-			pageIndex = 1;
-			lazyPages = true;
-			noOlder = false;
-		}
 	}
 	const target = Math.max(0, Math.min(pages.length - 1, pageIndex + direction));
 	if (target === pageIndex)
@@ -849,11 +853,13 @@ function applyTheme() {
 	const atNewest = pageIndex >= newestPageIndex();
 	rebuildPages(atNewest);
 	draw();
+	preloadOlder();
 }
 
 function refreshHistory(goNewest) {
 	rebuildPages(goNewest);
 	draw();
+	preloadOlder();
 }
 
 function appendMessage(role, text) {
@@ -1025,8 +1031,8 @@ function handleHistoryDone() {
 		trimHistory();
 		historyIsCache = false;
 		if (cacheCount && tail >= 0 && pageIndex === pages.length - 1 && !start.offset && start.item < cacheCount) {
-			// Keep the page being read exactly where it is; older pages are
-			// built on demand, from the bottom up, when the user scrolls up.
+			// Keep the page being read exactly where it is; the page above is
+			// preloaded in the background.
 			const pin = tail + start.item;
 			buildItems();
 			pages = [{ item: pin, offset: 0 }];
@@ -1035,6 +1041,7 @@ function handleHistoryDone() {
 			noOlder = false;
 			saveCachedHistory();
 			draw();
+			preloadOlder();
 		}
 		else {
 			saveCachedHistory();

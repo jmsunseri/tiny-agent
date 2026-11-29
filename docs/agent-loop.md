@@ -50,7 +50,7 @@ flowchart TD
     Q -- no --> Q1["Template error text"]
     Q -- yes --> R{"decision.needsSynthesis<br/>or tool.alwaysSynthesis?"}
     R -- "no, or tool.noSynthesis" --> R1["Template reply<br/>timer/alarm/weather/note ack"]
-    R -- yes --> S["Synthesis LLM<br/>effort low, no tools"]
+    R -- yes --> S["Synthesis LLM<br/>effort low, convert_time tool"]
     S -- "error or empty" --> R1
     S --> T["finish(): truncate to 700 chars,<br/>append assistant turn,<br/>send Reply to watch"]
     R1 --> T
@@ -188,19 +188,22 @@ Details worth knowing:
   offset in `+HH:MM` notation and their latitude/longitude when a position is
   available. It deliberately omits the current date: a result dated the
   previous day in another timezone can still be “today” for the user, and
-  spelling out the date made the model reject the event. The model reports the
-  time with the timezone the result gives; it is not asked to do the
-  conversion, because an incorrect AM/PM conversion is worse than leaving the
-  time in ET.
+  spelling out the date made the model reject the event.
+- **Deterministic time conversion**: synthesis is given a `convert_time` tool.
+  When the evidence contains a clock time with a timezone and the question is
+  about time, the engine forces one tool call, runs the conversion locally,
+  and re-asks the model with the result. The tool handles ET/CT/MT/PT/UTC,
+  numeric offsets, and US daylight saving, so the model never does the AM/PM
+  arithmetic itself.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names
-  the event and gives its start time, answer with that time even when the date
-  is in another timezone; if no result gives a time, say you could not find an
-  answer instead of guessing.
-- **Synthesis cost**: `effort: 'low'`, no tools, max 50 words, no markdown,
-  lead with the clear value. Prior exchange is included only when the prompt
-  looks referential (`needsPriorContext`).
+  the event and gives its start time, answer with that time and use
+  `convert_time` for any timezone conversion; if no result gives a time, say
+  you could not find an answer instead of guessing.
+- **Synthesis cost**: `effort: 'low'`, only the `convert_time` tool, max 50
+  words, no markdown, lead with the clear value. Prior exchange is included
+  only when the prompt looks referential (`needsPriorContext`).
 - **Failure path**: 401/403 becomes “Brave rejected the API key.”; other
   non-200s become “Brave search failed (HTTP n).”; empty results become
   “Brave found no web results.”; Wikipedia empty/failure suggests adding a

@@ -1,0 +1,198 @@
+/**
+ * Deterministic timezone conversion for synthesis.
+ *
+ * The chat model is good at picking the time out of a snippet but unreliable
+ * at doing the arithmetic. This tool converts a clock time from one timezone
+ * to another using fixed offsets and the US daylight-saving rule.
+ */
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function pad(value) {
+    return value < 10 ? '0' + value : '' + value;
+}
+
+function offsetLabel(minutes) {
+    var sign = minutes >= 0 ? '+' : '-';
+    var absolute = Math.abs(minutes);
+    return sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
+}
+
+function firstSunday(year, month) {
+    var weekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    return weekday === 0 ? 1 : 8 - weekday;
+}
+
+function secondSunday(year, month) {
+    return firstSunday(year, month) + 7;
+}
+
+// US daylight saving: second Sunday in March through the first Sunday in
+// November. Enough for the ET/CT/MT/PT abbreviations the model is likely to
+// use; explicit EST/EDT/CST/CDT/etc. bypass this.
+function isUsDst(date) {
+    var year = date.getUTCFullYear();
+    var month = date.getUTCMonth();
+    var day = date.getUTCDate();
+    if (month > 2 && month < 10) {
+        return true;
+    }
+    if (month < 2 || month > 10) {
+        return false;
+    }
+    if (month === 2) {
+        return day >= secondSunday(year, month);
+    }
+    return day < firstSunday(year, month);
+}
+
+function parseOffset(value, date) {
+    var text = String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!text) {
+        return null;
+    }
+    var fixed = {
+        UTC: 0, GMT: 0, Z: 0,
+        EST: -300, EDT: -240,
+        CST: -360, CDT: -300,
+        MST: -420, MDT: -360,
+        PST: -480, PDT: -420
+    };
+    if (Object.prototype.hasOwnProperty.call(fixed, text)) {
+        return fixed[text];
+    }
+    var named = { ET: -300, CT: -360, MT: -420, PT: -480 };
+    if (Object.prototype.hasOwnProperty.call(named, text)) {
+        return named[text] + (isUsDst(date) ? 60 : 0);
+    }
+    var match = /^([+-])(\d{1,2})(?::?(\d{2}))?$/.exec(text);
+    if (match) {
+        var minutes = Number(match[2]) * 60 + Number(match[3] || 0);
+        return match[1] === '-' ? -minutes : minutes;
+    }
+    return null;
+}
+
+function parseDate(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || '').trim());
+    if (!match) {
+        return null;
+    }
+    return {
+        year: Number(match[1]),
+        month: Number(match[2]) - 1,
+        day: Number(match[3])
+    };
+}
+
+function parseTime(value) {
+    var match = /^\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*$/i.exec(String(value || ''));
+    if (!match) {
+        return null;
+    }
+    var hours = Number(match[1]);
+    var minutes = Number(match[2] || 0);
+    var suffix = String(match[3] || '').toLowerCase().replace(/\./g, '');
+    if (suffix === 'pm' && hours < 12) {
+        hours += 12;
+    } else if (suffix === 'am' && hours === 12) {
+        hours = 0;
+    }
+    if (hours > 23 || minutes > 59) {
+        return null;
+    }
+    return { hours: hours, minutes: minutes };
+}
+
+function localParts(utcMs, offsetMinutes) {
+    var date = new Date(utcMs + offsetMinutes * 60000);
+    return {
+        year: date.getUTCFullYear(),
+        month: date.getUTCMonth(),
+        day: date.getUTCDate(),
+        hours: date.getUTCHours(),
+        minutes: date.getUTCMinutes(),
+        weekday: date.getUTCDay()
+    };
+}
+
+function clockLabel(hours, minutes) {
+    var suffix = hours >= 12 ? 'PM' : 'AM';
+    var hour = hours % 12;
+    if (!hour) {
+        hour = 12;
+    }
+    return hour + ':' + pad(minutes) + ' ' + suffix;
+}
+
+function convert(args) {
+    args = args || {};
+    var time = parseTime(args.time);
+    if (!time) {
+        return { ok: false, error: 'Could not read the time. Use a value like "1:00 PM".' };
+    }
+    var now = new Date();
+    var date = parseDate(args.date);
+    var reference = date ?
+        new Date(Date.UTC(date.year, date.month, date.day, 12)) :
+        now;
+    var sourceOffset = parseOffset(args.from, reference);
+    if (sourceOffset === null) {
+        return { ok: false, error: 'Unknown source timezone. Use ET, CT, MT, PT, UTC or an offset like -05:00.' };
+    }
+    if (!date) {
+        var sourceNow = localParts(now.getTime(), sourceOffset);
+        date = { year: sourceNow.year, month: sourceNow.month, day: sourceNow.day };
+    }
+    var targetValue = args.to;
+    var targetOffset = targetValue && !/your time|local/i.test(String(targetValue)) ?
+        parseOffset(targetValue, reference) : -now.getTimezoneOffset();
+    if (targetOffset === null) {
+        return { ok: false, error: 'Unknown target timezone. Use ET, CT, MT, PT, UTC or an offset like +08:00.' };
+    }
+    var utcMs = Date.UTC(date.year, date.month, date.day, time.hours, time.minutes) -
+        sourceOffset * 60000;
+    var target = localParts(utcMs, targetOffset);
+    var text = DAYS[target.weekday] + ', ' + MONTHS[target.month] + ' ' + target.day +
+        ' at ' + clockLabel(target.hours, target.minutes) + ' (' + offsetLabel(targetOffset) + ')';
+    return {
+        ok: true,
+        time: pad(target.hours) + ':' + pad(target.minutes),
+        date: target.year + '-' + pad(target.month + 1) + '-' + pad(target.day),
+        offset: offsetLabel(targetOffset),
+        text: text
+    };
+}
+
+exports.convert = convert;
+exports.tool = {
+    type: 'function',
+    function: {
+        name: 'convert_time',
+        description: 'Convert a clock time from one timezone to another. Use this instead of doing timezone math yourself.',
+        parameters: {
+            type: 'object',
+            properties: {
+                time: {
+                    type: 'string',
+                    description: 'Clock time, for example "1:00 PM".'
+                },
+                from: {
+                    type: 'string',
+                    description: 'Source timezone: ET, CT, MT, PT, UTC, or an offset like -05:00.'
+                },
+                to: {
+                    type: 'string',
+                    description: 'Target timezone: ET, CT, MT, PT, UTC, or an offset like +08:00.'
+                },
+                date: {
+                    type: 'string',
+                    description: 'Source date in YYYY-MM-DD, when known.'
+                }
+            },
+            required: ['time', 'from', 'to']
+        }
+    }
+};

@@ -89,26 +89,28 @@ describe("web search synthesis payload", () => {
 });
 
 describe("web search query anchoring", () => {
-	function expectedSpan(offset) {
+	function expectedDate(offset) {
 		const date = new Date();
 		date.setDate(date.getDate() + offset);
-		return websearchModule.dateSpan(date);
+		const months = ["January", "February", "March", "April", "May", "June",
+			"July", "August", "September", "October", "November", "December"];
+		return `${months[date.getMonth()]} ${date.getDate()} ${date.getFullYear()}`;
 	}
 
-	it("anchors 'today' to the local/UTC date span", () => {
+	it("anchors 'today' to the user's local date", () => {
 		const query = websearchModule.queryFor(
 			{ query: "What time is the Saints game today?" },
 			{ prompt: "What time is the Saints game today?" },
 		);
-		expect(query).toBe("What time is the Saints game today? " + expectedSpan(0));
+		expect(query).toBe("What time is the Saints game today? " + expectedDate(0));
 	});
 
-	it("anchors 'tomorrow' to tomorrow's date span", () => {
+	it("anchors 'tomorrow' to tomorrow's local date", () => {
 		const query = websearchModule.queryFor(
 			{ query: "Saints game tomorrow" },
 			{ prompt: "Saints game tomorrow" },
 		);
-		expect(query).toBe("Saints game tomorrow " + expectedSpan(1));
+		expect(query).toBe("Saints game tomorrow " + expectedDate(1));
 	});
 
 	it("does not add a second date to an explicit query", () => {

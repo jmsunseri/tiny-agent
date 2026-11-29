@@ -14,6 +14,7 @@ var extract = require('./extract');
 var templates = require('./templates');
 var tools = require('./tools');
 var cloudflare = require('./cloudflare');
+var timeConvert = require('./time-convert');
 var log = require('./log');
 var location = require('../location');
 
@@ -99,7 +100,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it, including the timezone when the result gives one. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it, including the timezone when the result gives one. If a result gives a time in another timezone, you must call the convert_time tool; never calculate the conversion yourself. Answer in the same language as the question.';
 
 var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
 var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
@@ -257,23 +258,68 @@ function runChat(ctx, options, callback) {
     step(0);
 }
 
+var TIME_QUESTION = /\b(?:what time|when|kickoff|start time|game time|schedule|today|tonight|tomorrow)\b/i;
+var TIME_WITH_ZONE = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\s*(?:ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)\b|\b(?:ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)\s*\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b\d{1,2}:\d{2}\s*[+-]\d{2}:?\d{2}\b/i;
+
+function needsConversion(ctx, tool, result) {
+    if (!TIME_QUESTION.test(ctx.prompt)) {
+        return false;
+    }
+    var payload = JSON.stringify(synthesisPayload(tool, result));
+    return TIME_WITH_ZONE.test(payload);
+}
+
 function synthesize(ctx, tool, result, callback) {
     // Synthesis rewrites a tool result, so it uses the same low effort as the
     // normal chat path. The question and evidence are already in the prompt.
-    cloudflare.chat(settings.getModelId(), synthesisMessages(ctx.prompt, tool, result, priorExchange()), [], { effort: 'low' }, function(err, response) {
-        if (err) {
-            callback(err);
-            return;
-        }
-        if (response.truncated) {
-            log.warn('synthesis.truncated', {
-                tool: tool.name,
-                finishReason: response.finishReason,
-                retried: response.retried
+    // Timezone conversion is deterministic and lives in a tool: the model
+    // picks the time out of the snippet, then asks convert_time for the math.
+    var messages = synthesisMessages(ctx.prompt, tool, result, priorExchange());
+    function step(round) {
+        var toolChoice = round === 0 && needsConversion(ctx, tool, result) ? 'required' : 'auto';
+        cloudflare.chat(settings.getModelId(), messages, [timeConvert.tool], {
+            effort: 'low',
+            toolChoice: toolChoice
+        }, function(err, response) {
+            if (err) {
+                callback(err);
+                return;
+            }
+            var calls = response.toolCalls || [];
+            log.info('synthesis.response', {
+                round: round,
+                text: response.text || '',
+                toolCalls: calls
             });
-        }
-        callback(null, response.text || '');
-    });
+            if (calls.length && round < 2 && calls[0].name === 'convert_time') {
+                var call = calls[0];
+                var converted = timeConvert.convert(call.arguments || {});
+                log.info('synthesis.convert', {
+                    call: call.arguments || {},
+                    result: converted
+                });
+                messages.push({
+                    role: 'assistant',
+                    content: JSON.stringify({ name: call.name, arguments: call.arguments || {} })
+                });
+                messages.push({
+                    role: 'tool',
+                    content: JSON.stringify(converted)
+                });
+                step(round + 1);
+                return;
+            }
+            if (response.truncated) {
+                log.warn('synthesis.truncated', {
+                    tool: tool.name,
+                    finishReason: response.finishReason,
+                    retried: response.retried
+                });
+            }
+            callback(null, response.text || '');
+        });
+    }
+    step(0);
 }
 
 function finish(text, callback) {

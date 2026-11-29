@@ -29,29 +29,6 @@ function dateLabel(date) {
     return MONTHS[date.getMonth()] + ' ' + date.getDate() + ' ' + date.getFullYear();
 }
 
-function utcDateLabel(date) {
-    return MONTHS[date.getUTCMonth()] + ' ' + date.getUTCDate() + ' ' + date.getUTCFullYear();
-}
-
-// A "today" near midnight can be one date locally and the previous/next date
-// in UTC. Search results are mostly dated in the event's timezone, so name
-// both days instead of picking the wrong one.
-function dateSpan(date) {
-    var local = dateLabel(date);
-    var utc = utcDateLabel(date);
-    if (local === utc) {
-        return local;
-    }
-    if (date.getFullYear() === date.getUTCFullYear() && date.getMonth() === date.getUTCMonth()) {
-        var first = Math.min(date.getDate(), date.getUTCDate());
-        var second = Math.max(date.getDate(), date.getUTCDate());
-        return MONTHS[date.getMonth()] + ' ' + first + '-' + second + ' ' + date.getFullYear();
-    }
-    var localStart = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-    var utcStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-    return utcStart <= localStart ? utc + ' to ' + local : local + ' to ' + utc;
-}
-
 // "today" is resolved by the search engine against its own clock, which can
 // be a day away from the user's. Anchor relative-time queries to the date the
 // user actually means so schedules and event times appear in the snippets.
@@ -106,7 +83,7 @@ function queryFor(args, ctx) {
         query = String(ctx.prompt || query).replace(/^\s+|\s+$/g, '');
     }
     if (RELATIVE_TIME.test(query) && !EXPLICIT_DATE.test(query)) {
-        query += ' ' + dateSpan(relativeDate(query));
+        query += ' ' + dateLabel(relativeDate(query));
     }
     return query;
 }
@@ -329,7 +306,7 @@ exports.websearch = {
         if (source === 'wikipedia') {
             return 'If the article text does not answer the question, reply exactly: "I searched Wikipedia but nothing came up." Do not guess.';
         }
-        return 'If a result names the event and gives its start time, answer with that time even when the date is in another timezone; say which timezone it is. If no result gives a time, say you could not find an answer instead of guessing.';
+        return 'If a result names the event and gives its start time, answer with that time. Call the convert_time tool for any timezone conversion; do not calculate it yourself. If no result gives a time, say you could not find an answer instead of guessing.';
     },
     thought: function() {
         return 'Searching the web...';
@@ -339,7 +316,6 @@ exports.websearch = {
 
 exports.queryFor = queryFor;
 exports.braveSearch = braveSearch;
-exports.dateSpan = dateSpan;
 exports.rankResults = rankResults;
 exports.snippetCriteria = snippetCriteria;
 exports.firstResultText = firstResultText;

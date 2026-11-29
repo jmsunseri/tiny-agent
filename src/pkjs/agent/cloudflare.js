@@ -134,7 +134,7 @@ exports.isConfigured = function() {
     return settings.hasCloudflareCredentials();
 };
 
-function buildBody(model, messages, tools, effort) {
+function buildBody(model, messages, tools, effort, toolChoice) {
     var body = {
         messages: messages,
         stream: false,
@@ -152,6 +152,9 @@ function buildBody(model, messages, tools, effort) {
     }
     if (tools && tools.length) {
         body.tools = tools;
+        if (toolChoice) {
+            body.tool_choice = toolChoice;
+        }
     }
     return body;
 }
@@ -180,7 +183,7 @@ exports.chat = function(modelId, messages, tools, options, callback) {
     var effort = models.normalizeEffort(options.effort || models.DEFAULT_EFFORT);
 
     function attempt(budget, retried) {
-        var body = buildBody(model, messages, tools, effort);
+        var body = buildBody(model, messages, tools, effort, options.toolChoice);
         if (budget) {
             body.max_completion_tokens = budget;
         }

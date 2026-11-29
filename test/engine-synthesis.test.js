@@ -73,7 +73,65 @@ describe("synthesis effort", () => {
 		}));
 
 		expect(result).toEqual({ error: null, text: "The answer." });
-		expect(options).toEqual({ effort: "low" });
+		expect(options).toMatchObject({ effort: "low", toolChoice: "auto" });
 		expect(messages[0].content).toContain("User timezone offset");
+	});
+
+	it("runs the convert_time tool before answering", async () => {
+		let calls = 0;
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "test query" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Test", description: "Kickoff is at 1 p.m. ET." }] },
+				text: "Test. Kickoff is at 1 p.m. ET.",
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
+			calls++;
+			if (calls === 1) {
+				expect(chatTools[0].function.name).toBe("convert_time");
+				expect(chatOptions.toolChoice).toBe("required");
+				callback(null, {
+					text: "",
+					toolCalls: [{
+						name: "convert_time",
+						arguments: {
+							time: "1:00 PM",
+							from: "ET",
+							to: "+08:00",
+							date: "2026-11-29",
+						},
+					}],
+				});
+				return;
+			}
+			expect(chatOptions.toolChoice).toBe("auto");
+			expect(chatMessages.some(message => message.role === "tool")).toBe(true);
+			expect(chatMessages[chatMessages.length - 1].content)
+				.toContain("Monday, November 30 at 2:00 AM");
+			callback(null, { text: "The game starts at 2:00 AM Monday your time." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "what time is the game?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "The game starts at 2:00 AM Monday your time." });
+		expect(calls).toBe(2);
 	});
 });

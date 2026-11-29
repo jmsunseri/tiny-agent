@@ -28,8 +28,6 @@ const FONT_STEPS = [14, 18, 24, 28];
 const SETTINGS_KEY = "ta.settings";
 const TIMERS_KEY = "ta.timers";
 const HISTORY_KEY = "ta.history";
-// Two messages are enough to keep the conversation page from opening empty.
-const HISTORY_CACHE_MESSAGES = 2;
 
 const DEFAULTS = {
 	background: "#FFFFFF",
@@ -101,13 +99,13 @@ function saveTimers() {
 
 function loadCachedHistory() {
 	const cached = loadJson(HISTORY_KEY, []);
-	return Array.isArray(cached) ? cached.slice(-HISTORY_CACHE_MESSAGES) : [];
+	return Array.isArray(cached) ? cached.slice(-2) : [];
 }
 
 function saveCachedHistory() {
 	// The cache only prevents an empty page; a short preview is enough and
 	// keeps the write small when the full history is under memory pressure.
-	const recent = history.slice(-HISTORY_CACHE_MESSAGES);
+	const recent = history.slice(-2);
 	const cached = [];
 	for (const entry of recent)
 		cached.push({ role: entry.role, text: String(entry.text || "").slice(0, 160) });
@@ -120,6 +118,8 @@ function saveCachedHistory() {
 
 let settings = loadSettings();
 let history = [];
+let historyIsCache = false;
+let pageBreakItem = null;
 let timers = loadTimers();
 
 let pending = false;
@@ -300,6 +300,8 @@ function layoutPage(start, collect) {
 	let itemIndex = start.item;
 	let offset = start.offset;
 	while (itemIndex < items.length) {
+		if (pageBreakItem != null && itemIndex === pageBreakItem && offset === 0 && lineCount)
+			return { lines, next: { item: pageBreakItem, offset: 0 } };
 		const item = items[itemIndex];
 		const text = item.prefix + item.text;
 		if (offset >= text.length) {
@@ -822,6 +824,8 @@ function appendMessage(role, text) {
 		text: String(text || "").slice(0, MAX_TEXT),
 		at: Date.now(),
 	});
+	historyIsCache = false;
+	pageBreakItem = null;
 	trimHistory();
 	saveCachedHistory();
 	refreshHistory(true);
@@ -904,6 +908,8 @@ function setupMessage() {
 					handleHistoryDone();
 				if (msg.has("HistoryReset")) {
 					history = [];
+					historyIsCache = false;
+					pageBreakItem = null;
 					refreshHistory(true);
 					saveCachedHistory();
 				}
@@ -979,8 +985,16 @@ function handleHistoryDone() {
 		historyTimeout = null;
 	}
 	if (incomingHistory && incomingHistory.items.length) {
-		history = incomingHistory.items.filter(item => !!item);
+		const incoming = incomingHistory.items.filter(item => !!item);
+		const cacheCount = historyIsCache && pageIndex === 0 ? history.length : 0;
+		const tail = incoming.length - cacheCount;
+		const matchesCache = cacheCount && tail >= 0 &&
+			incoming[tail].role === history[0].role && incoming[tail].text === history[0].text &&
+			(cacheCount === 1 || (incoming[tail + 1].role === history[1].role && incoming[tail + 1].text === history[1].text));
+		history = incoming;
 		trimHistory();
+		historyIsCache = false;
+		pageBreakItem = matchesCache ? history.length - cacheCount : null;
 		saveCachedHistory();
 		refreshHistory(true);
 	}
@@ -1084,6 +1098,8 @@ function sendPrompt(text) {
 	if (!text)
 		return;
 	history.push({ role: "user", text: text, at: Date.now() });
+	historyIsCache = false;
+	pageBreakItem = null;
 	trimHistory();
 	pending = true;
 	rebuildPages(true);
@@ -1345,6 +1361,7 @@ watch.addEventListener("didFocus", function(inFocus) {
 
 history = loadCachedHistory();
 trimHistory();
+historyIsCache = history.length > 0;
 if (!settings.configured && !history.length)
 	setupHintShown = true;
 rebuildFont();

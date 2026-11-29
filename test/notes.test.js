@@ -19,7 +19,7 @@ afterEach(() => {
 describe("notes store", () => {
 	it("starts empty", () => {
 		expect(notes.all()).toEqual([]);
-		expect(notes.stats()).toMatchObject({ count: 0, chars: 0, maxNotes: 200, maxChars: 100000 });
+		expect(notes.stats()).toMatchObject({ count: 0, maxNotes: 200, maxNoteChars: 2000 });
 	});
 
 	it("keeps notes newest first", () => {
@@ -46,12 +46,10 @@ describe("notes store", () => {
 		expect(notes.all().some(note => note.text === "note 0")).toBe(false);
 	});
 
-	it("prunes the oldest notes when the character cap is reached", () => {
+	it("keeps many long notes because there is no total character cap", () => {
 		for (let i = 0; i < 60; i++)
 			notes.add(String(i).padStart(4, "0") + "x".repeat(1996), false);
-		const stats = notes.stats();
-		expect(stats.chars).toBeLessThanOrEqual(notes.MAX_TOTAL_CHARS);
-		expect(stats.count).toBeLessThan(60);
+		expect(notes.stats().count).toBe(60);
 	});
 
 	it("finds the newest matching note", () => {
@@ -135,11 +133,5 @@ describe("notes store", () => {
 		expect(notes.all().map(note => note.id)).toEqual([two.id]);
 		notes.clear();
 		expect(notes.all()).toEqual([]);
-	});
-
-	it("counts characters across notes", () => {
-		notes.add("12345", false);
-		notes.add("123", false);
-		expect(notes.stats().chars).toBe(8);
 	});
 });

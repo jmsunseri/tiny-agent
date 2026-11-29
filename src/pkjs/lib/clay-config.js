@@ -193,9 +193,7 @@ function buildConfig(settings, allNotes, noteStats) {
 	const page = notesPage(allNotes);
 	const base = noteStats || {
 		count: (allNotes || []).length,
-		chars: (allNotes || []).reduce((total, note) => total + String(note.text || "").length, 0),
 		maxNotes: 200,
-		maxChars: 100000,
 		maxNoteChars: 2000,
 	};
 	const stats = Object.assign({}, base, {
@@ -225,7 +223,7 @@ function buildConfig(settings, allNotes, noteStats) {
 		},
 		{
 			type: "text",
-			defaultValue: "The oldest notes are removed automatically when the note or character limit is reached.",
+			defaultValue: "The oldest notes are removed automatically when the note limit is reached.",
 		},
 		{
 			type: "submit",

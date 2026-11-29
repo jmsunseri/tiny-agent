@@ -134,15 +134,8 @@ const notesListComponent = {
 			if (!target)
 				return;
 			var pending = countPending();
-			var pendingChars = 0;
-			for (var i = 0; i < notes.length; i++) {
-				if (root.__taPending && root.__taPending[notes[i].id])
-					pendingChars += String(notes[i].text || "").length;
-			}
 			var total = Math.max(0, (Number(stats.count) || 0) - pending);
-			var chars = Math.max(0, (Number(stats.chars) || 0) - pendingChars);
-			var text = "<strong>" + total + "</strong> of " + (stats.maxNotes || 200) + " notes &middot; " +
-				"<strong>" + chars.toLocaleString() + "</strong> of " + (stats.maxChars || 100000).toLocaleString() + " characters";
+			var text = "<strong>" + total + "</strong> of " + (stats.maxNotes || 200) + " notes";
 			if (pending)
 				text += " &middot; " + pending + " pending deletion";
 			target.innerHTML = text;

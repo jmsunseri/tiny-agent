@@ -141,7 +141,7 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 - **Cleanup**: the **Use AI to clean up note text** toggle (on by default) removes fillers and false starts and resolves corrections such as "never mind, burgers instead". With it off, the extracted text is stored exactly as dictated. There is no regex-based text surgery either way.
 - **Speed**: both creating and updating reply "Noted" immediately. Cleanup and updates run in the background. A failed update leaves the note unchanged and posts "I couldn't update your note, so it was left unchanged." into the conversation. Creating a note whose cleanup fails simply keeps the raw text.
 - **Undo**: "undo that last change" restores the previous version of the most recently changed note. It is one step deep; saying it twice redoes the change.
-- **Capacity**: up to 200 notes and 100,000 characters, 2,000 per note. The oldest notes are pruned automatically, and the Notes tab shows the current counts. The tab renders the newest 50 notes (up to 60,000 characters) because Clay embeds the config page in a data URI; older notes stay on the phone and can be read by asking.
+- **Capacity**: up to 200 notes, 2,000 characters per note. The oldest notes are pruned automatically when the 200-note limit is reached, and the Notes tab shows the current count. The tab renders the newest 50 notes, stopping earlier if the page payload would grow too large for Clay's data URI; older notes stay on the phone and can be read by asking.
 - **Offline**: notes are stored locally, but routing still goes through Cloudflare, so capturing a note needs the configured credentials and a network connection.
 
 ## Timers and reminders

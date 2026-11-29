@@ -10,7 +10,6 @@
 var STORAGE_KEY = 'ta.notes';
 var SCHEMA_VERSION = 1;
 var MAX_NOTES = 200;
-var MAX_TOTAL_CHARS = 100000;
 var MAX_NOTE_CHARS = 2000;
 var MATCH_THRESHOLD = 0.5;
 
@@ -183,14 +182,6 @@ function get(id) {
     return findBy(load(), id);
 }
 
-function totalChars(notes) {
-    var total = 0;
-    for (var i = 0; i < notes.length; i++) {
-        total += notes[i].text.length;
-    }
-    return total;
-}
-
 function oldestIndexExcept(notes, keepId) {
     for (var i = 0; i < notes.length; i++) {
         if (notes[i].id !== keepId) {
@@ -204,27 +195,12 @@ function trim(data, keepId) {
     data.notes.sort(function(a, b) {
         return a.createdAt - b.createdAt;
     });
-    var total = totalChars(data.notes);
     while (data.notes.length > MAX_NOTES) {
         var drop = oldestIndexExcept(data.notes, keepId);
         if (drop === -1) {
             break;
         }
-        total -= data.notes[drop].text.length;
         data.notes.splice(drop, 1);
-    }
-    while (total > MAX_TOTAL_CHARS && data.notes.length > 1) {
-        var overflow = oldestIndexExcept(data.notes, keepId);
-        if (overflow === -1) {
-            overflow = 0;
-        }
-        total -= data.notes[overflow].text.length;
-        data.notes.splice(overflow, 1);
-    }
-    if (total > MAX_TOTAL_CHARS && data.notes.length === 1) {
-        var only = data.notes[0];
-        only.text = only.text.substring(0, MAX_TOTAL_CHARS);
-        only.raw = only.raw.substring(0, MAX_TOTAL_CHARS);
     }
 }
 
@@ -415,9 +391,7 @@ function stats() {
     var list = load().notes;
     return {
         count: list.length,
-        chars: totalChars(list),
         maxNotes: MAX_NOTES,
-        maxChars: MAX_TOTAL_CHARS,
         maxNoteChars: MAX_NOTE_CHARS
     };
 }
@@ -425,7 +399,6 @@ function stats() {
 exports.STORAGE_KEY = STORAGE_KEY;
 exports.SCHEMA_VERSION = SCHEMA_VERSION;
 exports.MAX_NOTES = MAX_NOTES;
-exports.MAX_TOTAL_CHARS = MAX_TOTAL_CHARS;
 exports.MAX_NOTE_CHARS = MAX_NOTE_CHARS;
 exports.MATCH_THRESHOLD = MATCH_THRESHOLD;
 exports.load = load;

@@ -71,14 +71,21 @@ describe("Clay config", () => {
 			many.push({ id: "n" + i, text: "note", createdAt: i, updatedAt: i });
 		const config = clayConfig.buildConfig(settings, many, {
 			count: 60,
-			chars: 240,
 			maxNotes: 200,
-			maxChars: 100000,
 			maxNoteChars: 2000,
 		});
 		const list = config.find(item => item.type === "notes-list");
 		expect(list.stats.shown).toBe(50);
 		expect(list.stats.hidden).toBe(10);
+	});
+
+	it("does not expose a total character budget", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const list = config.find(item => item.type === "notes-list");
+		expect(list.stats).not.toHaveProperty("chars");
+		expect(list.stats).not.toHaveProperty("maxChars");
+		const pruning = config.find(item => item.group === "notes" && typeof item.defaultValue === "string" && item.defaultValue.includes("oldest notes"));
+		expect(pruning.defaultValue).not.toContain("character");
 	});
 
 	it("moves clear conversation into Options", () => {

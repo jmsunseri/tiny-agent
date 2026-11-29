@@ -47,7 +47,9 @@ const NOTES_PAGE_CHARS = 60000;
 function notesPage(allNotes) {
 	const out = [];
 	let chars = 0;
-	const ordered = (allNotes || []).slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+	const ordered = (allNotes || []).slice().sort((a, b) =>
+		((b.updatedAt || 0) - (a.updatedAt || 0)) ||
+		((b.createdAt || 0) - (a.createdAt || 0)));
 	for (const note of ordered) {
 		const text = String(note.text || "");
 		if (out.length >= NOTES_PAGE_LIMIT)
@@ -205,7 +207,7 @@ function buildConfig(settings, allNotes, noteStats) {
 		{
 			type: "text",
 			defaultValue: "Notes are stored only on this phone. On the watch, press select and say \"make a note...\" or " +
-				"\"remember that...\". The newest notes are listed first.",
+				"\"remember that...\".",
 		},
 		{
 			type: "toggle",
@@ -223,7 +225,7 @@ function buildConfig(settings, allNotes, noteStats) {
 		},
 		{
 			type: "text",
-			defaultValue: "The oldest notes are removed automatically when the note limit is reached.",
+			defaultValue: "The least recently changed notes are removed automatically when the note limit is reached.",
 		},
 	], "notes");
 
@@ -274,7 +276,6 @@ function buildConfig(settings, allNotes, noteStats) {
 
 	return [
 		{ type: "heading", defaultValue: "Tiny Agent", size: 1 },
-		{ type: "text", defaultValue: "Setup, appearance, notes, and legal information." },
 		{
 			type: "tabs",
 			id: "page-tabs",

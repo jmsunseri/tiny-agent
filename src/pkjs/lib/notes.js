@@ -168,10 +168,13 @@ function all() {
     var list = load().notes.map(function(note, index) {
         return { note: note, index: index };
     });
-    // Newest first; equal millisecond timestamps fall back to insertion order,
-    // so a note added later never sorts below one added earlier in the same tick.
+    // Most recently changed first. An edit moves a note to the top, and voice
+    // matching uses the same order. Equal timestamps fall back to insertion
+    // order, so a note added later never sorts below one added earlier.
     list.sort(function(a, b) {
-        return (b.note.createdAt - a.note.createdAt) || (b.index - a.index);
+        return (b.note.updatedAt - a.note.updatedAt) ||
+            (b.note.createdAt - a.note.createdAt) ||
+            (b.index - a.index);
     });
     return list.map(function(entry) {
         return entry.note;
@@ -192,8 +195,10 @@ function oldestIndexExcept(notes, keepId) {
 }
 
 function trim(data, keepId) {
+    // Prune the least recently changed note, matching the list order, so an
+    // old note that was just edited is not the first thing to disappear.
     data.notes.sort(function(a, b) {
-        return a.createdAt - b.createdAt;
+        return (a.updatedAt - b.updatedAt) || (a.createdAt - b.createdAt);
     });
     while (data.notes.length > MAX_NOTES) {
         var drop = oldestIndexExcept(data.notes, keepId);

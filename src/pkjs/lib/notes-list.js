@@ -182,9 +182,10 @@ const notesListComponent = {
 				var summary = document.createElement("summary");
 				var heading = document.createElement("span");
 				heading.className = "note-heading";
+				var edited = !!(note.updatedAt && note.updatedAt - note.createdAt > 1000);
 				var time = document.createElement("span");
 				time.className = "note-time";
-				time.textContent = when(note.createdAt);
+				time.textContent = when(note.updatedAt || note.createdAt) + (edited ? " · edited" : "");
 				var text = document.createElement("span");
 				text.className = "note-preview";
 				text.textContent = preview(note.text);
@@ -218,10 +219,10 @@ const notesListComponent = {
 				pending.className = "note-pending";
 				pending.textContent = "Pending deletion — tap Save to delete";
 				body.appendChild(full);
-				if (note.updatedAt && note.updatedAt - note.createdAt > 1000) {
+				if (edited) {
 					var meta = document.createElement("div");
 					meta.className = "note-meta";
-					meta.textContent = "Edited " + when(note.updatedAt);
+					meta.textContent = "Taken " + when(note.createdAt);
 					body.appendChild(meta);
 				}
 				body.appendChild(actions);
@@ -239,7 +240,7 @@ const notesListComponent = {
 		var footer = root.querySelector(".notes-footer");
 		var hidden = Number(stats.hidden) || 0;
 		if (footer && hidden > 0) {
-			footer.textContent = "Showing the newest " + notes.length + " notes. " +
+			footer.textContent = "Showing the most recent " + notes.length + " notes. " +
 				"Older notes stay on this phone; ask Tiny to read them.";
 		}
 

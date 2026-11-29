@@ -47,6 +47,15 @@ describe("Clay config", () => {
 		expect(list.notes[0]).not.toHaveProperty("raw");
 	});
 
+	it("orders notes by the last edit, not just creation", () => {
+		const config = clayConfig.buildConfig(settings, [
+			{ id: "old-but-edited", text: "milk", createdAt: 1, updatedAt: 5 },
+			{ id: "new-untouched", text: "eggs", createdAt: 4, updatedAt: 4 },
+		]);
+		const list = config.find(item => item.type === "notes-list");
+		expect(list.notes.map(note => note.id)).toEqual(["old-but-edited", "new-untouched"]);
+	});
+
 	it("turns the AI cleanup toggle on by default", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const toggle = config.find(item => item.messageKey === "NOTE_AI_CLEAN");
@@ -84,8 +93,15 @@ describe("Clay config", () => {
 		const list = config.find(item => item.type === "notes-list");
 		expect(list.stats).not.toHaveProperty("chars");
 		expect(list.stats).not.toHaveProperty("maxChars");
-		const pruning = config.find(item => item.group === "notes" && typeof item.defaultValue === "string" && item.defaultValue.includes("oldest notes"));
+		const pruning = config.find(item => item.group === "notes" && typeof item.defaultValue === "string" && item.defaultValue.includes("least recently"));
 		expect(pruning.defaultValue).not.toContain("character");
+	});
+
+	it("drops the page description and the newest-first line", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		expect(config.some(item => item.defaultValue === "Setup, appearance, notes, and legal information.")).toBe(false);
+		const intro = config.find(item => item.group === "notes" && typeof item.defaultValue === "string" && item.defaultValue.includes("Notes are stored"));
+		expect(intro.defaultValue).not.toContain("newest");
 	});
 
 	it("moves clear conversation into Options", () => {

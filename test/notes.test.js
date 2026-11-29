@@ -52,6 +52,32 @@ describe("notes store", () => {
 		expect(notes.stats().count).toBe(60);
 	});
 
+	it("moves an edited note to the top and finds it first", () => {
+		const first = notes.add("Groceries: milk", false);
+		const second = notes.add("Car service: oil change", false);
+		notes.applyEdit(first.id, "Groceries: milk, eggs", true);
+		expect(notes.all()[0].id).toBe(first.id);
+		expect(notes.find("grocery").id).toBe(first.id);
+		expect(notes.find("car").id).toBe(second.id);
+	});
+
+	it("finds the most recently edited matching note", () => {
+		const old = notes.add("Groceries: milk", false);
+		notes.add("Groceries: eggs", false);
+		notes.applyEdit(old.id, "Groceries: milk, carrots", true);
+		expect(notes.find("grocery").id).toBe(old.id);
+	});
+
+	it("does not prune an old note that was just edited", () => {
+		const first = notes.add("note 0", false);
+		for (let i = 1; i < notes.MAX_NOTES; i++)
+			notes.add("note " + i, false);
+		notes.applyEdit(first.id, "note 0 edited", true);
+		notes.add("overflow", false);
+		expect(notes.get(first.id)).not.toBe(null);
+		expect(notes.all().some(note => note.text === "note 1")).toBe(false);
+	});
+
 	it("finds the newest matching note", () => {
 		notes.add("Groceries: milk, eggs, bread", false);
 		const newest = notes.add("Groceries: coffee and tea", false);

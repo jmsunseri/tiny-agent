@@ -13,7 +13,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
 - Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
-- Theme colours and a font-size override in Clay, plus a Notes tab with the newest notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
+- Theme colours and a font-size override in Clay, plus a Notes tab with the most recently changed notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
 
 ## A faster agent loop: two System One models and one LLM
 
@@ -135,13 +135,13 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 
 ## Notes
 
-Say "make a note that...", "remember that...", or "jot this down" and Tiny saves the note on the phone and replies "Noted". Notes live in phone storage, newest first, in the **Notes** tab in Clay. Tap a note to expand it. Each note has a Delete control, but deletions are pending until you tap **Save**.
+Say "make a note that...", "remember that...", or "jot this down" and Tiny saves the note on the phone and replies "Noted". Notes live in phone storage, most recently changed first, in the **Notes** tab in Clay. Tap a note to expand it. Each note has a Delete control, but deletions are pending until you tap **Save**.
 
-- **Updating**: "add carrots to my grocery list" finds the newest matching note and applies the change. The model may add, remove, reorder, correct, or replace items, so "add carrots and remove celery" works. With no matching note, Tiny starts a new one from the words you used to refer to it.
+- **Updating**: "add carrots to my grocery list" finds the most recently changed matching note and applies the change. The updated note moves back to the top of the list. The model may add, remove, reorder, correct, or replace items, so "add carrots and remove celery" works. With no matching note, Tiny starts a new one from the words you used to refer to it.
 - **Cleanup**: the **Use AI to clean up note text** toggle (on by default) removes fillers and false starts and resolves corrections such as "never mind, burgers instead". With it off, the extracted text is stored exactly as dictated. There is no regex-based text surgery either way.
 - **Speed**: both creating and updating reply "Noted" immediately. Cleanup and updates run in the background. A failed update leaves the note unchanged and posts "I couldn't update your note, so it was left unchanged." into the conversation. Creating a note whose cleanup fails simply keeps the raw text.
 - **Undo**: "undo that last change" restores the previous version of the most recently changed note. It is one step deep; saying it twice redoes the change.
-- **Capacity**: up to 200 notes, 2,000 characters per note. The oldest notes are pruned automatically when the 200-note limit is reached, and the Notes tab shows the current count. The tab renders the newest 50 notes, stopping earlier if the page payload would grow too large for Clay's data URI; older notes stay on the phone and can be read by asking.
+- **Capacity**: up to 200 notes, 2,000 characters per note. The least recently changed notes are pruned automatically when the 200-note limit is reached, and the Notes tab shows the current count. The tab renders the 50 most recently changed notes, stopping earlier if the page payload would grow too large for Clay's data URI; older notes stay on the phone and can be read by asking.
 - **Offline**: notes are stored locally, but routing still goes through Cloudflare, so capturing a note needs the configured credentials and a network connection.
 
 ## Timers and reminders

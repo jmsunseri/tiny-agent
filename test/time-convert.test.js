@@ -16,6 +16,16 @@ describe("time conversion tool", () => {
 		expect(result.text).toBe("Monday, November 30 at 2:00 AM (+08:00)");
 	});
 
+	it("accepts a full timezone name such as Pacific", () => {
+		const result = timeConvert.convert({
+			time: "3:00 PM",
+			from: "Pacific",
+			to: "+08:00",
+			date: "2026-11-29"
+		});
+		expect(result.text).toBe("Monday, November 30 at 7:00 AM (+08:00)");
+	});
+
 	it("treats noon CT and 1 PM ET as the same instant", () => {
 		const result = timeConvert.convert({
 			time: "12:00 PM",

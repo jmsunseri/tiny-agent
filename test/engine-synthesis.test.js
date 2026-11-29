@@ -73,7 +73,7 @@ describe("synthesis", () => {
 		}));
 
 		expect(result).toEqual({ error: null, text: "The answer." });
-		expect(options).toEqual({ effort: "low" });
+		expect(options).toMatchObject({ effort: "low" });
 		expect(messages[0].content).toContain("User timezone offset");
 	});
 
@@ -147,6 +147,7 @@ describe("synthesis", () => {
 			calls++;
 			if (calls === 1) {
 				expect(chatTools[0].function.name).toBe("convert_time");
+				expect(chatOptions.toolChoice).toBe("required");
 				callback(null, {
 					text: "",
 					toolCalls: [{
@@ -161,6 +162,7 @@ describe("synthesis", () => {
 				});
 				return;
 			}
+			expect(chatOptions.toolChoice).toBe("auto");
 			expect(chatMessages.some(message => message.role === "tool")).toBe(true);
 			expect(chatMessages[chatMessages.length - 1].content)
 				.toContain("Monday, November 30 at 2:00 AM");
@@ -176,6 +178,61 @@ describe("synthesis", () => {
 		}));
 
 		expect(result).toEqual({ error: null, text: "The game starts at 2:00 AM Monday your time." });
+		expect(calls).toBe(2);
+	});
+
+	it("sends a referential time question to chat instead of the clock tool", async () => {
+		let calls = 0;
+		history.begin();
+		history.append("user", "Do the New Orleans Pelicans have a game today?");
+		history.append("assistant", "Yes, against the Trail Blazers at 3:00 PM Pacific Time.");
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "time",
+				reason: "confident",
+				needsSynthesis: false,
+			});
+		};
+		tools.execute = vi.fn();
+		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
+			if (typeof chatOptions === "function") {
+				callback = chatOptions;
+				chatOptions = {};
+			}
+			calls++;
+			if (calls === 1) {
+				expect(chatTools.some(tool =>
+					(tool.function && tool.function.name === "convert_time") ||
+					tool.name === "convert_time"
+				)).toBe(true);
+				callback(null, {
+					text: "",
+					toolCalls: [{
+						name: "convert_time",
+						arguments: {
+							time: "3:00 PM",
+							from: "Pacific",
+							to: "+08:00",
+						},
+					}],
+				});
+				return;
+			}
+			expect(chatMessages.some(message => message.role === "tool")).toBe(true);
+			callback(null, { text: "That is 7:00 AM in Taipei." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "What time is that in Taipei?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "That is 7:00 AM in Taipei." });
+		expect(tools.execute).not.toHaveBeenCalled();
 		expect(calls).toBe(2);
 	});
 });

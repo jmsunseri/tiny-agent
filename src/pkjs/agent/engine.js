@@ -101,7 +101,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If a result gives another time without an absolute timestamp, use the convert_time tool and give the local time. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question.';
 
 var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
 var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
@@ -202,7 +202,7 @@ function synthesisMessages(prompt, tool, result, prior) {
 function runChat(ctx, options, callback) {
     options = options || {};
     var messages = [{ role: 'system', content: systemPrompt(ctx) }].concat(history.recentMessages(4));
-    var schemas = tools.chatTools();
+    var schemas = tools.chatTools().concat([timeConvert.tool]);
     var model = settings.getModelId();
 
     function step(round) {
@@ -218,12 +218,22 @@ function runChat(ctx, options, callback) {
             if (response.toolCalls && response.toolCalls.length) {
                 var call = response.toolCalls[0];
                 var args = call.arguments || {};
-                var tool = tools.get(call.name);
                 log.info('chat.tool', { round: round, call: call });
                 messages.push({
                     role: 'assistant',
                     content: JSON.stringify({ name: call.name, arguments: args })
                 });
+                if (call.name === 'convert_time') {
+                    var converted = timeConvert.convert(args);
+                    log.info('chat.convert', { call: args, result: converted });
+                    messages.push({
+                        role: 'tool',
+                        content: JSON.stringify(converted)
+                    });
+                    step(round + 1);
+                    return;
+                }
+                var tool = tools.get(call.name);
                 tools.execute(call.name, args, ctx, function(result) {
                     if (options.allowEarlyFinish && result.ok && tool && !tool.alwaysSynthesis) {
                         var reply = templates.forTool(call.name, args, result, ctx);
@@ -308,10 +318,19 @@ function localizeResult(tool, result, offset) {
     return localized;
 }
 
+var CLOCK_TIME = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b/i;
+var NAMED_ZONE = /\b(?:Pacific|Eastern|Central|Mountain|ET|CT|MT|PT|UTC|GMT)\b/i;
+
+function needsTimeConversion(tool, result) {
+    var payload = JSON.stringify(synthesisPayload(tool, result));
+    return CLOCK_TIME.test(payload) && NAMED_ZONE.test(payload);
+}
+
 function synthesize(ctx, tool, result, callback) {
     // Synthesis rewrites a tool result, so it uses the same low effort as the
-    // normal chat path. Timezone conversion is a generic tool; the model can
-    // call it when it needs the arithmetic done for it.
+    // normal chat path. Timezone conversion is a generic tool; when the
+    // evidence states a clock time and a named zone, force one conversion so
+    // the model gets the user's local time instead of the source time.
     var offset = -(new Date()).getTimezoneOffset();
     var note = absoluteTimeNote(tool, result);
     var localized = localizeResult(tool, result, offset);
@@ -322,7 +341,12 @@ function synthesize(ctx, tool, result, callback) {
             note + '\n' + messages[messages.length - 1].content;
     }
     function step(round) {
-        cloudflare.chat(settings.getModelId(), messages, [timeConvert.tool], { effort: 'low' }, function(err, response) {
+        var forceTool = round === 0 && !note && needsTimeConversion(tool, result);
+        var toolChoice = forceTool ? 'required' : 'auto';
+        cloudflare.chat(settings.getModelId(), messages, [timeConvert.tool], {
+            effort: 'low',
+            toolChoice: toolChoice
+        }, function(err, response) {
             if (err) {
                 callback(err);
                 return;
@@ -482,6 +506,20 @@ exports.runTurn = function(opts) {
         }
         if (decision.kind === 'multi') {
             warnAndDone(MULTI_REPLY, callback);
+            return;
+        }
+        if (decision.kind === 'tool' && decision.tool === 'time' && needsPriorContext(prompt)) {
+            // "What time is that in Taipei?" is not a request for the watch's
+            // clock. A referential time question belongs in chat, where the
+            // previous exchange and convert_time are available.
+            log.info('router.followup', { tool: 'time', to: 'chat' });
+            runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                if (chatErr) {
+                    warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                    return;
+                }
+                finish(text, callback);
+            });
             return;
         }
         if (decision.kind === 'tool') {

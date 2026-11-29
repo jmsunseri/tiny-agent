@@ -27,7 +27,7 @@ function formatDate(date) {
 module.exports = {
     name: 'time',
     description: 'The current date and time on the watch.',
-    criteria: 'What time or date is it right now?',
+    criteria: 'The current clock time or date on the watch. Use this only when the user asks for the current time/date, not when they ask to convert a time or event mentioned earlier.',
     fields: null,
     required: [],
     requiresKeys: [],

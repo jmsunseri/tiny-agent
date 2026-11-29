@@ -197,9 +197,15 @@ Details worth knowing:
   passed through the same formatter. A model that repeats the source timestamp
   still cannot put `2026-11-29T23:00:00Z` or `Nov 29, 2026, 11:00 PM UTC` on the
   watch.
-- **Generic time conversion**: synthesis is given a `convert_time` tool. It
-  handles ET/CT/MT/PT/UTC, numeric offsets, and US daylight saving, and the
-  model can call it when it needs the arithmetic done.
+- **Generic time conversion**: synthesis and chat are given a `convert_time`
+  tool. It handles ET/CT/MT/PT, Pacific/Eastern/Central/Mountain, UTC, numeric
+  offsets, and US daylight saving. When synthesis evidence contains a clock
+  time and a named zone (for example “3:00 PM Pacific”), the engine forces one
+  tool call so the model cannot answer with the source time.
+- **Clock tool vs. conversation**: the `time` tool is only the watch's current
+  clock. A referential question such as “what time is that in Taipei?” is
+  routed to chat, where the previous exchange and `convert_time` are
+  available. This keeps the watch clock from replacing the event time.
 - **Known limitation**: the Free Brave plan returns one short description per
   result, and those descriptions do not always contain an absolute timestamp.
   A structured-event pipeline (JSON-LD event dates from result pages, or the

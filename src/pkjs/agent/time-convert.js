@@ -63,7 +63,12 @@ function parseOffset(value, date) {
     if (Object.prototype.hasOwnProperty.call(fixed, text)) {
         return fixed[text];
     }
-    var named = { ET: -300, CT: -360, MT: -420, PT: -480 };
+    var named = {
+        ET: -300, EASTERN: -300, EASTERNTIME: -300,
+        CT: -360, CENTRAL: -360, CENTRALTIME: -360,
+        MT: -420, MOUNTAIN: -420, MOUNTAINTIME: -420,
+        PT: -480, PACIFIC: -480, PACIFICTIME: -480
+    };
     if (Object.prototype.hasOwnProperty.call(named, text)) {
         return named[text] + (isUsDst(date) ? 60 : 0);
     }
@@ -191,11 +196,11 @@ exports.tool = {
                 },
                 from: {
                     type: 'string',
-                    description: 'Source timezone: ET, CT, MT, PT, UTC, or an offset like -05:00.'
+                    description: 'Source timezone: ET, CT, MT, PT, Pacific, Eastern, Central, Mountain, UTC, or an offset like -05:00.'
                 },
                 to: {
                     type: 'string',
-                    description: 'Target timezone: ET, CT, MT, PT, UTC, or an offset like +08:00.'
+                    description: 'Target timezone: ET, CT, MT, PT, Pacific, Eastern, Central, Mountain, UTC, or an offset like +08:00.'
                 },
                 date: {
                     type: 'string',

@@ -118,13 +118,12 @@ function saveCachedHistory() {
 
 let settings = loadSettings();
 let history = [];
-let historyIsCache = false;
-let pageBreakItem = null;
 let timers = loadTimers();
 
 let pending = false;
 let dictating = false;
 let dictationTimer = null;
+let selectDown = false;
 let queuedPrompts = [];
 let setupHintShown = false;
 let message = null;
@@ -300,8 +299,6 @@ function layoutPage(start, collect) {
 	let itemIndex = start.item;
 	let offset = start.offset;
 	while (itemIndex < items.length) {
-		if (pageBreakItem != null && itemIndex === pageBreakItem && offset === 0 && lineCount)
-			return { lines, next: { item: pageBreakItem, offset: 0 } };
 		const item = items[itemIndex];
 		const text = item.prefix + item.text;
 		if (offset >= text.length) {
@@ -824,8 +821,6 @@ function appendMessage(role, text) {
 		text: String(text || "").slice(0, MAX_TEXT),
 		at: Date.now(),
 	});
-	historyIsCache = false;
-	pageBreakItem = null;
 	trimHistory();
 	saveCachedHistory();
 	refreshHistory(true);
@@ -908,8 +903,6 @@ function setupMessage() {
 					handleHistoryDone();
 				if (msg.has("HistoryReset")) {
 					history = [];
-					historyIsCache = false;
-					pageBreakItem = null;
 					refreshHistory(true);
 					saveCachedHistory();
 				}
@@ -985,16 +978,8 @@ function handleHistoryDone() {
 		historyTimeout = null;
 	}
 	if (incomingHistory && incomingHistory.items.length) {
-		const incoming = incomingHistory.items.filter(item => !!item);
-		const cacheCount = historyIsCache && pageIndex === 0 ? history.length : 0;
-		const tail = incoming.length - cacheCount;
-		const matchesCache = cacheCount && tail >= 0 &&
-			incoming[tail].role === history[0].role && incoming[tail].text === history[0].text &&
-			(cacheCount === 1 || (incoming[tail + 1].role === history[1].role && incoming[tail + 1].text === history[1].text));
-		history = incoming;
+		history = incomingHistory.items.filter(item => !!item);
 		trimHistory();
-		historyIsCache = false;
-		pageBreakItem = matchesCache ? history.length - cacheCount : null;
 		saveCachedHistory();
 		refreshHistory(true);
 	}
@@ -1098,8 +1083,6 @@ function sendPrompt(text) {
 	if (!text)
 		return;
 	history.push({ role: "user", text: text, at: Date.now() });
-	historyIsCache = false;
-	pageBreakItem = null;
 	trimHistory();
 	pending = true;
 	rebuildPages(true);
@@ -1328,8 +1311,14 @@ new Button({
 			return;
 		}
 		if (recognizer === "raw") {
-			if (type === "select" && !down)
-				startDictation();
+			if (type === "select") {
+				if (down)
+					selectDown = true;
+				else if (selectDown) {
+					selectDown = false;
+					startDictation();
+				}
+			}
 			else if (type === "back" && down)
 				watch.exit();
 			return;
@@ -1346,6 +1335,7 @@ new Button({
 watch.addEventListener("wakeup", handleWakeup);
 
 watch.addEventListener("didFocus", function(inFocus) {
+	selectDown = false;
 	if (!inFocus)
 		return;
 	dictating = false;
@@ -1361,7 +1351,6 @@ watch.addEventListener("didFocus", function(inFocus) {
 
 history = loadCachedHistory();
 trimHistory();
-historyIsCache = history.length > 0;
 if (!settings.configured && !history.length)
 	setupHintShown = true;
 rebuildFont();

@@ -156,13 +156,6 @@ Details worth knowing:
   words, duplicate searches, infer a timezone from a network name, or parse
   “today”/“tomorrow”/“yesterday”. Relative-date handling belongs in a
   structured event pipeline, not in query string rewriting.
-- **Sports schedules use structured data.** `sports.js` resolves the team
-  through ESPN’s public search API, reads the event’s UTC start time from the
-  team schedule, and formats it in the user’s local day. The Pelicans case
-  therefore does not depend on a Brave snippet saying “3:00pm Pacific.” The
-  answer is deterministic (“play the Trail Blazers today at 7:00 AM”) and the
-  converted time is stored for follow-ups. `site.api.espn.com` is in the app’s
-  Internet permission list.
 - **Brave request**:
   `https://api.search.brave.com/res/v1/web/search`, `count=10`,
   `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
@@ -397,7 +390,6 @@ Details:
 | `src/pkjs/agent/extract.js` | Clairic argument extraction and field checks |
 | `src/pkjs/agent/cloudflare.js` | Workers AI HTTP client and response parsing |
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |
-| `src/pkjs/agent/tools/sports.js` | ESPN team search and structured local-time schedules |
 | `src/pkjs/agent/tools/websearch.js` | Brave/Wikipedia search and synthesis projection |
 | `src/pkjs/agent/tools/wikipedia.js` | Free Wikipedia search |
 | `src/pkjs/agent/tools/notes.js` | Note tools, cleanup, background edits |

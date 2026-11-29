@@ -50,11 +50,6 @@ function formatLocal(timestamp, offsetMinutes, includeOffset) {
         (includeOffset === false ? '' : ' (' + offsetLabel(offsetMinutes) + ')');
 }
 
-function formatTime(timestamp, offsetMinutes) {
-    var local = localParts(timestamp, offsetMinutes);
-    return clockLabel(local.hours, local.minutes);
-}
-
 // Last-resort output guard: never show a raw ISO timestamp on the watch.
 function localizeIso(text, offsetMinutes) {
     return String(text || '').replace(
@@ -135,7 +130,6 @@ function findAbsoluteTimes(text) {
 
 exports.findAbsoluteTimes = findAbsoluteTimes;
 exports.formatLocal = formatLocal;
-exports.formatTime = formatTime;
 exports.isSameLocalDay = isSameLocalDay;
 exports.localizeIso = localizeIso;
 exports.localize = localize;

@@ -413,7 +413,7 @@ function undoNote(args, ctx, callback) {
 exports.saveNote = {
     name: 'save_note',
     description: 'Save a new note on the phone.',
-    criteria: 'Make a note, remember something, or jot down a new item to keep. For example "make a note that I want pizza" or "remember to call mum".',
+    criteria: 'Make a new note, start a new list, remember something, or jot down a new item to keep. Use this when the user is starting a note or list rather than referring to one they already have. For example "make a note that I want pizza", "remember to call mum", or "make a shopping list".',
     fields: {
         content: {
             type: 'text',
@@ -433,7 +433,7 @@ exports.saveNote = {
 exports.updateNote = {
     name: 'update_note',
     description: 'Change an existing note.',
-    criteria: 'Add, remove, reorder, or correct something in an existing note, especially a list such as a grocery list. For example "add carrots to my grocery list" or "remove celery from the grocery note".',
+    criteria: 'Change a note the user already has, when they refer to it by name, as "that note", or by a loose description such as "the thing with the milk". Add, remove, reorder, or correct something in it, especially a list such as a grocery list. For example "add carrots to my grocery list" or "remove celery from the grocery note". Do not use this when the user is starting a new note or list.',
     fields: {
         find: {
             type: 'text',

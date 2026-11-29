@@ -222,6 +222,18 @@ export const ROUTER = [
         args: { content: ['spare key'] },
     },
     {
+        id: 'route-create-shopping-list',
+        prompt: 'I need to make a shopping list to remind me to buy some salsa later.',
+        tool: 'save_note',
+        prior: [
+            { role: 'user', content: 'Translate the phrase Give Me That Thing into traditional Chinese' },
+            { role: 'assistant', content: '把那個東西給我 (Bǎ nàge dōngxī gěi wǒ).' },
+            { role: 'user', content: 'Set a timer for one minute and thirty seconds.' },
+            { role: 'assistant', content: 'Timer set for 1 minute 30 seconds.' },
+        ],
+        args: { content: ['salsa'] },
+    },
+    {
         id: 'route-save-that',
         prompt: 'Could you save that information to a note?',
         tool: 'save_note',

@@ -186,14 +186,21 @@ Details worth knowing:
 - **Synthesis context**: the synthesis system prompt carries the user's
   current local time with its `+HH:MM` offset and their latitude/longitude
   when a position is available.
+- **Absolute timestamps only**: if a snippet contains an unambiguous instant
+  (ISO 8601, or a clock time with UTC/GMT/an explicit offset), the engine
+  converts it to the user's timezone and local day and prepends a fact note
+  such as “2026-11-29T23:00:00.000Z is Monday, November 30 at 7:00 AM
+  (+08:00), today.” It does not interpret relative words. ISO 8601 is
+  language-independent; the UTC clock fallback uses the JS engine's date
+  parser.
 - **Generic time conversion**: synthesis is given a `convert_time` tool. It
   handles ET/CT/MT/PT/UTC, numeric offsets, and US daylight saving, and the
-  model can call it when it needs the arithmetic done. The search layer does
-  no time extraction or timezone inference.
+  model can call it when it needs the arithmetic done.
 - **Known limitation**: the Free Brave plan returns one short description per
-  result. A structured-event pipeline (JSON-LD event dates from result pages,
-  or the Brave LLM Context endpoint) is the next step; the search layer no
-  longer guesses dates from snippets.
+  result, and those descriptions do not always contain an absolute timestamp.
+  A structured-event pipeline (JSON-LD event dates from result pages, or the
+  Brave LLM Context endpoint) is the next step; the search layer no longer
+  guesses dates from snippets.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names

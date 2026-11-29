@@ -77,6 +77,50 @@ describe("synthesis", () => {
 		expect(messages[0].content).toContain("User timezone offset");
 	});
 
+	it("adds absolute event times converted to the user's timezone", async () => {
+		let messages = null;
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "test query" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [{
+						title: "Pelicans schedule",
+						description: "Next match on Nov 29, 2026, 11:00:00 PM UTC",
+					}],
+				},
+				text: "Pelicans schedule.",
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
+			messages = chatMessages;
+			callback(null, { text: "Yes, they play today at 7:00 AM." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Do the Pelicans have a game today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "Yes, they play today at 7:00 AM." });
+		const user = messages[messages.length - 1].content;
+		expect(user).toContain("Absolute times:");
+		expect(user).toContain("2026-11-29T23:00:00.000Z is");
+	});
+
 	it("runs the convert_time tool before answering", async () => {
 		let calls = 0;
 		router.decide = function(state, criteria, callback) {

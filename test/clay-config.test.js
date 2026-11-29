@@ -66,6 +66,15 @@ describe("Clay config", () => {
 		expect(select.defaultValue).toBe(models.FREE_DEFAULT);
 	});
 
+	it("labels free-tier models in the dropdown", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const select = config.find(item => item.messageKey === "CF_MODEL");
+		for (const option of select.options) {
+			const model = models.find(option.value);
+			expect(option.label).toBe(model.paid ? model.label : model.label + " (Free Tier)");
+		}
+	});
+
 	it("does not render a reasoning control", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		expect(config.some(item => item.messageKey === "CF_REASONING_EFFORT")).toBe(false);

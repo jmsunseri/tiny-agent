@@ -102,7 +102,10 @@ function buildConfig(settings, turns) {
 			messageKey: "CF_MODEL",
 			label: "Language model",
 			defaultValue: model,
-			options: availableModels.map(item => ({ label: item.label, value: item.id })),
+			options: availableModels.map(item => ({
+				label: item.paid ? item.label : item.label + " (Free Tier)",
+				value: item.id,
+			})),
 		},
 		{
 			type: "input",

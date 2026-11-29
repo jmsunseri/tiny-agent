@@ -323,7 +323,24 @@ function layoutPage(start, collect) {
 	return { lines, next: null };
 }
 
-function rebuildPages(goBottom) {
+function newestPageIndex() {
+	// The page where the newest note begins, which is not necessarily the last
+	// page: a note that runs over a page boundary would otherwise open on its
+	// final few words.
+	const last = items.length - 1;
+	if (last < 0 || !pages.length)
+		return 0;
+	let target = 0;
+	for (let i = 0; i < pages.length; i++) {
+		const start = pages[i];
+		if (start.item > last || (start.item === last && start.offset > 0))
+			break;
+		target = i;
+	}
+	return target;
+}
+
+function rebuildPages(goNewest) {
 	buildItems();
 	pages = [];
 	let start = { item: 0, offset: 0 };
@@ -339,8 +356,8 @@ function rebuildPages(goBottom) {
 	}
 	if (!pages.length)
 		pages.push({ item: 0, offset: 0 });
-	if (goBottom)
-		pageIndex = pages.length - 1;
+	if (goNewest)
+		pageIndex = newestPageIndex();
 	else
 		pageIndex = Math.min(pageIndex, pages.length - 1);
 }
@@ -773,13 +790,13 @@ function applyTheme() {
 	userColor = colorFromHex(settings.userText, DEFAULTS.userText);
 	agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
 	rebuildFont();
-	const atBottom = pageIndex >= pages.length - 1;
-	rebuildPages(atBottom);
+	const atNewest = pageIndex >= newestPageIndex();
+	rebuildPages(atNewest);
 	draw();
 }
 
-function refreshHistory(goBottom) {
-	rebuildPages(goBottom);
+function refreshHistory(goNewest) {
+	rebuildPages(goNewest);
 	draw();
 }
 

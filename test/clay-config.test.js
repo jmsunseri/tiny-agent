@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import clayConfig from "../src/pkjs/lib/clay-config.js";
+import { notesListComponent } from "../src/pkjs/lib/notes-list.js";
 import models from "../src/pkjs/agent/models.js";
 
 const settings = {
@@ -85,6 +86,16 @@ describe("Clay config", () => {
 		const clear = config.find(item => item.id === "clear-history");
 		expect(clear.group).toBe("options");
 		expect(config.some(item => item.group === "history")).toBe(false);
+	});
+
+	it("gives the notes component the Clay tab helper's hide and show methods", () => {
+		// Clay's tab helper calls hide()/show() on every grouped item. These are
+		// manipulator methods, not automatic ClayItem methods; without them the
+		// first tab change throws and the whole page stops responding.
+		expect(typeof notesListComponent.manipulator.get).toBe("function");
+		expect(typeof notesListComponent.manipulator.set).toBe("function");
+		expect(typeof notesListComponent.manipulator.hide).toBe("function");
+		expect(typeof notesListComponent.manipulator.show).toBe("function");
 	});
 
 	it("has a clear-notes action and flag", () => {

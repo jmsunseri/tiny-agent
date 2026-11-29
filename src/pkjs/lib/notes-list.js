@@ -76,6 +76,23 @@ const notesListComponent = {
 				root.__taSync();
 			return this;
 		},
+		// Clay's tab helper calls hide()/show() on every grouped item. These are
+		// per-component manipulator methods, not automatic ClayItem methods, so a
+		// custom component must provide them or the first tab switch throws.
+		hide: function() {
+			var element = this.$element[0];
+			if (element.classList.contains("hide"))
+				return this;
+			element.classList.add("hide");
+			return this.trigger("hide");
+		},
+		show: function() {
+			var element = this.$element[0];
+			if (!element.classList.contains("hide"))
+				return this;
+			element.classList.remove("hide");
+			return this.trigger("show");
+		},
 	},
 	defaults: {
 		notes: [],

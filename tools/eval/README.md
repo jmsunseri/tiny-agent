@@ -93,8 +93,9 @@ npm run eval:notes -- --dry
 
 Edit `cases.mjs`. It holds three lists:
 
-- `QUESTIONS` — single-turn probes. `text` is searched and synthesised; `probe`
-  is a note for whoever reads the report.
+- `QUESTIONS` — single-turn probes. `text` is searched (relative dates are
+  anchored by `queryFor()`) and synthesised; `probe` is a note for whoever
+  reads the report.
 - `PAIRS` — follow-ups. Turn 1 is searched and answered, then turn 2 is
   searched separately. `search1`/`search2` are the resolved queries Clairic
   would produce, while `q2` is the raw follow-up that production puts in the

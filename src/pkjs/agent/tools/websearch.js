@@ -10,11 +10,33 @@ var log = require('../log');
 var wikipedia = require('./wikipedia');
 
 var MAX_RESULTS = 5;
-// Brave can return a few extra passages from each page. They are the cheapest
-// way to get past the one-line description when the answer (a kickoff time,
-// an exchange rate) lives a sentence or two further down the page.
+// Brave's extra snippets are only returned on its AI plans. Keep asking for
+// them when they are available, but do not depend on them: on the free plan
+// the description is the only evidence we get.
 var MAX_EXTRA_SNIPPETS = 3;
 var MAX_RESULT_TEXT = 600;
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+var RELATIVE_TIME = /\b(?:today|tonight|tomorrow|yesterday|this (?:morning|afternoon|evening|week|weekend)|next (?:week|weekend)|right now|currently)\b/i;
+var EXPLICIT_DATE = /\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+
+function dateLabel(date) {
+    return MONTHS[date.getMonth()] + ' ' + date.getDate() + ' ' + date.getFullYear();
+}
+
+// "today" is resolved by the search engine against its own clock, which can
+// be a day away from the user's. Anchor relative-time queries to the date the
+// user actually means so schedules and event times appear in the snippets.
+function relativeDate(query, now) {
+    var date = new Date((now || new Date()).getTime());
+    if (/\btomorrow\b/i.test(query)) {
+        date.setDate(date.getDate() + 1);
+    } else if (/\byesterday\b/i.test(query)) {
+        date.setDate(date.getDate() - 1);
+    }
+    return date;
+}
 
 function plainText(value) {
     return String(value || '')
@@ -55,6 +77,9 @@ function queryFor(args, ctx) {
     // useful ("Taiwan dollar" instead of the actual conversion question).
     if (!query || query.split(/\s+/).length < 3) {
         query = String(ctx.prompt || query).replace(/^\s+|\s+$/g, '');
+    }
+    if (RELATIVE_TIME.test(query) && !EXPLICIT_DATE.test(query)) {
+        query += ' ' + dateLabel(relativeDate(query));
     }
     return query;
 }

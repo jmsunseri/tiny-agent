@@ -152,12 +152,19 @@ Details worth knowing:
   empty or fewer-than-3-word query with the full `ctx.prompt`. In the fast
   path, an uncertain/missing `query` is not clarified: the engine directly
   runs `execute({ query: ctx.prompt })` (`engine.js` lines 305–310).
+- **Relative dates are anchored.** When a query says “today”, “tonight”,
+  “tomorrow”, or “yesterday”, `queryFor()` appends the user's local date
+  before the Brave request. The search engine otherwise resolves “today”
+  against its own clock and returns generic schedule pages. The same query
+  with the date attached puts the kickoff time in the snippet.
 - **Brave request**:
   `https://api.search.brave.com/res/v1/web/search`, `count=5`,
   `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
   timeout, `X-Subscription-Token` header. HTML tags are stripped from
   descriptions and extra snippets. Returns up to 5
-  `{title, url, description, extra_snippets}`.
+  `{title, url, description, extra_snippets}`. Extra snippets are a Brave
+  AI-plan feature; the free plan returns an empty array, so the description
+  must still carry the answer.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall

@@ -77,7 +77,8 @@ function argValue(name, fallback) {
 // drift from production.
 const harnessRequire = createRequire(import.meta.url);
 const modelRegistry = harnessRequire('../../src/pkjs/agent/models.js');
-const websearch = harnessRequire('../../src/pkjs/agent/tools/websearch.js').websearch;
+const websearchModule = harnessRequire('../../src/pkjs/agent/tools/websearch.js');
+const websearch = websearchModule.websearch;
 
 // --model=<id> and --effort=none|low|high pick the same policy the app uses.
 // --nothink is kept as an alias for --effort=none.
@@ -747,7 +748,8 @@ async function main() {
     for (const q of QUESTION_SET) {
         let raw = cache[q.id];
         if (!raw) {
-            raw = await braveSearch(creds, q.text);
+            const query = websearchModule.queryFor({ query: q.text }, { prompt: q.text });
+            raw = await braveSearch(creds, query);
             cache[q.id] = raw;
             writeCache(cache);
         }

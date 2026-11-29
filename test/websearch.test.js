@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const http = require("../src/pkjs/agent/http.js");
-const websearch = require("../src/pkjs/agent/tools/websearch.js").websearch;
+const websearchModule = require("../src/pkjs/agent/tools/websearch.js");
+const websearch = websearchModule.websearch;
 const wikipedia = require("../src/pkjs/agent/tools/wikipedia.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
 const engine = require("../src/pkjs/agent/engine.js");
@@ -81,6 +82,42 @@ describe("web search synthesis payload", () => {
 		};
 		const messages = engine.synthesisMessages("what is the capital of France?", websearch, wikiResult);
 		expect(messages[0].content).toContain("I searched Wikipedia but nothing came up");
+	});
+});
+
+describe("web search query anchoring", () => {
+	function dateLabel(offset) {
+		const date = new Date();
+		date.setDate(date.getDate() + offset);
+		const months = ["January", "February", "March", "April", "May", "June",
+			"July", "August", "September", "October", "November", "December"];
+		return `${months[date.getMonth()]} ${date.getDate()} ${date.getFullYear()}`;
+	}
+
+	it("anchors 'today' to the user's local date", () => {
+		const query = websearchModule.queryFor(
+			{ query: "What time is the Saints game today?" },
+			{ prompt: "What time is the Saints game today?" },
+		);
+		expect(query).toBe("What time is the Saints game today? " + dateLabel(0));
+	});
+
+	it("anchors 'tomorrow' to tomorrow's local date", () => {
+		const query = websearchModule.queryFor(
+			{ query: "Saints game tomorrow" },
+			{ prompt: "Saints game tomorrow" },
+		);
+		expect(query).toBe("Saints game tomorrow " + dateLabel(1));
+	});
+
+	it("does not add a second date to an explicit query", () => {
+		const query = "Saints game today November 29 2026";
+		expect(websearchModule.queryFor({ query }, { prompt: query })).toBe(query);
+	});
+
+	it("leaves non-time queries alone", () => {
+		const query = "official Moddable SDK website";
+		expect(websearchModule.queryFor({ query }, { prompt: query })).toBe(query);
 	});
 });
 

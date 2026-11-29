@@ -112,17 +112,12 @@ function clayTabsCustomFn() {
 	function applyVisibility() {
 		var tabs = clayConfig.getItemById("page-tabs");
 		var tab = tabs ? tabs.get() : "setup";
-		var plan = clayConfig.getItemById("plan-toggle");
-		var paid = plan ? !!plan.get() : false;
 		var items = clayConfig.getAllItems();
 		for (var i = 0; i < items.length; i++) {
 			var group = items[i].config.group;
 			if (!group)
 				continue;
-			var visible = group === tab;
-			if (items[i].config.id === "model-select")
-				visible = visible && paid;
-			if (visible)
+			if (group === tab)
 				items[i].show();
 			else
 				items[i].hide();
@@ -161,7 +156,18 @@ function clayTabsCustomFn() {
 			"  background: #1d1d1d;",
 			"  border: 1px solid #7a7a7a;",
 			"  border-radius: 0.3rem;",
-			"  padding: 0.55rem 0.6rem;",
+			"  padding: 0.55rem 1.75rem 0.55rem 0.6rem;",
+			"}",
+			".component-select .value:after {",
+			"  right: 0.6rem;",
+			"}",
+			".component-submit button.secondary-submit {",
+			"  background: #414141;",
+			"  color: #d8d8d8;",
+			"  font-size: 0.8rem;",
+			"  min-width: 0;",
+			"  padding: 0.5rem 0.8rem;",
+			"  margin: 0 0 0.6rem;",
 			"}",
 			"#main-form > .component-submit:last-child {",
 			"  position: fixed;",
@@ -190,13 +196,6 @@ function clayTabsCustomFn() {
 			tabs.on("change", function() {
 				applyVisibility();
 				window.scrollTo(0, 0);
-			});
-		}
-
-		var plan = clayConfig.getItemById("plan-toggle");
-		if (plan) {
-			plan.on("change", function() {
-				applyVisibility();
 			});
 		}
 

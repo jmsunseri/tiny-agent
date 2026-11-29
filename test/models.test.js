@@ -22,7 +22,11 @@ describe("model registry", () => {
 		expect(free.map(model => model.id)).toContain(models.FREE_DEFAULT);
 	});
 
-	it("defaults a paid account to a paid model", () => {
+	it("marks three models as paid and three as free", () => {
+		const paid = models.MODELS.filter(model => model.paid);
+		const free = models.MODELS.filter(model => !model.paid);
+		expect(paid).toHaveLength(3);
+		expect(free).toHaveLength(3);
 		expect(models.find(models.PAID_DEFAULT).paid).toBe(true);
 	});
 });
@@ -133,17 +137,19 @@ describe("adding a model", () => {
 	});
 });
 
-describe("plan gating", () => {
-	it("falls back to the free model on a free account", () => {
-		expect(models.resolveForPlan(DEEPSEEK, false).id).toBe(GEMMA);
+describe("model resolution", () => {
+	it("keeps a known paid model", () => {
+		expect(models.resolve(DEEPSEEK).id).toBe(DEEPSEEK);
+		expect(models.resolve(GLM).id).toBe(GLM);
 	});
 
-	it("keeps the free model selectable on a paid plan", () => {
-		expect(models.resolveForPlan(GEMMA, true).id).toBe(GEMMA);
+	it("keeps the free model", () => {
+		expect(models.resolve(GEMMA).id).toBe(GEMMA);
 	});
 
-	it("keeps a matching choice", () => {
-		expect(models.resolveForPlan(GLM, true).id).toBe(GLM);
+	it("falls back to Gemma for an unknown id", () => {
+		expect(models.resolve("@cf/retired/model").id).toBe(GEMMA);
+		expect(models.resolve("").id).toBe(GEMMA);
 	});
 });
 

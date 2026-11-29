@@ -38,7 +38,7 @@ function errorFromResponse(status, json, fallback) {
         // A 403 is not always a bad token: paid models on a free account also
         // come back 403, so read the error body before blaming the token.
         message = isPlanProblem(detail) ?
-            'That model needs the Workers Paid plan. Upgrade the account in the Cloudflare dashboard, then enable "Workers Paid plan" in settings.' :
+            'That model needs the Workers Paid plan. Upgrade the account in the Cloudflare dashboard or choose a free-tier model in settings.' :
             'Cloudflare refused the request (HTTP 403). The token may be missing the Workers AI permission.';
     } else if (status === 429) {
         message = 'Cloudflare rate limit hit. Wait a moment and try again.';
@@ -174,8 +174,7 @@ exports.chat = function(modelId, messages, tools, options, callback) {
         options = {};
     }
     options = options || {};
-    var cf = settings.getCloudflare();
-    var model = models.find(modelId) || models.defaultFor(cf.paid);
+    var model = models.resolve(modelId);
     // The app no longer exposes a reasoning setting. Conversation uses the
     // registry default; synthesis asks for "none" explicitly.
     var effort = models.normalizeEffort(options.effort || models.DEFAULT_EFFORT);

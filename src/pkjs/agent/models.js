@@ -159,21 +159,8 @@ function find(id) {
     return null;
 }
 
-function defaultFor(paid) {
-    return find(paid ? PAID_DEFAULT : FREE_DEFAULT);
-}
-
-function resolveForPlan(id, paid) {
-    var chosen = find(id);
-    if (!chosen) {
-        return defaultFor(paid);
-    }
-    // A paid account may still pick the free model; only the reverse is
-    // blocked, because a free account cannot call a paid model.
-    if (chosen.paid && !paid) {
-        return defaultFor(false);
-    }
-    return chosen;
+function resolve(id) {
+    return find(id) || find(FREE_DEFAULT);
 }
 
 function normalizeEffort(value) {
@@ -194,6 +181,5 @@ exports.defineModel = defineModel;
 exports.thinking = thinking;
 exports.effortParam = effortParam;
 exports.find = find;
-exports.defaultFor = defaultFor;
-exports.resolveForPlan = resolveForPlan;
+exports.resolve = resolve;
 exports.normalizeEffort = normalizeEffort;

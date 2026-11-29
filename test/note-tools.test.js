@@ -13,7 +13,6 @@ function setSettings(values) {
 	localStorage.setItem("clay-settings", JSON.stringify(Object.assign({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-		CF_PAID_PLAN: false,
 		NOTE_AI_CLEAN: true,
 	}, values)));
 }

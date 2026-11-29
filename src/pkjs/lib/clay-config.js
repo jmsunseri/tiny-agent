@@ -42,6 +42,25 @@ function tagGroup(items, group) {
 const NOTES_PAGE_LIMIT = 50;
 const NOTES_PAGE_CHARS = 60000;
 
+const TAB_LABELS = {
+	setup: "Setup",
+	options: "Options",
+	notes: "Notes",
+	about: "About",
+};
+
+// Lead with what this person most likely needs next: notes once there are any,
+// Options once setup is done, and Setup while it still needs doing.
+function tabOrder(settings, noteCount) {
+	const hasCredentials = !!String(settings.CF_ACCOUNT_ID || "").trim() &&
+		!!String(settings.CF_API_TOKEN || "").trim();
+	if (noteCount > 0)
+		return ["notes", "options", "setup", "about"];
+	if (hasCredentials)
+		return ["options", "notes", "setup", "about"];
+	return ["setup", "options", "notes", "about"];
+}
+
 // Clay embeds the whole config in a data: URI, so the tab can only carry a
 // bounded window. The store keeps everything; this is just what the page sees.
 function notesPage(allNotes) {
@@ -68,13 +87,8 @@ function notesPage(allNotes) {
 }
 
 function buildConfig(settings, allNotes, noteStats) {
-	const paid = isOn(settings.CF_PAID_PLAN, false);
-	// A free account can only reach free models, so do not offer it things
-	// that will 403. A paid account can still choose the free one.
-	const availableModels = paid
-		? settingsLib.MODELS
-		: settingsLib.MODELS.filter(item => !item.paid);
-	const fallbackModel = paid ? settingsLib.PAID_DEFAULT : settingsLib.FREE_DEFAULT;
+	const availableModels = settingsLib.MODELS;
+	const fallbackModel = settingsLib.FREE_DEFAULT;
 	const model = availableModels.some(item => item.id === settings.CF_MODEL)
 		? settings.CF_MODEL
 		: fallbackModel;
@@ -106,24 +120,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			attributes: { type: "password", placeholder: "Workers AI API token", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
 		{
-			type: "toggle",
-			id: "plan-toggle",
-			messageKey: "CF_PAID_PLAN",
-			label: "Workers Paid plan",
-			defaultValue: paid,
-		},
-		{
-			type: "select",
-			id: "model-select",
-			messageKey: "CF_MODEL",
-			label: "Language model",
-			defaultValue: model,
-			options: availableModels.map(item => ({
-				label: item.paid ? item.label : item.label + " (Free Tier)",
-				value: item.id,
-			})),
-		},
-		{
 			type: "text",
 			defaultValue: "Without a Brave key, web search uses free English Wikipedia. " +
 				"Add a Brave Search API key for current news and better results. It is optional and stays on this phone.",
@@ -138,6 +134,18 @@ function buildConfig(settings, allNotes, noteStats) {
 	], "setup");
 
 	const options = tagGroup([
+		{
+			type: "select",
+			id: "model-select",
+			messageKey: "CF_MODEL",
+			label: "Language model",
+			defaultValue: model,
+			description: "All models are Cloudflare-hosted with zero data retention.",
+			options: availableModels.map(item => ({
+				label: item.paid ? item.label + " (Paid Tier)" : item.label,
+				value: item.id,
+			})),
+		},
 		{
 			type: "text",
 			defaultValue: "Theme colours apply to the watch. The bar uses the accent colour; the mic stays white.",
@@ -185,15 +193,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			messageKey: "CONFIRM_TRANSCRIPT",
 			label: "Confirm each transcript before sending",
 			defaultValue: isOn(settings.CONFIRM_TRANSCRIPT, false),
-		},
-		{
-			type: "text",
-			defaultValue: "The phone still keeps the full conversation for context. It is no longer shown in a tab.",
-		},
-		{
-			type: "submit",
-			id: "clear-history",
-			defaultValue: "Clear conversation history",
 		},
 	], "options");
 
@@ -278,20 +277,23 @@ function buildConfig(settings, allNotes, noteStats) {
 				"Bobby is not an official Google project. " +
 				"See the LICENSE and NOTICE files in the source for details.",
 		},
+		{
+			type: "submit",
+			id: "clear-history",
+			defaultValue: "Clear conversation history",
+			attributes: { class: "secondary-submit" },
+		},
 	], "about");
+
+	const order = tabOrder(settings, base.count || 0);
 
 	return [
 		{ type: "heading", defaultValue: "Tiny Agent", size: 1 },
 		{
 			type: "tabs",
 			id: "page-tabs",
-			defaultValue: "setup",
-			options: [
-				{ label: "Setup", value: "setup" },
-				{ label: "Options", value: "options" },
-				{ label: "Notes", value: "notes" },
-				{ label: "About", value: "about" },
-			],
+			defaultValue: order[0],
+			options: order.map(value => ({ label: TAB_LABELS[value], value })),
 		},
 		...setup,
 		...options,

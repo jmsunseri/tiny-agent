@@ -6,7 +6,6 @@ import models from "../src/pkjs/agent/models.js";
 const settings = {
 	CF_ACCOUNT_ID: "abc",
 	CF_API_TOKEN: "def",
-	CF_PAID_PLAN: true,
 	CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
 	UNIT_PREFERENCE: "auto",
 	VIBRATION: true,
@@ -20,10 +19,36 @@ const settings = {
 };
 
 describe("Clay config", () => {
-	it("builds four tabs", () => {
+	it("builds four tabs, leading with Options once setup is saved", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const tabs = config.find(item => item.id === "page-tabs");
+		expect(tabs.options.map(option => option.value)).toEqual(["options", "notes", "setup", "about"]);
+		expect(tabs.defaultValue).toBe("options");
+	});
+
+	it("leads with Setup while it still needs doing", () => {
+		const config = clayConfig.buildConfig({ ...settings, CF_ACCOUNT_ID: "", CF_API_TOKEN: "" }, []);
+		const tabs = config.find(item => item.id === "page-tabs");
 		expect(tabs.options.map(option => option.value)).toEqual(["setup", "options", "notes", "about"]);
+		expect(tabs.defaultValue).toBe("setup");
+	});
+
+	it("leads with Notes with a single note, even before setup", () => {
+		const config = clayConfig.buildConfig({ ...settings, CF_ACCOUNT_ID: "", CF_API_TOKEN: "" }, [
+			{ id: "a", text: "milk", createdAt: 1, updatedAt: 1 },
+		]);
+		const tabs = config.find(item => item.id === "page-tabs");
+		expect(tabs.options.map(option => option.value)).toEqual(["notes", "options", "setup", "about"]);
+		expect(tabs.defaultValue).toBe("notes");
+	});
+
+	it("leads with Notes with several notes too", () => {
+		const config = clayConfig.buildConfig(settings, [
+			{ id: "a", text: "milk", createdAt: 1, updatedAt: 1 },
+			{ id: "b", text: "eggs", createdAt: 2, updatedAt: 2 },
+		]);
+		const tabs = config.find(item => item.id === "page-tabs");
+		expect(tabs.options.map(option => option.value)).toEqual(["notes", "options", "setup", "about"]);
 	});
 
 	it("puts every visible item in a tab group", () => {
@@ -104,11 +129,18 @@ describe("Clay config", () => {
 		expect(intro.defaultValue).not.toContain("newest");
 	});
 
-	it("moves clear conversation into Options", () => {
+	it("tucks clear conversation away in About", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const clear = config.find(item => item.id === "clear-history");
-		expect(clear.group).toBe("options");
+		expect(clear.group).toBe("about");
 		expect(config.some(item => item.group === "history")).toBe(false);
+	});
+
+	it("does not explain the missing history tab", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		expect(config.some(item =>
+			typeof item.defaultValue === "string" &&
+			item.defaultValue.includes("no longer shown in a tab"))).toBe(false);
 	});
 
 	it("offers the Brave key on Setup and explains the Wikipedia fallback", () => {
@@ -138,34 +170,42 @@ describe("Clay config", () => {
 		expect(config.some(item => item.messageKey === "CLEAR_NOTES")).toBe(false);
 	});
 
-	it("offers every model to a paid account, including the free ones", () => {
+	it("offers all six models in Options and notes their data policy", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
-		expect(select.options).toHaveLength(models.MODELS.length);
+		expect(select.group).toBe("options");
+		expect(select.options).toHaveLength(6);
 		expect(select.options.map(option => option.value)).toContain(models.FREE_DEFAULT);
+		expect(select.description).toContain("zero data retention");
 	});
 
-	it("keeps the free default selected when a paid account chose it", () => {
-		const config = clayConfig.buildConfig({ ...settings, CF_MODEL: models.FREE_DEFAULT }, []);
+	it("has no paid plan toggle", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		expect(config.some(item => item.id === "plan-toggle")).toBe(false);
+		expect(config.some(item => item.messageKey === "CF_PAID_PLAN")).toBe(false);
+	});
+
+	it("defaults to Gemma when no model is stored", () => {
+		const config = clayConfig.buildConfig({ ...settings, CF_MODEL: "" }, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
 		expect(select.defaultValue).toBe(models.FREE_DEFAULT);
 	});
 
-	it("only offers free models on a free account", () => {
-		const config = clayConfig.buildConfig({ ...settings, CF_PAID_PLAN: false }, []);
+	it("keeps a stored paid model selected", () => {
+		const config = clayConfig.buildConfig({ ...settings, CF_MODEL: "@cf/zai-org/glm-5.3" }, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
-		const free = models.MODELS.filter(model => !model.paid).map(model => model.id);
-		expect(select.options.map(option => option.value)).toEqual(free);
-		expect(select.defaultValue).toBe(models.FREE_DEFAULT);
+		expect(select.defaultValue).toBe("@cf/zai-org/glm-5.3");
 	});
 
-	it("labels free-tier models in the dropdown", () => {
+	it("labels only the paid models as Paid Tier", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
 		for (const option of select.options) {
 			const model = models.find(option.value);
-			expect(option.label).toBe(model.paid ? model.label : model.label + " (Free Tier)");
+			expect(option.label).toBe(model.paid ? model.label + " (Paid Tier)" : model.label);
 		}
+		const labels = select.options.map(option => option.label);
+		expect(labels.filter(label => label.endsWith("(Paid Tier)"))).toHaveLength(3);
 	});
 
 	it("does not render a reasoning control", () => {

@@ -47,24 +47,23 @@ describe("settings", () => {
 		expect(watch.configured).toBe(true);
 	});
 
-	it("defaults to the free plan and a free model", () => {
-		expect(settings.hasPaidPlan()).toBe(false);
-		const free = settings.MODELS.filter(item => !item.paid).map(item => item.id);
-		expect(free).toContain(settings.FREE_DEFAULT);
+	it("defaults to Gemma with no stored model", () => {
+		expect(settings.getModelId()).toBe(settings.FREE_DEFAULT);
+		expect(settings.FREE_DEFAULT).toBe("@cf/google/gemma-4-26b-a4b-it");
 	});
 
-	it("picks the paid default for a paid account", () => {
-		setClays({ CF_PAID_PLAN: true, CF_MODEL: "" });
+	it("honours a stored paid model regardless of the old plan flag", () => {
+		setClays({ CF_PAID_PLAN: false, CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017" });
 		expect(settings.getModelId()).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
 	});
 
-	it("falls back to Gemma on a free account", () => {
-		setClays({ CF_PAID_PLAN: false, CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017" });
-		expect(settings.getModelId()).toBe("@cf/google/gemma-4-26b-a4b-it");
+	it("falls back to Gemma for an unknown model id", () => {
+		setClays({ CF_MODEL: "@cf/retired/model" });
+		expect(settings.getModelId()).toBe(settings.FREE_DEFAULT);
 	});
 
-	it("keeps the free model selectable on a paid plan", () => {
-		setClays({ CF_PAID_PLAN: true, CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" });
+	it("keeps the free model selectable", () => {
+		setClays({ CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" });
 		expect(settings.getModelId()).toBe("@cf/google/gemma-4-26b-a4b-it");
 	});
 

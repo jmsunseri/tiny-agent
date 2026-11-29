@@ -8,12 +8,10 @@
 var models = require('./models');
 
 var MODELS = models.MODELS;
-var PAID_DEFAULT = models.PAID_DEFAULT;
 var FREE_DEFAULT = models.FREE_DEFAULT;
 
 var DEFAULTS = {
-    CF_PAID_PLAN: false,
-    CF_MODEL: PAID_DEFAULT,
+    CF_MODEL: FREE_DEFAULT,
     UNIT_PREFERENCE: '',
     VIBRATION: true,
     CONFIRM_TRANSCRIPT: false,
@@ -58,7 +56,6 @@ function fontIndex(value) {
 }
 
 exports.MODELS = MODELS;
-exports.PAID_DEFAULT = PAID_DEFAULT;
 exports.FREE_DEFAULT = FREE_DEFAULT;
 exports.DEFAULTS = DEFAULTS;
 exports.getSettings = readSettings;
@@ -76,11 +73,8 @@ exports.getBoolean = function(key, fallback) {
     }
     return !(found === false || found === 0 || found === '0' || found === 'false');
 };
-exports.hasPaidPlan = function() {
-    return exports.getBoolean('CF_PAID_PLAN', DEFAULTS.CF_PAID_PLAN);
-};
 exports.getModel = function() {
-    return models.resolveForPlan(exports.getString('CF_MODEL', ''), exports.hasPaidPlan());
+    return models.resolve(exports.getString('CF_MODEL', ''));
 };
 exports.getModelId = function() {
     return exports.getModel().id;
@@ -89,7 +83,6 @@ exports.getCloudflare = function() {
     return {
         accountId: exports.getString('CF_ACCOUNT_ID', '').replace(/\s+/g, ''),
         token: exports.getString('CF_API_TOKEN', '').replace(/\s+/g, ''),
-        paid: exports.hasPaidPlan(),
         model: exports.getModelId()
     };
 };

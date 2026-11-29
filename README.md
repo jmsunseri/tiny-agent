@@ -21,7 +21,7 @@ Most assistants send every request to a large language model and wait for it to 
 
 1. **Clef-flash decides what the request is.** The phone sends the conversation state and a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass. This is the router.
 2. **Clairic extracts the arguments.** For the chosen tool, the phone sends the state and a schema of typed fields. Clairic returns one typed value per field — a text span, a number, a date, a time, a duration — with `confidence` and `p_null`. This is the extractor.
-3. **The LLM writes the answer, only when needed.** Open-ended, ambiguous, multi-step, and web-synthesis requests go to a normal chat model (Gemma 4 26B on the free plan). Deterministic tool calls — timers, alarms, weather, reminders — run the tool and answer from a template without invoking the LLM at all. Notes are saved locally first, so the reply is "Noted" before the optional cleanup or update model finishes.
+3. **The LLM writes the answer, only when needed.** Open-ended, ambiguous, multi-step, and web-synthesis requests go to a normal chat model (Gemma 4 26B by default). Deterministic tool calls — timers, alarms, weather, reminders — run the tool and answer from a template without invoking the LLM at all. Notes are saved locally first, so the reply is "Noted" before the optional cleanup or update model finishes.
 
 Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes "set a timer for ten minutes" or "what's the weather in Paris?" feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
 
@@ -30,7 +30,7 @@ Clef and Clairic are **System One** models: they read the input once and answer 
 - **Clef** is Cloudflare's open-weight decision model. You give it a state and a schema of typed questions (`noul`, `choice`, or `score`), and it returns a calibrated probability for every allowed answer. Tiny Agent uses `@cf/cloudflare/clef-flash`, the 9B latency-optimised version, for the hot path.
 - **Clairic** is Cloudflare's System One extraction model. You give it a state and a schema of typed fields (`text`, `number`, `date`, `time`, `datetime`, `duration`, `list`, `estimate`, `forecast`), and it returns one typed value per field, plus `confidence` and `p_null`. It does not generate tokens: it reads the input in one pass and decodes each answer under the rules of its type. Tiny Agent uses `@cf/cloudflare/clairic` for tool arguments such as `what`, `when`, `query`, and `in_seconds`.
 
-The chat model is a normal System Two model. The free plan offers **Gemma 4 26B**, **Granite 4.0 H Micro**, and **GLM-4.7 Flash**; Workers Paid adds **DeepSeek V4.1 Flash**, **Inkling 2 Small**, and **GLM 5.3**. All are Cloudflare-hosted with zero data retention.
+The chat model is a normal System Two model. The dropdown lists all six: **Gemma 4 26B**, **Granite 4.0 H Micro**, and **GLM-4.7 Flash** on the free tier, plus **DeepSeek V4.1 Flash**, **Inkling 2 Small**, and **GLM 5.3** on Workers Paid. All are Cloudflare-hosted with zero data retention.
 
 ### Why Cloudflare?
 
@@ -43,9 +43,9 @@ A **free Cloudflare account** includes **10,000 Neurons per day**, Cloudflare's 
 1. Install the app on the watch and open it.
 2. Open **Tiny Agent** settings in the Pebble mobile app.
 3. On the **Setup** tab, enter your Cloudflare **Account ID** and a **Workers AI API token**. See [Create a Cloudflare Workers AI token](#create-a-cloudflare-workers-ai-token).
-4. The app defaults to the **free plan** and **Gemma 4 26B**; the other free models are Granite 4.0 H Micro and GLM-4.7 Flash. Turn on **Workers Paid** for DeepSeek V4.1 Flash, Inkling 2 Small, and GLM 5.3.
+4. The app defaults to **Gemma 4 26B**. The **Language model** dropdown on the **Options** tab lists all six models: the free tier has Gemma 4 26B, Granite 4.0 H Micro, and GLM-4.7 Flash; the three marked **Paid Tier** (DeepSeek V4.1 Flash, Inkling 2 Small, and GLM 5.3) need a Workers Paid account. All six are Cloudflare-hosted with zero data retention.
 5. Optionally add a **Brave Search API key** for better web search. Without one, web search uses free English Wikipedia. See [Set up web search](#set-up-web-search).
-6. Use **Save** at the bottom of the settings page, then **Save and test connection** to check the credentials.
+6. Use **Save** at the bottom of the settings page to store the credentials.
 
 ### Create a Cloudflare Workers AI token
 

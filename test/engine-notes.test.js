@@ -55,7 +55,6 @@ beforeEach(() => {
 	localStorage.setItem("clay-settings", JSON.stringify({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-		CF_PAID_PLAN: false,
 		NOTE_AI_CLEAN: true,
 	}));
 });
@@ -88,7 +87,6 @@ describe("engine note turns", () => {
 		localStorage.setItem("clay-settings", JSON.stringify({
 			CF_ACCOUNT_ID: "account",
 			CF_API_TOKEN: "token",
-			CF_PAID_PLAN: false,
 			NOTE_AI_CLEAN: false,
 		}));
 		const history = require("../src/pkjs/agent/history.js");

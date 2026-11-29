@@ -139,8 +139,6 @@ let historyTimeout = null;
 let items = [];
 let pages = [];
 let pageIndex = 0;
-let lazyPages = false;
-let noOlder = false;
 let transitionTimer = null;
 let transitionTarget = 0;
 let alert = null;
@@ -298,8 +296,6 @@ function layoutPage(start, collect) {
 	let itemIndex = start.item;
 	let offset = start.offset;
 	while (itemIndex < items.length) {
-		if (start.end != null && itemIndex === start.end && offset === 0 && lineCount)
-			return { lines, next: { item: start.end, offset: 0 }, bottom: y };
 		const item = items[itemIndex];
 		const text = item.prefix + item.text;
 		if (offset >= text.length) {
@@ -346,7 +342,7 @@ function layoutPage(start, collect) {
 			y += MESSAGE_GAP;
 		}
 	}
-	return { lines, next: null, bottom: y };
+	return { lines, next: null };
 }
 
 function newestPageIndex() {
@@ -368,8 +364,6 @@ function newestPageIndex() {
 
 function rebuildPages(goNewest) {
 	buildItems();
-	lazyPages = false;
-	noOlder = false;
 	pages = [];
 	let start = { item: 0, offset: 0 };
 	let guard = 0;
@@ -758,7 +752,6 @@ function animatePage(fromIndex, toIndex, direction) {
 		if (step >= steps) {
 			transitionTimer = null;
 			draw();
-			preloadOlder();
 			if (pending)
 				startDots();
 			return;
@@ -766,46 +759,6 @@ function animatePage(fromIndex, toIndex, direction) {
 		transitionTimer = setTimeout(tick, 12);
 	}
 	tick();
-}
-
-function preloadOlder() {
-	if (!pages.length || noOlder)
-		return;
-	if (!lazyPages && pages.length > 1 && pageIndex === pages.length - 1) {
-		pages = [pages[pageIndex]];
-		pageIndex = 0;
-		lazyPages = true;
-	}
-	if (pageIndex > 0)
-		return;
-	const cur = pages[0];
-	const end = cur.item;
-	if (end <= 0 || cur.offset)
-		return;
-	let start = end - 1;
-	let page = layoutPage({ item: start, offset: 0, end }, false);
-	if (page.next && page.next.item !== end)
-		return;
-	while (start > 0) {
-		const prev = layoutPage({ item: start - 1, offset: 0, end }, false);
-		if (prev.next && prev.next.item !== end)
-			break;
-		start--;
-		page = prev;
-	}
-	if (start === 0) {
-		const bottomLimit = H - CONTENT_TOP - (pending ? DOTS_HEIGHT + MESSAGE_GAP : 0);
-		if (page.bottom < bottomLimit - lineHeight) {
-			noOlder = true;
-			draw();
-			return;
-		}
-	}
-	pages.unshift({ item: start, offset: 0, end });
-	pageIndex++;
-	lazyPages = true;
-	noOlder = false;
-	draw();
 }
 
 function scrollPage(direction) {
@@ -852,13 +805,11 @@ function applyTheme() {
 	const atNewest = pageIndex >= newestPageIndex();
 	rebuildPages(atNewest);
 	draw();
-	preloadOlder();
 }
 
 function refreshHistory(goNewest) {
 	rebuildPages(goNewest);
 	draw();
-	preloadOlder();
 }
 
 function appendMessage(role, text) {

@@ -8,7 +8,12 @@
   "private": true,
   "scripts": {
     "test": "vitest run",
-    "check-memory": "node tools/memory-budget.mjs --check"
+    "check-memory": "node tools/memory-budget.mjs --check",
+    "eval": "node tools/eval/run.mjs",
+    "eval:dry": "node tools/eval/run.mjs --dry",
+    "eval:pairs": "node tools/eval/run.mjs --mode=pairs",
+    "eval:analyze": "node tools/eval/analyze.mjs",
+    "eval:router": "node tools/eval/router-check.mjs"
   },
   "dependencies": {
     "@moddable/pebbleproxy": "^0.2.2",

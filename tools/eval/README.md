@@ -1,0 +1,94 @@
+# Evaluation tools
+
+Model evaluation and question curation for Tiny Agent. These scripts call the
+real Cloudflare and Brave APIs and reuse the app's own code:
+
+- `src/pkjs/agent/models.js` for each model's reasoning controls and budget
+- `src/pkjs/agent/tools/websearch.js` for the exact payload sent to synthesis
+- `src/pkjs/agent/tools/index.js` and `router.js` for the router probe
+
+So the harness cannot drift from production without a test failing or the
+evaluation showing it.
+
+## Credentials
+
+Never stored in the repo. Resolution order:
+
+1. `--config=<path>`
+2. `TINY_AGENT_EVAL_CONFIG`
+3. `BRAVE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`
+4. `~/.config/tiny-agent/eval.json`
+
+The config file is JSON:
+
+```json
+{
+  "braveKey": "BSA...",
+  "cloudflareAccountId": "0123456789abcdef0123456789abcdef",
+  "cloudflareToken": "...",
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "effort": "low",
+  "repeats": 1,
+  "paid": false
+}
+```
+
+`model`, `effort`, `repeats` and `paid` are optional defaults; command-line
+flags override them. Keep the file at mode 600 — the loader warns otherwise.
+
+## Commands
+
+```bash
+npm run eval:dry      # Brave only: validate the key, size both payloads
+npm run eval          # payload A/B, every effort, every question
+npm run eval:pairs    # follow-up pairs: fast vs history shapes
+npm run eval:analyze  # table of every report in tools/eval/out
+npm run eval:router   # where the router sends each follow-up
+```
+
+Useful flags (all scripts accept `--config=`):
+
+```bash
+node tools/eval/run.mjs --effort=low --questions=q01,q08 --repeats=3
+node tools/eval/run.mjs --model=@cf/zai-org/glm-5.3 --effort=all
+node tools/eval/run.mjs --mode=pairs --model=@cf/deepseek-ai/deepseek-v4.1-flash-1017
+node tools/eval/run.mjs --refresh          # refetch Brave instead of the cache
+```
+
+## Curating cases
+
+Edit `cases.mjs`. It holds two lists:
+
+- `QUESTIONS` — single-turn probes. `text` is searched and synthesised; `probe`
+  is a note for whoever reads the report.
+- `PAIRS` — follow-ups. Turn 1 is searched and answered, then turn 2 is
+  searched separately. `search1`/`search2` are the resolved queries Clairic
+  would produce, while `q2` is the raw follow-up that production puts in the
+  synthesis "Question:" line. `expect` records what a correct answer needs.
+
+Adding a case needs no other change. Reports and blind packets are named after
+the model, effort, question count and repeat count.
+
+## Output
+
+Everything generated goes to `tools/eval/out/` (git-ignored):
+
+- `brave-cache.json` — frozen Brave results, so A/B and shape comparisons see
+  identical evidence and re-runs cost no search quota.
+- `eval-report-*.json` — per-call tokens, latency, `finish_reason`, errors.
+- `eval-blind-*.md` and `.key.json` — shuffled answers for scoring before
+  unblinding.
+
+Override the directory with `TINY_AGENT_EVAL_OUT`.
+
+## Notes
+
+- Workers AI rate-limits inference requests per minute. `run.mjs` backs off
+  15s→480s on 429 and paces calls; without that, one limit event makes every
+  later call fail in milliseconds and silently shrinks the sample. Check the
+  `err` column in `analyze.mjs` before trusting a row.
+- Prompt-token counts come from `usage.prompt_tokens` and are exact. Latency is
+  a p50 over few samples and should be treated as indicative, not a benchmark.
+- The `fast` shape in `--mode=pairs` is a control that reproduces the old
+  history-less synthesis, so a difference between the shapes is attributable to
+  the previous exchange and nothing else.

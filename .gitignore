@@ -4,3 +4,9 @@ node_modules/
 *.pyc
 .DS_Store
 src/c/mc.ffi.c
+
+# Evaluation output and any stray credential file
+tools/eval/out/
+eval.json
+.env
+.env.*

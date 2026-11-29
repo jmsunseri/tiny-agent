@@ -85,6 +85,19 @@ pebble install --emulator gabbro
 
 Targets: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 
+### Model evaluation
+
+`tools/eval/` reuses the app's own model registry, search payload and router to
+compare models, reasoning levels and follow-up behaviour against the live APIs.
+Credentials stay outside the repo; see `tools/eval/README.md`.
+
+```sh
+npm run eval:dry       # validate keys and size the payloads
+npm run eval           # every model/effort combination
+npm run eval:pairs     # follow-up pairs
+npm run eval:analyze   # table of all saved runs
+```
+
 ## How it works
 
 ```

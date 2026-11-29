@@ -1,0 +1,12 @@
+[
+  {
+    "id": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    "reason": "3x Gemma's cost per call, slower than the other free options, no quality gain and weaker on follow-ups",
+    "on": "2026-11-29"
+  },
+  {
+    "id": "@cf/daily-co/phonellm-mini-alpha-2",
+    "reason": "fastest model tested but weakest follow-up quality, inverted a yes/no comparison, alpha weights",
+    "on": "2026-11-29"
+  }
+]

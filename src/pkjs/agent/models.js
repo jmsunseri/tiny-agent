@@ -36,6 +36,15 @@ function requireDefaultLevel(map, what) {
 }
 
 /**
+ * Strategy for models with no reasoning controls at all.
+ */
+function noReasoning() {
+    return function() {
+        return {};
+    };
+}
+
+/**
  * Strategy for models whose only reasoning control is the hidden-thinking
  * switch: chat_template_kwargs.enable_thinking.
  */
@@ -119,6 +128,23 @@ var MODELS = [
         paid: false,
         // No reasoning_effort field at all; only the thinking switch, and it
         // defaults to true. Leaving it unset is what made "None" a no-op.
+        reasoning: thinking({ none: false, low: false, high: true }),
+        budget: { none: 700, low: 700, high: 2048 }
+    }),
+    defineModel({
+        id: '@cf/ibm-granite/granite-4.0-h-micro',
+        label: 'Granite 4.0 H Micro',
+        paid: false,
+        // No reasoning mode and no thinking switch.
+        reasoning: noReasoning(),
+        budget: 700
+    }),
+    defineModel({
+        id: '@cf/zai-org/glm-4.7-flash',
+        label: 'GLM-4.7 Flash',
+        paid: false,
+        // Thinking is on by default and there is no reasoning_effort field,
+        // so the switch is the only control. Left on it burns the budget.
         reasoning: thinking({ none: false, low: false, high: true }),
         budget: { none: 700, low: 700, high: 2048 }
     })

@@ -30,7 +30,7 @@ Clef and Clairic are **System One** models: they read the input once and answer 
 - **Clef** is Cloudflare's open-weight decision model. You give it a state and a schema of typed questions (`noul`, `choice`, or `score`), and it returns a calibrated probability for every allowed answer. Tiny Agent uses `@cf/cloudflare/clef-flash`, the 9B latency-optimised version, for the hot path.
 - **Clairic** is Cloudflare's System One extraction model. You give it a state and a schema of typed fields (`text`, `number`, `date`, `time`, `datetime`, `duration`, `list`, `estimate`, `forecast`), and it returns one typed value per field, plus `confidence` and `p_null`. It does not generate tokens: it reads the input in one pass and decodes each answer under the rules of its type. Tiny Agent uses `@cf/cloudflare/clairic` for tool arguments such as `what`, `when`, `query`, and `in_seconds`.
 
-The chat model is a normal System Two model. The free plan uses **Gemma 4 26B**; Workers Paid adds **DeepSeek V4.1 Flash**, **Inkling 2 Small**, and **GLM 5.3**.
+The chat model is a normal System Two model. The free plan offers **Gemma 4 26B**, **Granite 4.0 H Micro**, and **GLM-4.7 Flash**; Workers Paid adds **DeepSeek V4.1 Flash**, **Inkling 2 Small**, and **GLM 5.3**. All are Cloudflare-hosted with zero data retention.
 
 ### Why Cloudflare?
 
@@ -43,7 +43,7 @@ A **free Cloudflare account** includes **10,000 Neurons per day**, Cloudflare's 
 1. Install the app on the watch and open it.
 2. Open **Tiny Agent** settings in the Pebble mobile app.
 3. On the **Setup** tab, enter your Cloudflare **Account ID** and a **Workers AI API token**. See [Create a Cloudflare Workers AI token](#create-a-cloudflare-workers-ai-token).
-4. The app defaults to the **free plan** and **Gemma 4 26B**. Turn on **Workers Paid** to choose DeepSeek V4.1 Flash, Inkling 2 Small, or GLM 5.3.
+4. The app defaults to the **free plan** and **Gemma 4 26B**; the other free models are Granite 4.0 H Micro and GLM-4.7 Flash. Turn on **Workers Paid** for DeepSeek V4.1 Flash, Inkling 2 Small, and GLM 5.3.
 5. Optionally add a **Brave Search API key** for web search. See [Create a Brave Search API key (optional)](#create-a-brave-search-api-key-optional).
 6. Use **Save** at the bottom of the settings page, then **Save and test connection** to check the credentials.
 

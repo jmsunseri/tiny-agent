@@ -44,6 +44,7 @@ npm run eval          # payload A/B, every effort, every question
 npm run eval:pairs    # follow-up pairs: fast vs history shapes
 npm run eval:analyze  # table of every report in tools/eval/out
 npm run eval:router   # where the router sends each follow-up
+npm run eval:catalog  # free, ZDR, Cloudflare-hosted models vs the registry
 ```
 
 Useful flags (all scripts accept `--config=`):
@@ -68,6 +69,23 @@ Edit `cases.mjs`. It holds two lists:
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.
+
+## Monitoring the catalog
+
+`npm run eval:catalog` fetches the Cloudflare model catalog, keeps the
+Cloudflare-hosted, zero-data-retention, text-generation models, and checks each
+model page for the free-tier notice and the deprecated badge. It then compares
+that list with `models.js` and prints:
+
+- **new free candidates** that are not in the registry,
+- the registry with `ok`, `DEPRECATED <date>` or `PAID-ONLY` per model.
+
+Pages are cached under `tools/eval/out/catalog`; pass `--refresh` after a
+catalog change. `--json` dumps the parsed rows.
+
+Models already tested and turned down go in `rejected.json` with a reason, so
+the monitor stops suggesting them. Clef/Clairic (the router and extractor) and
+LoRA adapters are excluded automatically.
 
 ## Output
 

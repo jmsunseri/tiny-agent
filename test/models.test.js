@@ -16,10 +16,10 @@ describe("model registry", () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
-	it("has exactly one free model, which is the free default", () => {
+	it("includes the free default among the free models", () => {
 		const free = models.MODELS.filter(model => !model.paid);
-		expect(free).toHaveLength(1);
-		expect(free[0].id).toBe(models.FREE_DEFAULT);
+		expect(free.length).toBeGreaterThanOrEqual(2);
+		expect(free.map(model => model.id)).toContain(models.FREE_DEFAULT);
 	});
 
 	it("defaults a paid account to a paid model", () => {
@@ -54,6 +54,22 @@ describe("reasoning strategies", () => {
 	it("treats an unknown effort as the default", () => {
 		expect(models.find(GEMMA).reasoning("banana"))
 			.toEqual({ chat_template_kwargs: { enable_thinking: false } });
+	});
+
+	it("sends no reasoning fields to a model without a reasoning mode", () => {
+		const granite = "@cf/ibm-granite/granite-4.0-h-micro";
+		expect(models.find(granite).reasoning("high")).toEqual({});
+		const built = body(granite, "high");
+		expect(built.reasoning_effort).toBeUndefined();
+		expect(built.chat_template_kwargs).toBeUndefined();
+	});
+
+	it("turns GLM-4.7 Flash thinking off for none and low", () => {
+		const glm = "@cf/zai-org/glm-4.7-flash";
+		expect(models.find(glm).reasoning("none"))
+			.toEqual({ chat_template_kwargs: { enable_thinking: false } });
+		expect(models.find(glm).reasoning("high"))
+			.toEqual({ chat_template_kwargs: { enable_thinking: true } });
 	});
 });
 

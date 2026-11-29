@@ -47,9 +47,10 @@ describe("settings", () => {
 		expect(watch.configured).toBe(true);
 	});
 
-	it("defaults to the free plan and only lists Gemma as free", () => {
+	it("defaults to the free plan and a free model", () => {
 		expect(settings.hasPaidPlan()).toBe(false);
-		expect(settings.MODELS.filter(item => !item.paid).map(item => item.id)).toEqual([settings.FREE_DEFAULT]);
+		const free = settings.MODELS.filter(item => !item.paid).map(item => item.id);
+		expect(free).toContain(settings.FREE_DEFAULT);
 	});
 
 	it("picks the paid default for a paid account", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import clayConfig from "../src/pkjs/lib/clay-config.js";
+import models from "../src/pkjs/agent/models.js";
 
 const settings = {
 	CF_ACCOUNT_ID: "abc",
@@ -44,24 +45,25 @@ describe("Clay config", () => {
 		expect(historyItem.defaultValue).toContain("<strong>Tiny:</strong> hi");
 	});
 
-	it("offers every model to a paid account, including the free one", () => {
+	it("offers every model to a paid account, including the free ones", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
-		expect(select.options).toHaveLength(4);
-		expect(select.options.map(option => option.value)).toContain("@cf/google/gemma-4-26b-a4b-it");
+		expect(select.options).toHaveLength(models.MODELS.length);
+		expect(select.options.map(option => option.value)).toContain(models.FREE_DEFAULT);
 	});
 
-	it("keeps Gemma selected when a paid account chose it", () => {
-		const config = clayConfig.buildConfig({ ...settings, CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" }, []);
+	it("keeps the free default selected when a paid account chose it", () => {
+		const config = clayConfig.buildConfig({ ...settings, CF_MODEL: models.FREE_DEFAULT }, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
-		expect(select.defaultValue).toBe("@cf/google/gemma-4-26b-a4b-it");
+		expect(select.defaultValue).toBe(models.FREE_DEFAULT);
 	});
 
-	it("only offers the free model on a free account", () => {
+	it("only offers free models on a free account", () => {
 		const config = clayConfig.buildConfig({ ...settings, CF_PAID_PLAN: false }, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
-		expect(select.options.map(option => option.value)).toEqual(["@cf/google/gemma-4-26b-a4b-it"]);
-		expect(select.defaultValue).toBe("@cf/google/gemma-4-26b-a4b-it");
+		const free = models.MODELS.filter(model => !model.paid).map(model => model.id);
+		expect(select.options.map(option => option.value)).toEqual(free);
+		expect(select.defaultValue).toBe(models.FREE_DEFAULT);
 	});
 
 	it("does not render a reasoning control", () => {

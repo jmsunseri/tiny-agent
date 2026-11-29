@@ -253,10 +253,26 @@ function runClef(modelId, modelName, state, questions, callback) {
 }
 
 exports.clairic = function(state, fields, referenceDate, callback) {
+    // acceptGrounded is an app-side extraction policy, not a Clairic option.
+    // Sending it makes the API reject the whole request as unknown options.
+    var clean = {};
+    for (var name in fields) {
+        if (!fields.hasOwnProperty(name)) {
+            continue;
+        }
+        var spec = fields[name] || {};
+        var copy = {};
+        for (var key in spec) {
+            if (spec.hasOwnProperty(key) && key !== 'acceptGrounded') {
+                copy[key] = spec[key];
+            }
+        }
+        clean[name] = copy;
+    }
     var body = {
         model: 'clairic',
         state: state,
-        fields: fields
+        fields: clean
     };
     if (referenceDate) {
         body.reference_date = referenceDate;

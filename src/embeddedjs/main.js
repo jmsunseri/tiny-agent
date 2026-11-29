@@ -105,9 +105,12 @@ function loadCachedHistory() {
 }
 
 function saveCachedHistory() {
-	const cached = history.slice(-HISTORY_CACHE_MESSAGES);
-	for (const entry of cached)
-		entry.text = String(entry.text || "").slice(0, MAX_TEXT);
+	// The cache only prevents an empty page; a short preview is enough and
+	// keeps the write small when the full history is under memory pressure.
+	const recent = history.slice(-HISTORY_CACHE_MESSAGES);
+	const cached = [];
+	for (const entry of recent)
+		cached.push({ role: entry.role, text: String(entry.text || "").slice(0, 160) });
 	saveJson(HISTORY_KEY, cached);
 }
 
@@ -140,7 +143,6 @@ let historyTimeout = null;
 let items = [];
 let pages = [];
 let pageIndex = 0;
-let currentLayout = null;
 let transitionTimer = null;
 let transitionTarget = 0;
 let alert = null;
@@ -148,7 +150,6 @@ let alertQueue = [];
 let alertVibeTimer = null;
 let alertVibeTimeout = null;
 let alertAnimTimer = null;
-let alertAnimStart = 0;
 let alertAnimFrame = 0;
 
 /* ------------------------------------------------------------------ */
@@ -468,17 +469,7 @@ function drawDotsFrame() {
 function drawPageAt(index, offset) {
 	const start = pages[Math.min(index, pages.length - 1)] || { item: 0, offset: 0 };
 	const page = layoutPage(start, true);
-	for (const line of page.lines) {
-		if (line.prefix) {
-			render.drawText(line.prefix, boldFont, line.color, line.x, line.y + offset);
-			const rest = line.text.slice(line.prefix.length);
-			if (rest)
-				render.drawText(rest, bodyFont, line.color, line.x + render.getTextWidth(line.prefix, boldFont), line.y + offset);
-		}
-		else if (line.text) {
-			render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
-		}
-	}
+	drawLayout(page, offset);
 	return page;
 }
 
@@ -528,7 +519,6 @@ function stopAlertAnimation() {
 
 function startAlertAnimation() {
 	stopAlertAnimation();
-	alertAnimStart = Date.now();
 	alertAnimFrame = 0;
 	alertAnimTimer = setInterval(function() {
 		if (!alert)
@@ -719,7 +709,7 @@ function draw() {
 	render.fillRectangle(bgColor, 0, 0, W, H);
 	drawBar();
 	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
-	currentLayout = drawPageAt(pageIndex, 0);
+	drawPageAt(pageIndex, 0);
 	if (pending)
 		drawDots(pendingDotsY());
 	render.clip();
@@ -833,8 +823,8 @@ function appendMessage(role, text) {
 		at: Date.now(),
 	});
 	trimHistory();
-	refreshHistory(true);
 	saveCachedHistory();
+	refreshHistory(true);
 }
 
 function trimHistory() {
@@ -991,8 +981,8 @@ function handleHistoryDone() {
 	if (incomingHistory && incomingHistory.items.length) {
 		history = incomingHistory.items.filter(item => !!item);
 		trimHistory();
-		refreshHistory(true);
 		saveCachedHistory();
+		refreshHistory(true);
 	}
 	else {
 		draw();

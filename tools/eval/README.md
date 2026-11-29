@@ -40,7 +40,7 @@ flags override them. Keep the file at mode 600 — the loader warns otherwise.
 
 ```bash
 npm run eval:dry      # Brave only: validate the key, size both payloads
-npm run eval          # payload A/B, every effort, every question
+npm run eval          # payload A/B, production synthesis effort (none), every question
 npm run eval:pairs    # follow-up pairs: fast vs history shapes
 npm run eval:analyze  # table of every report in tools/eval/out
 npm run eval:router   # where the router sends each follow-up
@@ -48,6 +48,9 @@ npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:notes    # note cleanup, note updates, and note routing
 npm run eval:catalog  # free, ZDR, Cloudflare-hosted models vs the registry
 ```
+
+`npm run eval` defaults to the production synthesis effort, `none`. Use
+`--effort=all` to run the none/low/high sweep manually.
 
 Useful flags (all scripts accept `--config=`):
 

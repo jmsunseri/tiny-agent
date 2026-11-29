@@ -13,7 +13,7 @@
  *
  * Usage:
  *   node tools/eval/run.mjs --dry          # Brave only: validate key, size both payloads
- *   node tools/eval/run.mjs                # all efforts x all questions (default)
+ *   node tools/eval/run.mjs                # production effort (none) x all questions
  *   node tools/eval/run.mjs --effort=low   # a single reasoning level
  *   node tools/eval/run.mjs --model=@cf/zai-org/glm-5.3 --effort=all
  *   node tools/eval/run.mjs --questions=q01,q08 --repeats=3
@@ -21,7 +21,8 @@
  *
  * --model and --effort read the app's own registry (src/pkjs/agent/models.js),
  * so the request body, reasoning controls and completion budget are the same
- * ones the app would send. "--effort=all" (the default) runs none, low and high
+ * ones the app would send. Synthesis always runs at effort "none" in
+ * production, so that is the default; "--effort=all" runs none, low and high
  * and prints a comparison table. Reports are suffixed with model, effort,
  * question count and repeats so sweeps do not overwrite each other.
  *
@@ -318,7 +319,9 @@ function effortsToRun() {
     if (args.has('--nothink')) {
         return ['none'];
     }
-    const value = argValue('effort', 'all');
+    // engine.synthesize() always calls the chat model with effort "none".
+    // Run only that level unless the caller explicitly asks for a sweep.
+    const value = argValue('effort', 'none');
     if (value === 'all') {
         return modelRegistry.LEVELS.slice();
     }

@@ -9,6 +9,7 @@ var alarms = require('./alarms');
 var reminders = require('./reminders');
 var notes = require('./notes');
 var weather = require('./weather');
+var sports = require('./sports');
 var websearch = require('./websearch');
 
 var TOOLS = [
@@ -28,6 +29,7 @@ var TOOLS = [
     notes.deleteNote,
     notes.undoNote,
     weather.weather,
+    sports.sports,
     websearch.websearch
 ];
 

@@ -121,7 +121,11 @@ exports.refineQuery = function(ctx, payload, callback) {
     }
     var messages = [{
         role: 'system',
-        content: 'Write one web search query that will find the exact answer to the user\'s question. Use the question and the result titles. Reply with the query only, no quotes.'
+        content: 'Write one web search query that will find the start time of the event the user is asking about. ' +
+            'The user\'s current local time is ' + timeConvert.localNow() + '. ' +
+            'The event may be in a timezone where the local date is different from the user\'s date; use the event\'s local date. ' +
+            'For a sports event, include the team name and the words "tip-off" or "start time". ' +
+            'Reply with the query only, no quotes.'
     }, {
         role: 'user',
         content: 'Question: ' + String(ctx.prompt || '') + '\nResults:\n' + lines.join('\n')

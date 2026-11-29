@@ -15,7 +15,8 @@ var QUESTIONS = {
     amount: 'How much?',
     content: 'What should the note say?',
     find: 'Which note?',
-    change: 'What should I change?'
+    change: 'What should I change?',
+    team: 'Which team?'
 };
 
 function placeLabel(location) {

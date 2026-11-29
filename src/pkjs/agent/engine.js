@@ -107,8 +107,19 @@ function priorExchange() {
     return [];
 }
 
+function synthesisPrompt(tool, result) {
+    var prompt = SYNTHESIS_PROMPT;
+    if (tool.synthesisNote) {
+        var note = typeof tool.synthesisNote === 'function' ? tool.synthesisNote(result) : tool.synthesisNote;
+        if (note) {
+            prompt += ' ' + note;
+        }
+    }
+    return prompt;
+}
+
 function synthesisMessages(prompt, tool, result, prior) {
-    var messages = [{ role: 'system', content: SYNTHESIS_PROMPT }];
+    var messages = [{ role: 'system', content: synthesisPrompt(tool, result) }];
     if (prior && prior.length) {
         for (var i = 0; i < prior.length; i++) {
             messages.push(prior[i]);

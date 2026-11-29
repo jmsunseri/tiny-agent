@@ -54,12 +54,13 @@
           "domains": [
             "api.cloudflare.com",
             "api.search.brave.com",
+            "en.wikipedia.org",
             "api.open-meteo.com",
             "geocoding-api.open-meteo.com",
             "timeline-api.rebble.io"
           ]
         },
-        "reason": "To run the AI model, weather, web search, and reminders",
+        "reason": "To run the AI model, weather, Wikipedia and web search, and reminders",
         "required": true
       }
     ],

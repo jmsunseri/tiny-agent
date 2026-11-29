@@ -124,9 +124,14 @@ function buildConfig(settings, allNotes, noteStats) {
 			})),
 		},
 		{
+			type: "text",
+			defaultValue: "Without a Brave key, web search uses free English Wikipedia. " +
+				"Add a Brave Search API key for current news and better results. It is optional and stays on this phone.",
+		},
+		{
 			type: "input",
 			messageKey: "BRAVE_API_KEY",
-			label: "Brave Search API key (optional)",
+			label: "Brave Search API key (optional, better results)",
 			defaultValue: settings.BRAVE_API_KEY || "",
 			attributes: { type: "password", placeholder: "Optional Brave Search key", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
@@ -258,7 +263,8 @@ function buildConfig(settings, allNotes, noteStats) {
 				"AI processing is provided by Cloudflare Workers AI and is subject to Cloudflare's terms: " +
 				"https://www.cloudflare.com/website-terms/ and " +
 				"https://developers.cloudflare.com/workers-ai/platform/terms/.<br>" +
-				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search. " +
+				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search when a key is configured " +
+				"and by Wikipedia otherwise. Wikipedia content is available under the Creative Commons Attribution-ShareAlike licence. " +
 				"Reminders use the Rebble timeline service at timeline-api.rebble.io.<br><br>" +
 				"Tiny Agent includes experimental technology and may sometimes provide inaccurate or offensive content. " +
 				"Do not rely on it for medical, legal, financial, or other professional advice. " +

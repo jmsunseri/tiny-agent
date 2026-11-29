@@ -111,6 +111,17 @@ describe("Clay config", () => {
 		expect(config.some(item => item.group === "history")).toBe(false);
 	});
 
+	it("offers the Brave key on Setup and explains the Wikipedia fallback", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const brave = config.find(item => item.messageKey === "BRAVE_API_KEY");
+		expect(brave.group).toBe("setup");
+		expect(brave.label).toContain("optional");
+		expect(config.some(item =>
+			item.group === "setup" &&
+			item.type === "text" &&
+			item.defaultValue.includes("Wikipedia"))).toBe(true);
+	});
+
 	it("gives the notes component the Clay tab helper's hide and show methods", () => {
 		// Clay's tab helper calls hide()/show() on every grouped item. These are
 		// manipulator methods, not automatic ClayItem methods; without them the

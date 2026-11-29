@@ -44,7 +44,7 @@ A **free Cloudflare account** includes **10,000 Neurons per day**, Cloudflare's 
 2. Open **Tiny Agent** settings in the Pebble mobile app.
 3. On the **Setup** tab, enter your Cloudflare **Account ID** and a **Workers AI API token**. See [Create a Cloudflare Workers AI token](#create-a-cloudflare-workers-ai-token).
 4. The app defaults to the **free plan** and **Gemma 4 26B**; the other free models are Granite 4.0 H Micro and GLM-4.7 Flash. Turn on **Workers Paid** for DeepSeek V4.1 Flash, Inkling 2 Small, and GLM 5.3.
-5. Optionally add a **Brave Search API key** for web search. See [Create a Brave Search API key (optional)](#create-a-brave-search-api-key-optional).
+5. Optionally add a **Brave Search API key** for better web search. Without one, web search uses free English Wikipedia. See [Set up web search](#set-up-web-search).
 6. Use **Save** at the bottom of the settings page, then **Save and test connection** to check the credentials.
 
 ### Create a Cloudflare Workers AI token
@@ -59,9 +59,14 @@ A **free Cloudflare account** includes **10,000 Neurons per day**, Cloudflare's 
 
 The token is only used for Workers AI calls. Keep it in the phone's local storage; it is never committed to the repo.
 
-### Create a Brave Search API key (optional)
+### Set up web search
 
-Web search is optional. Tiny Agent uses Brave for questions that need current information.
+Web search works in two modes:
+
+- **Without a key:** Tiny searches English Wikipedia for free. Wikipedia is good for encyclopedic facts, not current news. If nothing comes up, Tiny tells you it searched Wikipedia and suggests adding a Brave key.
+- **With a Brave key:** Tiny uses Brave Search only. If Brave fails or returns nothing, Tiny reports that no results were found rather than searching Wikipedia.
+
+#### Create a Brave Search API key (optional)
 
 1. Create an account at [api-dashboard.search.brave.com/register](https://api-dashboard.search.brave.com/register) and verify your email.
 2. Open **Plans**, choose the **Search** plan, and activate it. Brave requires a card; set the prepay amount to **$0** if you only want the included free credit.
@@ -154,6 +159,6 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, search from Brave Search, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

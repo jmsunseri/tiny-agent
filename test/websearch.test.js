@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+const http = require("../src/pkjs/agent/http.js");
 const websearch = require("../src/pkjs/agent/tools/websearch.js").websearch;
+const wikipedia = require("../src/pkjs/agent/tools/wikipedia.js");
+const tools = require("../src/pkjs/agent/tools/index.js");
 const engine = require("../src/pkjs/agent/engine.js");
+
+const originalGet = http.getJson;
 
 const result = {
 	ok: true,
@@ -16,6 +21,29 @@ const result = {
 	},
 	text: "Top result: Moddable | SDK. The Moddable SDK is a suite of tools.",
 };
+
+function wikiResponse(pages) {
+	return { query: { pages: pages } };
+}
+
+function reply(status, json) {
+	return vi.fn(function(url, headers, timeout, callback) {
+		callback(null, status, JSON.stringify(json), json);
+	});
+}
+
+function runSearch(query, prompt) {
+	return new Promise(resolve => websearch.run({ query: query }, { prompt: prompt || query }, resolve));
+}
+
+afterEach(() => {
+	http.getJson = originalGet;
+	vi.restoreAllMocks();
+});
+
+beforeEach(() => {
+	localStorage.clear();
+});
 
 describe("web search synthesis payload", () => {
 	it("drops the query and every URL", () => {
@@ -44,5 +72,133 @@ describe("web search synthesis payload", () => {
 		const weather = { name: "weather" };
 		const messages = engine.synthesisMessages("weather?", weather, { ok: true, data: { temperature: 12 } });
 		expect(messages[1].content).toContain('{"temperature":12}');
+	});
+
+	it("tells synthesis not to guess when Wikipedia lacks an answer", () => {
+		const wikiResult = {
+			ok: true,
+			data: { source: "wikipedia", results: [{ title: "Paris", description: "Paris is in France." }] },
+		};
+		const messages = engine.synthesisMessages("what is the capital of France?", websearch, wikiResult);
+		expect(messages[0].content).toContain("I searched Wikipedia but nothing came up");
+	});
+});
+
+describe("Wikipedia search", () => {
+	it("turns a dictated question into a keyword query", () => {
+		expect(wikipedia.searchText("what is the capital of France?")).toBe("capital of France");
+		expect(wikipedia.searchText("who is the CEO of Cloudflare")).toBe("CEO of Cloudflare");
+		expect(wikipedia.searchText("tell me about the Eiffel Tower")).toBe("Eiffel Tower");
+	});
+
+	it("orders the extracts by search rank", () => {
+		http.getJson = reply(200, wikiResponse({
+			22: { index: 2, title: "Second", extract: "Second extract." },
+			11: { index: 1, title: "First", extract: "First extract." },
+		}));
+
+		return new Promise(resolve => wikipedia.search("capital of France", (err, data) => {
+			expect(err).toBe(null);
+			expect(data.results).toEqual([
+				{ title: "First", description: "First extract." },
+				{ title: "Second", description: "Second extract." },
+			]);
+			resolve();
+		}));
+	});
+
+	it("requests CORS-enabled plain-text extracts", async () => {
+		let requested = "";
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			requested = url;
+			callback(null, 200, "{}", wikiResponse({ 1: { index: 1, title: "Paris", extract: "Paris is the capital." } }));
+		});
+
+		await new Promise(resolve => wikipedia.search("capital of France", resolve));
+		expect(requested).toContain("en.wikipedia.org/w/api.php");
+		expect(requested).toContain("origin=*");
+		expect(requested).toContain("explaintext=1");
+		expect(requested).toContain("gsrsearch=capital%20of%20France");
+	});
+
+	it("treats a response with no pages as empty", async () => {
+		http.getJson = reply(200, { batchcomplete: "" });
+		const err = await new Promise(resolve => wikipedia.search("nothing here", error => resolve(error)));
+		expect(err.code).toBe("wikipedia-empty");
+	});
+});
+
+describe("web search provider fallback", () => {
+	it("keeps web search available without a Brave key", () => {
+		expect(tools.available().some(tool => tool.name === "websearch")).toBe(true);
+	});
+
+	it("uses free Wikipedia when no Brave key is configured", async () => {
+		http.getJson = reply(200, wikiResponse({
+			1: { index: 1, title: "Paris", extract: "Paris is the capital of France." },
+		}));
+
+		const found = await runSearch("capital of France");
+		expect(found.ok).toBe(true);
+		expect(found.data.source).toBe("wikipedia");
+		expect(found.data.results[0].title).toBe("Paris");
+		expect(found.text).toContain("Wikipedia: Paris");
+	});
+
+	it("prefers Brave when a key is configured", async () => {
+		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		const calls = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			calls.push(url);
+			if (url.indexOf("api.search.brave.com") !== -1) {
+				callback(null, 200, "{}", {
+					web: { results: [{ title: "Brave result", url: "https://example.com", description: "Current answer." }] },
+				});
+				return;
+			}
+			callback(null, 500, "", null);
+		});
+
+		const found = await runSearch("current news");
+		expect(found.ok).toBe(true);
+		expect(found.data.source).toBe("brave");
+		expect(calls).toHaveLength(1);
+	});
+
+	it("does not use Wikipedia when Brave returns nothing", async () => {
+		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		const calls = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			calls.push(url);
+			callback(null, 200, "{}", { web: { results: [] } });
+		});
+
+		const found = await runSearch("some impossible topic");
+		expect(found.ok).toBe(false);
+		expect(found.error).toContain("Brave found no web results");
+		expect(calls).toHaveLength(1);
+		expect(calls[0]).toContain("api.search.brave.com");
+	});
+
+	it("reports a rejected Brave key without using Wikipedia", async () => {
+		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		const calls = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			calls.push(url);
+			callback(null, 401, "", null);
+		});
+
+		const found = await runSearch("current news");
+		expect(found.ok).toBe(false);
+		expect(found.error).toBe("Brave rejected the API key.");
+		expect(calls).toHaveLength(1);
+	});
+
+	it("tells the user Wikipedia was searched when it has nothing", async () => {
+		http.getJson = reply(200, { batchcomplete: "" });
+		const found = await runSearch("some impossible topic");
+		expect(found.ok).toBe(false);
+		expect(found.error).toContain("I searched Wikipedia but nothing came up");
+		expect(found.error).toContain("Brave Search API key");
 	});
 });

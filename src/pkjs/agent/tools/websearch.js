@@ -1,27 +1,28 @@
 /**
- * Brave web search. Results always go through the synthesis LLM: raw JSON
- * snippets are not useful on a watch screen.
+ * Web search. Brave is used when the user has configured an API key; the free
+ * Wikipedia search is the fallback. Results always go through the synthesis
+ * LLM: raw JSON snippets are not useful on a watch screen.
  */
 
 var http = require('../http');
 var settings = require('../settings');
 var log = require('../log');
+var wikipedia = require('./wikipedia');
 
-function run(args, ctx, callback) {
-    var key = settings.getBraveKey();
+var MAX_RESULTS = 5;
+
+function queryFor(args, ctx) {
     var query = String(args.query || '').replace(/^\s+|\s+$/g, '');
     // A keyword-only extraction loses the qualifiers that make a search
     // useful ("Taiwan dollar" instead of the actual conversion question).
-    if (!query || query.split(/\s+/).length < 3)
+    if (!query || query.split(/\s+/).length < 3) {
         query = String(ctx.prompt || query).replace(/^\s+|\s+$/g, '');
-    if (!query) {
-        callback({ ok: false, error: 'What should I search for?' });
-        return;
     }
-    if (!key) {
-        callback({ ok: false, error: 'Add a Brave Search API key in settings to use web search.' });
-        return;
-    }
+    return query;
+}
+
+function braveSearch(query, callback) {
+    var key = settings.getBraveKey();
     var url = 'https://api.search.brave.com/res/v1/web/search?q=' +
         encodeURIComponent(query) + '&count=5&text_decorations=false&result_filter=web';
     http.getJson(url, {
@@ -29,20 +30,24 @@ function run(args, ctx, callback) {
         'X-Subscription-Token': key
     }, 20000, function(err, status, text, json) {
         if (err) {
-            callback({ ok: false, error: err.message });
+            callback(err);
             return;
         }
         if (status === 401 || status === 403) {
-            callback({ ok: false, error: 'Brave rejected the API key.' });
+            callback({ code: 'brave-auth', status: status, message: 'Brave rejected the API key.' });
             return;
         }
         if (status !== 200 || !json) {
-            callback({ ok: false, error: 'Web search failed (HTTP ' + status + ').' });
+            callback({
+                code: 'brave-http',
+                status: status,
+                message: 'Brave search failed (HTTP ' + status + ').'
+            });
             return;
         }
         var raw = (json.web && json.web.results) || [];
         var results = [];
-        for (var i = 0; i < raw.length && i < 5; i++) {
+        for (var i = 0; i < raw.length && i < MAX_RESULTS; i++) {
             results.push({
                 title: raw[i].title || '',
                 url: raw[i].url || '',
@@ -50,21 +55,84 @@ function run(args, ctx, callback) {
             });
         }
         if (!results.length) {
-            callback({ ok: false, error: 'No web results found.' });
+            callback({ code: 'brave-empty', message: 'Brave found no web results.' });
             return;
         }
-        log.info('websearch.result', { query: query, count: results.length });
+        callback(null, results);
+    });
+}
+
+function firstResultText(source, results) {
+    var first = results[0] || {};
+    var prefix = source === 'wikipedia' ? 'Wikipedia: ' : 'Top result: ';
+    return prefix + first.title + '. ' + (first.description || '');
+}
+
+function wikipediaSearch(query, callback) {
+    wikipedia.search(query, function(err, data) {
+        if (!err && data && data.results && data.results.length) {
+            var results = data.results;
+            log.info('websearch.result', {
+                query: query,
+                source: 'wikipedia',
+                count: results.length
+            });
+            callback({
+                ok: true,
+                data: { query: query, source: 'wikipedia', results: results },
+                text: firstResultText('wikipedia', results)
+            });
+            return;
+        }
+
+        log.warn('websearch.wikipedia.failed', err || { code: 'wikipedia-empty' });
+        var empty = !err || err.code === 'wikipedia-empty';
+        callback({
+            ok: false,
+            error: empty ?
+                'I searched Wikipedia but nothing came up. Add a Brave Search API key in settings for better results.' :
+                'I couldn\'t reach Wikipedia. Add a Brave Search API key in settings for better results.'
+        });
+    });
+}
+
+function run(args, ctx, callback) {
+    var query = queryFor(args, ctx);
+    if (!query) {
+        callback({ ok: false, error: 'What should I search for?' });
+        return;
+    }
+
+    // Wikipedia is the free search option only when no Brave key is present.
+    // With a key, Brave is the sole provider: a failed or empty Brave search
+    // is reported as such rather than quietly answered from Wikipedia.
+    if (!settings.getBraveKey()) {
+        wikipediaSearch(query, callback);
+        return;
+    }
+
+    braveSearch(query, function(err, results) {
+        if (err) {
+            log.warn('websearch.brave.failed', err);
+            callback({ ok: false, error: err.message || 'Web search failed.' });
+            return;
+        }
+        log.info('websearch.result', {
+            query: query,
+            source: 'brave',
+            count: results.length
+        });
         callback({
             ok: true,
-            data: { query: query, results: results },
-            text: 'Top result: ' + results[0].title + '. ' + results[0].description
+            data: { query: query, source: 'brave', results: results },
+            text: firstResultText('brave', results)
         });
     });
 }
 
 exports.websearch = {
     name: 'websearch',
-    description: 'Search the web for current facts, news, or anything that needs an up-to-date source.',
+    description: 'Search the web for current facts, news, or anything that needs an up-to-date source. Uses Brave when an API key is configured, otherwise free Wikipedia search.',
     criteria: 'Look something up on the web, current events, facts that need a source, or anything not covered by another tool.',
     fields: {
         query: {
@@ -74,7 +142,7 @@ exports.websearch = {
         }
     },
     required: ['query'],
-    requiresKeys: ['BRAVE_API_KEY'],
+    requiresKeys: [],
     alwaysSynthesis: true,
     // A watch answer needs the snippet and the title that identifies it. The
     // query is already in the prompt and a URL cannot be followed from the
@@ -92,8 +160,19 @@ exports.websearch = {
         }
         return { results: results };
     },
+    synthesisNote: function(result) {
+        var source = result && result.data && result.data.source;
+        if (source === 'wikipedia') {
+            return 'If the article text does not answer the question, reply exactly: "I searched Wikipedia but nothing came up." Do not guess.';
+        }
+        return 'If the results do not answer the question, say you could not find an answer instead of guessing.';
+    },
     thought: function() {
         return 'Searching the web...';
     },
     run: run
 };
+
+exports.queryFor = queryFor;
+exports.braveSearch = braveSearch;
+exports.firstResultText = firstResultText;

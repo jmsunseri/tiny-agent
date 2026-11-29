@@ -130,48 +130,115 @@ function clockLabel(hours, minutes) {
 var TIME_ZONE = /(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))\s*(ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)/i;
 var MONTH_NUMBERS = {
     january: 1, jan: 1, february: 2, feb: 2,
-
     march: 3, mar: 3, april: 4, apr: 4, may: 5,
     june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8,
     september: 9, sep: 9, october: 10, oct: 10,
     november: 11, nov: 11, december: 12, dec: 12
 };
+var MONTH_PATTERN = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 
-function findDate(text) {
+function dateMatches(text) {
     var value = String(text || '');
-    var iso = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(value);
-    if (iso) {
-        return iso[1] + '-' + iso[2] + '-' + iso[3];
+    var out = [];
+    var patterns = [
+        {
+            regex: /\b(20\d{2})-(\d{2})-(\d{2})\b/g,
+            build: function(match) {
+                return match[1] + '-' + match[2] + '-' + match[3];
+            }
+        },
+        {
+            regex: new RegExp('\\b(' + MONTH_PATTERN + ')\\.?\\s+(\\d{1,2})(?:,?\\s+(20\\d{2}))?\\b', 'gi'),
+            build: function(match) {
+                var month = MONTH_NUMBERS[match[1].toLowerCase()];
+                var year = match[3] || new Date().getFullYear();
+                return year + '-' + pad(month) + '-' + pad(Number(match[2]));
+            }
+        },
+        {
+            regex: new RegExp('\\b(\\d{1,2})\\s+(' + MONTH_PATTERN + ')(?:,?\\s+(20\\d{2}))?\\b', 'gi'),
+            build: function(match) {
+                var month = MONTH_NUMBERS[match[2].toLowerCase()];
+                var year = match[3] || new Date().getFullYear();
+                return year + '-' + pad(month) + '-' + pad(Number(match[1]));
+            }
+        }
+    ];
+    for (var i = 0; i < patterns.length; i++) {
+        var match;
+        while ((match = patterns[i].regex.exec(value)) !== null) {
+            out.push({ index: match.index, date: patterns[i].build(match) });
+        }
     }
-    var monthFirst = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:,?\s+(20\d{2}))?\b/i.exec(value);
-    if (monthFirst) {
-        var month = MONTH_NUMBERS[monthFirst[1].toLowerCase()];
-        var year = monthFirst[3] || new Date().getFullYear();
-        return year + '-' + pad(month) + '-' + pad(Number(monthFirst[2]));
-    }
-    var dayFirst = /\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:,?\s+(20\d{2}))?\b/i.exec(value);
-    if (dayFirst) {
-        var dayMonth = MONTH_NUMBERS[dayFirst[2].toLowerCase()];
-        var dayYear = dayFirst[3] || new Date().getFullYear();
-        return dayYear + '-' + pad(dayMonth) + '-' + pad(Number(dayFirst[1]));
-    }
-    return null;
+    out.sort(function(a, b) {
+        return a.index - b.index;
+    });
+    return out;
 }
 
-// Find the first clock time that names a timezone, then look for a date near
-// it. The caller can convert the result without asking the model to do it.
-function extract(text, fallbackText) {
-    var value = String(text || '');
-    var match = TIME_ZONE.exec(value);
-    if (!match) {
+function findDate(text) {
+    var matches = dateMatches(text);
+    return matches.length ? matches[0].date : null;
+}
+
+function findClosestDate(text, index) {
+    var matches = dateMatches(text);
+    if (!matches.length) {
         return null;
     }
-    var nearby = value.substring(Math.max(0, match.index - 200), match.index + 200);
-    return {
-        time: match[1].replace(/^\s+|\s+$/g, ''),
-        from: match[2].toUpperCase(),
-        date: findDate(nearby) || findDate(fallbackText) || undefined
-    };
+    var best = matches[0];
+    var distance = Math.abs(best.index - index);
+    for (var i = 1; i < matches.length; i++) {
+        var candidate = Math.abs(matches[i].index - index);
+        if (candidate < distance) {
+            best = matches[i];
+            distance = candidate;
+        }
+    }
+    return best.date;
+}
+
+// Find every clock time that names a timezone, then look for a date near
+// each one. A schedule snippet often contains several games; the caller needs
+// all of them to decide which one falls on the user's today.
+function extractAll(text, fallbackText) {
+    var value = String(text || '');
+    var out = [];
+    var seen = {};
+    var pattern = new RegExp(TIME_ZONE.source, 'gi');
+    var matches = [];
+    var match;
+    while ((match = pattern.exec(value)) !== null && matches.length < 6) {
+        matches.push({
+            index: match.index,
+            time: match[1].replace(/^\s+|\s+$/g, ''),
+            from: match[2].toUpperCase()
+        });
+    }
+    for (var i = 0; i < matches.length; i++) {
+        var entry = matches[i];
+        var start = Math.max(0, entry.index - 40);
+        var end = Math.min(value.length, entry.index + 70);
+        if (i > 0) {
+            start = Math.max(start, matches[i - 1].index + matches[i - 1].time.length);
+        }
+        if (i < matches.length - 1) {
+            end = Math.min(end, matches[i + 1].index);
+        }
+        var date = findClosestDate(value, entry.index) || findDate(fallbackText) || undefined;
+        var context = value.substring(start, end).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+        var key = entry.time + '|' + entry.from + '|' + (date || '');
+        if (seen[key]) {
+            continue;
+        }
+        seen[key] = true;
+        out.push({ time: entry.time, from: entry.from, date: date, context: context });
+    }
+    return out;
+}
+
+function extract(text, fallbackText) {
+    return extractAll(text, fallbackText)[0] || null;
 }
 
 function convert(args) {
@@ -225,7 +292,9 @@ function convert(args) {
 
 exports.convert = convert;
 exports.extract = extract;
+exports.extractAll = extractAll;
 exports.findDate = findDate;
+exports.findClosestDate = findClosestDate;
 exports.tool = {
     type: 'function',
     function: {

@@ -196,11 +196,14 @@ Details worth knowing:
   “today” without doing the arithmetic itself.
 - **Deterministic time conversion**: synthesis is given a `convert_time` tool.
   For ordinary snippets such as “9:00 PM CST on November 30”, the engine
-  extracts the time, timezone and nearby date, runs the conversion locally,
-  and puts a note at the top of the user message: “In the user's timezone
-  (+08:00) that is Tuesday, December 1 at 11:00 AM, so it is tomorrow for the
-  user, not today.” If extraction fails but the evidence still contains a
-  time and timezone, the engine forces one tool call instead. The tool handles
+  extracts every time, timezone and nearby date, runs the conversions
+  locally, and puts a list at the top of the user message. When the question
+  asks about “today” and one conversion is today, it rewrites that event to
+  put the local time first and drops other dated events, so a later game on
+  the same source date cannot crowd it out. Example:
+  “TODAY: 5:00 PM CST on 2026-11-29 is Monday, November 30 at 7:00 AM
+  (+08:00), today.” If extraction fails but the evidence still contains a time
+  and timezone, the engine forces one tool call instead. The tool handles
   ET/CT/MT/PT/UTC, numeric offsets, and US daylight saving.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched

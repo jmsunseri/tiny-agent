@@ -100,7 +100,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it, including the timezone when the result gives one. The user\'s local time is given above. If a result gives a time in another timezone, you must call the convert_time tool; never calculate the conversion yourself. The convert_time result includes relative and isToday; use them to answer whether the event is today, even when the source timezone\'s date is different. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it, including the timezone when the result gives one. The user\'s local time is given above. If a result gives a time in another timezone, you must call the convert_time tool; never calculate the conversion yourself. Time conversions, when present, list the local date and whether each event is today. If one says TODAY, answer with that event even when the source timezone\'s date is different. If none says TODAY, say when the next event is. Answer in the same language as the question.';
 
 var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
 var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
@@ -260,10 +260,11 @@ function runChat(ctx, options, callback) {
 }
 
 var TIME_QUESTION = /\b(?:what time|when|kickoff|start time|game time|schedule|today|tonight|tomorrow)\b/i;
+var EVENT_INTENT = /\b(?:game|match|playing|play|kickoff|start time|schedule|meeting|appointment|flight|concert|event|class|show)\b/i;
 var TIME_WITH_ZONE = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\s*(?:ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)\b|\b(?:ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)\s*\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b\d{1,2}:\d{2}\s*[+-]\d{2}:?\d{2}\b/i;
 
 function needsConversion(ctx, tool, result) {
-    if (!TIME_QUESTION.test(ctx.prompt)) {
+    if (!TIME_QUESTION.test(ctx.prompt) || !EVENT_INTENT.test(ctx.prompt)) {
         return false;
     }
     var payload = JSON.stringify(synthesisPayload(tool, result));
@@ -274,37 +275,106 @@ function needsConversion(ctx, tool, result) {
 // chooses to call the tool. The tool stays available for anything this cannot
 // parse, but the answer is already in the prompt for ordinary snippets such
 // as "9:00 PM CST on November 30".
-function precomputeConversion(ctx, tool, result) {
-    if (!TIME_QUESTION.test(ctx.prompt)) {
+function precomputeConversion(ctx, tool, result, prior) {
+    if (!TIME_QUESTION.test(ctx.prompt) || !EVENT_INTENT.test(ctx.prompt)) {
         return null;
     }
     var payload = synthesisPayload(tool, result);
     var results = (payload && payload.results) || [];
     var fallback = (result.data && result.data.query) || ctx.prompt;
+    var conversions = [];
     for (var i = 0; i < results.length; i++) {
         var text = (results[i].title || '') + '. ' + (results[i].description || '');
-        var extracted = timeConvert.extract(text, fallback);
-        if (!extracted) {
-            continue;
-        }
-        var converted = timeConvert.convert({
-            time: extracted.time,
-            from: extracted.from,
-            to: offsetLabel(new Date()),
-            date: extracted.date
-        });
-        if (converted.ok) {
-            var localText = converted.text.replace(' (' + converted.offset + ')', '');
-            var relation = converted.relative === 'today' ?
-                'today for the user' :
-                converted.relative + ' for the user, not today';
-            return 'Time conversion: the event is ' + extracted.time + ' ' + extracted.from +
-                (extracted.date ? ' on ' + extracted.date : '') +
-                '. In the user\'s timezone (' + converted.offset + ') that is ' +
-                localText + ', so it is ' + relation + '.';
+        var extracted = timeConvert.extractAll(text, fallback);
+        for (var j = 0; j < extracted.length && conversions.length < 8; j++) {
+            var item = extracted[j];
+            var converted = timeConvert.convert({
+                time: item.time,
+                from: item.from,
+                to: offsetLabel(new Date()),
+                date: item.date
+            });
+            if (converted.ok) {
+                conversions.push({ index: i, item: item, converted: converted });
+            }
         }
     }
-    return null;
+    if (!conversions.length) {
+        return null;
+    }
+    var priorText = '';
+    if (prior && needsPriorContext(ctx.prompt)) {
+        for (var p = 0; p < prior.length; p++) {
+            priorText += ' ' + (prior[p].content || '');
+        }
+    }
+    var wantsToday = /\btoday\b/i.test(ctx.prompt) || /\btoday\b/i.test(priorText);
+    var today = [];
+    for (var t = 0; t < conversions.length; t++) {
+        if (conversions[t].converted.relative === 'today') {
+            today.push(conversions[t]);
+        }
+    }
+    var focus = wantsToday && today.length > 0;
+    var chosen = focus ? today : conversions;
+    var notes = [];
+    var seen = {};
+    for (var c = 0; c < chosen.length && notes.length < 4; c++) {
+        var entry = chosen[c];
+        var key = entry.converted.date + '|' + entry.converted.time;
+        if (seen[key]) {
+            continue;
+        }
+        seen[key] = true;
+        var localText = entry.converted.text.replace(' (' + entry.converted.offset + ')', '');
+        notes.push('- ' + (entry.converted.relative === 'today' ? 'TODAY: ' : '') +
+            entry.item.time + ' ' + entry.item.from +
+            (entry.item.date ? ' on ' + entry.item.date : '') +
+            ' is ' + localText + ' (' + entry.converted.offset + '), ' + entry.converted.relative);
+    }
+    var filtered = results;
+    if (focus) {
+        filtered = [];
+        var rewritten = {};
+        for (var k = 0; k < today.length && filtered.length < 4; k++) {
+            var current = today[k];
+            if (rewritten[current.index]) {
+                continue;
+            }
+            rewritten[current.index] = true;
+            var local = current.converted.text.replace(' (' + current.converted.offset + ')', '');
+            filtered.push({
+                title: results[current.index].title || 'Event',
+                description: 'TODAY at ' + local + ' your time (' + current.item.time + ' ' +
+                    current.item.from +
+                    (current.item.date ? ' on ' + current.item.date : '') + '). ' +
+                    (current.item.context || ''),
+                url: results[current.index].url || '',
+                extra_snippets: []
+            });
+        }
+        var timed = {};
+        for (var m = 0; m < conversions.length; m++) {
+            timed[conversions[m].index] = true;
+        }
+        for (var n = 0; n < results.length; n++) {
+            if (timed[n]) {
+                continue;
+            }
+            var genericText = (results[n].title || '') + '. ' + (results[n].description || '');
+            if (!timeConvert.findDate(genericText)) {
+                filtered.push(results[n]);
+            }
+        }
+        if (!filtered.length) {
+            filtered = results;
+        }
+        log.info('synthesis.focus', { results: filtered });
+    }
+    return {
+        note: 'Time conversions:\n' + notes.join('\n'),
+        results: filtered
+    };
 }
 
 function synthesize(ctx, tool, result, callback) {
@@ -312,8 +382,16 @@ function synthesize(ctx, tool, result, callback) {
     // normal chat path. The question and evidence are already in the prompt.
     // Timezone conversion is deterministic and lives in a tool: the model
     // picks the time out of the snippet, then asks convert_time for the math.
-    var messages = synthesisMessages(ctx.prompt, tool, result, priorExchange());
-    var conversion = precomputeConversion(ctx, tool, result);
+    var prior = priorExchange();
+    var prepared = precomputeConversion(ctx, tool, result, prior);
+    var conversion = prepared ? prepared.note : null;
+    if (prepared && prepared.results && result.data) {
+        result.data.results = prepared.results;
+        result.text = prepared.results[0] ?
+            prepared.results[0].title + '. ' + prepared.results[0].description :
+            result.text;
+    }
+    var messages = synthesisMessages(ctx.prompt, tool, result, prior);
     if (conversion) {
         messages[messages.length - 1].content =
             conversion + '\n' + messages[messages.length - 1].content;

@@ -163,6 +163,24 @@ function clayTabsCustomFn() {
 			"  border-radius: 0.3rem;",
 			"  padding: 0.55rem 0.6rem;",
 			"}",
+			"#main-form > .component-submit:last-child {",
+			"  position: fixed;",
+			"  left: 0;",
+			"  right: 0;",
+			"  bottom: 0;",
+			"  z-index: 30;",
+			"  background: #333333;",
+			"  box-shadow: 0 -0.2rem 0.6rem rgba(0, 0, 0, 0.35);",
+			"  margin: 0;",
+			"  padding: 0.55rem 0.75rem 0.7rem;",
+			"}",
+			"#main-form > .component-submit:last-child button {",
+			"  display: block;",
+			"  margin: 0 auto;",
+			"  max-width: 24rem;",
+			"  width: 100%;",
+			"}",
+			"#main-form { padding-bottom: 4.5rem; }",
 		].join("\n")));
 		document.head.appendChild(style);
 
@@ -192,19 +210,6 @@ function clayTabsCustomFn() {
 				}
 				if (clearFlag)
 					clearFlag.set(true);
-			});
-		}
-
-		var clearNotes = clayConfig.getItemById("clear-notes");
-		var clearNotesFlag = clayConfig.getItemById("clear-notes-flag");
-		if (clearNotes) {
-			clearNotes.on("click", function(event) {
-				if (!window.confirm("Delete all notes? This cannot be undone.")) {
-					event.preventDefault();
-					return;
-				}
-				if (clearNotesFlag)
-					clearNotesFlag.set(true);
 			});
 		}
 	});

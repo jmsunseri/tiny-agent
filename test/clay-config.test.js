@@ -105,10 +105,10 @@ describe("Clay config", () => {
 		expect(typeof notesListComponent.manipulator.show).toBe("function");
 	});
 
-	it("has a clear-notes action and flag", () => {
+	it("does not offer clear all notes", () => {
 		const config = clayConfig.buildConfig(settings, []);
-		expect(config.find(item => item.id === "clear-notes").group).toBe("notes");
-		expect(config.find(item => item.messageKey === "CLEAR_NOTES").group).toBe("hidden");
+		expect(config.some(item => item.id === "clear-notes")).toBe(false);
+		expect(config.some(item => item.messageKey === "CLEAR_NOTES")).toBe(false);
 	});
 
 	it("offers every model to a paid account, including the free ones", () => {

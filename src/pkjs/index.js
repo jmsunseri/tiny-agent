@@ -192,7 +192,6 @@ Pebble.addEventListener("showConfiguration", function() {
 	// save clear history or notes again. Replace the stored settings too, since
 	// clay.setSettings() merges and would otherwise keep the old keys.
 	delete current.CLEAR_HISTORY;
-	delete current.CLEAR_NOTES;
 	delete current.DELETED_NOTES;
 	saveSettings(current);
 	clay.config = buildConfig(current, notes.all(), notes.stats());
@@ -227,10 +226,8 @@ Pebble.addEventListener("webviewclosed", function(event) {
 		values[key] = value && typeof value === "object" && "value" in value ? value.value : value;
 	}
 	const clearRequested = flag(values.CLEAR_HISTORY);
-	const clearNotes = flag(values.CLEAR_NOTES);
 	const deleted = parseIds(values.DELETED_NOTES);
 	delete values.CLEAR_HISTORY;
-	delete values.CLEAR_NOTES;
 	delete values.DELETED_NOTES;
 
 	const current = readSettings();
@@ -239,14 +236,11 @@ Pebble.addEventListener("webviewclosed", function(event) {
 	// Strip them before saving the cleaned settings, or the next Save would
 	// repeat the destructive action.
 	delete next.CLEAR_HISTORY;
-	delete next.CLEAR_NOTES;
 	delete next.DELETED_NOTES;
 	saveSettings(next);
 
 	for (const id of deleted)
 		notes.remove(id);
-	if (clearNotes)
-		notes.clear();
 
 	if (clearRequested) {
 		history.clear();

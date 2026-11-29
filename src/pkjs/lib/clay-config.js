@@ -225,11 +225,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			type: "text",
 			defaultValue: "The oldest notes are removed automatically when the note limit is reached.",
 		},
-		{
-			type: "submit",
-			id: "clear-notes",
-			defaultValue: "Clear all notes",
-		},
 	], "notes");
 
 	const about = tagGroup([
@@ -300,13 +295,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			type: "toggle",
 			id: "clear-flag",
 			messageKey: "CLEAR_HISTORY",
-			defaultValue: false,
-			group: "hidden",
-		},
-		{
-			type: "toggle",
-			id: "clear-notes-flag",
-			messageKey: "CLEAR_NOTES",
 			defaultValue: false,
 			group: "hidden",
 		},

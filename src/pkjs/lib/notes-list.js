@@ -24,10 +24,12 @@ const notesListComponent = {
 		".notes-rows { padding: 0 0.75rem; }",
 		".notes-empty { color: #b8b8b8; font-size: 0.9rem; line-height: 1.35rem; padding: 0.35rem 0; }",
 		".note { background: #414141; border-radius: 0.25rem; margin-bottom: 0.45rem; overflow: hidden; }",
-		".note summary { cursor: pointer; display: block; list-style: none; padding: 0.5rem 0.6rem; }",
+		".note summary { cursor: pointer; display: flex; align-items: flex-start; list-style: none; padding: 0.5rem 0.6rem; }",
 		".note summary::-webkit-details-marker { display: none; }",
-		".note summary::after { content: '+'; color: #ff4700; float: right; font-weight: 600; margin-left: 0.4rem; }",
-		".note[open] summary::after { content: '\\2212'; }",
+		".note-heading { flex: 1 1 auto; min-width: 0; }",
+		".note summary::after { content: ''; flex: 0 0 auto; width: 0.5rem; height: 0.5rem; margin: 0.35rem 0.1rem 0 0.6rem; border-right: 2px solid #ff4700; border-bottom: 2px solid #ff4700; transform: rotate(-45deg); transition: transform 150ms ease; }",
+		".note[open] summary::after { transform: rotate(45deg); }",
+		".note[open] .note-preview { display: none; }",
 		".note-time { color: #b8b8b8; display: block; font-size: 0.72rem; letter-spacing: 0.02em; margin-bottom: 0.2rem; text-transform: uppercase; }",
 		".note-preview { color: #ffffff; display: block; font-size: 0.9rem; line-height: 1.3rem; overflow: hidden; }",
 		".note-body { border-top: 1px solid #5a5a5a; padding: 0.55rem 0.6rem 0.6rem; }",
@@ -36,7 +38,8 @@ const notesListComponent = {
 		".note-actions { margin-top: 0.5rem; }",
 		".note-delete { background: #5a5a5a; border: 0; border-radius: 0.25rem; color: #ffffff; font-size: 0.72rem; letter-spacing: 0.03em; min-width: 0; padding: 0.35rem 0.6rem; text-transform: uppercase; }",
 		".note.pending { outline: 1px solid #ff4700; }",
-		".note.pending .note-text, .note.pending .note-preview { color: #9a9a9a; text-decoration: line-through; }",
+		".note.pending .note-preview { color: #9a9a9a; text-decoration: line-through; }",
+		".note.pending .note-text { color: #9a9a9a; }",
 		".note.pending .note-delete { background: #993d19; }",
 		".note-pending { color: #ff4700; display: none; font-size: 0.72rem; font-weight: 600; margin-top: 0.4rem; }",
 		".note-pending-badge { background: #993d19; border-radius: 0.2rem; color: #ffffff; display: none; font-size: 0.65rem; letter-spacing: 0.03em; margin-top: 0.3rem; padding: 0.15rem 0.35rem; text-transform: uppercase; }",
@@ -117,8 +120,11 @@ const notesListComponent = {
 			var date = new Date(value);
 			if (isNaN(date.getTime()))
 				return "";
+			var options = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+			if (date.getFullYear() !== (new Date()).getFullYear())
+				options.year = "numeric";
 			try {
-				return date.toLocaleString();
+				return date.toLocaleString(undefined, options);
 			}
 			catch (error) {
 				return date.toString();
@@ -174,29 +180,27 @@ const notesListComponent = {
 				details.setAttribute("data-id", note.id);
 
 				var summary = document.createElement("summary");
+				var heading = document.createElement("span");
+				heading.className = "note-heading";
 				var time = document.createElement("span");
 				time.className = "note-time";
 				time.textContent = when(note.createdAt);
 				var text = document.createElement("span");
 				text.className = "note-preview";
 				text.textContent = preview(note.text);
-				summary.appendChild(time);
-				summary.appendChild(text);
+				heading.appendChild(time);
+				heading.appendChild(text);
 				var badge = document.createElement("span");
 				badge.className = "note-pending-badge";
 				badge.textContent = "Pending deletion";
-				summary.appendChild(badge);
+				heading.appendChild(badge);
+				summary.appendChild(heading);
 
 				var body = document.createElement("div");
 				body.className = "note-body";
 				var full = document.createElement("div");
 				full.className = "note-text";
 				full.textContent = String(note.text || "");
-				var meta = document.createElement("div");
-				meta.className = "note-meta";
-				meta.textContent = "Taken " + when(note.createdAt);
-				if (note.updatedAt && note.updatedAt - note.createdAt > 1000)
-					meta.textContent += " · edited " + when(note.updatedAt);
 				var actions = document.createElement("div");
 				actions.className = "note-actions";
 				var button = document.createElement("button");
@@ -214,7 +218,12 @@ const notesListComponent = {
 				pending.className = "note-pending";
 				pending.textContent = "Pending deletion — tap Save to delete";
 				body.appendChild(full);
-				body.appendChild(meta);
+				if (note.updatedAt && note.updatedAt - note.createdAt > 1000) {
+					var meta = document.createElement("div");
+					meta.className = "note-meta";
+					meta.textContent = "Edited " + when(note.updatedAt);
+					body.appendChild(meta);
+				}
 				body.appendChild(actions);
 				body.appendChild(pending);
 				details.appendChild(summary);

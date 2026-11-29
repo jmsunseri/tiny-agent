@@ -52,7 +52,6 @@ try {
 		systemContentSize = Natives.tiny_content_size();
 }
 catch (error) {
-	console.log("tiny-agent: content size unavailable: " + error);
 }
 
 /* ------------------------------------------------------------------ */
@@ -65,7 +64,6 @@ function loadJson(key, fallback) {
 		return raw ? JSON.parse(raw) : fallback;
 	}
 	catch (error) {
-		console.log("tiny-agent: bad storage " + key + ": " + error);
 		return fallback;
 	}
 }
@@ -75,7 +73,6 @@ function saveJson(key, value) {
 		localStorage.setItem(key, JSON.stringify(value));
 	}
 	catch (error) {
-		console.log("tiny-agent: save failed " + key + ": " + error);
 	}
 }
 
@@ -119,7 +116,6 @@ function saveCachedHistory() {
 let settings = loadSettings();
 let history = [];
 let historyIsCache = false;
-let pageBreakItem = null;
 let timers = loadTimers();
 
 let pending = false;
@@ -144,6 +140,8 @@ let historyTimeout = null;
 let items = [];
 let pages = [];
 let pageIndex = 0;
+let lazyPages = false;
+let noOlder = false;
 let transitionTimer = null;
 let transitionTarget = 0;
 let alert = null;
@@ -301,8 +299,8 @@ function layoutPage(start, collect) {
 	let itemIndex = start.item;
 	let offset = start.offset;
 	while (itemIndex < items.length) {
-		if (pageBreakItem != null && itemIndex === pageBreakItem && offset === 0 && lineCount)
-			return { lines, next: { item: pageBreakItem, offset: 0 } };
+		if (start.end != null && itemIndex === start.end && offset === 0 && lineCount)
+			return { lines, next: { item: start.end, offset: 0 }, bottom: y };
 		const item = items[itemIndex];
 		const text = item.prefix + item.text;
 		if (offset >= text.length) {
@@ -349,7 +347,7 @@ function layoutPage(start, collect) {
 			y += MESSAGE_GAP;
 		}
 	}
-	return { lines, next: null };
+	return { lines, next: null, bottom: y };
 }
 
 function newestPageIndex() {
@@ -371,6 +369,8 @@ function newestPageIndex() {
 
 function rebuildPages(goNewest) {
 	buildItems();
+	lazyPages = false;
+	noOlder = false;
 	pages = [];
 	let start = { item: 0, offset: 0 };
 	let guard = 0;
@@ -430,7 +430,7 @@ function drawBar() {
 		MIC_SIZE
 	);
 	const cx = W - (BAR_W >> 1);
-	if (pageIndex > 0)
+	if (pageIndex > 0 || (!noOlder && pages.length && pages[0].item > 0 && !pages[0].offset))
 		drawChevron(cx, CHEVRON_TOP, true);
 	if (pageIndex < pages.length - 1)
 		drawChevron(cx, CHEVRON_BOTTOM, false);
@@ -777,6 +777,43 @@ function scrollPage(direction) {
 		pageIndex = transitionTarget;
 		draw();
 	}
+	if (direction < 0) {
+		if (!lazyPages && pageIndex === pages.length - 1 && pages.length > 1) {
+			pages = [pages[pageIndex]];
+			pageIndex = 0;
+		}
+		if (pageIndex === 0) {
+			if (noOlder)
+				return;
+			const cur = pages[0];
+			const end = cur.item;
+			if (end <= 0 || cur.offset)
+				return;
+			let start = end - 1;
+			let page = layoutPage({ item: start, offset: 0, end }, false);
+			if (page.next && page.next.item !== end)
+				return;
+			while (start > 0) {
+				const prev = layoutPage({ item: start - 1, offset: 0, end }, false);
+				if (prev.next && prev.next.item !== end)
+					break;
+				start--;
+				page = prev;
+			}
+			if (start === 0) {
+				const bottomLimit = H - CONTENT_TOP - (pending ? DOTS_HEIGHT + MESSAGE_GAP : 0);
+				if (page.bottom < bottomLimit - lineHeight) {
+					noOlder = true;
+					draw();
+					return;
+				}
+			}
+			pages.unshift({ item: start, offset: 0, end });
+			pageIndex = 1;
+			lazyPages = true;
+			noOlder = false;
+		}
+	}
 	const target = Math.max(0, Math.min(pages.length - 1, pageIndex + direction));
 	if (target === pageIndex)
 		return;
@@ -826,7 +863,6 @@ function appendMessage(role, text) {
 		at: Date.now(),
 	});
 	historyIsCache = false;
-	pageBreakItem = null;
 	trimHistory();
 	saveCachedHistory();
 	refreshHistory(true);
@@ -862,7 +898,6 @@ function flushQueue() {
 		messageReady = false;
 		writeRetries++;
 		if (writeRetries > 5) {
-			console.log("tiny-agent: dropping unsendable message: " + error);
 			outQueue.shift();
 			if (item.payload.has("HistoryRequest"))
 				historyRequested = false;
@@ -871,8 +906,6 @@ function flushQueue() {
 			writeRetries = 0;
 			return;
 		}
-		if (writeRetries > 1)
-			console.log("tiny-agent: message write failed: " + error);
 		setTimeout(function() {
 			messageReady = true;
 			flushQueue();
@@ -910,7 +943,6 @@ function setupMessage() {
 				if (msg.has("HistoryReset")) {
 					history = [];
 					historyIsCache = false;
-					pageBreakItem = null;
 					refreshHistory(true);
 					saveCachedHistory();
 				}
@@ -933,7 +965,6 @@ function setupMessage() {
 		});
 	}
 	catch (error) {
-		console.log("tiny-agent: message setup failed: " + error);
 	}
 }
 
@@ -993,13 +1024,22 @@ function handleHistoryDone() {
 		history = incoming;
 		trimHistory();
 		historyIsCache = false;
-		// Keep the page being read at the same start item while the older
-		// history is paged in before it.
-		pageBreakItem = (cacheCount && tail >= 0 &&
-			pageIndex === pages.length - 1 && !start.offset && start.item < cacheCount)
-			? tail + start.item : null;
-		saveCachedHistory();
-		refreshHistory(true);
+		if (cacheCount && tail >= 0 && pageIndex === pages.length - 1 && !start.offset && start.item < cacheCount) {
+			// Keep the page being read exactly where it is; older pages are
+			// built on demand, from the bottom up, when the user scrolls up.
+			const pin = tail + start.item;
+			buildItems();
+			pages = [{ item: pin, offset: 0 }];
+			pageIndex = 0;
+			lazyPages = true;
+			noOlder = false;
+			saveCachedHistory();
+			draw();
+		}
+		else {
+			saveCachedHistory();
+			refreshHistory(true);
+		}
 	}
 	else {
 		draw();
@@ -1055,12 +1095,10 @@ try {
 				clearTimeout(dictationTimer);
 				dictationTimer = null;
 			}
-			console.log("tiny-agent: dictation error " + status);
 		},
 	});
 }
 catch (error) {
-	console.log("tiny-agent: dictation unavailable: " + error);
 }
 
 function startDictation() {
@@ -1086,7 +1124,6 @@ function startDictation() {
 	}
 	catch (error) {
 		dictating = false;
-		console.log("tiny-agent: dictation failed: " + error);
 	}
 }
 
@@ -1102,7 +1139,6 @@ function sendPrompt(text) {
 		return;
 	history.push({ role: "user", text: text, at: Date.now() });
 	historyIsCache = false;
-	pageBreakItem = null;
 	trimHistory();
 	pending = true;
 	rebuildPages(true);

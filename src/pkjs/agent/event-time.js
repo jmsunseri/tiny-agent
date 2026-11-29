@@ -10,6 +10,7 @@
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+var MONTH_PATTERN = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 
 function pad(value) {
     return value < 10 ? '0' + value : '' + value;
@@ -42,10 +43,43 @@ function clockLabel(hours, minutes) {
     return hour + ':' + pad(minutes) + ' ' + suffix;
 }
 
-function formatLocal(timestamp, offsetMinutes) {
+function formatLocal(timestamp, offsetMinutes, includeOffset) {
     var local = localParts(timestamp, offsetMinutes);
     return DAYS[local.weekday] + ', ' + MONTHS[local.month] + ' ' + local.day +
-        ' at ' + clockLabel(local.hours, local.minutes) + ' (' + offsetLabel(offsetMinutes) + ')';
+        ' at ' + clockLabel(local.hours, local.minutes) +
+        (includeOffset === false ? '' : ' (' + offsetLabel(offsetMinutes) + ')');
+}
+
+// Last-resort output guard: never show a raw ISO timestamp on the watch.
+function localizeIso(text, offsetMinutes) {
+    return String(text || '').replace(
+        /\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b/g,
+        function(match) {
+            var timestamp = Date.parse(match);
+            return isNaN(timestamp) ? match : formatLocal(timestamp, offsetMinutes, false);
+        }
+    );
+}
+
+// Rewrite the UTC/GMT forms too, so a model answer or a fallback template
+// cannot leak "Nov 29, 2026, 11:00 PM UTC" to the watch.
+function localize(text, offsetMinutes) {
+    var value = localizeIso(text, offsetMinutes);
+    var monthDay = new RegExp(
+        '\\b(?:' + MONTH_PATTERN + ')\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?' +
+        '(?:,?\\s+\\d{4})?,?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*' +
+        '(?:AM|PM)?\\s*(?:UTC|GMT)\\b',
+        'gi'
+    );
+    value = value.replace(monthDay, function(match) {
+        var timestamp = Date.parse(match);
+        return isNaN(timestamp) ? match : formatLocal(timestamp, offsetMinutes, false);
+    });
+    var numeric = /\b\d{1,2}\/\d{1,2}\/\d{4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:UTC|GMT)\b/gi;
+    return value.replace(numeric, function(match) {
+        var timestamp = Date.parse(match);
+        return isNaN(timestamp) ? match : formatLocal(timestamp, offsetMinutes, false);
+    });
 }
 
 function isSameLocalDay(timestamp, now, offsetMinutes) {
@@ -97,4 +131,6 @@ function findAbsoluteTimes(text) {
 exports.findAbsoluteTimes = findAbsoluteTimes;
 exports.formatLocal = formatLocal;
 exports.isSameLocalDay = isSameLocalDay;
+exports.localizeIso = localizeIso;
+exports.localize = localize;
 exports.offsetLabel = offsetLabel;

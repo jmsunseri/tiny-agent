@@ -33,4 +33,14 @@ describe("absolute event times", () => {
 	it("does not interpret relative words without an absolute timestamp", () => {
 		expect(eventTime.findAbsoluteTimes("The game is today at 7 AM")).toEqual([]);
 	});
+
+	it("rewrites a raw ISO timestamp into local time", () => {
+		expect(eventTime.localizeIso("Starts 2026-11-29T23:00:00Z", 480))
+			.toBe("Starts Monday, November 30 at 7:00 AM");
+	});
+
+	it("rewrites a UTC clock phrase into local time", () => {
+		expect(eventTime.localize("Next match Nov 29, 2026, 11:00:00 PM UTC", 480))
+			.toBe("Next match Monday, November 30 at 7:00 AM");
+	});
 });

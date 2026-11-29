@@ -189,10 +189,14 @@ Details worth knowing:
 - **Absolute timestamps only**: if a snippet contains an unambiguous instant
   (ISO 8601, or a clock time with UTC/GMT/an explicit offset), the engine
   converts it to the user's timezone and local day and prepends a fact note
-  such as “2026-11-29T23:00:00.000Z is Monday, November 30 at 7:00 AM
-  (+08:00), today.” It does not interpret relative words. ISO 8601 is
-  language-independent; the UTC clock fallback uses the JS engine's date
-  parser.
+  such as “Monday, November 30 at 7:00 AM (+08:00), today.” It does not
+  interpret relative words. ISO 8601 is language-independent; the UTC clock
+  fallback uses the JS engine's date parser.
+- **No raw timestamps leave the phone**: before synthesis, the result text is
+  rewritten so ISO/UTC forms become local time; after synthesis, the answer is
+  passed through the same formatter. A model that repeats the source timestamp
+  still cannot put `2026-11-29T23:00:00Z` or `Nov 29, 2026, 11:00 PM UTC` on the
+  watch.
 - **Generic time conversion**: synthesis is given a `convert_time` tool. It
   handles ET/CT/MT/PT/UTC, numeric offsets, and US daylight saving, and the
   model can call it when it needs the arithmetic done.

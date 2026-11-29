@@ -118,7 +118,9 @@ describe("synthesis", () => {
 		expect(result).toEqual({ error: null, text: "Yes, they play today at 7:00 AM." });
 		const user = messages[messages.length - 1].content;
 		expect(user).toContain("Absolute times:");
-		expect(user).toContain("2026-11-29T23:00:00.000Z is");
+		expect(user).not.toContain("2026-11-29T23:00:00.000Z");
+		expect(user).not.toContain("UTC");
+		expect(user).toContain("at 7:00 AM");
 	});
 
 	it("runs the convert_time tool before answering", async () => {

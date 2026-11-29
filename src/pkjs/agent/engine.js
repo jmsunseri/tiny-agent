@@ -101,7 +101,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it, including the timezone when the result gives one. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. If a result gives another time without an absolute timestamp, use the convert_time tool. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If a result gives another time without an absolute timestamp, use the convert_time tool and give the local time. Answer in the same language as the question.';
 
 var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
 var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
@@ -273,17 +273,49 @@ function absoluteTimeNote(tool, result) {
     for (var i = 0; i < times.length && lines.length < 4; i++) {
         var local = eventTime.formatLocal(times[i].timestamp, offset);
         var relative = eventTime.isSameLocalDay(times[i].timestamp, now, offset) ? 'today' : 'not today';
-        lines.push('- ' + new Date(times[i].timestamp).toISOString() + ' is ' + local + ', ' + relative);
+        lines.push('- ' + local + ', ' + relative);
     }
     return 'Absolute times:\n' + lines.join('\n');
+}
+
+function localizeResult(tool, result, offset) {
+    var payload = synthesisPayload(tool, result);
+    if (!payload || !payload.results) {
+        return result;
+    }
+    var results = [];
+    for (var i = 0; i < payload.results.length; i++) {
+        var item = payload.results[i] || {};
+        results.push({
+            title: item.title || '',
+            description: eventTime.localize(item.description || '', offset),
+            url: item.url || '',
+            extra_snippets: []
+        });
+    }
+    var localized = {
+        ok: result.ok,
+        data: {},
+        text: eventTime.localize(result.text || '', offset)
+    };
+    var data = result.data || {};
+    for (var key in data) {
+        if (Object.prototype.hasOwnProperty.call(data, key)) {
+            localized.data[key] = data[key];
+        }
+    }
+    localized.data.results = results;
+    return localized;
 }
 
 function synthesize(ctx, tool, result, callback) {
     // Synthesis rewrites a tool result, so it uses the same low effort as the
     // normal chat path. Timezone conversion is a generic tool; the model can
     // call it when it needs the arithmetic done for it.
-    var messages = synthesisMessages(ctx.prompt, tool, result, priorExchange());
+    var offset = -(new Date()).getTimezoneOffset();
     var note = absoluteTimeNote(tool, result);
+    var localized = localizeResult(tool, result, offset);
+    var messages = synthesisMessages(ctx.prompt, tool, localized, priorExchange());
     if (note) {
         log.info('synthesis.absolute', { note: note });
         messages[messages.length - 1].content =
@@ -326,7 +358,7 @@ function synthesize(ctx, tool, result, callback) {
                     retried: response.retried
                 });
             }
-            callback(null, response.text || '');
+            callback(null, eventTime.localize(response.text || '', offset));
         });
     }
     step(0);

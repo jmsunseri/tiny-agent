@@ -11,9 +11,10 @@ var log = require('../log');
 var wikipedia = require('./wikipedia');
 
 var MAX_RESULTS = 10;
-// Clef ranks the ten snippets; keep the best few so a generic schedule page
-// cannot crowd out the result that actually contains the answer.
-var MAX_SYNTHESIS_RESULTS = 6;
+// Clef ranks all snippets from both date queries. Keep ten for synthesis:
+// the specific "how to watch" page can rank below several generic schedule
+// pages, and dropping it would lose the only explicit game time.
+var MAX_SYNTHESIS_RESULTS = 10;
 // Brave's extra snippets are only returned on its AI plans. Keep asking for
 // them when they are available, but do not depend on them: on the free plan
 // the description is the only evidence we get.
@@ -28,6 +29,10 @@ var EXPLICIT_DATE = /\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep
 
 function dateLabel(date) {
     return MONTHS[date.getMonth()] + ' ' + date.getDate() + ' ' + date.getFullYear();
+}
+
+function utcDateLabel(date) {
+    return MONTHS[date.getUTCMonth()] + ' ' + date.getUTCDate() + ' ' + date.getUTCFullYear();
 }
 
 // "today" is resolved by the search engine against its own clock, which can
@@ -98,6 +103,77 @@ function queryFor(args, ctx) {
         query += ' ' + dateLabel(new Date());
     }
     return query;
+}
+
+var ALTERNATE_SEARCH_DELAY = 1200;
+
+// Near midnight the user's local date and the UTC date differ. Search both as
+// ordinary single-date queries and merge the results; a US game that is
+// "today" in UTC can already be "tomorrow" in Asia, and vice versa.
+function queryVariants(args, ctx) {
+    var query = queryFor(args, ctx);
+    var variants = [query];
+    if (EXPLICIT_DATE.test(String(args.query || ''))) {
+        return variants;
+    }
+    var target = relativeDate(query);
+    var local = dateLabel(target);
+    var utc = utcDateLabel(target);
+    if (local !== utc && query.indexOf(local) !== -1) {
+        var prompt = String(ctx.prompt || '');
+        var alternate = prompt && prompt.split(/\s+/).length > 4 &&
+            !/\b(?:that|this|it|those|these|same)\b/i.test(prompt) ?
+            prompt + ' ' + utc :
+            query.replace(local, utc);
+        variants.push(alternate);
+    }
+    return variants;
+}
+
+function mergeResults(first, second) {
+    var all = first.concat(second || []);
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < all.length; i++) {
+        var key = all[i].url || all[i].title;
+        if (seen[key]) {
+            continue;
+        }
+        seen[key] = true;
+        out.push(all[i]);
+    }
+    return out;
+}
+
+function searchQueries(queries, callback) {
+    braveSearch(queries[0], function(err, first) {
+        if (err) {
+            callback(err);
+            return;
+        }
+        if (queries.length < 2) {
+            callback(null, { results: first, alternate: [] });
+            return;
+        }
+        setTimeout(function() {
+            braveSearch(queries[1], function(secondErr, second) {
+                if (secondErr) {
+                    log.warn('websearch.alternate.failed', secondErr);
+                    callback(null, { results: first, alternate: [] });
+                    return;
+                }
+                var alternate = second.slice(0, 3);
+                var alternateDate = utcDateLabel(relativeDate(queries[1]));
+                for (var i = 0; i < alternate.length; i++) {
+                    alternate[i]._alternateDate = alternateDate;
+                }
+                callback(null, {
+                    results: mergeResults(first, second),
+                    alternate: alternate
+                });
+            });
+        }, ALTERNATE_SEARCH_DELAY);
+    });
 }
 
 function braveSearch(query, callback) {
@@ -247,7 +323,8 @@ function wikipediaSearch(query, callback) {
 }
 
 function run(args, ctx, callback) {
-    var query = queryFor(args, ctx);
+    var queries = queryVariants(args, ctx);
+    var query = queries[0];
     if (!query) {
         callback({ ok: false, error: 'What should I search for?' });
         return;
@@ -261,23 +338,39 @@ function run(args, ctx, callback) {
         return;
     }
 
-    braveSearch(query, function(err, results) {
+    searchQueries(queries, function(err, found) {
         if (err) {
             log.warn('websearch.brave.failed', err);
             callback({ ok: false, error: err.message || 'Web search failed.' });
             return;
         }
-        rankResults(query, results, function(ranked) {
+        rankResults(query, found.results, function(ranked) {
+            var chosen = ranked.slice();
+            for (var i = 0; i < found.alternate.length; i++) {
+                var alt = found.alternate[i];
+                var key = alt.url || alt.title;
+                var present = false;
+                for (var j = 0; j < chosen.length; j++) {
+                    if ((chosen[j].url || chosen[j].title) === key) {
+                        present = true;
+                        break;
+                    }
+                }
+                if (!present) {
+                    chosen.push(alt);
+                }
+            }
             log.info('websearch.result', {
                 query: query,
+                queries: queries,
                 source: 'brave',
-                candidates: results.length,
-                count: ranked.length
+                candidates: found.results.length,
+                count: chosen.length
             });
             callback({
                 ok: true,
-                data: { query: query, source: 'brave', results: ranked },
-                text: firstResultText('brave', ranked)
+                data: { query: query, queries: queries, source: 'brave', results: chosen },
+                text: firstResultText('brave', chosen)
             });
         });
     });
@@ -327,6 +420,9 @@ exports.websearch = {
 };
 
 exports.queryFor = queryFor;
+exports.queryVariants = queryVariants;
+exports.dateLabel = dateLabel;
+exports.utcDateLabel = utcDateLabel;
 exports.braveSearch = braveSearch;
 exports.rankResults = rankResults;
 exports.snippetCriteria = snippetCriteria;

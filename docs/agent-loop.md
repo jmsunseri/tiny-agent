@@ -162,6 +162,13 @@ Details worth knowing:
   Pelicans”, `queryFor()` adds `time` and the local date. A follow-up like
   “well what time is that game?” therefore searches “New Orleans Pelicans time
   November 30 2026” instead of only the team name.
+- **Near midnight, search both dates.** When the user's local date and the UTC
+  date differ, `queryVariants()` runs the prompt with each date as a separate
+  ordinary query, waits for the Free-plan one-request-per-second limit, and
+  merges the results. The first three results from the UTC query are kept even
+  if Clef ranks them below the top ten, and their undated times inherit that
+  query's date. This is what finds a US Sunday game that is already Monday in
+  Asia.
 - **Brave request**:
   `https://api.search.brave.com/res/v1/web/search`, `count=10`,
   `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
@@ -170,10 +177,11 @@ Details worth knowing:
   `{title, url, description, extra_snippets}`. Extra snippets are a Brave
   AI-plan feature; the free plan returns an empty array, so the description
   must still carry the answer.
-- **Clef ranks the snippets.** A choice question over `r1`…`r10` asks Clef
+- **Clef ranks the snippets.** A choice question over `r1`…`rN` asks Clef
   which result most likely contains the exact answer, not just a page about
-  the topic. The top six are kept for synthesis. If Clef fails or returns no
-  probabilities, all ten are used so the answer cannot be dropped.
+  the topic. The top ten are kept for synthesis, plus any forced results from
+  the UTC-date query. If Clef fails or returns no probabilities, every result
+  is used so the answer cannot be dropped.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall
@@ -202,9 +210,13 @@ Details worth knowing:
   put the local time first and drops other dated events, so a later game on
   the same source date cannot crowd it out. Example:
   “TODAY: 5:00 PM CST on 2026-11-29 is Monday, November 30 at 7:00 AM
-  (+08:00), today.” If extraction fails but the evidence still contains a time
-  and timezone, the engine forces one tool call instead. The tool handles
-  ET/CT/MT/PT/UTC, numeric offsets, and US daylight saving.
+  (+08:00), today.” Ordinary snippets with a time but no date are ignored,
+  because generic schedule pages often list “4:30 PM ET” without an event
+  date. The exception is a US sports page (“NFL/NBA/…”, “CBS/FOX/ESPN”) with a
+  date nearby and an unzoned time such as “1:00 PM, CBS”: that defaults to ET.
+  If extraction fails but the evidence still contains a time and timezone, the
+  engine forces one tool call instead. The tool handles ET/CT/MT/PT/UTC,
+  numeric offsets, and US daylight saving.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names

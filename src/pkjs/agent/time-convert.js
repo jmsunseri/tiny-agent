@@ -148,7 +148,7 @@ function dateMatches(text) {
             }
         },
         {
-            regex: new RegExp('\\b(' + MONTH_PATTERN + ')\\.?\\s+(\\d{1,2})(?:,?\\s+(20\\d{2}))?\\b', 'gi'),
+            regex: new RegExp('\\b(' + MONTH_PATTERN + ')\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(20\\d{2}))?\\b', 'gi'),
             build: function(match) {
                 var month = MONTH_NUMBERS[match[1].toLowerCase()];
                 var year = match[3] || new Date().getFullYear();
@@ -156,7 +156,7 @@ function dateMatches(text) {
             }
         },
         {
-            regex: new RegExp('\\b(\\d{1,2})\\s+(' + MONTH_PATTERN + ')(?:,?\\s+(20\\d{2}))?\\b', 'gi'),
+            regex: new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(' + MONTH_PATTERN + ')(?:,?\\s+(20\\d{2}))?\\b', 'gi'),
             build: function(match) {
                 var month = MONTH_NUMBERS[match[2].toLowerCase()];
                 var year = match[3] || new Date().getFullYear();
@@ -225,7 +225,10 @@ function extractAll(text, fallbackText) {
         if (i < matches.length - 1) {
             end = Math.min(end, matches[i + 1].index);
         }
-        var date = findClosestDate(value, entry.index) || findDate(fallbackText) || undefined;
+        // Do not fall back to the query date: a generic schedule page lists
+        // "1:00 PM ET" with no event date, and the query date is the user's
+        // local date rather than the event's date.
+        var date = findClosestDate(value, entry.index) || undefined;
         var context = value.substring(start, end).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
         var key = entry.time + '|' + entry.from + '|' + (date || '');
         if (seen[key]) {
@@ -233,6 +236,30 @@ function extractAll(text, fallbackText) {
         }
         seen[key] = true;
         out.push({ time: entry.time, from: entry.from, date: date, context: context });
+    }
+    return out;
+}
+
+function extractTimes(text, zone) {
+    var value = String(text || '');
+    var out = [];
+    var seen = {};
+    var pattern = /(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))/gi;
+    var match;
+    while ((match = pattern.exec(value)) !== null && out.length < 6) {
+        var time = match[1].replace(/^\s+|\s+$/g, '');
+        var date = findClosestDate(value, match.index);
+        if (!date) {
+            continue;
+        }
+        var context = value.substring(Math.max(0, match.index - 40), Math.min(value.length, match.index + 70))
+            .replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+        var key = time + '|' + zone + '|' + date;
+        if (seen[key]) {
+            continue;
+        }
+        seen[key] = true;
+        out.push({ time: time, from: zone, date: date, context: context });
     }
     return out;
 }
@@ -293,6 +320,7 @@ function convert(args) {
 exports.convert = convert;
 exports.extract = extract;
 exports.extractAll = extractAll;
+exports.extractTimes = extractTimes;
 exports.findDate = findDate;
 exports.findClosestDate = findClosestDate;
 exports.tool = {

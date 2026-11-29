@@ -262,6 +262,7 @@ function runChat(ctx, options, callback) {
 var TIME_QUESTION = /\b(?:what time|when|kickoff|start time|game time|schedule|today|tonight|tomorrow)\b/i;
 var EVENT_INTENT = /\b(?:game|match|playing|play|kickoff|start time|schedule|meeting|appointment|flight|concert|event|class|show)\b/i;
 var TIME_WITH_ZONE = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\s*(?:ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)\b|\b(?:ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)\s*\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b\d{1,2}:\d{2}\s*[+-]\d{2}:?\d{2}\b/i;
+var US_SPORTS = /\b(?:NFL|NBA|MLB|NHL|CBS|FOX|ESPN|NBC|ABC)\b/i;
 
 function needsConversion(ctx, tool, result) {
     if (!TIME_QUESTION.test(ctx.prompt) || !EVENT_INTENT.test(ctx.prompt)) {
@@ -281,13 +282,23 @@ function precomputeConversion(ctx, tool, result, prior) {
     }
     var payload = synthesisPayload(tool, result);
     var results = (payload && payload.results) || [];
+    var rawResults = (result.data && result.data.results) || [];
     var fallback = (result.data && result.data.query) || ctx.prompt;
     var conversions = [];
     for (var i = 0; i < results.length; i++) {
         var text = (results[i].title || '') + '. ' + (results[i].description || '');
         var extracted = timeConvert.extractAll(text, fallback);
+        if (!extracted.length && US_SPORTS.test(text)) {
+            extracted = timeConvert.extractTimes(text, 'ET');
+        }
         for (var j = 0; j < extracted.length && conversions.length < 8; j++) {
             var item = extracted[j];
+            if (!item.date && rawResults[i] && rawResults[i]._alternateDate) {
+                item.date = rawResults[i]._alternateDate;
+            }
+            if (!item.date) {
+                continue;
+            }
             var converted = timeConvert.convert({
                 time: item.time,
                 from: item.from,

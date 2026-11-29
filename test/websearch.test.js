@@ -113,6 +113,22 @@ describe("web search query anchoring", () => {
 		expect(query).toBe("Saints game tomorrow " + expectedDate(1));
 	});
 
+	it("adds the UTC-date query when the local and UTC dates differ", () => {
+		const local = websearchModule.dateLabel(new Date());
+		const utc = websearchModule.utcDateLabel(new Date());
+		const variants = websearchModule.queryVariants(
+			{ query: "New Orleans Saints game today" },
+			{ prompt: "Is there a New Orleans Saints game today?" },
+		);
+		expect(variants[0]).toContain(local);
+		if (local === utc) {
+			expect(variants).toHaveLength(1);
+		} else {
+			expect(variants).toHaveLength(2);
+			expect(variants[1]).toContain(utc);
+		}
+	});
+
 	it("puts the time intent back into a short follow-up query", () => {
 		const query = websearchModule.queryFor(
 			{ query: "New Orleans Pelicans" },
@@ -144,23 +160,23 @@ describe("snippet ranking", () => {
 		return out;
 	}
 
-	it("keeps the six snippets Clef thinks are most likely to contain the answer", async () => {
-		const results = snippets(10);
+	it("keeps the ten snippets Clef thinks are most likely to contain the answer", async () => {
+		const results = snippets(11);
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
 			expect(questions.snippet.criteria.r9).toContain("1 p.m.");
 			const probabilities = {};
-			for (let i = 1; i <= 10; i++)
+			for (let i = 1; i <= 11; i++)
 				probabilities["r" + i] = i === 9 ? 0.9 : 0.01;
 			callback(null, { answers: { snippet: { probabilities } } });
 		});
 
 		const ranked = await new Promise(resolve => websearchModule.rankResults("what time is the game?", results, resolve));
-		expect(ranked).toHaveLength(6);
+		expect(ranked).toHaveLength(10);
 		expect(ranked[0].description).toContain("1 p.m.");
 	});
 
 	it("uses every snippet when Clef fails", async () => {
-		const results = snippets(10);
+		const results = snippets(11);
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
 			callback({ code: "clef-failed", message: "nope" });
 		});
@@ -169,8 +185,8 @@ describe("snippet ranking", () => {
 		expect(ranked).toBe(results);
 	});
 
-	it("skips Clef when there are already six or fewer results", async () => {
-		const results = snippets(6);
+	it("skips Clef when there are already ten or fewer results", async () => {
+		const results = snippets(10);
 		cloudflare.clef = vi.fn();
 		const ranked = await new Promise(resolve => websearchModule.rankResults("what time is the game?", results, resolve));
 		expect(cloudflare.clef).not.toHaveBeenCalled();

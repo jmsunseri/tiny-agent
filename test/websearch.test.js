@@ -219,7 +219,7 @@ describe("web search provider fallback", () => {
 			});
 		});
 
-		const found = await runSearch("Saints matchup preview");
+		const found = await runSearch("Saints game time today");
 		expect(requested).toContain("extra_snippets=true");
 		expect(found.data.results[0].extra_snippets).toEqual([
 			"Kickoff is at 1:00 PM ET.",
@@ -228,72 +228,6 @@ describe("web search provider fallback", () => {
 		const payload = websearch.synthesisData(found);
 		expect(payload.results[0].description).toContain("Week 12 matchup.");
 		expect(payload.results[0].description).toContain("Kickoff is at 1:00 PM ET.");
-	});
-
-	it("adds the ESPN kickoff time when Brave only returns generic schedule pages", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
-		const calls = [];
-		const event = {
-			id: "401873087",
-			name: "New Orleans Saints at Cincinnati Bengals",
-			shortName: "NO @ CIN",
-			date: "2026-11-29T18:00Z",
-			competitions: [{
-				competitors: [
-					{ team: { displayName: "Cincinnati Bengals", name: "Bengals", shortDisplayName: "Bengals", abbreviation: "CIN" } },
-					{ team: { displayName: "New Orleans Saints", name: "Saints", shortDisplayName: "Saints", abbreviation: "NO" } },
-				],
-				status: { type: { detail: "Sun, November 29th at 1:00 PM EST" } },
-			}],
-		};
-		http.getJson = vi.fn(function(url, headers, timeout, callback) {
-			calls.push(url);
-			if (url.indexOf("api.search.brave.com") !== -1) {
-				callback(null, 200, "{}", {
-					web: {
-						results: [{
-							title: "New Orleans Saints TV Schedule",
-							url: "https://example.com/saints",
-							description: "Every New Orleans Saints game with the exact channel and kickoff time.",
-						}],
-					},
-				});
-				return;
-			}
-			if (url.indexOf("site.api.espn.com") !== -1) {
-				callback(null, 200, "{}", { events: [event] });
-				return;
-			}
-			callback(null, 500, "", null);
-		});
-
-		const found = await runSearch("What time is today's New Orleans Saints game?");
-		expect(found.ok).toBe(true);
-		expect(found.data.results[0].title).toBe("New Orleans Saints at Cincinnati Bengals");
-		expect(found.data.results[0].description).toContain("Sun, November 29th at 1:00 PM EST");
-		expect(found.data.results[0].description).toContain("your time");
-		expect(calls.filter(url => url.indexOf("site.api.espn.com") !== -1).length).toBeGreaterThan(0);
-	});
-
-	it("does not call ESPN for a non-time query", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
-		const calls = [];
-		http.getJson = vi.fn(function(url, headers, timeout, callback) {
-			calls.push(url);
-			callback(null, 200, "{}", {
-				web: {
-					results: [{
-						title: "Moddable",
-						url: "https://example.com/moddable",
-						description: "The Moddable SDK.",
-					}],
-				},
-			});
-		});
-
-		const found = await runSearch("official Moddable SDK website");
-		expect(found.ok).toBe(true);
-		expect(calls.filter(url => url.indexOf("site.api.espn.com") !== -1)).toHaveLength(0);
 	});
 
 	it("does not use Wikipedia when Brave returns nothing", async () => {

@@ -1,0 +1,79 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const engine = require("../src/pkjs/agent/engine.js");
+const router = require("../src/pkjs/agent/router.js");
+const extract = require("../src/pkjs/agent/extract.js");
+const cloudflare = require("../src/pkjs/agent/cloudflare.js");
+const location = require("../src/pkjs/location.js");
+const tools = require("../src/pkjs/agent/tools/index.js");
+const history = require("../src/pkjs/agent/history.js");
+
+const originals = {
+	decide: router.decide,
+	extract: extract.run,
+	chat: cloudflare.chat,
+	isReady: location.isReady,
+	execute: tools.execute,
+};
+
+beforeEach(() => {
+	localStorage.clear();
+	localStorage.setItem("clay-settings", JSON.stringify({
+		CF_ACCOUNT_ID: "account",
+		CF_API_TOKEN: "token",
+	}));
+	history.clear();
+});
+
+afterEach(() => {
+	router.decide = originals.decide;
+	extract.run = originals.extract;
+	cloudflare.chat = originals.chat;
+	location.isReady = originals.isReady;
+	tools.execute = originals.execute;
+	vi.restoreAllMocks();
+});
+
+describe("synthesis effort", () => {
+	it("uses the low effort level in production", async () => {
+		let options = null;
+		let messages = null;
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "test query" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Test", description: "Evidence" }] },
+				text: "Test. Evidence",
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
+			messages = chatMessages;
+			options = chatOptions;
+			callback(null, { text: "The answer." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "what is the answer?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "The answer." });
+		expect(options).toEqual({ effort: "low" });
+		expect(messages[0].content).toContain("Current local time");
+	});
+});

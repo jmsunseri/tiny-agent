@@ -254,12 +254,9 @@ function runChat(ctx, options, callback) {
 }
 
 function synthesize(ctx, tool, result, callback) {
-    // Synthesis is a rewrite of a tool result, not a reasoning task: the
-    // question and the evidence are both already in the prompt. Measured on
-    // Gemma, turning thinking off cut the reply from ~8s to ~1.2s and removed
-    // the empty-reply failures, with no change in answer quality. So this call
-    // always asks for the lowest effort, independent of the chat setting.
-    cloudflare.chat(settings.getModelId(), synthesisMessages(ctx.prompt, tool, result, priorExchange()), [], { effort: 'none' }, function(err, response) {
+    // Synthesis rewrites a tool result, so it uses the same low effort as the
+    // normal chat path. The question and evidence are already in the prompt.
+    cloudflare.chat(settings.getModelId(), synthesisMessages(ctx.prompt, tool, result, priorExchange()), [], { effort: 'low' }, function(err, response) {
         if (err) {
             callback(err);
             return;

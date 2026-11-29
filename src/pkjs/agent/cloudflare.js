@@ -175,8 +175,8 @@ exports.chat = function(modelId, messages, tools, options, callback) {
     }
     options = options || {};
     var model = models.resolve(modelId);
-    // The app no longer exposes a reasoning setting. Conversation uses the
-    // registry default; synthesis asks for "none" explicitly.
+    // The app no longer exposes a reasoning setting. Conversation and
+    // synthesis both use the registry default; a caller may override it.
     var effort = models.normalizeEffort(options.effort || models.DEFAULT_EFFORT);
 
     function attempt(budget, retried) {

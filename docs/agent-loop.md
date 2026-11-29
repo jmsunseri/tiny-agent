@@ -50,7 +50,7 @@ flowchart TD
     Q -- no --> Q1["Template error text"]
     Q -- yes --> R{"decision.needsSynthesis<br/>or tool.alwaysSynthesis?"}
     R -- "no, or tool.noSynthesis" --> R1["Template reply<br/>timer/alarm/weather/note ack"]
-    R -- yes --> S["Synthesis LLM<br/>effort none, no tools"]
+    R -- yes --> S["Synthesis LLM<br/>effort low, no tools"]
     S -- "error or empty" --> R1
     S --> T["finish(): truncate to 700 chars,<br/>append assistant turn,<br/>send Reply to watch"]
     R1 --> T
@@ -188,7 +188,7 @@ Details worth knowing:
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: say you could not
   find an answer instead of guessing.
-- **Synthesis cost**: `effort: 'none'`, no tools, max 50 words, no markdown,
+- **Synthesis cost**: `effort: 'low'`, no tools, max 50 words, no markdown,
   lead with the clear value. Prior exchange is included only when the prompt
   looks referential (`needsPriorContext`).
 - **Failure path**: 401/403 becomes “Brave rejected the API key.”; other

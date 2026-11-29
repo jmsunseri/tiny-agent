@@ -166,8 +166,30 @@ Details worth knowing:
   must still carry the answer.
 - **Clef ranks the snippets.** A choice question over `r1`…`rN` asks Clef
   which result most likely contains the exact answer, not just a page about
-  the topic. The top ten are kept for synthesis. If Clef fails or returns no
-  probabilities, every result is used so the answer cannot be dropped.
+  the topic. The top five are kept for the controller and synthesis. If Clef
+  fails or returns no probabilities, every result is used so the answer cannot
+  be dropped.
+- **Clef decides what happens after the tool returns.** A second Clef call
+  answers three questions: is the result sufficient, which result states the
+  event time and its timezone (`time_source`, with `none` as an option), and
+  what the agent should do next (`answer`, `convert_time`, `search_again`,
+  `chat`, or `clarify`). The engine executes that decision. `search_again`
+  asks the chat model for a new query and runs one more search; `chat` hands
+  the turn to conversation; `clarify` asks the user. No date-word, clock-time,
+  or network-name patterns are involved.
+- **Time extraction is structured.** When Clef points at a time-bearing
+  result, the chat model reads that one result and returns
+  `{"time":"3:00 PM","zone":"Pacific"}`. The engine converts it with
+  `timeConvert`, then gives synthesis a single local fact such as “Monday,
+  November 30 at 7:00 AM (+08:00), today.” The source time and zone are kept
+  alongside it. The source snippet is dropped from that final pass so its
+  source date cannot pull the answer back to “yesterday.”
+- **Follow-ups reuse the stored event zone.** The engine saves the last
+  converted event as `{time, zone, local}` in `history`. A referential
+  question such as “what time is that in Taipei?” starts from that stored
+  source time and zone, so a model that guesses “ET” cannot shift the answer.
+  If the model returns a conversion, the engine formats the final local time
+  deterministically; no second model pass can recompute the wrong zone.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall
@@ -199,13 +221,16 @@ Details worth knowing:
   watch.
 - **Generic time conversion**: synthesis and chat are given a `convert_time`
   tool. It handles ET/CT/MT/PT, Pacific/Eastern/Central/Mountain, UTC, numeric
-  offsets, and US daylight saving. When synthesis evidence contains a clock
-  time and a named zone (for example “3:00 PM Pacific”), the engine forces one
-  tool call so the model cannot answer with the source time.
+  offsets, and US daylight saving. Its schema deliberately omits a date, so
+  the model cannot guess the year; the tool uses today in the source zone. If
+  the structured extraction does not run, synthesis can still force one
+  `convert_time` call for a clock time with a named zone.
 - **Clock tool vs. conversation**: the `time` tool is only the watch's current
   clock. A referential question such as “what time is that in Taipei?” is
   routed to chat, where the previous exchange and `convert_time` are
-  available. This keeps the watch clock from replacing the event time.
+  available. That chat turn gets an extra instruction: the earlier time is
+  already in the user's local zone, so a same-zone city repeats it unchanged.
+  This keeps the watch clock from replacing the event time.
 - **Known limitation**: the Free Brave plan returns one short description per
   result, and those descriptions do not always contain an absolute timestamp.
   A structured-event pipeline (JSON-LD event dates from result pages, or the
@@ -219,7 +244,7 @@ Details worth knowing:
   you could not find an answer instead of guessing.
 - **Synthesis cost**: `effort: 'low'`, only the `convert_time` tool, max 50
   words, no markdown, lead with the clear value. Prior exchange is included
-  only when the prompt looks referential (`needsPriorContext`).
+  only when Clef answered `uses_prior` for the turn.
 - **Failure path**: 401/403 becomes “Brave rejected the API key.”; other
   non-200s become “Brave search failed (HTTP n).”; empty results become
   “Brave found no web results.”; Wikipedia empty/failure suggests adding a

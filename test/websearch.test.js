@@ -114,7 +114,7 @@ describe("snippet ranking", () => {
 		return out;
 	}
 
-	it("keeps the ten snippets Clef thinks are most likely to contain the answer", async () => {
+	it("keeps the five snippets Clef thinks are most likely to contain the answer", async () => {
 		const results = snippets(11);
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
 			expect(questions.snippet.criteria.r9).toContain("1 p.m.");
@@ -125,7 +125,7 @@ describe("snippet ranking", () => {
 		});
 
 		const ranked = await new Promise(resolve => websearchModule.rankResults("what time is the game?", results, resolve));
-		expect(ranked).toHaveLength(10);
+		expect(ranked).toHaveLength(5);
 		expect(ranked[0].description).toContain("1 p.m.");
 	});
 
@@ -139,8 +139,8 @@ describe("snippet ranking", () => {
 		expect(ranked).toBe(results);
 	});
 
-	it("skips Clef when there are already ten or fewer results", async () => {
-		const results = snippets(10);
+	it("skips Clef when there are already five or fewer results", async () => {
+		const results = snippets(5);
 		cloudflare.clef = vi.fn();
 		const ranked = await new Promise(resolve => websearchModule.rankResults("what time is the game?", results, resolve));
 		expect(cloudflare.clef).not.toHaveBeenCalled();

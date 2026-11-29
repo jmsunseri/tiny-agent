@@ -16,6 +16,7 @@ var tools = require('./tools');
 var cloudflare = require('./cloudflare');
 var timeConvert = require('./time-convert');
 var eventTime = require('./event-time');
+var controller = require('./controller');
 var log = require('./log');
 var location = require('../location');
 
@@ -85,6 +86,7 @@ function systemPrompt(ctx) {
     parts.push('When you save or update a note, reply only "Noted". When you delete a note, reply only "Deleted". Never read a note back unless the user asked to hear it.');
     parts.push('Alarms, timers, and reminders are different things; use the matching tool.');
     parts.push('Current local time: ' + nowSentence() + '.');
+    parts.push('Times you gave earlier are already in the user\'s local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user\'s timezone, the time does not change.');
     parts.push('Preferred units: ' + (ctx.units || 'automatic') + '.');
     if (ctx.language) {
         parts.push('Respond in the language for the locale ' + ctx.language + '.');
@@ -102,10 +104,6 @@ function systemPrompt(ctx) {
 }
 
 var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question.';
-
-var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
-var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
-var PRIOR_OPENER = /^\s*(?:and|but|so|then|what about|how about|what if|same)\b/i;
 
 function synthesisPayload(tool, result) {
     // A tool may narrow what the synthesis model sees. The raw tool result is
@@ -132,27 +130,6 @@ function priorExchange() {
         }
     }
     return [];
-}
-
-function wordCount(text) {
-    return String(text || '').split(/\s+/).filter(function(word) {
-        return !!word;
-    }).length;
-}
-
-// The previous exchange is useful for "is that taller?" but harmful for a
-// new topic: a pending "what should the note say?" was leaking into unrelated
-// answers and making Tiny offer to save them. Keep the context only when the
-// current question refers back to it.
-function needsPriorContext(prompt) {
-    var text = String(prompt || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-    if (!text) {
-        return false;
-    }
-    if (wordCount(text) <= 2) {
-        return true;
-    }
-    return PRIOR_REFERENCE.test(text) || PRIOR_TOPIC.test(text) || PRIOR_OPENER.test(text);
 }
 
 // Synthesis gets the user's current local time, timezone offset and position.
@@ -185,9 +162,9 @@ function synthesisPrompt(tool, result) {
     return prompt;
 }
 
-function synthesisMessages(prompt, tool, result, prior) {
+function synthesisMessages(prompt, tool, result, prior, usePrior) {
     var messages = [{ role: 'system', content: synthesisPrompt(tool, result) }];
-    if (prior && prior.length && needsPriorContext(prompt)) {
+    if (usePrior && prior && prior.length) {
         for (var i = 0; i < prior.length; i++) {
             messages.push(prior[i]);
         }
@@ -199,9 +176,27 @@ function synthesisMessages(prompt, tool, result, prior) {
     return messages;
 }
 
+function withoutOffset(text) {
+    var value = String(text || '');
+    var start = value.indexOf(' (');
+    if (start === -1) {
+        return value;
+    }
+    var end = value.indexOf(')', start);
+    if (end === -1) {
+        return value;
+    }
+    return value.slice(0, start) + value.slice(end + 1);
+}
+
 function runChat(ctx, options, callback) {
     options = options || {};
-    var messages = [{ role: 'system', content: systemPrompt(ctx) }].concat(history.recentMessages(4));
+    var prompt = systemPrompt(ctx);
+    if (options.timeFollowup) {
+        var offset = offsetLabel(new Date());
+        prompt += ' This is a follow-up about a time you already gave. If the previous answer names a source time and timezone, convert from that source time. If it only gives a local time, that time is already in the user\'s local timezone (' + offset + '); if the named place is in the same timezone, repeat it unchanged. Never answer with the current clock time.';
+    }
+    var messages = [{ role: 'system', content: prompt }].concat(history.recentMessages(4));
     var schemas = tools.chatTools().concat([timeConvert.tool]);
     var model = settings.getModelId();
 
@@ -210,7 +205,11 @@ function runChat(ctx, options, callback) {
             callback(null, 'I couldn\'t finish that. Try asking in a simpler way.');
             return;
         }
-        cloudflare.chat(model, messages, schemas, function(err, response) {
+        var toolChoice = options.timeFollowup && round === 0 ? 'required' : 'auto';
+        cloudflare.chat(model, messages, schemas, {
+            effort: 'low',
+            toolChoice: toolChoice
+        }, function(err, response) {
             if (err) {
                 callback(err);
                 return;
@@ -224,8 +223,23 @@ function runChat(ctx, options, callback) {
                     content: JSON.stringify({ name: call.name, arguments: args })
                 });
                 if (call.name === 'convert_time') {
+                    if (options.timeFollowup) {
+                        var fact = history.getTimeFact();
+                        if (fact && fact.time && fact.zone) {
+                            args.time = fact.time;
+                            args.from = fact.zone;
+                        }
+                    }
                     var converted = timeConvert.convert(args);
                     log.info('chat.convert', { call: args, result: converted });
+                    if (options.timeFollowup && converted.ok) {
+                        // The conversion result is the answer to a referential
+                        // time question. Returning it here is deterministic and
+                        // avoids a second model pass that sometimes recomputes
+                        // the wrong zone.
+                        callback(null, 'That is ' + withoutOffset(converted.text) + '.');
+                        return;
+                    }
                     messages.push({
                         role: 'tool',
                         content: JSON.stringify(converted)
@@ -250,6 +264,13 @@ function runChat(ctx, options, callback) {
                     step(round + 1);
                 });
                 return;
+            }
+            if (options.timeFollowup) {
+                var stored = history.getTimeFact();
+                if (stored && stored.local) {
+                    callback(null, 'That is ' + withoutOffset(stored.local) + '.');
+                    return;
+                }
             }
             var text = response.text || '';
             if (!text && response.truncated) {
@@ -288,6 +309,51 @@ function absoluteTimeNote(tool, result) {
     return 'Absolute times:\n' + lines.join('\n');
 }
 
+// Clef can point at the one result that states the event time. Synthesis then
+// sees that result rather than the whole noisy result set, so the event, its
+// opponent, and its time cannot come from three different snippets.
+function focusResult(result, index) {
+    var data = result && result.data;
+    var results = data && data.results;
+    if (!results || !index || index < 1 || index > results.length) {
+        return result;
+    }
+    var focused = {};
+    for (var key in result) {
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+            focused[key] = result[key];
+        }
+    }
+    focused.data = {};
+    for (var dataKey in data) {
+        if (Object.prototype.hasOwnProperty.call(data, dataKey)) {
+            focused.data[dataKey] = data[dataKey];
+        }
+    }
+    focused.data.results = [results[index - 1]];
+    return focused;
+}
+
+function localFact(result, converted, found) {
+    var focused = {};
+    for (var key in result) {
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+            focused[key] = result[key];
+        }
+    }
+    var description = converted.text + ' (' + converted.relative + '). The event starts at this local time.';
+    if (found && found.time && found.zone) {
+        description += ' Source time: ' + found.time + ' ' + found.zone + '.';
+    }
+    focused.data = {
+        results: [{
+            title: 'Event start time',
+            description: description
+        }]
+    };
+    return focused;
+}
+
 function localizeResult(tool, result, offset) {
     var payload = synthesisPayload(tool, result);
     if (!payload || !payload.results) {
@@ -318,32 +384,27 @@ function localizeResult(tool, result, offset) {
     return localized;
 }
 
-var CLOCK_TIME = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b/i;
-var NAMED_ZONE = /\b(?:Pacific|Eastern|Central|Mountain|ET|CT|MT|PT|UTC|GMT)\b/i;
-
-function needsTimeConversion(tool, result) {
-    var payload = JSON.stringify(synthesisPayload(tool, result));
-    return CLOCK_TIME.test(payload) && NAMED_ZONE.test(payload);
-}
-
-function synthesize(ctx, tool, result, callback) {
+function synthesize(ctx, tool, result, callback, options) {
     // Synthesis rewrites a tool result, so it uses the same low effort as the
-    // normal chat path. Timezone conversion is a generic tool; when the
-    // evidence states a clock time and a named zone, force one conversion so
-    // the model gets the user's local time instead of the source time.
+    // normal chat path. Timezone conversion is a generic tool; the controller
+    // decides whether to force it for this result.
+    options = options || {};
     var offset = -(new Date()).getTimezoneOffset();
     var note = absoluteTimeNote(tool, result);
     var localized = localizeResult(tool, result, offset);
-    var messages = synthesisMessages(ctx.prompt, tool, localized, priorExchange());
+    var messages = synthesisMessages(ctx.prompt, tool, localized, priorExchange(), ctx.usePrior);
     if (note) {
         log.info('synthesis.absolute', { note: note });
         messages[messages.length - 1].content =
             note + '\n' + messages[messages.length - 1].content;
     }
-    function step(round) {
-        var forceTool = round === 0 && !note && needsTimeConversion(tool, result);
+    var questionIndex = messages.length - 1;
+    function step(round, allowTools) {
+        allowTools = allowTools !== false;
+        var forceTool = round === 0 && !note && options.forceTool;
         var toolChoice = forceTool ? 'required' : 'auto';
-        cloudflare.chat(settings.getModelId(), messages, [timeConvert.tool], {
+        var schemas = allowTools ? [timeConvert.tool] : [];
+        cloudflare.chat(settings.getModelId(), messages, schemas, {
             effort: 'low',
             toolChoice: toolChoice
         }, function(err, response) {
@@ -357,13 +418,20 @@ function synthesize(ctx, tool, result, callback) {
                 text: response.text || '',
                 toolCalls: calls
             });
-            if (calls.length && round < 2 && calls[0].name === 'convert_time') {
+            if (calls.length && allowTools && round < 2 && calls[0].name === 'convert_time') {
                 var call = calls[0];
                 var converted = timeConvert.convert(call.arguments || {});
                 log.info('synthesis.convert', {
                     call: call.arguments || {},
                     result: converted
                 });
+                if (converted.ok && call.arguments && call.arguments.time && call.arguments.from) {
+                    history.setTimeFact({
+                        time: call.arguments.time,
+                        zone: call.arguments.from,
+                        local: converted.text
+                    });
+                }
                 messages.push({
                     role: 'assistant',
                     content: JSON.stringify({ name: call.name, arguments: call.arguments || {} })
@@ -372,7 +440,24 @@ function synthesize(ctx, tool, result, callback) {
                     role: 'tool',
                     content: JSON.stringify(converted)
                 });
-                step(round + 1);
+                if (converted.ok) {
+                    // The converted local date and time are now authoritative.
+                    // Present them as the tool result for the final pass and
+                    // drop the source snippet: its source date ("Sunday,
+                    // November 29th") is the main thing that makes a small
+                    // model answer "yesterday" after converting the same event
+                    // to today in the user's timezone.
+                    messages[questionIndex].content =
+                        'Question: ' + ctx.prompt +
+                        '\nTool: ' + tool.name +
+                        '\nResult: ' + JSON.stringify({
+                            results: [{
+                                title: 'Event start time',
+                                description: converted.text + ' (' + converted.relative + '). The event starts at this local time.'
+                            }]
+                        });
+                }
+                step(round + 1, false);
                 return;
             }
             if (response.truncated) {
@@ -385,7 +470,7 @@ function synthesize(ctx, tool, result, callback) {
             callback(null, eventTime.localize(response.text || '', offset));
         });
     }
-    step(0);
+    step(0, true);
 }
 
 function finish(text, callback) {
@@ -419,10 +504,10 @@ function runFastPath(ctx, decision, state, callback) {
                 finish(templates.errorText(result), callback);
                 return;
             }
-            var needsModel = !tool.noSynthesis && (decision.needsSynthesis || tool.alwaysSynthesis);
-            if (needsModel) {
-                synthesize(ctx, tool, result, function(synthErr, text) {
-                    var template = templates.forTool(tool.name, args, result, ctx);
+            function synthesizeResult(synthResult, forceTool, usedArgs) {
+                usedArgs = usedArgs || args;
+                synthesize(ctx, tool, synthResult, function(synthErr, text) {
+                    var template = templates.forTool(tool.name, usedArgs, synthResult, ctx);
                     if (synthErr || !text) {
                         if (synthErr) {
                             log.warn('synthesis.failed', synthErr);
@@ -431,7 +516,89 @@ function runFastPath(ctx, decision, state, callback) {
                         return;
                     }
                     finish(text, callback);
+                }, { forceTool: forceTool });
+            }
+
+            function answerResult(webResult, next, usedArgs) {
+                var focused = focusResult(webResult, next.timeSource);
+                if (!next.timeSource) {
+                    synthesizeResult(focused, next.forceConvert, usedArgs);
+                    return;
+                }
+                controller.extractTime(synthesisPayload(tool, focused), function(extractErr, found) {
+                    if (extractErr || !found) {
+                        synthesizeResult(focused, next.forceConvert, usedArgs);
+                        return;
+                    }
+                    var converted = timeConvert.convert({
+                        time: found.time,
+                        from: found.zone,
+                        to: offsetLabel(new Date())
+                    });
+                    if (!converted.ok) {
+                        log.warn('controller.extract.convert', { found: found, result: converted });
+                        synthesizeResult(focused, next.forceConvert, usedArgs);
+                        return;
+                    }
+                    log.info('controller.extracted', { found: found, converted: converted });
+                    history.setTimeFact({
+                        time: found.time,
+                        zone: found.zone,
+                        local: converted.text
+                    });
+                    synthesizeResult(localFact(focused, converted, found), false, usedArgs);
                 });
+            }
+
+            function handleWebResult(webResult, usedArgs, retried) {
+                var payload = synthesisPayload(tool, webResult);
+                controller.decide(ctx, tool, payload, function(controllerErr, next) {
+                    if (controllerErr || !next) {
+                        synthesizeResult(webResult, false, usedArgs);
+                        return;
+                    }
+                    if (next.next === 'search_again' && !retried && !next.forceConvert) {
+                        controller.refineQuery(ctx, payload, function(refineErr, query) {
+                            if (refineErr || !query) {
+                                answerResult(webResult, next, usedArgs);
+                                return;
+                            }
+                            log.info('controller.retry', { query: query });
+                            tools.execute(tool.name, { query: query }, ctx, function(retryResult) {
+                                if (!retryResult.ok) {
+                                    answerResult(webResult, next, usedArgs);
+                                    return;
+                                }
+                                handleWebResult(retryResult, { query: query }, true);
+                            });
+                        });
+                        return;
+                    }
+                    if (next.next === 'chat') {
+                        runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                            if (chatErr) {
+                                warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                                return;
+                            }
+                            finish(text, callback);
+                        });
+                        return;
+                    }
+                    if (next.next === 'clarify') {
+                        finish('Could you clarify what you are asking about?', callback);
+                        return;
+                    }
+                    answerResult(webResult, next, usedArgs);
+                });
+            }
+
+            var needsModel = !tool.noSynthesis && (decision.needsSynthesis || tool.alwaysSynthesis);
+            if (needsModel) {
+                if (tool.name === 'websearch') {
+                    handleWebResult(result, args, false);
+                    return;
+                }
+                synthesizeResult(result, false);
                 return;
             }
             var reply = templates.forTool(tool.name, args, result, ctx);
@@ -504,16 +671,17 @@ exports.runTurn = function(opts) {
             });
             return;
         }
+        ctx.usePrior = !!decision.usesPrior;
         if (decision.kind === 'multi') {
             warnAndDone(MULTI_REPLY, callback);
             return;
         }
-        if (decision.kind === 'tool' && decision.tool === 'time' && needsPriorContext(prompt)) {
+        if (decision.kind === 'tool' && decision.tool === 'time' && decision.usesPrior) {
             // "What time is that in Taipei?" is not a request for the watch's
             // clock. A referential time question belongs in chat, where the
             // previous exchange and convert_time are available.
             log.info('router.followup', { tool: 'time', to: 'chat' });
-            runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+            runChat(ctx, { allowEarlyFinish: false, timeFollowup: true }, function(chatErr, text) {
                 if (chatErr) {
                     warnAndDone(chatErr.message || 'The assistant failed.', callback);
                     return;
@@ -557,4 +725,3 @@ exports.synthesisMessages = synthesisMessages;
 exports.synthesisContext = synthesisContext;
 exports.synthesisPayload = synthesisPayload;
 exports.priorExchange = priorExchange;
-exports.needsPriorContext = needsPriorContext;

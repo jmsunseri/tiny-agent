@@ -9,13 +9,17 @@ const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const location = require("../src/pkjs/location.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
 const history = require("../src/pkjs/agent/history.js");
+const controller = require("../src/pkjs/agent/controller.js");
 
 const originals = {
 	decide: router.decide,
 	extract: extract.run,
 	chat: cloudflare.chat,
+	clef: cloudflare.clef,
 	isReady: location.isReady,
 	execute: tools.execute,
+	controllerDecide: controller.decide,
+	controllerExtract: controller.extractTime,
 };
 
 beforeEach(() => {
@@ -25,14 +29,25 @@ beforeEach(() => {
 		CF_API_TOKEN: "token",
 	}));
 	history.clear();
+	cloudflare.clef = vi.fn(function(state, questions, callback) {
+		callback(null, {
+			answers: {
+				sufficient: { noul: 0.9 },
+				next: { choice: "answer", probabilities: { answer: 0.9 } },
+			},
+		});
+	});
 });
 
 afterEach(() => {
 	router.decide = originals.decide;
 	extract.run = originals.extract;
 	cloudflare.chat = originals.chat;
+	cloudflare.clef = originals.clef;
 	location.isReady = originals.isReady;
 	tools.execute = originals.execute;
+	controller.decide = originals.controllerDecide;
+	controller.extractTime = originals.controllerExtract;
 	vi.restoreAllMocks();
 });
 
@@ -143,6 +158,14 @@ describe("synthesis", () => {
 				text: "Test. Kickoff is at 1 p.m. ET.",
 			});
 		};
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback(null, {
+				answers: {
+					sufficient: { noul: 0.1 },
+					next: { choice: "convert_time", probabilities: { convert_time: 0.9 } },
+				},
+			});
+		});
 		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
 			calls++;
 			if (calls === 1) {
@@ -192,6 +215,7 @@ describe("synthesis", () => {
 				tool: "time",
 				reason: "confident",
 				needsSynthesis: false,
+				usesPrior: true,
 			});
 		};
 		tools.execute = vi.fn();
@@ -206,6 +230,7 @@ describe("synthesis", () => {
 					(tool.function && tool.function.name === "convert_time") ||
 					tool.name === "convert_time"
 				)).toBe(true);
+				expect(chatOptions.toolChoice).toBe("required");
 				callback(null, {
 					text: "",
 					toolCalls: [{
@@ -219,8 +244,7 @@ describe("synthesis", () => {
 				});
 				return;
 			}
-			expect(chatMessages.some(message => message.role === "tool")).toBe(true);
-			callback(null, { text: "That is 7:00 AM in Taipei." });
+			callback(null, { text: "unexpected second chat call" });
 		});
 		location.isReady = function() {
 			return true;
@@ -231,8 +255,125 @@ describe("synthesis", () => {
 			done: (error, text) => resolve({ error, text }),
 		}));
 
-		expect(result).toEqual({ error: null, text: "That is 7:00 AM in Taipei." });
+		expect(result.error).toBe(null);
+		expect(result.text).toContain("That is ");
+		expect(result.text).toContain("7:00 AM");
+		expect(result.text).not.toContain("+08:00");
 		expect(tools.execute).not.toHaveBeenCalled();
-		expect(calls).toBe(2);
+		expect(calls).toBe(1);
+	});
+
+	it("converts a follow-up from the stored event zone, not the model's guess", async () => {
+		let calls = 0;
+		history.begin();
+		history.append("user", "Do the New Orleans Pelicans have a game today?");
+		history.append("assistant", "Yes, today at 7:00 AM.");
+		history.setTimeFact({
+			time: "3:00 PM",
+			zone: "Pacific",
+			local: "Monday, November 30 at 7:00 AM (+08:00)",
+		});
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "time",
+				reason: "confident",
+				needsSynthesis: false,
+				usesPrior: true,
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
+			calls++;
+			expect(chatOptions.toolChoice).toBe("required");
+			callback(null, {
+				text: "",
+				toolCalls: [{
+					name: "convert_time",
+					arguments: {
+						time: "7:00 AM",
+						from: "ET",
+						to: "+08:00",
+					},
+				}],
+			});
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "What time is that in Taipei?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		expect(result.text).toContain("7:00 AM");
+		expect(result.text).not.toContain("8:00 PM");
+		expect(calls).toBe(1);
+	});
+
+	it("converts the snippet Clef points at before synthesis", async () => {
+		let synthesisMessages = null;
+		let decideCalls = 0;
+		let extractCalls = 0;
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "pelicans game today" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [
+						{ title: "Scores", description: "Pelicans news." },
+						{ title: "Blazer's Edge", description: "Trail Blazers vs. Pelicans - 3:00pm Pacific." },
+					],
+				},
+				text: "Pelicans news.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			decideCalls++;
+			callback(null, {
+				sufficient: false,
+				timeSource: 2,
+				forceConvert: true,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.5,
+			});
+		};
+		controller.extractTime = function(payload, callback) {
+			extractCalls++;
+			callback(null, { time: "3:00pm", zone: "Pacific" });
+		};
+		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
+			synthesisMessages = messages;
+			callback(null, { text: "Yes, they play today at 7:00 AM." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Do the Pelicans have a game today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "Yes, they play today at 7:00 AM." });
+		const question = synthesisMessages[synthesisMessages.length - 1].content;
+		expect(question).toContain("Event start time");
+		expect(question).toContain("7:00 AM");
+		expect(question).toContain("Source time: 3:00pm Pacific");
+		expect(decideCalls).toBe(1);
+		expect(extractCalls).toBe(1);
 	});
 });

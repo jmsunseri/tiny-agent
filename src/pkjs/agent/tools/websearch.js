@@ -11,9 +11,11 @@ var log = require('../log');
 var wikipedia = require('./wikipedia');
 
 var MAX_RESULTS = 10;
-// Clef ranks the snippets and keeps the most likely candidates. If Clef
-// fails, every result is kept so the answer cannot be dropped.
-var MAX_SYNTHESIS_RESULTS = 10;
+// Clef ranks the snippets and keeps the most likely candidates. Five focused
+// results beat ten noisy ones: the controller can see the time-bearing
+// snippet, and synthesis has less unrelated text to ignore. If Clef fails,
+// every result is kept so the answer cannot be dropped.
+var MAX_SYNTHESIS_RESULTS = 5;
 // Brave's extra snippets are only returned on its AI plans. Keep asking for
 // them when they are available, but do not depend on them: on the free plan
 // the description is the only evidence we get.

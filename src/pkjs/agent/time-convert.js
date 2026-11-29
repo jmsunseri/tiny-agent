@@ -181,7 +181,16 @@ function convert(args) {
     };
 }
 
+function localNow() {
+    var now = new Date();
+    var offset = -now.getTimezoneOffset();
+    var parts = localParts(now.getTime(), offset);
+    return DAYS[parts.weekday] + ', ' + MONTHS[parts.month] + ' ' + parts.day +
+        ' at ' + clockLabel(parts.hours, parts.minutes) + ' (' + offsetLabel(offset) + ')';
+}
+
 exports.convert = convert;
+exports.localNow = localNow;
 exports.tool = {
     type: 'function',
     function: {
@@ -201,10 +210,6 @@ exports.tool = {
                 to: {
                     type: 'string',
                     description: 'Target timezone: ET, CT, MT, PT, Pacific, Eastern, Central, Mountain, UTC, or an offset like +08:00.'
-                },
-                date: {
-                    type: 'string',
-                    description: 'Source date in YYYY-MM-DD, when known.'
                 }
             },
             required: ['time', 'from', 'to']

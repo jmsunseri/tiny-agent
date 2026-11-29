@@ -80,13 +80,13 @@ describe("note tools", () => {
 		history.append("user", "Who does the voice for the Chief?");
 		history.append("assistant", "Lil Rel Howery provides the voice for the Chief.");
 		history.append("user", "Could you save that information to a note?");
-		const result = await run(noteTools.saveNote, {}, { prompt: "Could you save that information to a note?" });
+		const result = await run(noteTools.saveNote, {}, { prompt: "Could you save that information to a note?", usePrior: true });
 		expect(result.text).toBe("Noted");
 		expect(notes.all()[0].text).toBe("Lil Rel Howery provides the voice for the Chief.");
 	});
 
 	it("asks for content when there is no previous reply to save", async () => {
-		const result = await run(noteTools.saveNote, {}, { prompt: "save that to a note" });
+		const result = await run(noteTools.saveNote, {}, { prompt: "save that to a note", usePrior: true });
 		expect(result).toEqual({ ok: false, error: "What should the note say?" });
 	});
 
@@ -106,7 +106,7 @@ describe("note tools", () => {
 		history.begin();
 		history.append("assistant", "Noted");
 		history.append("user", "save that to a note");
-		const result = await run(noteTools.saveNote, {}, { prompt: "save that to a note" });
+		const result = await run(noteTools.saveNote, {}, { prompt: "save that to a note", usePrior: true });
 		expect(result.ok).toBe(false);
 	});
 

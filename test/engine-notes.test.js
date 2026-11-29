@@ -26,6 +26,7 @@ function install(options) {
 			kind: "tool",
 			tool: options.tool,
 			needsSynthesis: !!options.needsSynthesis,
+			usesPrior: !!options.usesPrior,
 			reason: "confident",
 		});
 	};
@@ -93,7 +94,7 @@ describe("engine note turns", () => {
 		history.begin();
 		history.append("user", "Who does the voice for the Chief?");
 		history.append("assistant", "Lil Rel Howery provides the voice for the Chief.");
-		install({ tool: "save_note", args: {} });
+		install({ tool: "save_note", args: {}, usesPrior: true });
 		const result = await turn("Could you save that information to a note?");
 		expect(result).toEqual({ error: null, text: "Noted" });
 		expect(notes.all()[0].text).toBe("Lil Rel Howery provides the voice for the Chief.");

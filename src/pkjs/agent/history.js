@@ -6,6 +6,7 @@
  */
 
 var STORAGE_KEY = 'ta.transcript';
+var TIME_FACT_KEY = 'ta.timefact';
 var SCHEMA_VERSION = 2;
 var MAX_TURNS = 500;
 var MAX_TOTAL_CHARS = 200000;
@@ -145,9 +146,40 @@ function recentMessages(maxTurns) {
 }
 
 function clear() {
+    var store = storage();
+    if (store) {
+        store.removeItem(TIME_FACT_KEY);
+    }
     var data = empty(newThreadId());
     save(data);
     return data.threadId;
+}
+
+// The last event time the engine converted. A later question such as "what
+// time is that in Taipei?" can convert from the original zone again instead
+// of guessing from the assistant's wording.
+function setTimeFact(fact) {
+    var store = storage();
+    if (!store || !fact) {
+        return;
+    }
+    store.setItem(TIME_FACT_KEY, JSON.stringify(fact));
+}
+
+function getTimeFact() {
+    var store = storage();
+    if (!store) {
+        return null;
+    }
+    var raw = store.getItem(TIME_FACT_KEY);
+    if (!raw) {
+        return null;
+    }
+    try {
+        return JSON.parse(raw);
+    } catch (error) {
+        return null;
+    }
 }
 
 exports.begin = begin;
@@ -157,6 +189,8 @@ exports.recentMessages = recentMessages;
 exports.clear = clear;
 exports.load = load;
 exports.save = save;
+exports.setTimeFact = setTimeFact;
+exports.getTimeFact = getTimeFact;
 exports.newThreadId = newThreadId;
 exports.STORAGE_KEY = STORAGE_KEY;
 exports.MAX_CONTEXT_MESSAGES = MAX_CONTEXT_MESSAGES;

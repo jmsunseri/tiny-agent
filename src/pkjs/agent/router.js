@@ -50,6 +50,10 @@ function buildQuestions(toolCriteria) {
         needs_synthesis: {
             type: 'noul',
             instructions: 'Does the user want the result explained or interpreted, rather than just being told the value? Answer yes for questions like "should I bring an umbrella?" or "summarise this"; answer no for commands like "set a timer", "what time is it", or "weather in Paris".'
+        },
+        uses_prior: {
+            type: 'noul',
+            instructions: 'Does the current request depend on the previous exchange? Answer yes for follow-ups such as "what time is that in Taipei?", "is that taller?", or "what about tomorrow". Answer no for a new topic, even when earlier turns are visible.'
         }
     };
 }
@@ -63,6 +67,8 @@ function evaluate(result, toolCriteria) {
     var decision = chooseKind(choice, probabilities, confidence);
     var synthesisAnswer = answers.needs_synthesis || {};
     var needsSynthesis = typeof synthesisAnswer.noul === 'number' ? synthesisAnswer.noul >= 0.5 : false;
+    var priorAnswer = answers.uses_prior || {};
+    var usesPrior = typeof priorAnswer.noul === 'number' ? priorAnswer.noul >= 0.5 : false;
 
     if (decision.kind === 'tool' && !toolCriteria[choice]) {
         decision = { kind: 'chat', reason: 'unknown-tool' };
@@ -72,6 +78,7 @@ function evaluate(result, toolCriteria) {
     decision.probabilities = probabilities;
     decision.confidence = confidence;
     decision.needsSynthesis = needsSynthesis;
+    decision.usesPrior = usesPrior;
     return decision;
 }
 

@@ -64,7 +64,14 @@ function wordCount(text) {
 }
 
 function replacementRequested(change) {
-    return /replace|clear|remove all|delete all|start over|scratch|rewrite/i.test(String(change || ''));
+    var text = String(change || '').toLowerCase();
+    var words = ['replace', 'clear', 'remove all', 'delete all', 'start over', 'scratch', 'rewrite'];
+    for (var i = 0; i < words.length; i++) {
+        if (text.indexOf(words[i]) !== -1) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -250,17 +257,11 @@ function runEdit(id, change, ctx, done) {
 
 var ACKS = { Noted: true, Deleted: true, Undone: true };
 
-// Only reach for the previous reply when the request points at it. A bare
-// "make a note" with no content must still ask rather than saving an unrelated
-// older answer.
-function refersToPrevious(prompt) {
-    return /\b(that|this|the answer|the information|the result|your (reply|answer|response)|what you (said|found|answered))\b/i.test(String(prompt || ''));
-}
-
 /**
  * "Save that to a note" refers to the previous turn, not the current sentence.
- * The extractor usually returns no content for that phrasing, so fall back to
- * the last assistant reply. Command acknowledgements are not useful notes.
+ * The router already answers uses_prior for the turn, so the extractor and
+ * this fallback share one Clef decision. Command acknowledgements are not
+ * useful notes.
  */
 function lastAssistantText() {
     var recent = history.recentMessages(6);
@@ -278,7 +279,7 @@ function lastAssistantText() {
 
 function saveNote(args, ctx, callback) {
     var content = tidy(args.content);
-    if (!content && ctx && refersToPrevious(ctx.prompt)) {
+    if (!content && ctx && ctx.usePrior) {
         content = lastAssistantText();
     }
     if (!content) {

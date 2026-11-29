@@ -175,6 +175,12 @@ Details worth knowing:
   answered from Wikipedia. Without a key, Wikipedia is used.
 - **`alwaysSynthesis: true`**: raw snippets are never shown directly. Even
   “search for X” goes through the synthesis model.
+- **Sports fallback**: for a game-time question, `lookupSports()` can prepend
+  an ESPN NFL scoreboard result before synthesis. It queries the user's local
+  and UTC dates, matches a team name from the prompt, and formats the kickoff
+  in the user's timezone plus the venue timezone, for example “Monday, November
+  30 at 2:00 AM your time (Sun, November 29th at 1:00 PM EST)”. This covers the
+  case where Brave's free plan returns only generic schedule pages.
 - **Projection before synthesis**: `synthesisData()` drops `query` and `url`.
   Each result keeps its `title` and a text block made from the description plus
   up to three Brave `extra_snippets`, capped at 600 characters. The extra

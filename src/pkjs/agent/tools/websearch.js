@@ -18,8 +18,12 @@ var MAX_RESULT_TEXT = 600;
 
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
+var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var RELATIVE_TIME = /\b(?:today|tonight|tomorrow|yesterday|this (?:morning|afternoon|evening|week|weekend)|next (?:week|weekend)|right now|currently)\b/i;
 var EXPLICIT_DATE = /\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+var SPORTS_TIME_INTENT = /\b(?:what time|when (?:is|does|do|are)|kickoff|start time|game time|schedule)\b/i;
+var TIME_PATTERN = /\d{1,2}:\d{2}|\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?)/i;
+var ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=';
 
 function dateLabel(date) {
     return MONTHS[date.getMonth()] + ' ' + date.getDate() + ' ' + date.getFullYear();
@@ -69,6 +73,150 @@ function resultText(raw) {
         text = text.substring(0, MAX_RESULT_TEXT - 3) + '...';
     }
     return text;
+}
+
+function pad2(value) {
+    return value < 10 ? '0' + value : '' + value;
+}
+
+function dateKey(date, utc) {
+    var year = utc ? date.getUTCFullYear() : date.getFullYear();
+    var month = (utc ? date.getUTCMonth() : date.getMonth()) + 1;
+    var day = utc ? date.getUTCDate() : date.getDate();
+    return '' + year + pad2(month) + pad2(day);
+}
+
+// The user's local date and the UTC date cover both sides of the date line:
+// a US game that is "today" in UTC can already be "tomorrow" in Asia.
+function sportsDates(now) {
+    var date = now || new Date();
+    var keys = [dateKey(date, false), dateKey(date, true)];
+    var unique = [];
+    for (var i = 0; i < keys.length; i++) {
+        if (unique.indexOf(keys[i]) === -1) {
+            unique.push(keys[i]);
+        }
+    }
+    return unique;
+}
+
+function normalizedWords(value) {
+    return ' ' + String(value || '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/^\s+|\s+$/g, '') + ' ';
+}
+
+function teamMatches(query, team) {
+    if (!team) {
+        return false;
+    }
+    var words = normalizedWords(query);
+    var names = [team.name, team.shortDisplayName, team.displayName];
+    for (var i = 0; i < names.length; i++) {
+        var name = normalizedWords(names[i]);
+        if (name.length > 2 && words.indexOf(name) !== -1) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function eventMatches(query, event) {
+    var competition = (event.competitions && event.competitions[0]) || {};
+    var competitors = competition.competitors || [];
+    for (var i = 0; i < competitors.length; i++) {
+        if (teamMatches(query, competitors[i].team)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function clockLabel(date) {
+    var hours = date.getHours();
+    var minutes = date.getMinutes();
+    var suffix = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    if (!hours) {
+        hours = 12;
+    }
+    return hours + ':' + pad2(minutes) + ' ' + suffix;
+}
+
+function sportsResult(event) {
+    var competition = (event.competitions && event.competitions[0]) || {};
+    var status = competition.status && competition.status.type;
+    var detail = status && status.detail;
+    var localDate = new Date(event.date);
+    var local = DAYS[localDate.getDay()] + ', ' + MONTHS[localDate.getMonth()] + ' ' +
+        localDate.getDate() + ' at ' + clockLabel(localDate) + ' your time';
+    var description = detail && TIME_PATTERN.test(detail) ?
+        'Kickoff: ' + local + ' (' + detail + ').' :
+        'Kickoff: ' + local + '.';
+    return {
+        title: event.name || event.shortName || 'Game',
+        url: '',
+        description: description,
+        extra_snippets: []
+    };
+}
+
+// Brave's free plan returns one short description per result. For a game-time
+// question that description is usually a generic schedule page. The ESPN
+// scoreboard is a free, CORS-enabled JSON API with the actual kickoff time.
+function lookupSports(query, callback) {
+    if (!SPORTS_TIME_INTENT.test(query)) {
+        callback(null);
+        return;
+    }
+    var dates = sportsDates(new Date());
+    var events = [];
+    var pending = dates.length;
+    var finished = false;
+
+    function finish() {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        for (var i = 0; i < events.length; i++) {
+            if (eventMatches(query, events[i])) {
+                callback(sportsResult(events[i]));
+                return;
+            }
+        }
+        callback(null);
+    }
+
+    for (var i = 0; i < dates.length; i++) {
+        (function(date) {
+            http.getJson(ESPN_SCOREBOARD + date, {
+                'Accept': 'application/json'
+            }, 8000, function(err, status, text, json) {
+                if (!err && status === 200 && json && json.events) {
+                    for (var j = 0; j < json.events.length; j++) {
+                        var event = json.events[j];
+                        var key = event.id || (event.name + '|' + event.date);
+                        var seen = false;
+                        for (var k = 0; k < events.length; k++) {
+                            var other = events[k];
+                            if ((other.id || (other.name + '|' + other.date)) === key) {
+                                seen = true;
+                                break;
+                            }
+                        }
+                        if (!seen) {
+                            events.push(event);
+                        }
+                    }
+                }
+                pending--;
+                if (!pending) {
+                    finish();
+                }
+            });
+        })(dates[i]);
+    }
 }
 
 function queryFor(args, ctx) {
@@ -191,15 +339,21 @@ function run(args, ctx, callback) {
             callback({ ok: false, error: err.message || 'Web search failed.' });
             return;
         }
-        log.info('websearch.result', {
-            query: query,
-            source: 'brave',
-            count: results.length
-        });
-        callback({
-            ok: true,
-            data: { query: query, source: 'brave', results: results },
-            text: firstResultText('brave', results)
+        lookupSports(query, function(sports) {
+            var found = sports ? [sports].concat(results) : results;
+            if (sports) {
+                log.info('websearch.sports', { query: query, event: sports.title });
+            }
+            log.info('websearch.result', {
+                query: query,
+                source: 'brave',
+                count: found.length
+            });
+            callback({
+                ok: true,
+                data: { query: query, source: 'brave', results: found },
+                text: firstResultText('brave', found)
+            });
         });
     });
 }
@@ -250,3 +404,6 @@ exports.websearch = {
 exports.queryFor = queryFor;
 exports.braveSearch = braveSearch;
 exports.firstResultText = firstResultText;
+exports.lookupSports = lookupSports;
+exports.sportsResult = sportsResult;
+exports.sportsDates = sportsDates;

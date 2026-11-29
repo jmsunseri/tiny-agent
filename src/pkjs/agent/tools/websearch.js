@@ -23,6 +23,7 @@ var MAX_RESULT_TEXT = 600;
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
 var RELATIVE_TIME = /\b(?:today|tonight|tomorrow|yesterday|this (?:morning|afternoon|evening|week|weekend)|next (?:week|weekend)|right now|currently)\b/i;
+var TIME_INTENT = /\b(?:what time|when (?:is|does|do|are)|kickoff|start time|game time|schedule)\b/i;
 var EXPLICIT_DATE = /\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
 
 function dateLabel(date) {
@@ -77,13 +78,24 @@ function resultText(raw) {
 
 function queryFor(args, ctx) {
     var query = String(args.query || '').replace(/^\s+|\s+$/g, '');
+    var prompt = String(ctx.prompt || '').replace(/^\s+|\s+$/g, '');
     // A keyword-only extraction loses the qualifiers that make a search
     // useful ("Taiwan dollar" instead of the actual conversion question).
     if (!query || query.split(/\s+/).length < 3) {
-        query = String(ctx.prompt || query).replace(/^\s+|\s+$/g, '');
+        query = String(prompt || query).replace(/^\s+|\s+$/g, '');
+    }
+    // A follow-up like "what time is that game?" is extracted as just the
+    // subject ("New Orleans Pelicans"). Put the time intent back before
+    // anchoring the date.
+    if (TIME_INTENT.test(prompt) && !TIME_INTENT.test(query) &&
+        !EXPLICIT_DATE.test(query) && query.split(/\s+/).length <= 4) {
+        query += ' time';
     }
     if (RELATIVE_TIME.test(query) && !EXPLICIT_DATE.test(query)) {
         query += ' ' + dateLabel(relativeDate(query));
+    }
+    if (TIME_INTENT.test(prompt) && !RELATIVE_TIME.test(query) && !EXPLICIT_DATE.test(query)) {
+        query += ' ' + dateLabel(new Date());
     }
     return query;
 }

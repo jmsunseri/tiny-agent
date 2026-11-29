@@ -113,6 +113,14 @@ describe("web search query anchoring", () => {
 		expect(query).toBe("Saints game tomorrow " + expectedDate(1));
 	});
 
+	it("puts the time intent back into a short follow-up query", () => {
+		const query = websearchModule.queryFor(
+			{ query: "New Orleans Pelicans" },
+			{ prompt: "Well what time is that game?" },
+		);
+		expect(query).toBe("New Orleans Pelicans time " + expectedDate(0));
+	});
+
 	it("does not add a second date to an explicit query", () => {
 		const query = "Saints game today November 29 2026";
 		expect(websearchModule.queryFor({ query }, { prompt: query })).toBe(query);

@@ -100,7 +100,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it, including the timezone when the result gives one. If a result gives a time in another timezone, you must call the convert_time tool; never calculate the conversion yourself. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it, including the timezone when the result gives one. The user\'s local time is given above. If a result gives a time in another timezone, you must call the convert_time tool; never calculate the conversion yourself. The convert_time result includes relative and isToday; use them to answer whether the event is today, even when the source timezone\'s date is different. Answer in the same language as the question.';
 
 var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
 var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
@@ -154,12 +154,13 @@ function needsPriorContext(prompt) {
     return PRIOR_REFERENCE.test(text) || PRIOR_TOPIC.test(text) || PRIOR_OPENER.test(text);
 }
 
-// Synthesis gets the user's timezone offset and position, so another
-// timezone's clock time can be converted. The current date is deliberately
-// left out: a result dated the previous day in another timezone can still be
-// "today" for the user, and spelling out the date makes models reject it.
+// Synthesis gets the user's current local time, timezone offset and position.
+// The conversion tool turns another timezone's clock time into this local
+// date, so the model can compare the converted time with "today" without
+// doing the arithmetic itself.
 function synthesisContext() {
     var parts = [];
+    parts.push('Current local time: ' + nowSentence() + '.');
     parts.push('User timezone offset: ' + offsetLabel(new Date()) + '.');
     if (location.isReady()) {
         var pos = location.getPos();
@@ -269,14 +270,64 @@ function needsConversion(ctx, tool, result) {
     return TIME_WITH_ZONE.test(payload);
 }
 
+// Run the common conversion before synthesis instead of hoping the model
+// chooses to call the tool. The tool stays available for anything this cannot
+// parse, but the answer is already in the prompt for ordinary snippets such
+// as "9:00 PM CST on November 30".
+function precomputeConversion(ctx, tool, result) {
+    if (!TIME_QUESTION.test(ctx.prompt)) {
+        return null;
+    }
+    var payload = synthesisPayload(tool, result);
+    var results = (payload && payload.results) || [];
+    var fallback = (result.data && result.data.query) || ctx.prompt;
+    for (var i = 0; i < results.length; i++) {
+        var text = (results[i].title || '') + '. ' + (results[i].description || '');
+        var extracted = timeConvert.extract(text, fallback);
+        if (!extracted) {
+            continue;
+        }
+        var converted = timeConvert.convert({
+            time: extracted.time,
+            from: extracted.from,
+            to: offsetLabel(new Date()),
+            date: extracted.date
+        });
+        if (converted.ok) {
+            var localText = converted.text.replace(' (' + converted.offset + ')', '');
+            var relation = converted.relative === 'today' ?
+                'today for the user' :
+                converted.relative + ' for the user, not today';
+            return 'Time conversion: the event is ' + extracted.time + ' ' + extracted.from +
+                (extracted.date ? ' on ' + extracted.date : '') +
+                '. In the user\'s timezone (' + converted.offset + ') that is ' +
+                localText + ', so it is ' + relation + '.';
+        }
+    }
+    return null;
+}
+
 function synthesize(ctx, tool, result, callback) {
     // Synthesis rewrites a tool result, so it uses the same low effort as the
     // normal chat path. The question and evidence are already in the prompt.
     // Timezone conversion is deterministic and lives in a tool: the model
     // picks the time out of the snippet, then asks convert_time for the math.
     var messages = synthesisMessages(ctx.prompt, tool, result, priorExchange());
+    var conversion = precomputeConversion(ctx, tool, result);
+    if (conversion) {
+        messages[messages.length - 1].content =
+            conversion + '\n' + messages[messages.length - 1].content;
+    }
     function step(round) {
-        var toolChoice = round === 0 && needsConversion(ctx, tool, result) ? 'required' : 'auto';
+        var forceTool = round === 0 && !conversion && needsConversion(ctx, tool, result);
+        var toolChoice = forceTool ? 'required' : 'auto';
+        log.info('synthesis.start', {
+            round: round,
+            tool: tool.name,
+            toolChoice: toolChoice,
+            forceTool: forceTool,
+            conversion: conversion || ''
+        });
         cloudflare.chat(settings.getModelId(), messages, [timeConvert.tool], {
             effort: 'low',
             toolChoice: toolChoice

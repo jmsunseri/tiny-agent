@@ -127,6 +127,53 @@ function clockLabel(hours, minutes) {
     return hour + ':' + pad(minutes) + ' ' + suffix;
 }
 
+var TIME_ZONE = /(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))\s*(ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)/i;
+var MONTH_NUMBERS = {
+    january: 1, jan: 1, february: 2, feb: 2,
+
+    march: 3, mar: 3, april: 4, apr: 4, may: 5,
+    june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8,
+    september: 9, sep: 9, october: 10, oct: 10,
+    november: 11, nov: 11, december: 12, dec: 12
+};
+
+function findDate(text) {
+    var value = String(text || '');
+    var iso = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(value);
+    if (iso) {
+        return iso[1] + '-' + iso[2] + '-' + iso[3];
+    }
+    var monthFirst = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:,?\s+(20\d{2}))?\b/i.exec(value);
+    if (monthFirst) {
+        var month = MONTH_NUMBERS[monthFirst[1].toLowerCase()];
+        var year = monthFirst[3] || new Date().getFullYear();
+        return year + '-' + pad(month) + '-' + pad(Number(monthFirst[2]));
+    }
+    var dayFirst = /\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:,?\s+(20\d{2}))?\b/i.exec(value);
+    if (dayFirst) {
+        var dayMonth = MONTH_NUMBERS[dayFirst[2].toLowerCase()];
+        var dayYear = dayFirst[3] || new Date().getFullYear();
+        return dayYear + '-' + pad(dayMonth) + '-' + pad(Number(dayFirst[1]));
+    }
+    return null;
+}
+
+// Find the first clock time that names a timezone, then look for a date near
+// it. The caller can convert the result without asking the model to do it.
+function extract(text, fallbackText) {
+    var value = String(text || '');
+    var match = TIME_ZONE.exec(value);
+    if (!match) {
+        return null;
+    }
+    var nearby = value.substring(Math.max(0, match.index - 200), match.index + 200);
+    return {
+        time: match[1].replace(/^\s+|\s+$/g, ''),
+        from: match[2].toUpperCase(),
+        date: findDate(nearby) || findDate(fallbackText) || undefined
+    };
+}
+
 function convert(args) {
     args = args || {};
     var time = parseTime(args.time);
@@ -157,16 +204,28 @@ function convert(args) {
     var target = localParts(utcMs, targetOffset);
     var text = DAYS[target.weekday] + ', ' + MONTHS[target.month] + ' ' + target.day +
         ' at ' + clockLabel(target.hours, target.minutes) + ' (' + offsetLabel(targetOffset) + ')';
+    var targetNow = localParts(now.getTime(), targetOffset);
+    var difference = Math.round((Date.UTC(target.year, target.month, target.day) -
+        Date.UTC(targetNow.year, targetNow.month, targetNow.day)) / 86400000);
+    var relative = difference === 0 ? 'today' :
+        difference === 1 ? 'tomorrow' :
+        difference === -1 ? 'yesterday' :
+        difference > 1 ? 'in ' + difference + ' days' :
+        Math.abs(difference) + ' days ago';
     return {
         ok: true,
         time: pad(target.hours) + ':' + pad(target.minutes),
         date: target.year + '-' + pad(target.month + 1) + '-' + pad(target.day),
         offset: offsetLabel(targetOffset),
+        relative: relative,
+        isToday: difference === 0,
         text: text
     };
 }
 
 exports.convert = convert;
+exports.extract = extract;
+exports.findDate = findDate;
 exports.tool = {
     type: 'function',
     function: {

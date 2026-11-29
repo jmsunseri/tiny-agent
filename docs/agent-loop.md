@@ -157,6 +157,11 @@ Details worth knowing:
   before the Brave request. The search engine otherwise resolves “today”
   against its own clock and returns generic schedule pages. The same query
   with the date attached puts the kickoff time in the snippet.
+- **Short follow-ups keep the time intent.** If the current prompt asks for a
+  time but the extracted query is only a short subject such as “New Orleans
+  Pelicans”, `queryFor()` adds `time` and the local date. A follow-up like
+  “well what time is that game?” therefore searches “New Orleans Pelicans time
+  November 30 2026” instead of only the team name.
 - **Brave request**:
   `https://api.search.brave.com/res/v1/web/search`, `count=10`,
   `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
@@ -184,17 +189,19 @@ Details worth knowing:
   up to three Brave `extra_snippets`, capped at 600 characters. The extra
   passages are what let the model answer when the value sits below the
   one-line snippet, as with a kickoff time.
-- **Synthesis context**: the synthesis system prompt carries the user's UTC
-  offset in `+HH:MM` notation and their latitude/longitude when a position is
-  available. It deliberately omits the current date: a result dated the
-  previous day in another timezone can still be “today” for the user, and
-  spelling out the date made the model reject the event.
+- **Synthesis context**: the synthesis system prompt carries the user's
+  current local time with its `+HH:MM` offset and their latitude/longitude
+  when a position is available. The tool converts another timezone's clock
+  time into that local date, so the model can compare the converted time with
+  “today” without doing the arithmetic itself.
 - **Deterministic time conversion**: synthesis is given a `convert_time` tool.
-  When the evidence contains a clock time with a timezone and the question is
-  about time, the engine forces one tool call, runs the conversion locally,
-  and re-asks the model with the result. The tool handles ET/CT/MT/PT/UTC,
-  numeric offsets, and US daylight saving, so the model never does the AM/PM
-  arithmetic itself.
+  For ordinary snippets such as “9:00 PM CST on November 30”, the engine
+  extracts the time, timezone and nearby date, runs the conversion locally,
+  and puts a note at the top of the user message: “In the user's timezone
+  (+08:00) that is Tuesday, December 1 at 11:00 AM, so it is tomorrow for the
+  user, not today.” If extraction fails but the evidence still contains a
+  time and timezone, the engine forces one tool call instead. The tool handles
+  ET/CT/MT/PT/UTC, numeric offsets, and US daylight saving.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names

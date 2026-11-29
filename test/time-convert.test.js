@@ -46,6 +46,22 @@ describe("time conversion tool", () => {
 		expect(result.text).toBe("Thursday, January 1 at 2:30 PM (+05:30)");
 	});
 
+	it("extracts a time and date from an event snippet", () => {
+		const extracted = timeConvert.extract(
+			"Pelicans · @Golden 1 Center · November 30, 2026 · 9:00 PM CST · Arena: Golden 1 Center",
+			"November 30 2026",
+		);
+		expect(extracted).toEqual({ time: "9:00 PM", from: "CST", date: "2026-11-30" });
+	});
+
+	it("uses a date near the time before the query fallback", () => {
+		const extracted = timeConvert.extract(
+			"Saints vs. Bengals kicks off Sunday, Nov. 29, at 1 p.m. ET on CBS.",
+			"November 30 2026",
+		);
+		expect(extracted).toEqual({ time: "1 p.m.", from: "ET", date: "2026-11-29" });
+	});
+
 	it("rejects an unknown timezone", () => {
 		const result = timeConvert.convert({
 			time: "1:00 PM",

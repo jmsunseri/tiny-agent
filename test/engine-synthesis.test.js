@@ -9,6 +9,7 @@ const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const location = require("../src/pkjs/location.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
 const history = require("../src/pkjs/agent/history.js");
+const timeConvert = require("../src/pkjs/agent/time-convert.js");
 
 const originals = {
 	decide: router.decide,
@@ -125,6 +126,7 @@ describe("synthesis effort", () => {
 		location.isReady = function() {
 			return true;
 		};
+		vi.spyOn(timeConvert, "extract").mockReturnValue(null);
 
 		const result = await new Promise(resolve => engine.runTurn({
 			prompt: "what time is the game?",
@@ -133,5 +135,54 @@ describe("synthesis effort", () => {
 
 		expect(result).toEqual({ error: null, text: "The game starts at 2:00 AM Monday your time." });
 		expect(calls).toBe(2);
+	});
+
+	it("precomputes the conversion for ordinary snippets", async () => {
+		let messages = null;
+		let options = null;
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "test query" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					query: "Pelicans game November 30 2026",
+					results: [{
+						title: "Pelicans at Kings",
+						description: "Mon. Nov 30, 9:00 PM CST at Golden 1 Center.",
+					}],
+				},
+				text: "Pelicans at Kings. Mon. Nov 30, 9:00 PM CST.",
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
+			messages = chatMessages;
+			options = chatOptions;
+			callback(null, { text: "No, they play tomorrow at 11:00 AM your time." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Are the Pelicans playing today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "No, they play tomorrow at 11:00 AM your time." });
+		expect(options.toolChoice).toBe("auto");
+		expect(messages[messages.length - 1].content)
+			.toContain("Time conversion: the event is 9:00 PM CST on 2026-11-30");
+		expect(messages[messages.length - 1].content)
+			.toContain("tomorrow for the user, not today");
 	});
 });

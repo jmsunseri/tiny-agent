@@ -33,16 +33,20 @@ function pad(value) {
     return value < 10 ? '0' + value : '' + value;
 }
 
+function offsetLabel(date) {
+    var offset = -date.getTimezoneOffset();
+    var sign = offset >= 0 ? '+' : '-';
+    var absolute = Math.abs(offset);
+    return sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
+}
+
 // ISO-style local time with the offset in +HH:MM notation at the end, so the
 // model can tell both what time it is for the user and how far they are from
 // UTC without a separate minutes-east-of-UTC value.
 function formatLocalTime(date) {
-    var offset = -date.getTimezoneOffset();
-    var sign = offset >= 0 ? '+' : '-';
-    var absolute = Math.abs(offset);
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
         'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()) +
-        sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
+        offsetLabel(date);
 }
 
 function nowSentence() {
@@ -95,7 +99,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. The user\'s timezone offset is given above: if a result uses another timezone, convert it to the user\'s local time and date before answering a question about "today" or "tonight". Answer in the same language as the question.';
 
 var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
 var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
@@ -149,13 +153,13 @@ function needsPriorContext(prompt) {
     return PRIOR_REFERENCE.test(text) || PRIOR_TOPIC.test(text) || PRIOR_OPENER.test(text);
 }
 
-// Synthesis gets the same clock and location context as the chat prompt, so
-// "today", "tonight" and "here" can be resolved against the user's actual
-// position instead of guessed from the search snippets alone. The time carries
-// its UTC offset in +HH:MM notation, e.g. 2026-11-30T01:02:03+08:00.
+// Synthesis gets the user's timezone offset and position, so another
+// timezone's clock time can be converted. The current date is deliberately
+// left out: a result dated the previous day in another timezone can still be
+// "today" for the user, and spelling out the date makes models reject it.
 function synthesisContext() {
     var parts = [];
-    parts.push('Current local time: ' + nowSentence() + '.');
+    parts.push('User timezone offset: ' + offsetLabel(new Date()) + '.');
     if (location.isReady()) {
         var pos = location.getPos();
         if (pos && typeof pos.lat === 'number' && typeof pos.lon === 'number') {

@@ -81,12 +81,12 @@ describe("agent engine", () => {
 		expect(engine.formatLocalTime(date)).toMatch(/^2026-11-30T01:02:03[+-]\d{2}:\d{2}$/);
 	});
 
-	it("puts local time, offset, and position in the synthesis system prompt", () => {
+	it("puts the timezone offset and position in the synthesis system prompt", () => {
 		vi.spyOn(location, "isReady").mockReturnValue(true);
 		vi.spyOn(location, "getPos").mockReturnValue({ lat: 25.033, lon: 121.5654 });
 		const messages = engine.synthesisMessages("when is the game?", { name: "websearch" }, { ok: true, data: {} });
 		const system = messages[0].content;
-		expect(system).toMatch(/Current local time: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\./);
+		expect(system).toMatch(/User timezone offset: [+-]\d{2}:\d{2}\./);
 		expect(system).toContain("User location (latitude, longitude): 25.0330, 121.5654.");
 	});
 

@@ -74,6 +74,6 @@ describe("synthesis effort", () => {
 
 		expect(result).toEqual({ error: null, text: "The answer." });
 		expect(options).toEqual({ effort: "low" });
-		expect(messages[0].content).toContain("Current local time");
+		expect(messages[0].content).toContain("User timezone offset");
 	});
 });

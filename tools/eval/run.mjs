@@ -38,14 +38,12 @@ import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
 
 const CACHE_PATH = path.join(OUT_DIR, 'brave-cache.json');
 
-function localTime(date) {
+function offsetLabel(date) {
     const pad = value => value < 10 ? '0' + value : '' + value;
     const offset = -date.getTimezoneOffset();
     const sign = offset >= 0 ? '+' : '-';
     const absolute = Math.abs(offset);
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
-        'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()) +
-        sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
+    return sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
 }
 
 const SYSTEM_PROMPT =
@@ -56,8 +54,10 @@ const SYSTEM_PROMPT =
     'Do not offer to save a note unless the current question asks for one. ' +
     'Be brief: at most 50 words, no markdown. ' +
     'Do not mention JSON or tool names. If the result contains a clear value, lead with it. ' +
-    'Answer in the same language as the question. ' +
-    'Current local time: ' + localTime(new Date()) + '. User location: unavailable.';
+    'The user\'s timezone offset is given above: if a result uses another timezone, convert ' +
+    'it to the user\'s local time and date before answering a question about "today" or ' +
+    '"tonight". Answer in the same language as the question. ' +
+    'User timezone offset: ' + offsetLabel(new Date()) + '. User location: unavailable.';
 
 
 const args = new Set(process.argv.slice(2));
@@ -130,7 +130,7 @@ async function braveSearch(creds, query, attempt) {
     lastBraveAt = Date.now();
 
     const url = 'https://api.search.brave.com/res/v1/web/search?q=' +
-        encodeURIComponent(query) + '&count=5&text_decorations=false&result_filter=web&extra_snippets=true';
+        encodeURIComponent(query) + '&count=10&text_decorations=false&result_filter=web&extra_snippets=true';
     const res = await fetch(url, {
         headers: {
             'Accept': 'application/json',
@@ -154,7 +154,7 @@ async function braveSearch(creds, query, attempt) {
 function normalize(query, json) {
     const raw = (json.web && json.web.results) || [];
     const results = [];
-    for (let i = 0; i < raw.length && i < 5; i++) {
+    for (let i = 0; i < raw.length && i < 10; i++) {
         results.push({
             title: raw[i].title || '',
             url: raw[i].url || '',

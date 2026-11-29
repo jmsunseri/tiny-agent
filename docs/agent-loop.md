@@ -126,7 +126,7 @@ sequenceDiagram
 
     alt Brave key configured
         T->>N: GET Brave /res/v1/web/search
-        N->>S: count=5, result_filter=web
+        N->>S: count=10, result_filter=web
         S-->>N: web.results
         N-->>T: 200 JSON
         T-->>E: ok, data.source = "brave", 5 results
@@ -158,13 +158,17 @@ Details worth knowing:
   against its own clock and returns generic schedule pages. The same query
   with the date attached puts the kickoff time in the snippet.
 - **Brave request**:
-  `https://api.search.brave.com/res/v1/web/search`, `count=5`,
+  `https://api.search.brave.com/res/v1/web/search`, `count=10`,
   `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
   timeout, `X-Subscription-Token` header. HTML tags are stripped from
-  descriptions and extra snippets. Returns up to 5
+  descriptions and extra snippets. Returns up to 10
   `{title, url, description, extra_snippets}`. Extra snippets are a Brave
   AI-plan feature; the free plan returns an empty array, so the description
   must still carry the answer.
+- **Clef ranks the snippets.** A choice question over `r1`…`r10` asks Clef
+  which result most likely contains the exact answer, not just a page about
+  the topic. The top six are kept for synthesis. If Clef fails or returns no
+  probabilities, all ten are used so the answer cannot be dropped.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall
@@ -180,14 +184,17 @@ Details worth knowing:
   up to three Brave `extra_snippets`, capped at 600 characters. The extra
   passages are what let the model answer when the value sits below the
   one-line snippet, as with a kickoff time.
-- **Synthesis context**: the synthesis system prompt carries the current local
-  time with its UTC offset (`2026-11-30T01:02:03+08:00`) and the user's
-  latitude/longitude when a position is available, so “today”, “tonight”, and
-  “here” can be resolved rather than guessed.
+- **Synthesis context**: the synthesis system prompt carries the user's UTC
+  offset in `+HH:MM` notation and their latitude/longitude when a position is
+  available. It deliberately omits the current date: a result dated the
+  previous day in another timezone can still be “today” for the user, and
+  spelling out the date made the model reject the event.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
-  Wikipedia but nothing came up.’ Do not guess.” For Brave: say you could not
-  find an answer instead of guessing.
+  Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names
+  the event and gives its start time, answer with that time even when the date
+  is in another timezone; if no result gives a time, say you could not find an
+  answer instead of guessing.
 - **Synthesis cost**: `effort: 'low'`, no tools, max 50 words, no markdown,
   lead with the clear value. Prior exchange is included only when the prompt
   looks referential (`needsPriorContext`).

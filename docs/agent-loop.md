@@ -188,7 +188,10 @@ Details worth knowing:
   offset in `+HH:MM` notation and their latitude/longitude when a position is
   available. It deliberately omits the current date: a result dated the
   previous day in another timezone can still be “today” for the user, and
-  spelling out the date made the model reject the event.
+  spelling out the date made the model reject the event. The model reports the
+  time with the timezone the result gives; it is not asked to do the
+  conversion, because an incorrect AM/PM conversion is worse than leaving the
+  time in ET.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names

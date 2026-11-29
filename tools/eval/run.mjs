@@ -53,11 +53,10 @@ const SYSTEM_PROMPT =
     'including any earlier request to save or remember something. ' +
     'Do not offer to save a note unless the current question asks for one. ' +
     'Be brief: at most 50 words, no markdown. ' +
-    'Do not mention JSON or tool names. If the result contains a clear value, lead with it. ' +
-    'The user\'s timezone offset is given above: if a result uses another timezone, convert ' +
-    'it to the user\'s local time and date before answering a question about "today" or ' +
-    '"tonight". Answer in the same language as the question. ' +
-    'User timezone offset: ' + offsetLabel(new Date()) + '. User location: unavailable.';
+    'Do not mention JSON or tool names. If the result contains a clear value, lead with it, ' +
+    'including the timezone when the result gives one. Answer in the same language as the ' +
+    'question. User timezone offset: ' + offsetLabel(new Date()) +
+    '. User location: unavailable.';
 
 
 const args = new Set(process.argv.slice(2));

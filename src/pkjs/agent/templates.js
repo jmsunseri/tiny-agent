@@ -12,7 +12,10 @@ var QUESTIONS = {
     location: 'Which place?',
     query: 'What should I search for?',
     name: 'Which one?',
-    amount: 'How much?'
+    amount: 'How much?',
+    content: 'What should the note say?',
+    find: 'Which note?',
+    change: 'What should I change?'
 };
 
 function placeLabel(location) {

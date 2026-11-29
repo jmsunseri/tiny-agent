@@ -194,6 +194,19 @@ function clayTabsCustomFn() {
 					clearFlag.set(true);
 			});
 		}
+
+		var clearNotes = clayConfig.getItemById("clear-notes");
+		var clearNotesFlag = clayConfig.getItemById("clear-notes-flag");
+		if (clearNotes) {
+			clearNotes.on("click", function(event) {
+				if (!window.confirm("Delete all notes? This cannot be undone.")) {
+					event.preventDefault();
+					return;
+				}
+				if (clearNotesFlag)
+					clearNotesFlag.set(true);
+			});
+		}
 	});
 }
 

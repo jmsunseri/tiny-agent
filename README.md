@@ -1,6 +1,6 @@
 # Tiny Agent
 
-A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repebble.com/guides/alloy/) and Poco. You open the app, see your recent conversation, press select, talk, and get a short text answer. Tiny can also set timers, alarms, and reminders.
+A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repebble.com/guides/alloy/) and Poco. You open the app, see your recent conversation, press select, talk, and get a short text answer. Tiny can also set timers, alarms, and reminders, and keep notes.
 
 | Emery (Pebble Time 2) | Gabbro (Pebble Round 2) |
 | --- | --- |
@@ -13,7 +13,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
 - Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
-- Theme colours and a font-size override in Clay, plus a full conversation history tab.
+- Theme colours and a font-size override in Clay, plus a Notes tab with the newest notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
 
 ## A faster agent loop: two System One models and one LLM
 
@@ -21,7 +21,7 @@ Most assistants send every request to a large language model and wait for it to 
 
 1. **Clef-flash decides what the request is.** The phone sends the conversation state and a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass. This is the router.
 2. **Clairic extracts the arguments.** For the chosen tool, the phone sends the state and a schema of typed fields. Clairic returns one typed value per field — a text span, a number, a date, a time, a duration — with `confidence` and `p_null`. This is the extractor.
-3. **The LLM writes the answer, only when needed.** Open-ended, ambiguous, multi-step, and web-synthesis requests go to a normal chat model (Gemma 4 26B on the free plan). Deterministic tool calls — timers, alarms, weather, reminders — run the tool and answer from a template without invoking the LLM at all.
+3. **The LLM writes the answer, only when needed.** Open-ended, ambiguous, multi-step, and web-synthesis requests go to a normal chat model (Gemma 4 26B on the free plan). Deterministic tool calls — timers, alarms, weather, reminders — run the tool and answer from a template without invoking the LLM at all. Notes are saved locally first, so the reply is "Noted" before the optional cleanup or update model finishes.
 
 Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes "set a timer for ten minutes" or "what's the weather in Paris?" feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
 
@@ -123,12 +123,26 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/embeddedjs/main.js` | Poco conversation UI, dictation, phone bridge, wakeup timers |
 | `src/c/ffi.c` | Exposes the watch's text-size preference to JavaScript |
 | `src/c/mdbl.c` | Moddable machine heap and FFI wiring |
-| `src/pkjs/index.js` | Clay page, agent entry point, history/settings sync |
+| `src/pkjs/index.js` | Clay page, agent entry point, history/settings/notes sync |
 | `src/pkjs/agent/` | Agent engine, router, extractor, tools, Cloudflare client |
-| `src/pkjs/lib/clay-config.js` | Setup / Options / History / About tabs |
+| `src/pkjs/lib/clay-config.js` | Setup / Options / Notes / About tabs |
+| `src/pkjs/lib/notes.js` | Phone-side note store, search, caps, undo |
+| `src/pkjs/lib/notes-list.js` | Expandable Clay note list with pending deletions |
+| `src/pkjs/agent/tools/notes.js` | Note tools, cleanup and update prompts, background reflow |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list |
 | `src/pkjs/actions/timeline.js` | Rebble timeline pin insertion/deletion |
+
+## Notes
+
+Say "make a note that...", "remember that...", or "jot this down" and Tiny saves the note on the phone and replies "Noted". Notes live in phone storage, newest first, in the **Notes** tab in Clay. Tap a note to expand it. Each note has a Delete control, but deletions are pending until you tap **Save**.
+
+- **Updating**: "add carrots to my grocery list" finds the newest matching note and applies the change. The model may add, remove, reorder, correct, or replace items, so "add carrots and remove celery" works. With no matching note, Tiny starts a new one from the words you used to refer to it.
+- **Cleanup**: the **Use AI to clean up note text** toggle (on by default) removes fillers and false starts and resolves corrections such as "never mind, burgers instead". With it off, the extracted text is stored exactly as dictated. There is no regex-based text surgery either way.
+- **Speed**: both creating and updating reply "Noted" immediately. Cleanup and updates run in the background. A failed update leaves the note unchanged and posts "I couldn't update your note, so it was left unchanged." into the conversation. Creating a note whose cleanup fails simply keeps the raw text.
+- **Undo**: "undo that last change" restores the previous version of the most recently changed note. It is one step deep; saying it twice redoes the change.
+- **Capacity**: up to 200 notes and 100,000 characters, 2,000 per note. The oldest notes are pruned automatically, and the Notes tab shows the current counts. The tab renders the newest 50 notes (up to 60,000 characters) because Clay embeds the config page in a data URI; older notes stay on the phone and can be read by asking.
+- **Offline**: notes are stored locally, but routing still goes through Cloudflare, so capturing a note needs the configured credentials and a network connection.
 
 ## Timers and reminders
 
@@ -140,6 +154,6 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, search from Brave Search, and reminders use the Rebble timeline service. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, search from Brave Search, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

@@ -7,10 +7,12 @@ const moddableProxy = require("@moddable/pebbleproxy");
 const engine = require("./agent/engine");
 const history = require("./agent/history");
 const settingsLib = require("./agent/settings");
+const notes = require("./lib/notes");
 const location = require("./location");
 const watch = require("./lib/watch");
 const { buildConfig } = require("./lib/clay-config");
 const { tabsComponent, clayTabsCustomFn } = require("./lib/clay-tabs");
+const { notesListComponent } = require("./lib/notes-list");
 
 const SETTINGS_KEY = "clay-settings";
 const VERSION = "0.1.0";
@@ -28,6 +30,7 @@ const REGISTRATION_CONFIG = [
 
 const clay = new Clay(REGISTRATION_CONFIG, clayTabsCustomFn, { autoHandleEvents: false });
 clay.registerComponent(tabsComponent);
+clay.registerComponent(notesListComponent);
 
 function readSettings() {
 	try {
@@ -45,6 +48,26 @@ function saveSettings(settings) {
 	}
 	catch (error) {
 		console.log("tiny-agent: settings save failed: " + error);
+	}
+}
+
+function flag(value) {
+	if (value === undefined || value === null)
+		return false;
+	return !(value === false || value === 0 || value === "0" || value === "false");
+}
+
+function parseIds(value) {
+	if (Array.isArray(value))
+		return value.filter(id => typeof id === "string");
+	if (typeof value !== "string" || !value)
+		return [];
+	try {
+		const parsed = JSON.parse(value);
+		return Array.isArray(parsed) ? parsed.filter(id => typeof id === "string") : [];
+	}
+	catch (error) {
+		return [];
 	}
 }
 
@@ -66,6 +89,22 @@ function sendReply(text) {
 	send({ Reply: String(text || "").slice(0, 700) });
 }
 
+/*
+ * An asynchronous note update can fail after the turn already said "Noted".
+ * Post the failure into the conversation: the watch appends it if it is open,
+ * and the transcript keeps it so the next history sync shows it if it was not.
+ */
+function notify(text) {
+	const message = String(text || "").trim();
+	if (!message)
+		return;
+	try {
+		history.append("assistant", message);
+	}
+	catch (error) {}
+	send({ Error: message.slice(0, 700) });
+}
+
 function sendSettings() {
 	send({ Settings: JSON.stringify(settingsLib.getWatchSettings()) });
 }
@@ -77,6 +116,7 @@ function handlePrompt(text) {
 	try {
 		engine.runTurn({
 			prompt: prompt,
+			notify: notify,
 			done: function(error, reply) {
 				if (error) {
 					sendReply(error.message || "The assistant failed.");
@@ -148,8 +188,14 @@ Pebble.addEventListener("appmessage", function(event) {
 
 Pebble.addEventListener("showConfiguration", function() {
 	const current = readSettings();
-	const turns = history.load().turns || [];
-	clay.config = buildConfig(current, turns);
+	// Destructive actions are one-shot: never let a stale flag from an older
+	// save clear history or notes again. Replace the stored settings too, since
+	// clay.setSettings() merges and would otherwise keep the old keys.
+	delete current.CLEAR_HISTORY;
+	delete current.CLEAR_NOTES;
+	delete current.DELETED_NOTES;
+	saveSettings(current);
+	clay.config = buildConfig(current, notes.all(), notes.stats());
 	clay.setSettings(current);
 	try {
 		if (typeof Pebble.getActiveWatchInfo === "function") {
@@ -180,12 +226,27 @@ Pebble.addEventListener("webviewclosed", function(event) {
 		const value = raw[key];
 		values[key] = value && typeof value === "object" && "value" in value ? value.value : value;
 	}
-	const clearRequested = !!values.CLEAR_HISTORY && values.CLEAR_HISTORY !== "false" && values.CLEAR_HISTORY !== 0;
+	const clearRequested = flag(values.CLEAR_HISTORY);
+	const clearNotes = flag(values.CLEAR_NOTES);
+	const deleted = parseIds(values.DELETED_NOTES);
 	delete values.CLEAR_HISTORY;
+	delete values.CLEAR_NOTES;
+	delete values.DELETED_NOTES;
 
 	const current = readSettings();
 	const next = Object.assign(current, values, { VERSION: VERSION });
+	// getSettings() has already written the transient flags to local storage.
+	// Strip them before saving the cleaned settings, or the next Save would
+	// repeat the destructive action.
+	delete next.CLEAR_HISTORY;
+	delete next.CLEAR_NOTES;
+	delete next.DELETED_NOTES;
 	saveSettings(next);
+
+	for (const id of deleted)
+		notes.remove(id);
+	if (clearNotes)
+		notes.clear();
 
 	if (clearRequested) {
 		history.clear();

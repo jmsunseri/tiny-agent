@@ -1,5 +1,5 @@
 /*
- * Builds the Clay configuration page: setup, options, history, and about.
+ * Builds the Clay configuration page: setup, options, notes, and about.
  */
 
 const settingsLib = require("../agent/settings");
@@ -39,19 +39,33 @@ function tagGroup(items, group) {
 	return items;
 }
 
-function historyHtml(turns) {
-	if (!turns || !turns.length)
-		return "No conversation yet.";
-	const lines = turns.slice(-100).reverse().map(turn => {
-		const who = turn.role === "user" ? "Me" : "Tiny";
-		const at = turn.at ? new Date(turn.at).toLocaleString() : "";
-		return "<strong>" + who + ":</strong> " + esc(turn.text) +
-			(at ? "<br><small>" + esc(at) + "</small>" : "");
-	});
-	return lines.join("<hr>");
+const NOTES_PAGE_LIMIT = 50;
+const NOTES_PAGE_CHARS = 60000;
+
+// Clay embeds the whole config in a data: URI, so the tab can only carry a
+// bounded window. The store keeps everything; this is just what the page sees.
+function notesPage(allNotes) {
+	const out = [];
+	let chars = 0;
+	const ordered = (allNotes || []).slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+	for (const note of ordered) {
+		const text = String(note.text || "");
+		if (out.length >= NOTES_PAGE_LIMIT)
+			break;
+		if (out.length && chars + text.length > NOTES_PAGE_CHARS)
+			break;
+		out.push({
+			id: note.id,
+			text: text,
+			createdAt: note.createdAt || 0,
+			updatedAt: note.updatedAt || 0,
+		});
+		chars += text.length;
+	}
+	return out;
 }
 
-function buildConfig(settings, turns) {
+function buildConfig(settings, allNotes, noteStats) {
 	const paid = isOn(settings.CF_PAID_PLAN, false);
 	// A free account can only reach free models, so do not offer it things
 	// that will 403. A paid account can still choose the free one.
@@ -165,23 +179,60 @@ function buildConfig(settings, turns) {
 			label: "Confirm each transcript before sending",
 			defaultValue: isOn(settings.CONFIRM_TRANSCRIPT, false),
 		},
-	], "options");
-
-	const historyTab = tagGroup([
 		{
 			type: "text",
-			defaultValue: "This is the full conversation stored on this phone. The watch keeps only the last five exchanges on screen.",
-		},
-		{
-			type: "text",
-			defaultValue: historyHtml(turns),
+			defaultValue: "The phone still keeps the full conversation for context. It is no longer shown in a tab.",
 		},
 		{
 			type: "submit",
 			id: "clear-history",
 			defaultValue: "Clear conversation history",
 		},
-	], "history");
+	], "options");
+
+	const page = notesPage(allNotes);
+	const base = noteStats || {
+		count: (allNotes || []).length,
+		chars: (allNotes || []).reduce((total, note) => total + String(note.text || "").length, 0),
+		maxNotes: 200,
+		maxChars: 100000,
+		maxNoteChars: 2000,
+	};
+	const stats = Object.assign({}, base, {
+		shown: page.length,
+		hidden: Math.max(0, (base.count || 0) - page.length),
+	});
+
+	const notesTab = tagGroup([
+		{
+			type: "text",
+			defaultValue: "Notes are stored only on this phone. On the watch, press select and say \"make a note...\" or " +
+				"\"remember that...\". The newest notes are listed first.",
+		},
+		{
+			type: "toggle",
+			messageKey: "NOTE_AI_CLEAN",
+			label: "Use AI to clean up note text",
+			defaultValue: isOn(settings.NOTE_AI_CLEAN, true),
+		},
+		{
+			type: "notes-list",
+			id: "notes-list",
+			messageKey: "DELETED_NOTES",
+			defaultValue: "",
+			notes: page,
+			stats: stats,
+		},
+		{
+			type: "text",
+			defaultValue: "The oldest notes are removed automatically when the note or character limit is reached.",
+		},
+		{
+			type: "submit",
+			id: "clear-notes",
+			defaultValue: "Clear all notes",
+		},
+	], "notes");
 
 	const about = tagGroup([
 		{
@@ -200,6 +251,8 @@ function buildConfig(settings, turns) {
 			type: "text",
 			defaultValue: "<strong>Privacy</strong><br>" +
 				"Cloudflare credentials and the full transcript stay in this phone's local storage. " +
+				"Notes are stored on this phone. When note cleanup or a note update is enabled, the note text is sent to " +
+				"Cloudflare Workers AI for that request; the original dictation is kept locally as a fallback. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
 				"Location uses the Pebble app's location permission and is used only to answer weather questions.",
@@ -228,7 +281,7 @@ function buildConfig(settings, turns) {
 
 	return [
 		{ type: "heading", defaultValue: "Tiny Agent", size: 1 },
-		{ type: "text", defaultValue: "Setup, appearance, history, and legal information." },
+		{ type: "text", defaultValue: "Setup, appearance, notes, and legal information." },
 		{
 			type: "tabs",
 			id: "page-tabs",
@@ -236,15 +289,15 @@ function buildConfig(settings, turns) {
 			options: [
 				{ label: "Setup", value: "setup" },
 				{ label: "Options", value: "options" },
-				{ label: "History", value: "history" },
+				{ label: "Notes", value: "notes" },
 				{ label: "About", value: "about" },
 			],
 		},
 		...setup,
 		...options,
-		...historyTab,
+		...notesTab,
 		...about,
-		// Hidden submit flag for the history tab.
+		// Hidden flags for the destructive actions, which only apply on Save.
 		{
 			type: "toggle",
 			id: "clear-flag",
@@ -252,8 +305,15 @@ function buildConfig(settings, turns) {
 			defaultValue: false,
 			group: "hidden",
 		},
+		{
+			type: "toggle",
+			id: "clear-notes-flag",
+			messageKey: "CLEAR_NOTES",
+			defaultValue: false,
+			group: "hidden",
+		},
 		{ type: "submit", id: "save", defaultValue: "Save" },
 	];
 }
 
-module.exports = { buildConfig, DEFAULT_THEME };
+module.exports = { buildConfig, DEFAULT_THEME, notesPage, NOTES_PAGE_LIMIT, NOTES_PAGE_CHARS };

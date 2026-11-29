@@ -59,6 +59,7 @@ function systemPrompt(ctx) {
     parts.push('The user\'s text is transcribed from voice input.');
     parts.push('Be extremely brief: at most 60 words, no markdown, no lists.');
     parts.push('Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool.');
+    parts.push('When you save or update a note, reply only "Noted". When you delete a note, reply only "Deleted". Never read a note back unless the user asked to hear it.');
     parts.push('Alarms, timers, and reminders are different things; use the matching tool.');
     parts.push('Current local time: ' + nowSentence() + '.');
     parts.push('Preferred units: ' + (ctx.units || 'automatic') + '.');
@@ -232,7 +233,8 @@ function runFastPath(ctx, decision, state, callback) {
                 finish(templates.errorText(result), callback);
                 return;
             }
-            if (decision.needsSynthesis || tool.alwaysSynthesis) {
+            var needsModel = !tool.noSynthesis && (decision.needsSynthesis || tool.alwaysSynthesis);
+            if (needsModel) {
                 synthesize(ctx, tool, result, function(synthErr, text) {
                     var template = templates.forTool(tool.name, args, result, ctx);
                     if (synthErr || !text) {
@@ -286,7 +288,8 @@ exports.runTurn = function(opts) {
     var ctx = {
         units: settings.getUnits(),
         language: settings.getLanguage(),
-        prompt: prompt
+        prompt: prompt,
+        notify: typeof opts.notify === 'function' ? opts.notify : function() {}
     };
 
     log.info('turn.start', { prompt: prompt });

@@ -22,7 +22,7 @@ describe("Clay config", () => {
 	it("builds four tabs", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const tabs = config.find(item => item.id === "page-tabs");
-		expect(tabs.options.map(option => option.value)).toEqual(["setup", "options", "history", "about"]);
+		expect(tabs.options.map(option => option.value)).toEqual(["setup", "options", "notes", "about"]);
 	});
 
 	it("puts every visible item in a tab group", () => {
@@ -30,19 +30,67 @@ describe("Clay config", () => {
 		const groups = new Set(config.filter(item => item.group).map(item => item.group));
 		expect(groups.has("setup")).toBe(true);
 		expect(groups.has("options")).toBe(true);
-		expect(groups.has("history")).toBe(true);
+		expect(groups.has("notes")).toBe(true);
 		expect(groups.has("about")).toBe(true);
 		expect(groups.has("hidden")).toBe(true);
 	});
 
-	it("renders the full transcript in the history tab", () => {
+	it("renders notes newest first without exposing the raw capture", () => {
 		const config = clayConfig.buildConfig(settings, [
-			{ role: "user", text: "hello", at: 1 },
-			{ role: "assistant", text: "hi", at: 2 },
+			{ id: "old", text: "milk", raw: "raw milk", createdAt: 1, updatedAt: 1 },
+			{ id: "new", text: "eggs", raw: "raw eggs", createdAt: 2, updatedAt: 2 },
 		]);
-		const historyItem = config.find(item => item.group === "history" && typeof item.defaultValue === "string" && item.defaultValue.includes("<strong>Me"));
-		expect(historyItem.defaultValue).toContain("<strong>Me:</strong> hello");
-		expect(historyItem.defaultValue).toContain("<strong>Tiny:</strong> hi");
+		const list = config.find(item => item.type === "notes-list");
+		expect(list.notes.map(note => note.text)).toEqual(["eggs", "milk"]);
+		expect(list.notes[0]).toEqual({ id: "new", text: "eggs", createdAt: 2, updatedAt: 2 });
+		expect(list.notes[0]).not.toHaveProperty("raw");
+	});
+
+	it("turns the AI cleanup toggle on by default", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const toggle = config.find(item => item.messageKey === "NOTE_AI_CLEAN");
+		expect(toggle.defaultValue).toBe(true);
+		expect(toggle.group).toBe("notes");
+	});
+
+	it("caps the data embedded in the Clay page", () => {
+		const many = [];
+		for (let i = 0; i < 80; i++)
+			many.push({ id: "n" + i, text: "x".repeat(2000), createdAt: i, updatedAt: i });
+		const page = clayConfig.notesPage(many);
+		expect(page).toHaveLength(30);
+		const chars = page.reduce((total, note) => total + note.text.length, 0);
+		expect(chars).toBeLessThanOrEqual(clayConfig.NOTES_PAGE_CHARS);
+		expect(page[0].id).toBe("n79");
+	});
+
+	it("lists the count and hides the overflow from the page", () => {
+		const many = [];
+		for (let i = 0; i < 60; i++)
+			many.push({ id: "n" + i, text: "note", createdAt: i, updatedAt: i });
+		const config = clayConfig.buildConfig(settings, many, {
+			count: 60,
+			chars: 240,
+			maxNotes: 200,
+			maxChars: 100000,
+			maxNoteChars: 2000,
+		});
+		const list = config.find(item => item.type === "notes-list");
+		expect(list.stats.shown).toBe(50);
+		expect(list.stats.hidden).toBe(10);
+	});
+
+	it("moves clear conversation into Options", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const clear = config.find(item => item.id === "clear-history");
+		expect(clear.group).toBe("options");
+		expect(config.some(item => item.group === "history")).toBe(false);
+	});
+
+	it("has a clear-notes action and flag", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		expect(config.find(item => item.id === "clear-notes").group).toBe("notes");
+		expect(config.find(item => item.messageKey === "CLEAR_NOTES").group).toBe("hidden");
 	});
 
 	it("offers every model to a paid account, including the free ones", () => {

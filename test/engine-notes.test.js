@@ -1,0 +1,102 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const engine = require("../src/pkjs/agent/engine.js");
+const notes = require("../src/pkjs/lib/notes.js");
+const router = require("../src/pkjs/agent/router.js");
+const extract = require("../src/pkjs/agent/extract.js");
+const cloudflare = require("../src/pkjs/agent/cloudflare.js");
+const location = require("../src/pkjs/location.js");
+
+const originals = {
+	decide: router.decide,
+	extract: extract.run,
+	chat: cloudflare.chat,
+	isReady: location.isReady,
+};
+
+let calls;
+
+function install(options) {
+	calls = [];
+	options = options || {};
+	router.decide = function(state, criteria, callback) {
+		callback(null, {
+			kind: "tool",
+			tool: options.tool,
+			needsSynthesis: !!options.needsSynthesis,
+			reason: "confident",
+		});
+	};
+	extract.run = function(tool, state, callback) {
+		callback(null, { args: options.args || {}, issues: [] });
+	};
+	cloudflare.chat = vi.fn(function(model, messages, tools, chatOptions, callback) {
+		calls.push({ messages, chatOptions, callback });
+	});
+	location.isReady = function() {
+		return true;
+	};
+}
+
+function turn(prompt, notify) {
+	return new Promise(resolve => {
+		engine.runTurn({
+			prompt,
+			notify,
+			done: (error, text) => resolve({ error, text }),
+		});
+	});
+}
+
+beforeEach(() => {
+	localStorage.clear();
+	localStorage.setItem("clay-settings", JSON.stringify({
+		CF_ACCOUNT_ID: "account",
+		CF_API_TOKEN: "token",
+		CF_PAID_PLAN: false,
+		NOTE_AI_CLEAN: true,
+	}));
+});
+
+afterEach(() => {
+	router.decide = originals.decide;
+	extract.run = originals.extract;
+	cloudflare.chat = originals.chat;
+	location.isReady = originals.isReady;
+	vi.restoreAllMocks();
+});
+
+describe("engine note turns", () => {
+	it("saves a note, skips synthesis, and replies Noted", async () => {
+		install({
+			tool: "save_note",
+			args: { content: "I want pizza for dinner" },
+			needsSynthesis: true,
+		});
+		const result = await turn("make a note that I want pizza for dinner");
+		expect(result).toEqual({ error: null, text: "Noted" });
+		expect(notes.all()[0].text).toBe("I want pizza for dinner");
+		// One model call: the background cleanup. Synthesis is skipped.
+		expect(calls).toHaveLength(1);
+		calls[0].callback(null, { text: "I want pizza for dinner." });
+		expect(notes.all()[0].text).toBe("I want pizza for dinner.");
+	});
+
+	it("updates a note optimistically and reports a failure later", async () => {
+		const note = notes.add("Groceries: milk", false);
+		install({
+			tool: "update_note",
+			args: { find: "grocery", change: "add carrots" },
+		});
+		const notified = [];
+		const result = await turn("add carrots to my grocery list", text => notified.push(text));
+		expect(result.text).toBe("Noted");
+		expect(notes.get(note.id).text).toBe("Groceries: milk");
+		expect(calls).toHaveLength(1);
+		calls[0].callback({ message: "offline" });
+		expect(notes.get(note.id).text).toBe("Groceries: milk");
+		expect(notified).toEqual([require("../src/pkjs/agent/tools/notes.js").UPDATE_FAILED]);
+	});
+});

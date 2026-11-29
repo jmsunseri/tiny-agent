@@ -44,6 +44,7 @@ npm run eval          # payload A/B, every effort, every question
 npm run eval:pairs    # follow-up pairs: fast vs history shapes
 npm run eval:analyze  # table of every report in tools/eval/out
 npm run eval:router   # where the router sends each follow-up
+npm run eval:notes    # note cleanup, note updates, and note routing
 npm run eval:catalog  # free, ZDR, Cloudflare-hosted models vs the registry
 ```
 
@@ -54,6 +55,37 @@ node tools/eval/run.mjs --effort=low --questions=q01,q08 --repeats=3
 node tools/eval/run.mjs --model=@cf/zai-org/glm-5.3 --effort=all
 node tools/eval/run.mjs --mode=pairs --model=@cf/deepseek-ai/deepseek-v4.1-flash-1017
 node tools/eval/run.mjs --refresh          # refetch Brave instead of the cache
+node tools/eval/notes.mjs --effort=low --only=edit-add-and-remove,edit-no-duplicate
+```
+
+## Evaluating notes
+
+`notes.mjs` requires the app's own `cleanText` / `editText` / `router.decide`,
+so it exercises the production prompts and validation rather than copies.
+Cases live in `notes-cases.mjs`:
+
+- `CLEAN` — raw dictations; checks fillers, false starts, mid-note corrections,
+  spoken lists, names, numbers and language preservation.
+- `EDIT` — an existing note plus an instruction; checks appends, removals,
+  reorders, replacements, duplicates, quantities, negations and structure.
+- `ROUTER` — note intents must reach the right tool, not chat, and Clairic
+  must extract the note reference and the change from the request.
+
+Assertions are structural (`contains`, `excludes`, line count, ordering), not
+exact wording, because two good rewrites can differ. The Markdown report prints
+every before/after pair for human review. It runs manually and spends neurons;
+`--strict` makes failures exit non-zero.
+
+Production uses effort `low` for cleanup and updates, which is also the default
+here. `--effort=none` is still available for comparison, but DeepSeek at `none`
+echoed a "no wait ... instead" correction instead of resolving it. The reply is
+optimistic, so the extra background latency is not user-facing.
+
+```bash
+npm run eval:notes
+npm run eval:notes -- --effort=none --model=@cf/google/gemma-4-26b-a4b-it
+npm run eval:notes -- --only=clean-prose-correction,edit-add-and-remove --repeats=3
+npm run eval:notes -- --dry
 ```
 
 ## Curating cases

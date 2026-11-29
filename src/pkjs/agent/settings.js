@@ -17,6 +17,7 @@ var DEFAULTS = {
     UNIT_PREFERENCE: '',
     VIBRATION: true,
     CONFIRM_TRANSCRIPT: false,
+    NOTE_AI_CLEAN: true,
     FONT_OVERRIDE: 'system',
     themeBackground: '#FFFFFF',
     themeAccent: '#FF0000',
@@ -98,6 +99,9 @@ exports.hasCloudflareCredentials = function() {
 };
 exports.getBraveKey = function() {
     return exports.getString('BRAVE_API_KEY', '').replace(/\s+/g, '');
+};
+exports.getNoteCleanup = function() {
+    return exports.getBoolean('NOTE_AI_CLEAN', DEFAULTS.NOTE_AI_CLEAN);
 };
 exports.getUnits = function() {
     var units = exports.getString('UNIT_PREFERENCE', '');

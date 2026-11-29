@@ -7,6 +7,7 @@ var log = require('../log');
 var time = require('./time');
 var alarms = require('./alarms');
 var reminders = require('./reminders');
+var notes = require('./notes');
 var weather = require('./weather');
 var websearch = require('./websearch');
 
@@ -21,6 +22,11 @@ var TOOLS = [
     reminders.setReminder,
     reminders.getReminders,
     reminders.deleteReminder,
+    notes.saveNote,
+    notes.updateNote,
+    notes.getNotes,
+    notes.deleteNote,
+    notes.undoNote,
     weather.weather,
     websearch.websearch
 ];

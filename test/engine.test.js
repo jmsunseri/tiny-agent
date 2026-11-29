@@ -59,4 +59,25 @@ describe("agent engine", () => {
 		expect(messages[2]).toEqual({ role: "assistant", content: "5,895 meters." });
 		expect(messages[3].content).toContain("Question: Is that taller?");
 	});
+
+	it("does not leak a pending note request into a new topic", () => {
+		const tool = { name: "websearch", synthesisData: () => ({ results: [] }) };
+		const messages = engine.synthesisMessages("What is the capital of Uzbekistan?", tool, { ok: true, data: {} }, [
+			{ role: "user", content: "Could you save that information to a note?" },
+			{ role: "assistant", content: "What should the note say?" },
+		]);
+		expect(messages).toHaveLength(2);
+		expect(JSON.stringify(messages)).not.toContain("save that information");
+		expect(messages[0].content).toContain("Do not offer to save a note");
+	});
+
+	it("recognises follow-ups but not independent questions", () => {
+		expect(engine.needsPriorContext("Is that taller than Denali?")).toBe(true);
+		expect(engine.needsPriorContext("When did he co-found it?")).toBe(true);
+		expect(engine.needsPriorContext("What eventually happened to the company?")).toBe(true);
+		expect(engine.needsPriorContext("What about tomorrow?")).toBe(true);
+		expect(engine.needsPriorContext("What is the capital of Uzbekistan?")).toBe(false);
+		expect(engine.needsPriorContext("Who is the current CEO of Cloudflare?")).toBe(false);
+		expect(engine.needsPriorContext("How much does the Brave Search API cost per 1000 queries?")).toBe(false);
+	});
 });

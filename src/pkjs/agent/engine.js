@@ -78,7 +78,11 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided, plus the previous exchange when the question refers back to it. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. Answer in the same language as the question.';
+
+var PRIOR_REFERENCE = /\b(?:it|its|it's|this|that|these|those|they|them|their|theirs|he|him|his|she|her|hers|same|also|too|instead|both|either|neither|compare|compared|difference|taller|shorter|bigger|smaller|larger|older|newer|cheaper|faster|slower|higher|lower|longer|warmer|colder|better|worse)\b/i;
+var PRIOR_TOPIC = /\bthe (?:company|movie|film|book|song|album|person|place|city|country|team|product|service|device|watch|phone|app|model|version)\b/i;
+var PRIOR_OPENER = /^\s*(?:and|but|so|then|what about|how about|what if|same)\b/i;
 
 function synthesisPayload(tool, result) {
     // A tool may narrow what the synthesis model sees. The raw tool result is
@@ -107,6 +111,27 @@ function priorExchange() {
     return [];
 }
 
+function wordCount(text) {
+    return String(text || '').split(/\s+/).filter(function(word) {
+        return !!word;
+    }).length;
+}
+
+// The previous exchange is useful for "is that taller?" but harmful for a
+// new topic: a pending "what should the note say?" was leaking into unrelated
+// answers and making Tiny offer to save them. Keep the context only when the
+// current question refers back to it.
+function needsPriorContext(prompt) {
+    var text = String(prompt || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (!text) {
+        return false;
+    }
+    if (wordCount(text) <= 2) {
+        return true;
+    }
+    return PRIOR_REFERENCE.test(text) || PRIOR_TOPIC.test(text) || PRIOR_OPENER.test(text);
+}
+
 function synthesisPrompt(tool, result) {
     var prompt = SYNTHESIS_PROMPT;
     if (tool.synthesisNote) {
@@ -120,7 +145,7 @@ function synthesisPrompt(tool, result) {
 
 function synthesisMessages(prompt, tool, result, prior) {
     var messages = [{ role: 'system', content: synthesisPrompt(tool, result) }];
-    if (prior && prior.length) {
+    if (prior && prior.length && needsPriorContext(prompt)) {
         for (var i = 0; i < prior.length; i++) {
             messages.push(prior[i]);
         }
@@ -360,3 +385,4 @@ exports.truncate = truncate;
 exports.synthesisMessages = synthesisMessages;
 exports.synthesisPayload = synthesisPayload;
 exports.priorExchange = priorExchange;
+exports.needsPriorContext = needsPriorContext;

@@ -38,7 +38,11 @@ import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
 const CACHE_PATH = path.join(OUT_DIR, 'brave-cache.json');
 
 const SYSTEM_PROMPT =
-    'You answer a question using the tool result provided, plus the previous exchange when the question refers back to it. ' +
+    'You answer a question using the tool result provided. ' +
+    'Use the previous exchange only when the current question clearly refers back to it. ' +
+    'If the current question starts a new topic, ignore the previous exchange completely, ' +
+    'including any earlier request to save or remember something. ' +
+    'Do not offer to save a note unless the current question asks for one. ' +
     'Be brief: at most 50 words, no markdown. ' +
     'Do not mention JSON or tool names. If the result contains a clear value, lead with it. ' +
     'Answer in the same language as the question.';

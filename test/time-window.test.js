@@ -39,4 +39,17 @@ describe("absolute time windows", () => {
 	it("returns no window for a request with no time", () => {
 		expect(timeWindow.build("none", null, NOW, OFFSET)).toBe(null);
 	});
+
+	it("formats the window's UTC dates for a search query", () => {
+		const window = timeWindow.build("today", null, NOW, OFFSET);
+		expect(timeWindow.queryDates(window)).toEqual(["November 29 2026", "November 30 2026"]);
+	});
+
+	it("builds one precise query per date in the window", () => {
+		const window = timeWindow.build("today", null, NOW, OFFSET);
+		expect(timeWindow.queries("New Orleans Pelicans game {DATE}", window)).toEqual([
+			"New Orleans Pelicans game November 29 2026",
+			"New Orleans Pelicans game November 30 2026",
+		]);
+	});
 });

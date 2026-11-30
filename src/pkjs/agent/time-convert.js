@@ -93,13 +93,13 @@ function parseDate(value) {
 }
 
 function parseTime(value) {
-    var match = /^\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*$/i.exec(String(value || ''));
+    var match = /^\s*(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*$/i.exec(String(value || ''));
     if (!match) {
         return null;
     }
     var hours = Number(match[1]);
     var minutes = Number(match[2] || 0);
-    var suffix = String(match[3] || '').toLowerCase().replace(/\./g, '');
+    var suffix = String(match[4] || '').toLowerCase().replace(/\./g, '');
     if (suffix === 'pm' && hours < 12) {
         hours += 12;
     } else if (suffix === 'am' && hours === 12) {

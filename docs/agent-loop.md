@@ -10,9 +10,9 @@ The loop is deliberately split into five jobs:
 
 1. **Resolve** before choosing a tool. Clef decides whether the request needs
    disambiguation or prior context. If it does, Clairic extracts the grounded
-   window, date, place and reference, `time-window.js` turns the window into
-   absolute UTC instants, and the chat model writes a precise `REQUEST`,
-   `QUERY` and `CONTEXT`.
+   window, date, place, reference, topic and target; `time-window.js` turns the window
+   into absolute UTC instants; and the engine builds one precise query per
+   date. No chat model is needed before the tool.
 2. **Route** with full `clef`. The phone sends the conversation state and a
    schema with one `choice` question listing every available tool, plus a
    `noul` question asking whether the result needs synthesis.
@@ -20,11 +20,11 @@ The loop is deliberately split into five jobs:
    fields. Clairic returns one value per field with `confidence` and
    `p_null`.
 4. **Act and check**. The phone runs the tool. For web results, a second Clef
-   call decides whether the result is sufficient, which result states the
-   event time inside the user's window, and what to do next.
-5. **Answer**. Deterministic tools reply from a template. Open-ended,
-   ambiguous, and synthesis requests go to the chat model. Requests that need
-   more than one tool fail fast with "One thing at a time please."
+   call decides whether the result is sufficient, which result contains
+   the answer, and what to do next.
+5. **Answer**. Deterministic tools reply from a template. Open-ended and
+   synthesis requests go to the chat model. Requests that need more than one
+   tool fail fast with "One thing at a time please."
 
 The watch is a thin client: it sends the dictation transcript as `Prompt` and
 renders `Reply`. The phone owns routing, tools, history, and storage.
@@ -45,8 +45,8 @@ flowchart TD
     RES1 -- no --> F["buildState()<br/>prior 4 turns, local time, tz,<br/>units, location, user prompt"]
     RES1 -- yes --> RES2["Clairic facts<br/>window, date, place, reference"]
     RES2 --> RES3["time-window.js<br/>absolute UTC window"]
-    RES3 --> RES4["Chat model<br/>REQUEST, QUERY, CONTEXT"]
-    RES4 --> RES5["buildState()<br/>resolved request, selected context,<br/>local time, time window"]
+    RES3 --> RES4["Deterministic queries<br/>reference + topic + target<br/>one per window date"]
+    RES4 --> RES5["buildState()<br/>original prompt + resolved facts,<br/>selected context, time window"]
     RES5 --> G
     F --> G["Clef router<br/>choice + needs_synthesis + uses_prior"]
     G -- "router error" --> CHAT
@@ -68,10 +68,10 @@ flowchart TD
     Q -- no --> Q1["Template error text"]
     Q -- yes --> R{"decision.needsSynthesis<br/>or tool.alwaysSynthesis?"}
     R -- "no, or tool.noSynthesis" --> TPL["Template reply<br/>timer/alarm/weather/note ack"]
-    R -- "yes, websearch" --> CTRL["Clef controller<br/>sufficient / time_source / next"]
-    CTRL -- "answer or convert_time" --> CTIME["Extract event time + date<br/>convert, validate window"]
+    R -- "yes, websearch" --> CTRL["Clef controller<br/>sufficient / answer_source / next"]
+    CTRL -- "answer" --> CTIME["Clairic: answer + time/zone/date<br/>convert, validate window"]
     CTIME --> SYN["Synthesis LLM<br/>local fact or projected results"]
-    CTRL -- "search_again" --> SEARCH2["Chat writes refined query<br/>one more search"]
+    CTRL -- "search_again" --> SEARCH2["Next window date query<br/>one more search"]
     SEARCH2 --> P
     CTRL -- "chat" --> CHAT
     CTRL -- "clarify" --> CLAR
@@ -100,14 +100,14 @@ flowchart TD
 Key invariants:
 
 - The **fast path is the common path**: resolver → router → extractor → tool →
-  deterministic template. The chat model is only invoked for a resolved
-  ambiguous request, `chat`, low-confidence routing, or synthesis.
+  deterministic template. The chat model is only invoked for `chat`,
+  low-confidence routing, synthesis, or the time follow-up.
 - Clef is called at three points: the pre-tool resolution gate, the router,
   and the post-tool controller for web results. The router itself makes one
   full-`clef` call per turn; there is no flash model and no tiebreak pass.
 - The pre-tool resolver runs only when Clef says the request contains a
   relative phrase or a context reference. Clean requests skip Clairic and the
-  rewrite model entirely.
+  deterministic query builder entirely. No chat model is called in this step.
 - `TOOL_THRESHOLD = 0.60`, `CHAT_MARGIN = 0.15` (`router.js`). A tool is only
   accepted when its probability clears both; `chat` and `multi` are accepted
   directly as model choices.
@@ -136,25 +136,31 @@ Before Clef chooses a tool, the resolver decides whether the request needs
 disambiguation. It reads the recent eight turns, not just the four that
 `buildState()` uses.
 
-1. Clef answers `needs_resolution` and `needs_context`. “Capital of
+1. Clef answers `needs_resolution`, `needs_context`, and a small `target`
+   choice (`time`, `value`, `news`, `other`). “Capital of
    Australia” is clean; “weather today” and “what time is that in Taipei?”
    are not.
 2. Clairic extracts the grounded facts: the relative window (`today`,
-   `tomorrow`, `tonight`, `this_week`), an explicit date, a place, and the
-   thing a pronoun refers to.
+   `tomorrow`, `tonight`, `this_week`), an explicit date, a place, the thing a
+   pronoun refers to, the topic, and the target value type.
 3. `time-window.js` turns the window into absolute instants using the user’s
    local offset. “Today” in Taipei is `2026-11-29T16:00Z`–`2026-11-30T16:00Z`,
    not the string `2026-11-30`. That range contains the Pelicans–Trail
    Blazers game at `2026-11-29T23:00Z` and excludes the Kings game at
    `2026-12-01T03:00Z`.
-4. The chat model writes a precise `REQUEST`, a `QUERY` that includes both
-   dates the window touches, and the `CONTEXT` turns that are actually
-   needed. The router, extractor, and synthesis use that request and selected
-   context; the original prompt stays in history.
-5. When the controller points at a time-bearing result, the extraction
-   includes the event date. The engine converts the instant and accepts it
-   only if it falls inside the window. If the first result is outside, it
-   tries the next likely result; if none fit, synthesis is told the event is
+4. The engine builds one precise query per date in the window from the
+   reference, topic and target: for example
+   `New Orleans Pelicans game start time November 29 2026` and
+   `... November 30 2026`. It also carries forward the previous turn that
+   mentions the reference. The router, extractor and synthesis use those
+   facts and that context; the original prompt stays in history. No chat model
+   is called in this step.
+The fields are generic: `window`, `date`, `place`, `reference`, `topic`, and `target` (`time`, `value`, `news`, `other`). Nothing is specific to sports; the same path works for a concert, a rally, a flight, or any other scheduled thing.
+
+5. When the controller points at a time-bearing result, Clairic extracts the
+   time, zone and event date. The engine converts the instant and accepts it
+   only if it falls inside the window. If the first query has no event inside,
+   it runs the next date query; if none fit, synthesis is told the event is
    outside the requested window instead of answering with the wrong game.
 
 ## Web search tool
@@ -165,7 +171,6 @@ sequenceDiagram
     participant E as Engine
     participant P as Resolver
     participant X as Clairic
-    participant M as Chat model
     participant R as Clef router
     participant C as Clef controller
     participant T as websearch
@@ -176,12 +181,11 @@ sequenceDiagram
     W->>E: "what's the euro rate in Taipei?"
     E->>P: last 8 turns + current prompt
     alt relative time or reference
-        P->>X: window, date, place, reference
+        P->>X: window, date, place, reference, topic
         X-->>P: grounded facts
         P->>P: time-window.js → absolute UTC window
-        P->>M: REQUEST / QUERY / CONTEXT
-        M-->>P: precise request, query, selected context
-        P-->>E: resolved request + query + context + window
+        P->>P: one query per date<br/>reference + topic + target
+        P-->>E: facts + queries + context + window
     else clean request
         P-->>E: no resolution needed
     end
@@ -215,10 +219,10 @@ sequenceDiagram
     end
 
     E->>C: question + window + ranked results
-    C-->>E: sufficient, time_source, next
-    alt time_source
-        E->>X: extract time, zone, event date
-        X-->>E: {time, zone, date}
+    C-->>E: sufficient, answer_source, next
+    alt answer_source
+        E->>X: extract answer + time/zone/date
+        X-->>E: {answer, time, zone, date}
         E->>E: convert, compare timestamp to window
         alt inside window
             E->>L: one local fact
@@ -226,7 +230,7 @@ sequenceDiagram
             E->>E: try next ranked result
         end
     else search_again
-        E->>M: refined query
+        E->>E: next date query
         E->>T: one more search
     else chat / clarify
         E->>E: conversation or clarification
@@ -264,29 +268,33 @@ Details worth knowing:
   fails or returns no probabilities, every result is used so the answer cannot
   be dropped.
 - **Clef decides what happens after the tool returns.** A second Clef call
-  answers three questions: is the result sufficient, which result states the
-  event time and its timezone (`time_source`, with `none` as an option), and
-  what the agent should do next (`answer`, `convert_time`, `search_again`,
-  `chat`, or `clarify`). The engine executes that decision. `time_source`
-  comes back with a ranked candidate list; the engine tries up to three
+  answers three questions: is the result sufficient, which result contains the
+  answer (`answer_source`, with `none` as an option), and
+  what the agent should do next (`answer`, `search_again`, `chat`, or
+  `clarify`). The engine executes that decision. `answer_source`
+  comes back with a ranked candidate list; the engine tries up to five
   results and accepts the first event whose converted timestamp falls inside
-  the resolved window. `search_again` asks the chat model for a new query and
-  runs one more search; `chat` hands the turn to conversation; `clarify` asks
-  the user. No date-word, clock-time, or network-name patterns are involved.
+  the resolved window. `search_again` runs the next date query when the
+  window has another date; otherwise the existing results go to synthesis.
+  `chat` hands the turn to conversation; `clarify` asks the user. No
+  date-word, clock-time, or network-name patterns are involved.
 - **Time extraction is structured.** When Clef points at a time-bearing
-  result, the chat model reads that one result and returns
-  `{"time":"3:00 PM","zone":"Pacific","date":"2026-11-29"}`. The engine
-  converts it with `timeConvert`, checks the UTC timestamp against the
-  resolved window, then gives synthesis a single local fact such as “Monday,
-  November 30 at 7:00 AM (+08:00), today.” The source time, zone and event
-  date are kept alongside it. The source snippet is dropped from that final
-  pass so its source date cannot pull the answer back to “yesterday.”
-- **Follow-ups reuse the stored event zone.** The engine saves the last
-  converted event as `{time, zone, local}` in `history`. A referential
-  question such as “what time is that in Taipei?” starts from that stored
-  source time and zone, so a model that guesses “ET” cannot shift the answer.
-  If the model returns a conversion, the engine formats the final local time
-  deterministically; no second model pass can recompute the wrong zone.
+  result, Clairic reads that one result and returns a generic `answer` span
+  plus optional `time`, `zone` and `date` values. The engine converts them with `timeConvert`, checks the UTC
+  timestamp against the resolved window, and gives synthesis a single local
+  fact such as “Monday, November 30 at 7:00 AM (+08:00), today.” The source
+  time, zone and event date are kept alongside it. When a time and timezone are present, they are converted and checked against
+  the window; a result with a time but no timezone is used as an answer
+  without a time conversion. The source snippet is dropped
+  from that final pass so its source date cannot pull the answer back to
+  “yesterday.”
+- **Follow-ups reuse the stored event zone and date.** The engine saves the
+  last converted event as `{time, zone, date, local}` in `history`. A
+  referential question such as “what time is that in Taipei?” starts from that
+  stored source time, zone and date, so a model that guesses “ET” or the wrong
+  day cannot shift the answer. If the model returns a conversion, the engine
+  formats the final local time deterministically; no second model pass can
+  recompute the wrong zone.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall
@@ -323,8 +331,8 @@ Details worth knowing:
   offsets, and US daylight saving. Its schema deliberately omits a date so the
   chat model cannot guess the year; the structured extraction supplies the
   event date to the engine, and the fallback uses today in the source zone
-  when no date is known. If the structured extraction does not run, synthesis
-  can still force one `convert_time` call for a clock time with a named zone.
+  when no date is known. The synthesis model can still call `convert_time` itself when it sees a
+  clock time with a named zone.
 - **Clock tool vs. conversation**: the `time` tool is only the watch's current
   clock. A referential question such as “what time is that in Taipei?” is
   routed to chat, where the previous exchange and `convert_time` are
@@ -364,17 +372,17 @@ Details worth knowing:
 sequenceDiagram
     participant E as Engine
     participant C as Clef controller
-    participant X as Chat extractor
+    participant X as Clairic extractor
     participant V as timeConvert
     participant W as timeWindow
     participant L as Synthesis LLM
 
     E->>C: resolved question + window + ranked results
-    C-->>E: sufficient, time_source list, next
-    alt time_source
+    C-->>E: sufficient, answer_source list, next
+    alt answer_source
         E->>X: one ranked result
         X-->>E: {time, zone, date}
-        E->>V: convert(time, zone, date, local offset)
+        E->>V: convert(cleaned time, zone, date, local offset)
         V-->>E: local time + UTC timestamp
         E->>W: contains(timestamp)
         alt inside window
@@ -383,7 +391,7 @@ sequenceDiagram
             E->>E: try next ranked result
         end
     else search_again
-        E->>X: write refined query
+        E->>E: next date query
         E->>E: one more web search
     else chat
         E->>E: conversation path
@@ -392,7 +400,7 @@ sequenceDiagram
     end
 ```
 
-The controller returns the full `time_source` probability ranking, not just
+The controller returns the full `answer_source` probability ranking, not just
 the top choice. The engine tries up to three results; the first converted
 instant inside the window wins. If none fit, synthesis is told the event is
 outside the window.
@@ -530,7 +538,7 @@ Details:
 | `src/pkjs/agent/router.js` | Clef routing and confidence thresholds |
 | `src/pkjs/agent/resolver.js` | Pre-tool ambiguity detection, context selection, and precise query |
 | `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
-| `src/pkjs/agent/controller.js` | Clef post-tool sufficiency, time source, and next action |
+| `src/pkjs/agent/controller.js` | Clef post-tool sufficiency, answer source, and next action |
 | `src/pkjs/agent/extract.js` | Clairic argument extraction and field checks |
 | `src/pkjs/agent/cloudflare.js` | Workers AI HTTP client and response parsing |
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |

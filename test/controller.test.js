@@ -13,6 +13,7 @@ const payload = {
 };
 
 const originalChat = cloudflare.chat;
+const originalClairic = cloudflare.clairic;
 
 beforeEach(() => {
 	localStorage.clear();
@@ -24,41 +25,42 @@ beforeEach(() => {
 
 afterEach(() => {
 	cloudflare.chat = originalChat;
+	cloudflare.clairic = originalClairic;
 	vi.restoreAllMocks();
 });
 
 describe("controller questions", () => {
-	it("asks Clef which result states the event time", () => {
+	it("asks Clef which result answers the question", () => {
 		const questions = controller.buildQuestions(payload);
-		expect(questions.time_source.type).toBe("choice");
-		expect(questions.time_source.criteria.r1).toContain("Schedule");
-		expect(questions.time_source.criteria.r2).toContain("3:00pm Pacific");
-		expect(questions.time_source.criteria.none).toContain("None");
+		expect(questions.answer_source.type).toBe("choice");
+		expect(questions.answer_source.criteria.r1).toContain("Schedule");
+		expect(questions.answer_source.criteria.r2).toContain("3:00pm Pacific");
+		expect(questions.answer_source.criteria.none).toContain("None");
 	});
 
-	it("turns a chosen result into a forced conversion", () => {
+	it("returns the chosen answer source and its ranking", () => {
 		const decision = controller.evaluate({
 			answers: {
 				sufficient: { noul: 0.1 },
-				time_source: { choice: "r2", probabilities: { r1: 0.1, r2: 0.8, none: 0.1 } },
+				answer_source: { choice: "r2", probabilities: { r1: 0.1, r2: 0.8, none: 0.1 } },
 				next: { choice: "answer", probabilities: { answer: 0.9 }, confidence: 0.8 },
 			},
 		});
-		expect(decision.timeSource).toBe(2);
-		expect(decision.forceConvert).toBe(true);
+		expect(decision.answerSource).toBe(2);
+		expect(decision.answerSources[0]).toEqual({ index: 2, probability: 0.8 });
 		expect(decision.next).toBe("answer");
 	});
 
-	it("does not force a conversion when Clef chooses none", () => {
+	it("returns no answer source when Clef chooses none", () => {
 		const decision = controller.evaluate({
 			answers: {
 				sufficient: { noul: 0.9 },
-				time_source: { choice: "none", probabilities: { r1: 0.1, r2: 0.1, none: 0.8 } },
+				answer_source: { choice: "none", probabilities: { r1: 0.1, r2: 0.1, none: 0.8 } },
 				next: { choice: "answer", probabilities: { answer: 0.9 } },
 			},
 		});
-		expect(decision.timeSource).toBe(null);
-		expect(decision.forceConvert).toBe(false);
+		expect(decision.answerSource).toBe(null);
+		expect(decision.answerSources).toHaveLength(2);
 	});
 
 	it("writes the local time and numbered results into Clef's state", () => {
@@ -74,28 +76,76 @@ describe("controller questions", () => {
 	});
 });
 
-describe("time extraction", () => {
-	it("reads the time and zone from JSON", async () => {
-		cloudflare.chat = vi.fn(function(model, messages, tools, options, callback) {
-			callback(null, { text: '{"time":"3:00pm","zone":"Pacific"}' });
+describe("fact extraction", () => {
+	it("reads a generic answer plus optional time facts", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			expect(fields.answer).toBeTruthy();
+			expect(fields.time).toBeTruthy();
+			callback(null, {
+				answers: {
+					answer: { type: "text", value: "The concert starts at 8 PM." },
+					time: { type: "time", value: "20:00:00" },
+					zone: { type: "text", value: "CST" },
+					date: { type: "date", value: "2026-11-30" },
+				},
+			});
 		});
-		const found = await new Promise(resolve => controller.extractTime(payload, (err, value) => resolve(value)));
-		expect(found).toEqual({ time: "3:00pm", zone: "Pacific", date: "" });
+		const found = await new Promise(resolve => controller.extractFacts(payload, (err, value) => resolve(value)));
+		expect(found).toEqual({
+			answer: "The concert starts at 8 PM.",
+			time: "20:00:00",
+			zone: "CST",
+			date: "2026-11-30",
+		});
 	});
 
-	it("reads JSON wrapped in a code fence", async () => {
-		cloudflare.chat = vi.fn(function(model, messages, tools, options, callback) {
-			callback(null, { text: "```json\n{\"time\":\"1 p.m.\",\"zone\":\"ET\",\"date\":\"2026-11-29\"}\n```" });
+	it("reads a generic answer with no time", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					answer: { type: "text", value: "Canberra is the capital of Australia." },
+					time: { type: "time", value: null },
+					zone: { type: "text", value: null },
+					date: { type: "date", value: null },
+				},
+			});
 		});
-		const found = await new Promise(resolve => controller.extractTime(payload, (err, value) => resolve(value)));
-		expect(found).toEqual({ time: "1 p.m.", zone: "ET", date: "2026-11-29" });
+		const found = await new Promise(resolve => controller.extractFacts(payload, (err, value) => resolve(value)));
+		expect(found).toEqual({
+			answer: "Canberra is the capital of Australia.",
+			time: "",
+			zone: "",
+			date: "",
+		});
 	});
 
-	it("returns nothing when the result has no start time", async () => {
-		cloudflare.chat = vi.fn(function(model, messages, tools, options, callback) {
-			callback(null, { text: "NONE" });
+	it("allows an empty zone", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					answer: { type: "text", value: null },
+					time: { type: "time", value: "09:00:00" },
+					zone: { type: "text", value: null },
+					date: { type: "date", value: "2026-11-30" },
+				},
+			});
 		});
-		const found = await new Promise(resolve => controller.extractTime(payload, (err, value) => resolve(value)));
+		const found = await new Promise(resolve => controller.extractFacts(payload, (err, value) => resolve(value)));
+		expect(found).toEqual({ answer: "", time: "09:00:00", zone: "", date: "2026-11-30" });
+	});
+
+	it("returns nothing when Clairic finds no answer or time", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					answer: { type: "text", value: null },
+					time: { type: "time", value: null },
+					zone: { type: "text", value: null },
+					date: { type: "date", value: null },
+				},
+			});
+		});
+		const found = await new Promise(resolve => controller.extractFacts(payload, (err, value) => resolve(value)));
 		expect(found).toBe(null);
 	});
 });

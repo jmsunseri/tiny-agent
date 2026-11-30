@@ -26,6 +26,17 @@ describe("time conversion tool", () => {
 		expect(result.text).toBe("Monday, November 30 at 7:00 AM (+08:00)");
 	});
 
+	it("accepts a time with seconds from Clairic", () => {
+		const result = timeConvert.convert({
+			time: "21:00:00",
+			from: "CST",
+			to: "+08:00",
+			date: "2026-11-30"
+		});
+		expect(result.ok).toBe(true);
+		expect(result.time).toBe("11:00");
+	});
+
 	it("treats noon CT and 1 PM ET as the same instant", () => {
 		const result = timeConvert.convert({
 			time: "12:00 PM",

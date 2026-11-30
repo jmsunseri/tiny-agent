@@ -90,6 +90,56 @@ function contains(window, timestamp) {
     return !!window && timestamp >= window.start && timestamp < window.end;
 }
 
+function dateParts(iso) {
+    var parts = String(iso).split('-');
+    return {
+        year: Number(parts[0]),
+        month: Number(parts[1]) - 1,
+        day: Number(parts[2])
+    };
+}
+
+function queryDates(window) {
+    if (!window || !window.utcDates || !window.utcDates.length) {
+        return [];
+    }
+    var out = [];
+    for (var i = 0; i < window.utcDates.length; i++) {
+        var parts = dateParts(window.utcDates[i]);
+        out.push(MONTHS[parts.month] + ' ' + parts.day + ' ' + parts.year);
+    }
+    return out;
+}
+
+function queries(base, window) {
+    if (!base) {
+        return [];
+    }
+    if (!window) {
+        return [base];
+    }
+    var perDate = window.kind === 'today' || window.kind === 'tomorrow' ||
+        window.kind === 'yesterday' || window.kind === 'tonight' ||
+        window.kind === 'date';
+    if (!perDate) {
+        return [base];
+    }
+    var dates = queryDates(window);
+    var out = [];
+    for (var i = 0; i < dates.length && i < 2; i++) {
+        var query = base;
+        if (query.indexOf('{DATE}') !== -1) {
+            query = query.replace('{DATE}', dates[i]);
+        } else if (query.indexOf('{DATES}') !== -1) {
+            query = query.replace('{DATES}', dates[i]);
+        } else {
+            query = query + ' ' + dates[i];
+        }
+        out.push(query);
+    }
+    return out;
+}
+
 function rangeText(window) {
     if (!window) {
         return '';
@@ -101,4 +151,6 @@ exports.build = build;
 exports.contains = contains;
 exports.localDayStart = localDayStart;
 exports.rangeText = rangeText;
+exports.queryDates = queryDates;
+exports.queries = queries;
 exports.DAY_MS = DAY_MS;

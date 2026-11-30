@@ -2,21 +2,20 @@
  * Clef post-tool controller.
  *
  * The router decides which tool to use. This second decision happens after
- * the tool returns: does the result answer the question, which result states
- * the event time and its timezone, and what should the agent do next? All of
- * these are Clef decisions; there are no date, time, or network-name patterns
- * here.
+ * the tool returns: does the result answer the question, which result should
+ * be read, and what should the agent do next? The extraction is generic: an
+ * answer span plus optional time facts. There is no sport- or event-specific
+ * schema here.
  */
 
 var cloudflare = require('./cloudflare');
-var settings = require('./settings');
 var timeConvert = require('./time-convert');
 var timeWindow = require('./time-window');
+var extract = require('./extract');
 var log = require('./log');
 
 var ACTIONS = {
-    answer: 'The result contains the answer and is already usable; send it to synthesis.',
-    convert_time: 'The result states a clock time in another timezone; convert it before answering.',
+    answer: 'The result contains the answer; send it to synthesis.',
     search_again: 'The result does not contain the requested value; search again with a better query.',
     chat: 'The result does not answer the question; use the previous conversation to answer.',
     clarify: 'The request is ambiguous; ask the user for clarification.'
@@ -29,7 +28,7 @@ function resultCriteria(payload) {
         var label = (results[i].title || '') + '. ' + (results[i].description || '');
         criteria['r' + (i + 1)] = label.length > 280 ? label.substring(0, 280) : label;
     }
-    criteria.none = 'None of the results states a clock time in another timezone.';
+    criteria.none = 'None of the results answers the question.';
     return criteria;
 }
 
@@ -37,11 +36,11 @@ function buildQuestions(payload) {
     return {
         sufficient: {
             type: 'noul',
-            instructions: 'Does the tool result contain the exact value the user asked for? Answer no if it is only a generic page, a different event, or it does not state the requested value.'
+            instructions: 'Does the tool result contain the exact value the user asked for? For a yes/no question, does it contain a clear yes or no, or the value that settles it? For a time question, does it contain a time? Answer no for background, a generic page, or a different thing.'
         },
-        time_source: {
+        answer_source: {
             type: 'choice',
-            instructions: 'Which result states the start time of the event the user is asking about, inside the time window shown in the state? Choose the result that gives both the event and its time. Choose none when no result gives a time inside that window.',
+            instructions: 'Which result directly answers the user\'s question? Choose the result that states the requested value (a time, date, number, price, name, or a clear yes/no), not background or a page about the topic. Choose none when no result answers it.',
             criteria: resultCriteria(payload)
         },
         next: {
@@ -81,20 +80,19 @@ function sourceList(answer) {
 function evaluate(result) {
     var answers = result.answers || {};
     var sufficientAnswer = answers.sufficient || {};
-    var sourceAnswer = answers.time_source || {};
+    var sourceAnswer = answers.answer_source || {};
     var nextAnswer = answers.next || {};
     var probabilities = nextAnswer.probabilities || {};
     var next = nextAnswer.choice || 'answer';
     var sufficient = typeof sufficientAnswer.noul === 'number' ? sufficientAnswer.noul >= 0.5 : next === 'answer';
-    var timeSource = sourceIndex(sourceAnswer);
+    var answerSource = sourceIndex(sourceAnswer);
     if (!ACTIONS[next]) {
         next = 'answer';
     }
     return {
         sufficient: sufficient,
-        timeSource: timeSource,
-        timeSources: sourceList(sourceAnswer),
-        forceConvert: timeSource !== null || next === 'convert_time',
+        answerSource: answerSource,
+        answerSources: sourceList(sourceAnswer),
         next: next,
         probabilities: probabilities,
         confidence: typeof nextAnswer.confidence === 'number' ? nextAnswer.confidence : 0
@@ -125,7 +123,7 @@ exports.decide = function(ctx, tool, result, callback) {
     cloudflare.clef(stateFor(ctx, tool, result), questions, function(err, response) {
         if (err) {
             log.warn('controller.failed', err);
-            callback(null, { sufficient: false, timeSource: null, forceConvert: false, next: 'answer', probabilities: {}, confidence: 0 });
+            callback(null, { sufficient: false, answerSource: null, answerSources: [], next: 'answer', probabilities: {}, confidence: 0 });
             return;
         }
         var decision = evaluate(response);
@@ -134,90 +132,48 @@ exports.decide = function(ctx, tool, result, callback) {
     });
 };
 
-// Let the chat model write the next query from the question and the result
-// titles. The engine never rewrites the query itself.
-exports.refineQuery = function(ctx, payload, callback) {
-    var results = (payload && payload.results) || [];
-    var lines = [];
-    for (var i = 0; i < results.length && i < 8; i++) {
-        lines.push('- ' + (results[i].title || '') + ': ' + (results[i].description || ''));
+var FACT_FIELDS = {
+    answer: {
+        type: 'text',
+        instructions: 'The sentence or clause in this result that directly answers the user\'s question. For a yes/no question, it must contain yes or no, or the value that settles it. For a time question, it must contain a time. If the result only describes the topic or gives background, leave empty. Quote it exactly.'
+    },
+    time: {
+        type: 'text',
+        instructions: 'The start time exactly as written, for example 6:00 PM. Do not convert it. If several equivalent times are given, use the first one. Leave empty when no clock time is relevant or the result does not answer the question.'
+    },
+    zone: {
+        type: 'text',
+        instructions: 'The timezone abbreviation or name given with the time, for example CST or ET. Leave empty when no timezone is given.'
+    },
+    date: {
+        type: 'date',
+        instructions: 'The date the result gives for the thing the user asks about.'
     }
-    var messages = [{
-        role: 'system',
-        content: 'Write one web search query that will find the start time of the event the user is asking about. ' +
-            'The user\'s current local time is ' + timeConvert.localNow() + '. ' +
-            'The event may be in a timezone where the local date is different from the user\'s date; use the event\'s local date. ' +
-            'For an event with a start time, include the event or team name and the words "start time". ' +
-            'Reply with the query only, no quotes.'
-    }, {
-        role: 'user',
-        content: 'Question: ' + String(ctx.resolvedPrompt || ctx.prompt || '') + '\nResults:\n' + lines.join('\n')
-    }];
-    cloudflare.chat(settings.getModelId(), messages, [], { effort: 'none' }, function(err, response) {
-        if (err) {
-            callback(err);
-            return;
-        }
-        var query = String(response.text || '').trim();
-        if (!query) {
-            callback({ code: 'empty-query', message: 'No refined query.' });
-            return;
-        }
-        callback(null, query);
-    });
 };
 
-// Let the chat model read the one result Clef pointed at and name the event
-// start time and its timezone. The engine does the arithmetic, so the model
-// never has to guess an offset or a year.
-exports.extractTime = function(payload, callback) {
+exports.extractFacts = function(payload, callback) {
     var results = (payload && payload.results) || [];
     var lines = [];
     for (var i = 0; i < results.length; i++) {
         lines.push((results[i].title || '') + ': ' + (results[i].description || ''));
     }
-    var messages = [{
-        role: 'system',
-        content: 'Extract the start time, timezone, and date of the event from the result. Reply with only JSON like {"time":"3:00 PM","zone":"Pacific","date":"2026-11-29"}. The current year is ' + (new Date()).getFullYear() + '. If the result has no start time, reply NONE. Do not convert the time. Do not add commentary.'
-    }, {
-        role: 'user',
-        content: lines.join('\n')
-    }];
-    cloudflare.chat(settings.getModelId(), messages, [], { effort: 'none' }, function(err, response) {
+    cloudflare.clairic(lines.join('\n'), FACT_FIELDS, extract.referenceDate(), function(err, result) {
         if (err) {
             callback(err);
             return;
         }
-        var raw = String(response.text || '').trim();
-        if (!raw || raw.slice(0, 4).toUpperCase() === 'NONE') {
-            callback(null, null);
-            return;
-        }
-        if (raw.slice(0, 3) === '```') {
-            raw = raw.slice(3);
-            if (raw.slice(0, 4).toLowerCase() === 'json') {
-                raw = raw.slice(4);
-            }
-            if (raw.slice(-3) === '```') {
-                raw = raw.slice(0, -3);
-            }
-            raw = raw.trim();
-        }
-        var parsed;
-        try {
-            parsed = JSON.parse(raw);
-        } catch (e) {
-            callback(null, null);
-            return;
-        }
-        if (!parsed || !parsed.time || !parsed.zone) {
+        var answers = result.answers || {};
+        var answer = answers.answer && answers.answer.value;
+        var time = answers.time && answers.time.value;
+        if (!answer && !time) {
             callback(null, null);
             return;
         }
         callback(null, {
-            time: String(parsed.time),
-            zone: String(parsed.zone),
-            date: parsed.date ? String(parsed.date) : ''
+            answer: answer ? String(answer) : '',
+            time: time ? String(time) : '',
+            zone: answers.zone && answers.zone.value ? String(answers.zone.value) : '',
+            date: answers.date && answers.date.value ? String(answers.date.value) : ''
         });
     });
 };

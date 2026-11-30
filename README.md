@@ -20,15 +20,17 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 
 Most assistants send every request to a large language model and wait for it to generate tokens. Tiny Agent splits the turn into five jobs, and only the last one uses a traditional LLM:
 
-1. **Resolve the language.** Clef decides whether the request contains a relative phrase such as “today” or “tomorrow”, a place such as “here”, or a reference such as “that” or “the game” that must be resolved before a tool is chosen. When it does, Clairic extracts the grounded window, date, place and reference, and the chat model writes a precise `REQUEST`, a `QUERY`, and the previous turns that matter. “Today” becomes an absolute UTC window, not a single date string.
-2. **Route with Clef.** The router receives the resolved request and the selected context, plus a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass.
+1. **Resolve the language.** Clef decides whether the request contains a relative phrase such as “today” or “tomorrow”, a place such as “here”, or a reference such as “that” or “the game” that must be resolved before a tool is chosen. When it does, Clairic extracts the grounded window, date, place, reference, topic and target. The engine turns the window into absolute UTC instants and builds one precise search query per date in the window. “Today” becomes a range of instants, not a single date string.
+2. **Route with Clef.** The router receives the resolved facts and selected context, plus a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass.
 3. **Extract the arguments with Clairic.** For the chosen tool, the phone sends the state and a schema of typed fields. Clairic returns one typed value per field — a text span, a number, a date, a time, a duration — with `confidence` and `p_null`.
-4. **Act and check.** The phone runs the tool. For web results, a second Clef call decides whether the result is sufficient, which result states the event time inside the user’s window, and what to do next: answer, convert the time, search again, use the conversation, or ask for clarification.
-5. **Answer.** Deterministic tool calls — timers, alarms, weather, reminders — reply from a template without invoking the LLM. Open-ended, ambiguous, and web-synthesis requests go to the chat model. Requests that need more than one tool are rejected early with “One thing at a time please.” Notes are saved locally first, so the reply is “Noted” before the optional cleanup or update model finishes.
+4. **Act and check.** The phone runs the tool. For web results, a second Clef call decides whether the result is sufficient, which result contains the answer, and what to do next: answer, search the next date in the window, use the conversation, or ask for clarification.
+5. **Answer.** Deterministic tool calls — timers, alarms, weather, reminders — reply from a template without invoking the LLM. Open-ended and web-synthesis requests go to the chat model. Requests that need more than one tool are rejected early with “One thing at a time please.” Notes are saved locally first, so the reply is “Noted” before the optional cleanup or update model finishes.
 
 Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes “set a timer for ten minutes” or “what’s the weather in Paris?” feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
 
-The Clef gate and the post-tool controller are System One decisions. The resolver only calls the chat model when the gate says a rewrite is needed; the chat model is reserved for that rewrite, the final answer, and note cleanup.
+The extraction is deliberately generic: `answer` is an answer span, and `time`/`zone`/`date` are optional time facts. Nothing in the loop knows what a “game”, “opponent”, or “venue” is, so the same path works for a concert, a rally, a flight, or a sports fixture.
+
+The Clef gate and the post-tool controller are System One decisions. The resolver uses Clairic and deterministic date arithmetic, not the chat model. The chat model is reserved for the final answer, the time follow-up, and note cleanup.
 
 ### What are Clef and Clairic?
 
@@ -142,7 +144,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/agent/` | Agent engine, resolver, router, controller, extractor, tools, Cloudflare client |
 | `src/pkjs/agent/resolver.js` | Pre-tool ambiguity detection, context selection and precise query |
 | `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
-| `src/pkjs/agent/controller.js` | Post-tool sufficiency, time source and next action |
+| `src/pkjs/agent/controller.js` | Post-tool sufficiency, answer source and next action |
 | `src/pkjs/lib/clay-config.js` | Setup / Options / Notes / About tabs |
 | `src/pkjs/lib/notes.js` | Phone-side note store, search, caps, undo |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with pending deletions |

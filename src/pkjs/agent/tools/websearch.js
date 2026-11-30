@@ -283,7 +283,7 @@ exports.websearch = {
         if (source === 'wikipedia') {
             return 'If the article text does not answer the question, reply exactly: "I searched Wikipedia but nothing came up." Do not guess.';
         }
-        return 'If a result names the event and gives its start time, answer with that time. Call the convert_time tool for any timezone conversion; do not calculate it yourself. If no result gives a time, say you could not find an answer instead of guessing.';
+        return 'If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing.';
     },
     thought: function() {
         return 'Searching the web...';

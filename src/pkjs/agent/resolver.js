@@ -1,15 +1,14 @@
 /**
- * Pre-tool disambiguation.
+ * Pre-tool disambiguation without a generation call.
  *
- * The router chooses a tool after this step. Clef decides whether the current
- * request contains a relative phrase (today, tomorrow, here) or a reference
- * (that, it, the game) that needs context. Clairic extracts the grounded
- * date, place, and reference. The chat model then writes a precise request,
- * a search query, and the previous turns that are actually needed.
+ * Clef decides whether the request needs a resolved window or prior context.
+ * Clairic extracts the grounded window, date, place, reference and topic.
+ * time-window.js turns the window into absolute UTC instants. The engine
+ * builds date-specific search queries from the reference and topic, so no
+ * chat model is needed before the tool runs.
  */
 
 var cloudflare = require('./cloudflare');
-var settings = require('./settings');
 var timeConvert = require('./time-convert');
 var timeWindow = require('./time-window');
 var extract = require('./extract');
@@ -31,7 +30,11 @@ var FACTS = {
     },
     reference: {
         type: 'text',
-        instructions: 'The person, thing, or event the user refers to with words like that, it, the game, or the company, using the previous conversation. Leave empty if there is no reference.'
+        instructions: 'The person, thing, or event the user refers to, using the previous conversation. Leave empty if there is no reference.'
+    },
+    topic: {
+        type: 'text',
+        instructions: 'The key noun or object the user asks about, using a word from the request.'
     }
 };
 
@@ -76,6 +79,16 @@ function detect(prompt, context, callback) {
         needs_context: {
             type: 'noul',
             instructions: 'Does answering the current request require information from a previous turn? Answer yes for follow-ups, pronouns, "that", or a topic already discussed. Answer no for a new topic.'
+        },
+        target: {
+            type: 'choice',
+            instructions: 'What kind of value does the user need from the result?',
+            criteria: {
+                time: 'When something happens, whether it happens at a time, or when it starts.',
+                value: 'A number, price, measurement, name, or other specific value.',
+                news: 'News or an update about the thing.',
+                other: 'Anything else.'
+            }
         }
     };
     cloudflare.clef(contextState(context, prompt), questions, function(err, response) {
@@ -88,10 +101,12 @@ function detect(prompt, context, callback) {
         var contextAnswer = answers.needs_context || {};
         var needsResolution = typeof resolution.noul === 'number' ? resolution.noul >= 0.5 : false;
         var needsContext = typeof contextAnswer.noul === 'number' ? contextAnswer.noul >= 0.5 : false;
+        var targetAnswer = answers.target || {};
         callback(null, {
             needed: needsResolution || needsContext,
             needsResolution: needsResolution,
-            needsContext: needsContext
+            needsContext: needsContext,
+            target: targetAnswer.choice || 'other'
         });
     });
 }
@@ -110,92 +125,46 @@ function facts(prompt, context, callback) {
             date: date,
             place: answers.place && answers.place.value,
             reference: answers.reference && answers.reference.value,
+            topic: answers.topic && answers.topic.value,
             window: timeWindow.build(kind, date, Date.now(), offset)
         });
     });
 }
 
-function section(text, name) {
-    var marker = name + ':';
-    var start = text.indexOf(marker);
-    if (start === -1) {
-        return '';
+function queryBase(values, prompt, target) {
+    var base = '';
+    if (values.reference) {
+        base = values.reference;
     }
-    start += marker.length;
-    var names = ['REQUEST:', 'QUERY:', 'CONTEXT:'];
-    var end = text.length;
-    for (var i = 0; i < names.length; i++) {
-        if (names[i] === marker) {
-            continue;
-        }
-        var index = text.indexOf('\n' + names[i], start);
-        if (index !== -1 && index < end) {
-            end = index;
-        }
+    if (values.topic) {
+        base += (base ? ' ' : '') + values.topic;
     }
-    return text.slice(start, end).trim();
+    if (!base) {
+        base = prompt;
+    }
+    if (target === 'time' && values.reference) {
+        base += ' start time';
+    }
+    return base;
 }
 
-function rewrite(prompt, context, values, callback) {
-    var system = [
-        'You prepare a request before an agent chooses a tool.',
-        'Read the recent conversation, the current local time and timezone, the user\'s location, and the resolved facts.',
-        'Resolve relative or ambiguous language in the current request: today, tomorrow, tonight, this week become a time window; the window is a range of absolute instants, not one date. Here becomes the user\'s location; that, it, and the game become the specific thing from the conversation.',
-        'Decide which previous turns are needed to understand the current request. Quote only those turns verbatim under CONTEXT. If none are needed, write NONE.',
-        'Write the current request as one precise sentence under REQUEST. Mention the time window, not a single date.',
-        'Write one web search query under QUERY. Include the window\'s dates, place, names, and qualifiers. If the window spans two dates, include both. If the request does not need a web search, write NONE.',
-        'Do not answer the request. Do not add facts you cannot infer.',
-        'Reply in exactly this format:',
-        'REQUEST: <one sentence>',
-        'QUERY: <search query or NONE>',
-        'CONTEXT: <relevant previous turns or NONE>'
-    ].join(' ');
-    var factLines = [];
-    if (values.window) {
-        factLines.push('Resolved time window: ' + values.window.label + '.');
-        factLines.push('Absolute window: ' + timeWindow.rangeText(values.window) + '.');
-        factLines.push('Dates to search: ' + values.window.utcDates.join(' and ') + '.');
-    }
-    if (values.place) {
-        factLines.push('Resolved place: ' + values.place);
-    }
-    if (values.reference) {
-        factLines.push('Resolved reference: ' + values.reference);
-    }
-    var user = contextState(context, prompt) + (factLines.length ? '\n' + factLines.join('\n') : '');
-    var messages = [{
-        role: 'system',
-        content: system
-    }, {
-        role: 'user',
-        content: user
-    }];
-    cloudflare.chat(settings.getModelId(), messages, [], { effort: 'none' }, function(err, response) {
-        if (err) {
-            callback(err);
-            return;
+function selectContext(reference, messages) {
+    var needle = String(reference || '').toLowerCase();
+    if (needle) {
+        for (var i = messages.length - 1; i >= 0; i--) {
+            var text = String(messages[i].content || '').toLowerCase();
+            if (text.indexOf(needle) !== -1) {
+                var start = Math.max(0, i - 1);
+                return transcript(messages.slice(start, i + 1));
+            }
         }
-        var raw = String(response.text || '');
-        var request = section(raw, 'REQUEST') || prompt;
-        var query = section(raw, 'QUERY');
-        var selected = section(raw, 'CONTEXT');
-        if (query.toUpperCase() === 'NONE') {
-            query = '';
-        }
-        if (selected.toUpperCase() === 'NONE') {
-            selected = '';
-        }
-        callback(null, {
-            prompt: request,
-            query: query,
-            context: selected,
-            window: values.window || null
-        });
-    });
+    }
+    return transcript(messages.slice(-2));
 }
 
 exports.resolve = function(prompt, recentMessages, callback) {
-    var context = transcript(recentMessages || []);
+    var messages = recentMessages || [];
+    var context = transcript(messages);
     detect(prompt, context, function(err, signal) {
         if (err) {
             callback(err);
@@ -206,23 +175,29 @@ exports.resolve = function(prompt, recentMessages, callback) {
             return;
         }
         facts(prompt, context, function(factErr, values) {
-            rewrite(prompt, context, values || {}, function(rewriteErr, resolved) {
-                if (rewriteErr) {
-                    callback(rewriteErr);
-                    return;
-                }
-                resolved.needed = true;
-                resolved.needsContext = signal.needsContext;
-                log.info('resolver.result', resolved);
-                callback(null, resolved);
-            });
+            var base = queryBase(values || {}, prompt, signal.target);
+            var selected = signal.needsContext ? selectContext(values.reference, messages) : '';
+            var result = {
+                needed: true,
+                needsContext: signal.needsContext,
+                prompt: prompt,
+                queryBase: base,
+                queries: timeWindow.queries(base, values.window),
+                window: values.window || null,
+                context: selected,
+                reference: values.reference || '',
+                topic: values.topic || '',
+                place: values.place || ''
+            };
+            log.info('resolver.result', result);
+            callback(null, result);
         });
     });
 };
 
 exports.detect = detect;
 exports.facts = facts;
-exports.rewrite = rewrite;
-exports.section = section;
+exports.queryBase = queryBase;
+exports.selectContext = selectContext;
 exports.transcript = transcript;
 exports.contextState = contextState;

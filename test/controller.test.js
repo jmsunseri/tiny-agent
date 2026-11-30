@@ -167,6 +167,22 @@ describe("fact extraction", () => {
 		expect(found).toBe(null);
 	});
 
+	it("keeps a clock time with a moderate null score", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					answer: { type: "text", value: "Nov. 30", p_null: 0.0001, confidence: 0.70 },
+					time: { type: "text", value: "10 p.m. ET", p_null: 0.095, confidence: 0.65 },
+					zone: { type: "text", value: "ET", p_null: 0.0007 },
+					date: { type: "date", value: "2026-11-30", confidence: 0.95 },
+				},
+			});
+		});
+		const found = await new Promise(resolve => controller.extractFacts(payload, (err, value) => resolve(value)));
+		expect(found.time).toBe("10 p.m. ET");
+		expect(found.zone).toBe("ET");
+	});
+
 	it("keeps a confident span", async () => {
 		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
 			callback(null, {

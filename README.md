@@ -15,6 +15,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
 - Search snippets and final replies are sanitized: HTML entities such as `&amp;`, tags, and repeated whitespace never reach the watch.
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
+- Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
 - Theme colours and a font-size override in Clay, plus a Notes tab with the most recently changed notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
 

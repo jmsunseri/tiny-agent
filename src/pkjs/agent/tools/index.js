@@ -9,6 +9,7 @@ var alarms = require('./alarms');
 var reminders = require('./reminders');
 var notes = require('./notes');
 var weather = require('./weather');
+var events = require('./events');
 var websearch = require('./websearch');
 
 var TOOLS = [
@@ -28,6 +29,7 @@ var TOOLS = [
     notes.deleteNote,
     notes.undoNote,
     weather.weather,
+    events.events,
     websearch.websearch
 ];
 
@@ -126,6 +128,11 @@ exports.chatTools = function() {
     var available = exports.available();
     var schemas = [];
     for (var i = 0; i < available.length; i++) {
+        // Some tools are only for the router's fast path. Offering them to
+        // the chat model lets a failing page read loop for every round.
+        if (available[i].noChat) {
+            continue;
+        }
         schemas.push(toolSchema(available[i]));
     }
     return schemas;

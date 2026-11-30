@@ -987,6 +987,116 @@ describe("synthesis", () => {
 		expect(result.text).toBe("They play the Kansas City Chiefs.");
 	});
 
+	it("stops a chat loop that repeats the same tool call", async () => {
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, { needed: false });
+		};
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "chat",
+				reason: "low-confidence",
+				needsSynthesis: false,
+			});
+		};
+		tools.execute = vi.fn(function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "CES", description: "CES 2027 is in January." }] },
+				text: "CES",
+			});
+		});
+		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
+			if (!chatTools.length) {
+				callback(null, { text: "CES 2027 starts January 6." });
+				return;
+			}
+			callback(null, {
+				text: "",
+				toolCalls: [{ name: "websearch", arguments: { query: "next CES date" } }],
+			});
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "When is the next CES?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.text).toBe("CES 2027 starts January 6.");
+		expect(tools.execute).toHaveBeenCalledTimes(1);
+	});
+
+	it("falls back to websearch when the schedule page cannot be read", async () => {
+		const executed = [];
+		localStorage.setItem("clay-settings", JSON.stringify({
+			CF_ACCOUNT_ID: "account",
+			CF_API_TOKEN: "token",
+			BRAVE_API_KEY: "key",
+		}));
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, { needed: false });
+		};
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "events",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, {
+				args: {
+					subject: "New Orleans Saints",
+					query: "New Orleans Saints next game",
+				},
+				issues: [],
+			});
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			executed.push(name);
+			if (name === "events") {
+				callback({ ok: false, error: "I could not read a schedule page." });
+				return;
+			}
+			callback({
+				ok: true,
+				data: { results: [{ title: "Schedule", description: "Next game is December 6." }] },
+				text: "Schedule",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				sufficient: true,
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, { answer: "Green Bay Packers", time: "", zone: "", date: "" });
+		};
+		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
+			callback(null, { text: "They play the Green Bay Packers." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Who do they play next?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.text).toBe("They play the Green Bay Packers.");
+		expect(executed).toEqual(["events", "websearch"]);
+	});
+
 	it("reports when the daily allowance resets, not just 'wait a minute'", async () => {
 		resolver.resolve = function(prompt, recent, callback) {
 			callback({

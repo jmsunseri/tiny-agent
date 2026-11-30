@@ -19,9 +19,10 @@ The loop is deliberately split into five jobs:
 3. **Extract** arguments with `clairic` when the chosen tool declares typed
    fields. Clairic returns one value per field with `confidence` and
    `p_null`.
-4. **Act and check**. The phone runs the tool. For web results, a second Clef
-   call decides whether the result is sufficient, which result contains
-   the answer, and what to do next.
+4. **Act and check**. The phone runs the tool. A next-event question can use
+   `events` to read the official schedule page and answer deterministically.
+   For web results, a second Clef call decides whether the result is
+   sufficient, which result contains the answer, and what to do next.
 5. **Answer**. Deterministic tools reply from a template. Open-ended and
    synthesis requests go to the chat model. Requests that need more than one
    tool fail fast with "One thing at a time please."
@@ -435,6 +436,35 @@ Details worth knowing:
   log `websearch.brave.failed` / `websearch.wikipedia.failed`; the registry
   logs `tool.execute` and `tool.result`.
 
+## Next-event pages
+
+Questions like “who do they play next?” and “when is the next …?” are not
+answered well by snippets: the answer is on the schedule page, and a snippet
+often stops before it. The `events` tool uses a different source:
+
+1. Search for `<subject> schedule`.
+2. Take the top three URLs, fetch each page, and keep the pages the phone can
+   read. The phone cannot read a page that does not allow CORS.
+3. Parse every `application/ld+json` block and keep schema.org `Event`
+   subtypes (`SportsEvent`, `MusicEvent`, and so on).
+4. Drop events before now, sort by `startDate`, and take the earliest.
+5. Format the UTC instant in the user's local time. A zone-less `startDate` is
+   treated as UTC because the official NFL pages publish it that way; an
+   explicit offset wins when present.
+
+The result is deterministic: one Brave query and one page fetch, with no
+controller, Clairic or Gemma call. The `subject` comes from the resolver's
+`reference`, so the tool does not spend a second Clairic pass on a value the
+resolver already extracted.
+
+The tool is router-only (`noChat`), because a chat round that retries a failed
+page read is a loop. If no page can be read, the engine falls back to the
+normal snippet search. That fallback keeps cases working when the source does
+not allow CORS or does not publish event JSON-LD — for example, NBA.com and
+CES. The fallback is not free: the chat path can repeat the same websearch
+call, so `runChat` detects an identical tool call and asks the model to answer
+from the results already in the conversation instead of running it again.
+
 ## Post-tool controller
 
 ```mermaid
@@ -612,6 +642,7 @@ Details:
 | `src/pkjs/agent/cloudflare.js` | Workers AI HTTP client and response parsing |
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |
 | `src/pkjs/agent/tools/websearch.js` | Brave/Wikipedia search and synthesis projection |
+| `src/pkjs/agent/tools/events.js` | Structured next-event lookup from schema.org Event JSON-LD |
 | `src/pkjs/agent/tools/wikipedia.js` | Free Wikipedia search |
 | `src/pkjs/agent/tools/notes.js` | Note tools, cleanup, background edits |
 | `src/pkjs/lib/notes.js` | Phone-side note store, search, caps, undo |

@@ -273,6 +273,7 @@ function runChat(ctx, options, callback) {
     var messages = [{ role: 'system', content: prompt }].concat(history.recentMessages(4));
     var schemas = tools.chatTools().concat([timeConvert.tool]);
     var model = settings.getModelId();
+    var lastCall = '';
 
     function step(round) {
         if (round >= MAX_CHAT_ROUNDS) {
@@ -291,6 +292,27 @@ function runChat(ctx, options, callback) {
             if (response.toolCalls && response.toolCalls.length) {
                 var call = response.toolCalls[0];
                 var args = call.arguments || {};
+                var signature = call.name + ' ' + JSON.stringify(args);
+                if (signature === lastCall) {
+                    // The model asked for the same tool and arguments again.
+                    // Running it a second time cannot add information; answer
+                    // from what is already in the conversation instead of
+                    // spending the rest of the round budget.
+                    log.warn('chat.repeat', { round: round, call: call });
+                    messages.push({
+                        role: 'user',
+                        content: 'Answer the question from the tool results already above. Do not call another tool.'
+                    });
+                    cloudflare.chat(model, messages, [], { effort: 'low' }, function(finalErr, finalResponse) {
+                        if (finalErr || !finalResponse || !finalResponse.text) {
+                            callback(null, 'I could not find an answer.');
+                            return;
+                        }
+                        callback(null, finalResponse.text);
+                    });
+                    return;
+                }
+                lastCall = signature;
                 log.info('chat.tool', { round: round, call: call });
                 messages.push({
                     role: 'assistant',
@@ -779,6 +801,19 @@ function runFastPath(ctx, decision, state, callback) {
 
     function execute(args) {
         tools.execute(tool.name, args, ctx, function(result) {
+            if (!result.ok && tool.name === 'events') {
+                // The structured page may be missing CORS or event data. That
+                // is a reason to use the snippet search, not to end the turn.
+                log.warn('events.fallback', { error: result.error });
+                runFastPath(ctx, {
+                    kind: 'tool',
+                    tool: 'websearch',
+                    needsSynthesis: decision.needsSynthesis,
+                    reason: decision.reason,
+                    usesPrior: decision.usesPrior
+                }, state, callback);
+                return;
+            }
             if (!result.ok) {
                 finish(templates.errorText(result), callback);
                 return;
@@ -1030,6 +1065,13 @@ function runFastPath(ctx, decision, state, callback) {
         if (tool.name === 'websearch' && ctx.searchQueries && ctx.searchQueries.length) {
             ctx.searchIndex = 1;
             execute({ query: ctx.searchQueries[0] });
+            return;
+        }
+        // The resolver already extracted the subject. Asking Clairic for it
+        // again is a second model pass that can take tens of seconds and add
+        // nothing; use the resolved reference directly.
+        if (tool.name === 'events' && ctx.resolvedFacts && ctx.resolvedFacts.reference) {
+            execute({ subject: ctx.resolvedFacts.reference });
             return;
         }
         extract.run(tool, state, function(err, extraction) {

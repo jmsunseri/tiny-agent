@@ -113,6 +113,11 @@ exports.getJson = function(url, headers, timeoutMs, callback) {
     request('GET', url, headers, null, timeoutMs, callback);
 };
 
+// Raw text for HTML pages. The caller parses it; the JSON client cannot.
+exports.getText = function(url, headers, timeoutMs, callback) {
+    request('GET', url, headers, null, timeoutMs, callback);
+};
+
 exports.postJson = function(url, headers, body, timeoutMs, callback) {
     request('POST', url, headers, JSON.stringify(body), timeoutMs, callback);
 };

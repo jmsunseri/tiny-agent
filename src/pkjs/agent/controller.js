@@ -168,15 +168,20 @@ var FACT_FIELDS = {
 // though that game had already been played. Reject the span and let the engine
 // search the next date instead of answering from a result the controller had
 // already marked insufficient.
-var MAX_NULL = 0.03;
+// A wrong answer span is the costly one, so `answer` is strict. A structured
+// clock time is worth keeping at a looser score: the Pelicans kickoff came back
+// as "10 p.m. ET" with p_null 0.095, and rejecting it threw away a correct
+// conversion.
+var MAX_NULL_ANSWER = 0.03;
+var MAX_NULL_TIME = 0.15;
 var MIN_CONFIDENCE = 0.10;
 
-function usable(field) {
+function usable(field, maxNull) {
     if (!field || field.value === null || field.value === undefined || field.value === '') {
         return false;
     }
     if (typeof field.p_null === 'number') {
-        return field.p_null <= MAX_NULL;
+        return field.p_null <= maxNull;
     }
     if (typeof field.confidence === 'number') {
         return field.confidence >= MIN_CONFIDENCE;
@@ -215,8 +220,8 @@ exports.extractFacts = function(payload, question, callback) {
             return;
         }
         var answers = result.answers || {};
-        var answer = usable(answers.answer) ? answers.answer.value : '';
-        var time = usable(answers.time) ? answers.time.value : '';
+        var answer = usable(answers.answer, MAX_NULL_ANSWER) ? answers.answer.value : '';
+        var time = usable(answers.time, MAX_NULL_TIME) ? answers.time.value : '';
         if (!answer && !time) {
             callback(null, null);
             return;

@@ -94,11 +94,39 @@ Key invariants:
 - Router failure falls through to chat with early finish disabled. An unknown
   tool choice becomes chat. `multi` fails fast instead.
 - History is bounded. `buildState()` sees the last four turns (two
-  exchanges), capped at 2,000 characters. The chat fallback also receives the
-  last four turns.
+  exchanges), capped at 2,000 characters. The pre-tool resolver sees the last
+  eight turns so it can select the relevant context. The chat fallback also
+  receives the last four turns.
 - Tools are centrally registered in `src/pkjs/agent/tools/index.js`. The same
   registry provides chat tool schemas, fast-path execution, availability
   checks (`requiresKeys`), and deterministic template metadata.
+
+## Pre-tool resolution
+
+Before Clef chooses a tool, the resolver decides whether the request needs
+disambiguation. It reads the recent eight turns, not just the four that
+`buildState()` uses.
+
+1. Clef answers `needs_resolution` and `needs_context`. “Capital of
+   Australia” is clean; “weather today” and “what time is that in Taipei?”
+   are not.
+2. Clairic extracts the grounded facts: the relative window (`today`,
+   `tomorrow`, `tonight`, `this_week`), an explicit date, a place, and the
+   thing a pronoun refers to.
+3. `time-window.js` turns the window into absolute instants using the user’s
+   local offset. “Today” in Taipei is `2026-11-29T16:00Z`–`2026-11-30T16:00Z`,
+   not the string `2026-11-30`. That range contains the Pelicans–Trail
+   Blazers game at `2026-11-29T23:00Z` and excludes the Kings game at
+   `2026-12-01T03:00Z`.
+4. The chat model writes a precise `REQUEST`, a `QUERY` that includes both
+   dates the window touches, and the `CONTEXT` turns that are actually
+   needed. The router, extractor, and synthesis use that request and selected
+   context; the original prompt stays in history.
+5. When the controller points at a time-bearing result, the extraction
+   includes the event date. The engine converts the instant and accepts it
+   only if it falls inside the window. If the first result is outside, it
+   tries the next likely result; if none fit, synthesis is told the event is
+   outside the requested window instead of answering with the wrong game.
 
 ## Web search tool
 
@@ -386,6 +414,8 @@ Details:
 | `src/pkjs/index.js` | Watch bridge, prompt entry point, reply/error delivery |
 | `src/pkjs/agent/engine.js` | Turn orchestration, fast path, chat loop, synthesis |
 | `src/pkjs/agent/router.js` | Clef routing and confidence thresholds |
+| `src/pkjs/agent/resolver.js` | Pre-tool ambiguity detection, context selection, and precise query |
+| `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
 | `src/pkjs/agent/controller.js` | Clef post-tool sufficiency, time source, and next action |
 | `src/pkjs/agent/extract.js` | Clairic argument extraction and field checks |
 | `src/pkjs/agent/cloudflare.js` | Workers AI HTTP client and response parsing |

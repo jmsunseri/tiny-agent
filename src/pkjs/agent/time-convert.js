@@ -172,6 +172,7 @@ function convert(args) {
         Math.abs(difference) + ' days ago';
     return {
         ok: true,
+        timestamp: utcMs,
         time: pad(target.hours) + ':' + pad(target.minutes),
         date: target.year + '-' + pad(target.month + 1) + '-' + pad(target.day),
         offset: offsetLabel(targetOffset),

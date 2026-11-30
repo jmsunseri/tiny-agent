@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const timeWindow = require("../src/pkjs/agent/time-window.js");
+
+const NOW = Date.parse("2026-11-30T04:03:53+08:00");
+const OFFSET = 480;
+
+describe("absolute time windows", () => {
+	it("turns the user's local day into a UTC range", () => {
+		const window = timeWindow.build("today", null, NOW, OFFSET);
+		expect(new Date(window.start).toISOString()).toBe("2026-11-29T16:00:00.000Z");
+		expect(new Date(window.end).toISOString()).toBe("2026-11-30T16:00:00.000Z");
+		expect(window.label).toBe("Monday, November 30, 2026");
+		expect(window.utcDates).toEqual(["2026-11-29", "2026-11-30"]);
+	});
+
+	it("contains the Pelicans game but not the Kings game", () => {
+		const window = timeWindow.build("today", null, NOW, OFFSET);
+		expect(timeWindow.contains(window, Date.parse("2026-11-29T23:00:00Z"))).toBe(true);
+		expect(timeWindow.contains(window, Date.parse("2026-12-01T03:00:00Z"))).toBe(false);
+	});
+
+	it("builds tomorrow and tonight as ranges", () => {
+		const tomorrow = timeWindow.build("tomorrow", null, NOW, OFFSET);
+		expect(new Date(tomorrow.start).toISOString()).toBe("2026-11-30T16:00:00.000Z");
+		const tonight = timeWindow.build("tonight", null, NOW, OFFSET);
+		expect(new Date(tonight.start).toISOString()).toBe("2026-11-30T10:00:00.000Z");
+		expect(new Date(tonight.end).toISOString()).toBe("2026-11-30T22:00:00.000Z");
+	});
+
+	it("uses an explicit date as a local day", () => {
+		const window = timeWindow.build("none", "2026-11-29", NOW, OFFSET);
+		expect(new Date(window.start).toISOString()).toBe("2026-11-28T16:00:00.000Z");
+		expect(new Date(window.end).toISOString()).toBe("2026-11-29T16:00:00.000Z");
+	});
+
+	it("returns no window for a request with no time", () => {
+		expect(timeWindow.build("none", null, NOW, OFFSET)).toBe(null);
+	});
+});

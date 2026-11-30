@@ -10,6 +10,7 @@ const location = require("../src/pkjs/location.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
 const history = require("../src/pkjs/agent/history.js");
 const controller = require("../src/pkjs/agent/controller.js");
+const resolver = require("../src/pkjs/agent/resolver.js");
 
 const originals = {
 	decide: router.decide,
@@ -20,6 +21,7 @@ const originals = {
 	execute: tools.execute,
 	controllerDecide: controller.decide,
 	controllerExtract: controller.extractTime,
+	resolverResolve: resolver.resolve,
 };
 
 beforeEach(() => {
@@ -48,6 +50,7 @@ afterEach(() => {
 	tools.execute = originals.execute;
 	controller.decide = originals.controllerDecide;
 	controller.extractTime = originals.controllerExtract;
+	resolver.resolve = originals.resolverResolve;
 	vi.restoreAllMocks();
 });
 
@@ -375,5 +378,80 @@ describe("synthesis", () => {
 		expect(question).toContain("Source time: 3:00pm Pacific");
 		expect(decideCalls).toBe(1);
 		expect(extractCalls).toBe(1);
+	});
+
+	it("resolves ambiguous language before routing and search", async () => {
+		let routerState = null;
+		let searchArgs = null;
+		let synthesisMessages = null;
+		let controllerCtx = null;
+		router.decide = function(state, criteria, callback) {
+			routerState = state;
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		resolver.resolve = function(prompt, recent, callback) {
+			expect(prompt).toBe("Do the Pelicans have a game today?");
+			callback(null, {
+				needed: true,
+				prompt: "Do the Pelicans have a game during the user's local day of Monday, November 30, 2026?",
+				query: "New Orleans Pelicans game November 29 30 2026 start time",
+				context: "User: What time is that in Taipei?\nAssistant: It's 3:24 AM on Monday, November 30.",
+				window: {
+					label: "Monday, November 30, 2026",
+					start: Date.parse("2026-11-29T16:00:00Z"),
+					end: Date.parse("2026-11-30T16:00:00Z"),
+					utcDates: ["2026-11-29", "2026-11-30"],
+				},
+			});
+		};
+		extract.run = vi.fn();
+		tools.execute = function(name, args, ctx, callback) {
+			searchArgs = args;
+			callback({
+				ok: true,
+				data: { results: [{ title: "Schedule", description: "Pelicans game" }] },
+				text: "Schedule",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			controllerCtx = ctx;
+			callback(null, {
+				sufficient: true,
+				timeSource: null,
+				forceConvert: false,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.8,
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
+			synthesisMessages = chatMessages;
+			callback(null, { text: "They play today at 7:00 AM." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Do the Pelicans have a game today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "They play today at 7:00 AM." });
+		expect(extract.run).not.toHaveBeenCalled();
+		expect(searchArgs).toEqual({ query: "New Orleans Pelicans game November 29 30 2026 start time" });
+		expect(routerState).toContain("Do the Pelicans have a game during the user's local day");
+		expect(routerState).toContain("Time window: Monday, November 30, 2026");
+		expect(routerState).toContain("What time is that in Taipei?");
+		expect(controllerCtx.timeWindow.start).toBe(Date.parse("2026-11-29T16:00:00Z"));
+		expect(synthesisMessages[0].content).toContain("Relevant previous conversation:");
+		expect(synthesisMessages[synthesisMessages.length - 1].content)
+			.toContain("during the user's local day");
 	});
 });

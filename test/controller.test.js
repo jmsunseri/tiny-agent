@@ -80,15 +80,15 @@ describe("time extraction", () => {
 			callback(null, { text: '{"time":"3:00pm","zone":"Pacific"}' });
 		});
 		const found = await new Promise(resolve => controller.extractTime(payload, (err, value) => resolve(value)));
-		expect(found).toEqual({ time: "3:00pm", zone: "Pacific" });
+		expect(found).toEqual({ time: "3:00pm", zone: "Pacific", date: "" });
 	});
 
 	it("reads JSON wrapped in a code fence", async () => {
 		cloudflare.chat = vi.fn(function(model, messages, tools, options, callback) {
-			callback(null, { text: "```json\n{\"time\":\"1 p.m.\",\"zone\":\"ET\"}\n```" });
+			callback(null, { text: "```json\n{\"time\":\"1 p.m.\",\"zone\":\"ET\",\"date\":\"2026-11-29\"}\n```" });
 		});
 		const found = await new Promise(resolve => controller.extractTime(payload, (err, value) => resolve(value)));
-		expect(found).toEqual({ time: "1 p.m.", zone: "ET" });
+		expect(found).toEqual({ time: "1 p.m.", zone: "ET", date: "2026-11-29" });
 	});
 
 	it("returns nothing when the result has no start time", async () => {

@@ -16,7 +16,9 @@ var tools = require('./tools');
 var cloudflare = require('./cloudflare');
 var timeConvert = require('./time-convert');
 var eventTime = require('./event-time');
+var timeWindow = require('./time-window');
 var controller = require('./controller');
+var resolver = require('./resolver');
 var log = require('./log');
 var location = require('../location');
 
@@ -162,8 +164,12 @@ function synthesisPrompt(tool, result) {
     return prompt;
 }
 
-function synthesisMessages(prompt, tool, result, prior, usePrior) {
-    var messages = [{ role: 'system', content: synthesisPrompt(tool, result) }];
+function synthesisMessages(prompt, tool, result, prior, usePrior, priorText) {
+    var system = synthesisPrompt(tool, result);
+    if (priorText) {
+        system += ' Relevant previous conversation: ' + priorText;
+    }
+    var messages = [{ role: 'system', content: system }];
     if (usePrior && prior && prior.length) {
         for (var i = 0; i < prior.length; i++) {
             messages.push(prior[i]);
@@ -192,6 +198,12 @@ function withoutOffset(text) {
 function runChat(ctx, options, callback) {
     options = options || {};
     var prompt = systemPrompt(ctx);
+    if (ctx.relevantContext) {
+        prompt += ' Relevant previous conversation: ' + ctx.relevantContext;
+    }
+    if (ctx.resolvedPrompt && ctx.resolvedPrompt !== ctx.prompt) {
+        prompt += ' Resolved request: ' + ctx.resolvedPrompt;
+    }
     if (options.timeFollowup) {
         var offset = offsetLabel(new Date());
         prompt += ' This is a follow-up about a time you already gave. If the previous answer names a source time and timezone, convert from that source time. If it only gives a local time, that time is already in the user\'s local timezone (' + offset + '); if the named place is in the same timezone, repeat it unchanged. Never answer with the current clock time.';
@@ -334,7 +346,7 @@ function focusResult(result, index) {
     return focused;
 }
 
-function localFact(result, converted, found) {
+function localFact(result, converted, found, outside) {
     var focused = {};
     for (var key in result) {
         if (Object.prototype.hasOwnProperty.call(result, key)) {
@@ -342,6 +354,9 @@ function localFact(result, converted, found) {
         }
     }
     var description = converted.text + ' (' + converted.relative + '). The event starts at this local time.';
+    if (outside) {
+        description += ' This event is outside the user\'s requested time window.';
+    }
     if (found && found.time && found.zone) {
         description += ' Source time: ' + found.time + ' ' + found.zone + '.';
     }
@@ -392,7 +407,9 @@ function synthesize(ctx, tool, result, callback, options) {
     var offset = -(new Date()).getTimezoneOffset();
     var note = absoluteTimeNote(tool, result);
     var localized = localizeResult(tool, result, offset);
-    var messages = synthesisMessages(ctx.prompt, tool, localized, priorExchange(), ctx.usePrior);
+    var prior = ctx.relevantContext ? [] : priorExchange();
+    var usePrior = ctx.relevantContext ? false : ctx.usePrior;
+    var messages = synthesisMessages(ctx.resolvedPrompt || ctx.prompt, tool, localized, prior, usePrior, ctx.relevantContext);
     if (note) {
         log.info('synthesis.absolute', { note: note });
         messages[messages.length - 1].content =
@@ -448,7 +465,7 @@ function synthesize(ctx, tool, result, callback, options) {
                     // model answer "yesterday" after converting the same event
                     // to today in the user's timezone.
                     messages[questionIndex].content =
-                        'Question: ' + ctx.prompt +
+                        'Question: ' + (ctx.resolvedPrompt || ctx.prompt) +
                         '\nTool: ' + tool.name +
                         '\nResult: ' + JSON.stringify({
                             results: [{
@@ -520,34 +537,70 @@ function runFastPath(ctx, decision, state, callback) {
             }
 
             function answerResult(webResult, next, usedArgs) {
-                var focused = focusResult(webResult, next.timeSource);
-                if (!next.timeSource) {
-                    synthesizeResult(focused, next.forceConvert, usedArgs);
+                var candidates = next.timeSources && next.timeSources.length ?
+                    next.timeSources :
+                    (next.timeSource ? [{ index: next.timeSource }] : []);
+                if (!candidates.length) {
+                    synthesizeResult(focusResult(webResult, next.timeSource),
+                        next.forceConvert, usedArgs);
                     return;
                 }
-                controller.extractTime(synthesisPayload(tool, focused), function(extractErr, found) {
-                    if (extractErr || !found) {
-                        synthesizeResult(focused, next.forceConvert, usedArgs);
+                var limit = Math.min(candidates.length, 3);
+                var lastOutside = null;
+
+                function attempt(position) {
+                    if (position >= limit) {
+                        if (lastOutside) {
+                            synthesizeResult(localFact(lastOutside.focused, lastOutside.converted,
+                                lastOutside.found, true), false, usedArgs);
+                            return;
+                        }
+                        synthesizeResult(focusResult(webResult, candidates[0].index),
+                            next.forceConvert, usedArgs);
                         return;
                     }
-                    var converted = timeConvert.convert({
-                        time: found.time,
-                        from: found.zone,
-                        to: offsetLabel(new Date())
+                    var focused = focusResult(webResult, candidates[position].index);
+                    controller.extractTime(synthesisPayload(tool, focused), function(extractErr, found) {
+                        if (extractErr || !found) {
+                            attempt(position + 1);
+                            return;
+                        }
+                        var converted = timeConvert.convert({
+                            time: found.time,
+                            from: found.zone,
+                            to: offsetLabel(new Date()),
+                            date: found.date || undefined
+                        });
+                        if (!converted.ok) {
+                            log.warn('controller.extract.convert', { found: found, result: converted });
+                            attempt(position + 1);
+                            return;
+                        }
+                        if (ctx.timeWindow && !timeWindow.contains(ctx.timeWindow, converted.timestamp)) {
+                            log.info('controller.outside-window', {
+                                window: ctx.timeWindow,
+                                converted: converted,
+                                position: position
+                            });
+                            lastOutside = { focused: focused, converted: converted, found: found };
+                            attempt(position + 1);
+                            return;
+                        }
+                        log.info('controller.extracted', {
+                            found: found,
+                            converted: converted,
+                            position: position
+                        });
+                        history.setTimeFact({
+                            time: found.time,
+                            zone: found.zone,
+                            local: converted.text
+                        });
+                        synthesizeResult(localFact(focused, converted, found, false), false, usedArgs);
                     });
-                    if (!converted.ok) {
-                        log.warn('controller.extract.convert', { found: found, result: converted });
-                        synthesizeResult(focused, next.forceConvert, usedArgs);
-                        return;
-                    }
-                    log.info('controller.extracted', { found: found, converted: converted });
-                    history.setTimeFact({
-                        time: found.time,
-                        zone: found.zone,
-                        local: converted.text
-                    });
-                    synthesizeResult(localFact(focused, converted, found), false, usedArgs);
-                });
+                }
+
+                attempt(0);
             }
 
             function handleWebResult(webResult, usedArgs, retried) {
@@ -607,6 +660,10 @@ function runFastPath(ctx, decision, state, callback) {
     }
 
     if (tool.fields && Object.keys(tool.fields).length) {
+        if (tool.name === 'websearch' && ctx.resolvedQuery) {
+            execute({ query: ctx.resolvedQuery });
+            return;
+        }
         extract.run(tool, state, function(err, extraction) {
             if (err) {
                 log.warn('extract.failed', err);
@@ -654,55 +711,94 @@ exports.runTurn = function(opts) {
     function continueTurn(locationError) {
         ctx.locationError = locationError || null;
         var priorContext = history.recentContext();
+        var recent = history.recentMessages(8);
         history.begin(opts.threadId);
         history.append('user', prompt);
-        var state = buildState(prompt, priorContext, ctx.locationError);
         var criteria = tools.criteria();
 
-        router.decide(state, criteria, function(err, decision) {
-        if (err) {
-            log.warn('router.failed', err);
-            runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
-                if (chatErr) {
-                    warnAndDone(chatErr.message || 'The assistant failed.', callback);
-                    return;
-                }
-                finish(text, callback);
-            });
-            return;
-        }
-        ctx.usePrior = !!decision.usesPrior;
-        if (decision.kind === 'multi') {
-            warnAndDone(MULTI_REPLY, callback);
-            return;
-        }
-        if (decision.kind === 'tool' && decision.tool === 'time' && decision.usesPrior) {
-            // "What time is that in Taipei?" is not a request for the watch's
-            // clock. A referential time question belongs in chat, where the
-            // previous exchange and convert_time are available.
-            log.info('router.followup', { tool: 'time', to: 'chat' });
-            runChat(ctx, { allowEarlyFinish: false, timeFollowup: true }, function(chatErr, text) {
-                if (chatErr) {
-                    warnAndDone(chatErr.message || 'The assistant failed.', callback);
-                    return;
-                }
-                finish(text, callback);
-            });
-            return;
-        }
-        if (decision.kind === 'tool') {
-            runFastPath(ctx, decision, state, callback);
-            return;
-        }
-        runChat(ctx, {
-            allowEarlyFinish: decision.reason === 'low-confidence' && !decision.needsSynthesis
-        }, function(chatErr, text) {
-            if (chatErr) {
-                warnAndDone(chatErr.message || 'The assistant failed.', callback);
+        function proceed(question, routerContext, selectedContext, window) {
+            ctx.resolvedPrompt = question;
+            ctx.relevantContext = selectedContext || '';
+            ctx.timeWindow = window || null;
+            var state = buildState(question, routerContext, ctx.locationError);
+            if (ctx.timeWindow) {
+                state += '\nTime window: ' + ctx.timeWindow.label +
+                    ' (' + timeWindow.rangeText(ctx.timeWindow) + ').';
+            }
+            router.decide(state, criteria, function(err, decision) {
+            if (err) {
+                log.warn('router.failed', err);
+                runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                    if (chatErr) {
+                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                        return;
+                    }
+                    finish(text, callback);
+                });
                 return;
             }
-            finish(text, callback);
-        });
+            ctx.usePrior = !!decision.usesPrior;
+            if (decision.kind === 'multi') {
+                warnAndDone(MULTI_REPLY, callback);
+                return;
+            }
+            if (decision.kind === 'tool' && decision.tool === 'time' && decision.usesPrior) {
+                // "What time is that in Taipei?" is not a request for the
+                // watch's clock. A referential time question belongs in chat,
+                // where the previous exchange and convert_time are available.
+                log.info('router.followup', { tool: 'time', to: 'chat' });
+                runChat(ctx, { allowEarlyFinish: false, timeFollowup: true }, function(chatErr, text) {
+                    if (chatErr) {
+                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                        return;
+                    }
+                    finish(text, callback);
+                });
+                return;
+            }
+            if (decision.kind === 'tool') {
+                runFastPath(ctx, decision, state, callback);
+                return;
+            }
+            runChat(ctx, {
+                allowEarlyFinish: decision.reason === 'low-confidence' && !decision.needsSynthesis
+            }, function(chatErr, text) {
+                if (chatErr) {
+                    warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                    return;
+                }
+                finish(text, callback);
+            });
+            });
+        }
+
+        resolver.resolve(prompt, recent, function(resolveErr, resolution) {
+            if (resolveErr) {
+                log.warn('resolver.failed', resolveErr);
+                proceed(prompt, priorContext, '', null);
+                return;
+            }
+            if (!resolution || !resolution.needed) {
+                proceed(prompt, priorContext, '', null);
+                return;
+            }
+            log.info('resolver.applied', {
+                prompt: resolution.prompt,
+                query: resolution.query,
+                context: resolution.context,
+                window: resolution.window
+            });
+            ctx.resolvedQuery = resolution.query || '';
+            var selected = resolution.context || '';
+            var routerContext = resolution.context;
+            if (!routerContext && resolution.needsContext) {
+                routerContext = priorContext;
+                selected = priorContext;
+            }
+            if (!routerContext) {
+                routerContext = priorContext;
+            }
+            proceed(resolution.prompt || prompt, routerContext, selected, resolution.window);
         });
     }
 

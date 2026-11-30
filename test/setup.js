@@ -34,3 +34,11 @@ globalThis.Pebble = {
 	},
 	showSimpleNotificationOnPebble() {},
 };
+
+// The pre-tool resolver normally calls Clef, Clairic, and the chat model.
+// Unit tests stub it so a turn does not make an unplanned network call. Tests
+// that exercise the resolver call detect()/facts()/rewrite() directly.
+const resolver = require("../src/pkjs/agent/resolver.js");
+resolver.resolve = function(prompt, recent, callback) {
+	callback(null, { needed: false });
+};

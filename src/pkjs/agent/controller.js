@@ -11,6 +11,7 @@
 var cloudflare = require('./cloudflare');
 var settings = require('./settings');
 var timeConvert = require('./time-convert');
+var timeWindow = require('./time-window');
 var log = require('./log');
 
 var ACTIONS = {
@@ -40,7 +41,7 @@ function buildQuestions(payload) {
         },
         time_source: {
             type: 'choice',
-            instructions: 'Which result states the start time of the event the user is asking about, in a timezone other than the user\'s local timezone shown in the state? Choose the result that gives both the event and its time. Choose none when no result gives a time in another zone.',
+            instructions: 'Which result states the start time of the event the user is asking about, inside the time window shown in the state? Choose the result that gives both the event and its time. Choose none when no result gives a time inside that window.',
             criteria: resultCriteria(payload)
         },
         next: {
@@ -60,6 +61,23 @@ function sourceIndex(answer) {
     return index >= 1 ? index : null;
 }
 
+function sourceList(answer) {
+    var probabilities = (answer && answer.probabilities) || {};
+    var list = [];
+    for (var key in probabilities) {
+        if (Object.prototype.hasOwnProperty.call(probabilities, key) && key.charAt(0) === 'r') {
+            var index = Number(key.slice(1));
+            if (index >= 1 && probabilities[key] > 0) {
+                list.push({ index: index, probability: probabilities[key] });
+            }
+        }
+    }
+    list.sort(function(a, b) {
+        return b.probability - a.probability;
+    });
+    return list;
+}
+
 function evaluate(result) {
     var answers = result.answers || {};
     var sufficientAnswer = answers.sufficient || {};
@@ -75,6 +93,7 @@ function evaluate(result) {
     return {
         sufficient: sufficient,
         timeSource: timeSource,
+        timeSources: sourceList(sourceAnswer),
         forceConvert: timeSource !== null || next === 'convert_time',
         next: next,
         probabilities: probabilities,
@@ -84,8 +103,12 @@ function evaluate(result) {
 
 function stateFor(ctx, tool, result) {
     var state = 'Current local time: ' + timeConvert.localNow() +
-        '\nQuestion: ' + String(ctx.prompt || '') +
-        '\nTool: ' + tool.name + '\nResult:';
+        '\nQuestion: ' + String(ctx.resolvedPrompt || ctx.prompt || '');
+    if (ctx.timeWindow) {
+        state += '\nTime window: ' + ctx.timeWindow.label +
+            ' (' + timeWindow.rangeText(ctx.timeWindow) + ')';
+    }
+    state += '\nTool: ' + tool.name + '\nResult:';
     var results = result && result.results;
     if (results && typeof results.length === 'number') {
         for (var i = 0; i < results.length; i++) {
@@ -128,7 +151,7 @@ exports.refineQuery = function(ctx, payload, callback) {
             'Reply with the query only, no quotes.'
     }, {
         role: 'user',
-        content: 'Question: ' + String(ctx.prompt || '') + '\nResults:\n' + lines.join('\n')
+        content: 'Question: ' + String(ctx.resolvedPrompt || ctx.prompt || '') + '\nResults:\n' + lines.join('\n')
     }];
     cloudflare.chat(settings.getModelId(), messages, [], { effort: 'none' }, function(err, response) {
         if (err) {
@@ -155,7 +178,7 @@ exports.extractTime = function(payload, callback) {
     }
     var messages = [{
         role: 'system',
-        content: 'Extract the start time of the event from the result. Reply with only JSON like {"time":"3:00 PM","zone":"Pacific"}. If the result has no start time, reply NONE. Do not convert the time. Do not add commentary.'
+        content: 'Extract the start time, timezone, and date of the event from the result. Reply with only JSON like {"time":"3:00 PM","zone":"Pacific","date":"2026-11-29"}. The current year is ' + (new Date()).getFullYear() + '. If the result has no start time, reply NONE. Do not convert the time. Do not add commentary.'
     }, {
         role: 'user',
         content: lines.join('\n')
@@ -191,7 +214,11 @@ exports.extractTime = function(payload, callback) {
             callback(null, null);
             return;
         }
-        callback(null, { time: String(parsed.time), zone: String(parsed.zone) });
+        callback(null, {
+            time: String(parsed.time),
+            zone: String(parsed.zone),
+            date: parsed.date ? String(parsed.date) : ''
+        });
     });
 };
 

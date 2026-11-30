@@ -32,6 +32,9 @@ function label(start, offset, kind) {
     if (kind === 'this_week') {
         return 'the week of ' + day;
     }
+    if (kind === 'next') {
+        return 'the next 30 days';
+    }
     return day;
 }
 
@@ -41,15 +44,29 @@ function utcDates(start, end) {
     return first === last ? [first] : [first, last];
 }
 
+function localDateLabels(start, offset, count) {
+    var out = [];
+    var day = localDayStart(start, offset);
+    for (var i = 0; i < count; i++) {
+        var date = new Date(day + i * DAY_MS + offset * 60000);
+        out.push(MONTHS[date.getUTCMonth()] + ' ' + date.getUTCDate() + ' ' + date.getUTCFullYear());
+    }
+    return out;
+}
+
 function make(kind, start, duration, offset) {
     var end = start + duration;
-    return {
+    var window = {
         kind: kind,
         start: start,
         end: end,
         label: label(start, offset, kind),
         utcDates: utcDates(start, end)
     };
+    if (kind === 'next') {
+        window.localDates = localDateLabels(start, offset, 7);
+    }
+    return window;
 }
 
 function build(kind, date, now, offset) {
@@ -83,6 +100,9 @@ function build(kind, date, now, offset) {
     if (text === 'now') {
         return make('now', now, 3600000, offset);
     }
+    if (text === 'next') {
+        return make('next', now, 30 * DAY_MS, offset);
+    }
     return null;
 }
 
@@ -100,6 +120,9 @@ function dateParts(iso) {
 }
 
 function queryDates(window) {
+    if (window && window.kind === 'next' && window.localDates) {
+        return window.localDates;
+    }
     if (!window || !window.utcDates || !window.utcDates.length) {
         return [];
     }
@@ -120,7 +143,7 @@ function queries(base, window) {
     }
     var perDate = window.kind === 'today' || window.kind === 'tomorrow' ||
         window.kind === 'yesterday' || window.kind === 'tonight' ||
-        window.kind === 'date';
+        window.kind === 'date' || window.kind === 'next';
     if (!perDate) {
         return [base];
     }

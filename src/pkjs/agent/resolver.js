@@ -18,7 +18,7 @@ var log = require('./log');
 var FACTS = {
     window: {
         type: 'text',
-        instructions: 'Which relative time window does the user mean? Reply with one of: today, tomorrow, yesterday, tonight, this_week, now, none. Use today for "today" or an unspecified current day. Use tonight for this evening. Use none when there is no relative time.'
+        instructions: 'Which relative time window does the user mean? Reply with one of: today, tomorrow, yesterday, tonight, this_week, next, now, none. Use today for "today" or an unspecified current day. Use next for "the next ..." or "the next event"; it means the first event after now. Use none when there is no relative time.'
     },
     date: {
         type: 'date',
@@ -74,7 +74,7 @@ function detect(prompt, context, callback) {
     var questions = {
         needs_resolution: {
             type: 'noul',
-            instructions: 'Does the current request contain a relative or context-dependent phrase that must be resolved before choosing a tool? Answer yes for today, tomorrow, tonight, this week, here, that, it, or a named thing that depends on the previous turn. Answer no for a self-contained request with explicit dates, places, or names.'
+            instructions: 'Does the current request contain a relative or context-dependent phrase that must be resolved before choosing a tool? Answer yes for today, tomorrow, tonight, this week, next, here, that, it, or a named thing that depends on the previous turn. Answer no for a self-contained request with explicit dates, places, or names.'
         },
         needs_context: {
             type: 'noul',

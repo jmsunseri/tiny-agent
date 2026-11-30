@@ -52,4 +52,17 @@ describe("absolute time windows", () => {
 			"New Orleans Pelicans game November 30 2026",
 		]);
 	});
+
+	it("uses local dates for the next-events window", () => {
+		const window = timeWindow.build("next", null, NOW, OFFSET);
+		expect(window.kind).toBe("next");
+		expect(window.start).toBe(NOW);
+		expect(window.label).toBe("the next 30 days");
+		expect(window.localDates.slice(0, 2)).toEqual(["November 30 2026", "December 1 2026"]);
+		expect(timeWindow.queryDates(window).slice(0, 2)).toEqual(["November 30 2026", "December 1 2026"]);
+		expect(timeWindow.queries("New Orleans Pelicans game start time {DATE}", window)).toEqual([
+			"New Orleans Pelicans game start time November 30 2026",
+			"New Orleans Pelicans game start time December 1 2026",
+		]);
+	});
 });

@@ -142,8 +142,8 @@ disambiguation. It reads the recent eight turns, not just the four that
    Australia” is clean; “weather today” and “what time is that in Taipei?”
    are not.
 2. Clairic extracts the grounded facts: the relative window (`today`,
-   `tomorrow`, `tonight`, `this_week`), an explicit date, a place, the thing a
-   pronoun refers to, the topic, and the target value type.
+   `tomorrow`, `tonight`, `this_week`, `next`), an explicit date, a place, the
+   thing a pronoun refers to, the topic, and the target value type.
 3. `time-window.js` turns the window into absolute instants using the user’s
    local offset. “Today” in Taipei is `2026-11-29T16:00Z`–`2026-11-30T16:00Z`,
    not the string `2026-11-30`. That range contains the Pelicans–Trail
@@ -155,7 +155,9 @@ disambiguation. It reads the recent eight turns, not just the four that
    `... November 30 2026`. It also carries forward the previous turn that
    mentions the reference. The router, extractor and synthesis use those
    facts and that context; the original prompt stays in history. No chat model
-   is called in this step.
+   is called in this step. A `next` window starts at the current instant and
+   runs forward; its search dates are the current local date and the following
+   days, so “next game” does not return a stale “next” page from last week.
 The fields are generic: `window`, `date`, `place`, `reference`, `topic`, and `target` (`time`, `value`, `news`, `other`). Nothing is specific to sports; the same path works for a concert, a rally, a flight, or any other scheduled thing.
 
 5. When the controller points at a time-bearing result, Clairic extracts the

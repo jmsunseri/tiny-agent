@@ -23,6 +23,11 @@ describe("agent engine", () => {
 		expect(result.text).toContain("Cloudflare account ID");
 	});
 
+	it("sanitizes entities and tags in replies", () => {
+		expect(engine.truncate("Gulf Coast Sports &amp; Entertainment <b>Network</b>"))
+			.toBe("Gulf Coast Sports & Entertainment Network");
+	});
+
 	it("builds state with the recent conversation", () => {
 		const state = engine.buildState("what about tomorrow?", "User: weather in Paris\nAssistant: It is sunny.");
 		expect(state).toContain("Previous conversation:");

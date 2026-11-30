@@ -194,6 +194,7 @@ exports.resolve = function(prompt, recentMessages, callback) {
                 reference: values.reference || '',
                 topic: values.topic || '',
                 place: values.place || '',
+                targetKind: signal.target,
                 polar: signal.polar
             };
             log.info('resolver.result', result);

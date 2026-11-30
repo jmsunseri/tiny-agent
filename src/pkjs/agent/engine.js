@@ -16,6 +16,7 @@ var tools = require('./tools');
 var cloudflare = require('./cloudflare');
 var timeConvert = require('./time-convert');
 var eventTime = require('./event-time');
+var text = require('./text');
 var timeWindow = require('./time-window');
 var controller = require('./controller');
 var resolver = require('./resolver');
@@ -26,12 +27,12 @@ var MAX_CHAT_ROUNDS = 10;
 var MAX_TEXT = 700;
 var MULTI_REPLY = 'One thing at a time please.';
 
-function truncate(text, limit) {
-    var value = String(text || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-    if (value.length > (limit || MAX_TEXT)) {
-        value = value.substring(0, (limit || MAX_TEXT) - 3) + '...';
+function truncate(value, limit) {
+    var cleaned = text.clean(value);
+    if (cleaned.length > (limit || MAX_TEXT)) {
+        cleaned = cleaned.substring(0, (limit || MAX_TEXT) - 3) + '...';
     }
-    return value;
+    return cleaned;
 }
 
 function pad(value) {
@@ -105,7 +106,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question.';
 
 function synthesisPayload(tool, result) {
     // A tool may narrow what the synthesis model sees. The raw tool result is
@@ -663,6 +664,11 @@ function runFastPath(ctx, decision, state, callback) {
                                 finish('Yes, it ' + verb + withoutOffset(converted.text) + '.', callback);
                                 return;
                             }
+                            if (ctx.targetKind === 'time') {
+                                var tense = converted.timestamp < Date.now() ? 'It was ' : 'It is ';
+                                finish(tense + withoutOffset(converted.text) + '.', callback);
+                                return;
+                            }
                         }
                         if (!found.answer && !converted) {
                             attempt(position + 1);
@@ -813,6 +819,7 @@ exports.runTurn = function(opts) {
             ctx.searchQueries = queries || [];
             ctx.resolvedFacts = facts || null;
             ctx.polar = facts ? !!facts.polar : false;
+            ctx.targetKind = facts ? facts.targetKind || '' : '';
             var state = buildState(question, routerContext, ctx.locationError);
             if (ctx.timeWindow) {
                 state += '\nTime window: ' + ctx.timeWindow.label +

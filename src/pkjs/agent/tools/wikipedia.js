@@ -9,6 +9,7 @@
 
 var http = require('../http');
 var log = require('../log');
+var text = require('../text');
 
 var API_BASE = 'https://en.wikipedia.org/w/api.php';
 var MAX_RESULTS = 3;
@@ -21,19 +22,8 @@ var OPENERS = [
     /^\s*how\s+(?:tall|high|old|big|large|long|far|much|many)\s+(?:is|are|was|were|does|do|did)\s+(?:the\s+)?/i
 ];
 
-function decodeEntities(text) {
-    return String(text || '')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;|&apos;/g, "'")
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&');
-}
-
-function clean(text) {
-    var value = decodeEntities(String(text || '').replace(/<[^>]*>/g, ' '));
-    return value.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+function clean(value) {
+    return text.clean(value);
 }
 
 function shorten(text, limit) {

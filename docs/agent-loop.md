@@ -331,6 +331,7 @@ Details worth knowing:
   the pre-tool resolver into an absolute window. ISO 8601 is
   language-independent; the UTC clock fallback uses the JS engine's date
   parser.
+- **Text sanitizing**: `text.clean()` decodes named and numeric HTML entities, strips tags, and collapses whitespace in Brave/Wikipedia snippets and in the final reply. The watch never shows `&amp;` or raw markup.
 - **No raw timestamps leave the phone**: before synthesis, the result text is
   rewritten so ISO/UTC forms become local time; after synthesis, the answer is
   passed through the same formatter. A model that repeats the source timestamp

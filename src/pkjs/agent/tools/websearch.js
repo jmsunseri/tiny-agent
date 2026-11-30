@@ -9,6 +9,7 @@ var settings = require('../settings');
 var cloudflare = require('../cloudflare');
 var log = require('../log');
 var wikipedia = require('./wikipedia');
+var text = require('../text');
 
 var MAX_RESULTS = 10;
 // Clef ranks the snippets and keeps the most likely candidates. Five focused
@@ -23,10 +24,7 @@ var MAX_EXTRA_SNIPPETS = 3;
 var MAX_RESULT_TEXT = 600;
 
 function plainText(value) {
-    return String(value || '')
-        .replace(/<[^>]*>/g, '')
-        .replace(/\s+/g, ' ')
-        .replace(/^\s+|\s+$/g, '');
+    return text.clean(value);
 }
 
 // Flatten the description and Brave's extra snippets into the single text

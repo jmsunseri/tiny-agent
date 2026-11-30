@@ -13,6 +13,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
 - Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
+- Search snippets and final replies are sanitized: HTML entities such as `&amp;`, tags, and repeated whitespace never reach the watch.
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
 - Theme colours and a font-size override in Clay, plus a Notes tab with the most recently changed notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
 

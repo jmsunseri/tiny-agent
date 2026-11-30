@@ -481,4 +481,79 @@ describe("synthesis", () => {
 		});
 		expect(cloudflare.chat).not.toHaveBeenCalled();
 	});
+
+	it("answers a next-time question deterministically from the local fact", async () => {
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				prompt: prompt,
+				queryBase: "New Orleans Pelicans game start time",
+				queries: ["New Orleans Pelicans game start time November 30 2026"],
+				context: "",
+				window: {
+					kind: "next",
+					label: "the next 30 days",
+					start: Date.parse("2026-11-30T06:23:00Z"),
+					end: Date.parse("2026-12-30T06:23:00Z"),
+					utcDates: ["2026-11-30", "2026-12-30"],
+					localDates: ["November 30 2026", "December 1 2026"],
+				},
+				reference: "New Orleans Pelicans",
+				topic: "game",
+				place: "",
+				targetKind: "time",
+				polar: false,
+			});
+		};
+		extract.run = vi.fn();
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Kings game", description: "Tip-off is at 9 PM CST." }] },
+				text: "Kings game",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				sufficient: true,
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = function(payload, callback) {
+			callback(null, {
+				answer: "9:00 PM CST",
+				time: "9:00 PM CST",
+				zone: "CST",
+				date: "2026-11-30",
+			});
+		};
+		cloudflare.chat = vi.fn();
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "When is the next New Orleans Pelicans game?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({
+			error: null,
+			text: "It is Tuesday, December 1 at 11:00 AM.",
+		});
+		expect(cloudflare.chat).not.toHaveBeenCalled();
+	});
 });

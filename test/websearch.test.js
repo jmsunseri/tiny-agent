@@ -64,6 +64,15 @@ describe("web search synthesis payload", () => {
 		]);
 	});
 
+	it("decodes entities and strips tags from snippets", () => {
+		const payload = websearch.synthesisData({
+			data: {
+				results: [{ title: "Network", description: "Gulf Coast Sports &amp; Entertainment <b>Network</b>" }],
+			},
+		});
+		expect(payload.results[0].description).toBe("Gulf Coast Sports & Entertainment Network");
+	});
+
 	it("feeds the projection to the synthesis prompt", () => {
 		const messages = engine.synthesisMessages("what is the Moddable SDK?", websearch, result);
 		const user = messages[1].content;

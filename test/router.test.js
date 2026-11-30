@@ -82,6 +82,37 @@ describe("router", () => {
 		expect(decision.reason).toBe("unknown-tool");
 	});
 
+	it("answers the resolver's questions in the same router call", () => {
+		const questions = router.buildQuestions({ set_timer: "Set a timer." });
+		expect(questions.tool).toBeTruthy();
+		expect(questions.needs_resolution).toBeTruthy();
+		expect(questions.needs_context).toBeTruthy();
+		expect(questions.target).toBeTruthy();
+		expect(questions.polar).toBeTruthy();
+	});
+
+	it("exposes the resolution signal on the routing decision", () => {
+		const decision = router.evaluate({
+			answers: {
+				tool: {
+					choice: "set_timer",
+					probabilities: { set_timer: 0.9, chat: 0.01 },
+					confidence: 0.9,
+				},
+				needs_resolution: { noul: 0.46 },
+				needs_context: { noul: 0.49 },
+				target: { choice: "time" },
+				polar: { noul: 0.8 },
+			},
+		}, { set_timer: "Set a timer." });
+
+		expect(decision.kind).toBe("tool");
+		expect(decision.needsResolution).toBe(true);
+		expect(decision.needsContext).toBe(false);
+		expect(decision.targetKind).toBe("time");
+		expect(decision.polar).toBe(true);
+	});
+
 	it("propagates a Clef error without retrying", async () => {
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
 			callback({ code: "network", message: "Network request failed." });

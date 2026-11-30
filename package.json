@@ -15,6 +15,7 @@
     "eval:analyze": "node tools/eval/analyze.mjs",
     "eval:router": "node tools/eval/router-check.mjs",
     "eval:multi": "node tools/eval/router-check.mjs --multi",
+    "eval:preflight": "node tools/eval/preflight-check.mjs",
     "eval:notes": "node tools/eval/notes.mjs",
     "eval:catalog": "node tools/eval/catalog.mjs"
   },

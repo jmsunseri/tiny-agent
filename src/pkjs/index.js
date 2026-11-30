@@ -6,6 +6,7 @@ const Clay = require("@rebble/clay");
 const moddableProxy = require("@moddable/pebbleproxy");
 const engine = require("./agent/engine");
 const history = require("./agent/history");
+const log = require("./agent/log");
 const settingsLib = require("./agent/settings");
 const notes = require("./lib/notes");
 const location = require("./location");
@@ -47,7 +48,7 @@ function saveSettings(settings) {
 		localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 	}
 	catch (error) {
-		console.log("tiny-agent: settings save failed: " + error);
+		log.error("settings.save", error);
 	}
 }
 
@@ -127,7 +128,7 @@ function handlePrompt(text) {
 		});
 	}
 	catch (error) {
-		console.log("tiny-agent: agent failed: " + error);
+		log.error("agent.turn", error);
 		sendReply("Something went wrong. Try again.");
 	}
 }
@@ -160,7 +161,7 @@ function handleHistoryRequest() {
 			})
 		}, function(error) {
 			if (error) {
-				console.log("tiny-agent: history send failed: " + error);
+				log.error("history.send", error);
 				return;
 			}
 			index++;
@@ -171,7 +172,7 @@ function handleHistoryRequest() {
 }
 
 Pebble.addEventListener("ready", function(event) {
-	console.log("tiny-agent pkjs: ready");
+	log.info("pkjs.ready");
 	moddableProxy.readyReceived(event);
 	history.begin();
 	location.update();
@@ -220,7 +221,7 @@ Pebble.addEventListener("webviewclosed", function(event) {
 		raw = clay.getSettings(event.response, false);
 	}
 	catch (error) {
-		console.log("tiny-agent: bad config response: " + error);
+		log.error("config.response", error);
 		return;
 	}
 	const values = {};

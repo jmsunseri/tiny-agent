@@ -19,6 +19,7 @@ var eventTime = require('./event-time');
 var text = require('./text');
 var timeWindow = require('./time-window');
 var controller = require('./controller');
+var pageextract = require('./tools/pageextract');
 var resolver = require('./resolver');
 var log = require('./log');
 var location = require('../location');
@@ -433,6 +434,36 @@ function focusResult(result, index) {
     return focused;
 }
 
+// The controller's explicit choice is the answer source, even when the
+// probability list happens to rank another result higher. Put it first, then
+// append the ranked remainder so the engine still has fallbacks.
+function sourceCandidates(answerSource, answerSources) {
+    if (!answerSource) {
+        return [];
+    }
+    var out = [];
+    var seen = {};
+    var explicit = { index: answerSource, probability: 0 };
+    var ranked = answerSources || [];
+    for (var i = 0; i < ranked.length; i++) {
+        if (ranked[i] && ranked[i].index === answerSource) {
+            explicit.probability = ranked[i].probability;
+            break;
+        }
+    }
+    out.push(explicit);
+    seen[answerSource] = true;
+    for (var j = 0; j < ranked.length; j++) {
+        var item = ranked[j];
+        if (!item || seen[item.index]) {
+            continue;
+        }
+        seen[item.index] = true;
+        out.push(item);
+    }
+    return out;
+}
+
 function factResult(result, found, converted, outside) {
     var focused = {};
     for (var key in result) {
@@ -512,6 +543,9 @@ function rememberEvent(ctx, focused, source, found, converted) {
     if (!results.length || !facts.reference) {
         return;
     }
+    var sourceData = source && source.data ? source.data : {};
+    var sourceResults = sourceData.results || [];
+    var firstSource = sourceResults[0] || {};
     var event = {
         reference: facts.reference,
         topic: facts.topic || '',
@@ -519,18 +553,23 @@ function rememberEvent(ctx, focused, source, found, converted) {
         title: results[0].title,
         description: results[0].description,
         results: results,
+        answer: found && found.answer ? String(found.answer).slice(0, 400) : '',
         time: found && found.time ? found.time : '',
         zone: found && found.zone ? found.zone : '',
         date: found && found.date ? found.date : '',
         timestamp: converted ? converted.timestamp : 0,
-        local: converted ? converted.text : ''
+        local: converted ? converted.text : '',
+        sourceKind: sourceData.source === 'page' ? 'page' : 'snippet',
+        sourceUrl: firstSource.url || '',
+        fetchedAt: Date.now()
     };
     history.setEventFact(event);
     log.info('event.remembered', {
         reference: event.reference,
         title: event.title,
         results: results.length,
-        time: event.local || event.time
+        time: event.local || event.time,
+        sourceKind: event.sourceKind
     });
 }
 
@@ -839,17 +878,32 @@ function runFastPath(ctx, decision, state, callback) {
                 }, { forceTool: forceTool });
             }
 
+            function answerFromChat() {
+                runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                    if (chatErr) {
+                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                        return;
+                    }
+                    finish(text, callback);
+                });
+            }
+
             function answerResult(webResult, next, usedArgs, noFit) {
                 // A "none" choice still returns a probability list. Those are
                 // not candidates: the controller just said no result answered
-                // it. Only an explicit choice is worth extracting.
-                var candidates = next.answerSource ?
-                    (next.answerSources && next.answerSources.length ?
-                        next.answerSources : [{ index: next.answerSource }]) :
-                    [];
+                // it. Only an explicit choice is worth extracting. The
+                // explicit choice comes first even if the probability list
+                // ranks another result higher.
+                var candidates = sourceCandidates(next.answerSource, next.answerSources);
                 if (!candidates.length) {
                     if (noFit) {
                         noFit(webResult, null, next, usedArgs);
+                        return;
+                    }
+                    if (next.noSource) {
+                        // An explicit "none" must not hand the whole noisy
+                        // result set to synthesis. Use the conversation.
+                        answerFromChat();
                         return;
                     }
                     synthesizeResult(focusResult(webResult, next.answerSource), false, usedArgs);
@@ -969,30 +1023,113 @@ function runFastPath(ctx, decision, state, callback) {
                 attempt(0);
             }
 
+            // The snippet path has run out of dates and candidates. Before
+            // giving up, read the single best result page. This is the
+            // bounded counterpart to a search: one URL, one byte budget, no
+            // crawl, and a normal fallback when the page blocks CORS.
+            function pageCandidate(webResult, next) {
+                var results = webResult && webResult.data && webResult.data.results;
+                if (!results || !results.length) {
+                    return null;
+                }
+                var index = next && next.answerSource ? next.answerSource : 0;
+                if (!index && next && next.answerSources && next.answerSources.length &&
+                    next.answerSources[0]) {
+                    index = next.answerSources[0].index;
+                }
+                index = index || 1;
+                var item = results[index - 1] || results[0];
+                if (!item || !item.url || !pageextract.isSafeUrl(item.url)) {
+                    return null;
+                }
+                return { index: index, item: item };
+            }
+
+            function escalateToPage(webResult, next, usedArgs, done) {
+                if (ctx.pageTried) {
+                    done();
+                    return;
+                }
+                var candidate = pageCandidate(webResult, next);
+                if (!candidate) {
+                    done();
+                    return;
+                }
+                ctx.pageTried = true;
+                var url = candidate.item.url;
+                log.info('websearch.page.try', { url: url });
+                pageextract.extract(url, function(err, page) {
+                    if (err || !page || !page.text) {
+                        log.warn('websearch.page.failed', err || { code: 'page-empty' });
+                        done();
+                        return;
+                    }
+                    var pageResult = {
+                        ok: true,
+                        data: {
+                            query: webResult && webResult.data ? webResult.data.query : '',
+                            source: 'page',
+                            results: [{
+                                title: page.title || candidate.item.title || '',
+                                description: page.text,
+                                url: url
+                            }]
+                        },
+                        text: page.text
+                    };
+                    log.info('websearch.page.result', {
+                        url: url,
+                        chars: page.text.length,
+                        title: pageResult.data.results[0].title
+                    });
+                    var pageNext = {
+                        answerSource: 1,
+                        answerSources: [{ index: 1, probability: 1 }],
+                        noSource: false,
+                        next: 'answer',
+                        probabilities: {},
+                        confidence: 1
+                    };
+                    answerResult(pageResult, pageNext, usedArgs, function() {
+                        log.info('websearch.page.no-answer', { url: url });
+                        done();
+                    });
+                });
+            }
+
+            function finishInsufficient(webResult, lastOutside, next, usedArgs) {
+                escalateToPage(webResult, next, usedArgs, function() {
+                    if (lastOutside) {
+                        synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
+                            lastOutside.converted, true), false, usedArgs);
+                        return;
+                    }
+                    // An explicit "none" has no focused result to synthesise,
+                    // so fall back to the conversation. A missing
+                    // answer_source keeps the whole-result fallback for partial
+                    // responses.
+                    if (next && next.noSource) {
+                        answerFromChat();
+                        return;
+                    }
+                    synthesizeResult(webResult, false, usedArgs);
+                });
+            }
+
             function nextWindowQuery(webResult, lastOutside, next, usedArgs) {
                 if (ctx.searchQueries && ctx.searchIndex < ctx.searchQueries.length) {
                     var query = ctx.searchQueries[ctx.searchIndex++];
                     log.info('websearch.window-next', { query: query });
                     tools.execute(tool.name, { query: query }, ctx, function(result) {
                         if (!result.ok) {
-                            if (lastOutside) {
-                                synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
-                                    lastOutside.converted, true), false, usedArgs);
-                            } else {
-                                synthesizeResult(webResult, false, usedArgs);
-                            }
+                            finishInsufficient(webResult, lastOutside, next, usedArgs);
                             return;
                         }
                         handleWebResult(result, { query: query });
                     });
                     return;
                 }
-                if (lastOutside) {
-                    synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
-                        lastOutside.converted, true), false, usedArgs);
-                    return;
-                }
-                synthesizeResult(webResult, false, usedArgs);
+                finishInsufficient(webResult, lastOutside, next, usedArgs);
             }
 
             function handleWebResult(webResult, usedArgs) {
@@ -1014,13 +1151,7 @@ function runFastPath(ctx, decision, state, callback) {
                         return;
                     }
                     if (next.next === 'chat') {
-                        runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
-                            if (chatErr) {
-                                warnAndDone(chatErr.message || 'The assistant failed.', callback);
-                                return;
-                            }
-                            finish(text, callback);
-                        });
+                        answerFromChat();
                         return;
                     }
                     if (next.next === 'clarify') {
@@ -1126,7 +1257,7 @@ exports.runTurn = function(opts) {
         history.append('user', prompt);
         var criteria = tools.criteria();
 
-        function proceed(question, routerContext, selectedContext, window, queries, facts) {
+        function proceed(question, routerContext, selectedContext, window, queries, facts, preflight) {
             ctx.resolvedPrompt = question;
             ctx.relevantContext = selectedContext || '';
             ctx.timeWindow = window || null;
@@ -1150,50 +1281,67 @@ exports.runTurn = function(opts) {
                     state += '\nResolved place: ' + ctx.resolvedFacts.place + '.';
                 }
             }
-            router.decide(state, criteria, function(err, decision) {
-            if (err) {
-                log.warn('router.failed', err);
-                runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
-                    if (chatErr) {
-                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
-                        return;
-                    }
-                    finish(text, callback);
-                });
-                return;
-            }
-            ctx.usePrior = !!decision.usesPrior;
-            if (decision.kind === 'multi') {
-                warnAndDone(MULTI_REPLY, callback);
-                return;
-            }
-            if (decision.kind === 'tool' && decision.tool === 'time' && decision.usesPrior) {
-                // "What time is that in Taipei?" is not a request for the
-                // watch's clock. A referential time question belongs in chat,
-                // where the previous exchange and convert_time are available.
-                log.info('router.followup', { tool: 'time', to: 'chat' });
-                runChat(ctx, { allowEarlyFinish: false, timeFollowup: true }, function(chatErr, text) {
-                    if (chatErr) {
-                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
-                        return;
-                    }
-                    finish(text, callback);
-                });
-                return;
-            }
-            if (decision.kind === 'tool') {
-                runFastPath(ctx, decision, state, callback);
-                return;
-            }
-            runChat(ctx, {
-                allowEarlyFinish: decision.reason === 'low-confidence' && !decision.needsSynthesis
-            }, function(chatErr, text) {
-                if (chatErr) {
-                    warnAndDone(chatErr.message || 'The assistant failed.', callback);
+            function applyDecision(decision) {
+                ctx.usePrior = !!decision.usesPrior;
+                if (decision.kind === 'multi') {
+                    warnAndDone(MULTI_REPLY, callback);
                     return;
                 }
-                finish(text, callback);
-            });
+                if (decision.kind === 'tool' && decision.tool === 'time' && decision.usesPrior) {
+                    // "What time is that in Taipei?" is not a request for the
+                    // watch's clock. A referential time question belongs in chat,
+                    // where the previous exchange and convert_time are available.
+                    log.info('router.followup', { tool: 'time', to: 'chat' });
+                    runChat(ctx, { allowEarlyFinish: false, timeFollowup: true }, function(chatErr, text) {
+                        if (chatErr) {
+                            warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                            return;
+                        }
+                        finish(text, callback);
+                    });
+                    return;
+                }
+                if (decision.kind === 'tool') {
+                    runFastPath(ctx, decision, state, callback);
+                    return;
+                }
+                runChat(ctx, {
+                    allowEarlyFinish: decision.reason === 'low-confidence' && !decision.needsSynthesis
+                }, function(chatErr, text) {
+                    if (chatErr) {
+                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                        return;
+                    }
+                    finish(text, callback);
+                });
+            }
+
+            // A clean request already has its routing decision from the
+            // resolver's combined Clef call. Only a request that needed facts
+            // reaches the second router pass.
+            if (preflight) {
+                log.info('router.preflight', {
+                    kind: preflight.kind,
+                    tool: preflight.tool,
+                    needsSynthesis: preflight.needsSynthesis,
+                    usesPrior: preflight.usesPrior
+                });
+                applyDecision(preflight);
+                return;
+            }
+            router.decide(state, criteria, function(err, decision) {
+                if (err) {
+                    log.warn('router.failed', err);
+                    runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                        if (chatErr) {
+                            warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                            return;
+                        }
+                        finish(text, callback);
+                    });
+                    return;
+                }
+                applyDecision(decision);
             });
         }
 
@@ -1208,7 +1356,11 @@ exports.runTurn = function(opts) {
                 return;
             }
             if (!resolution || !resolution.needed) {
-                proceed(prompt, priorContext, '', null, [], null);
+                // The resolver's combined Clef call already chose the tool
+                // when the request was self-contained. Reuse that decision
+                // instead of spending a second router call on the same turn.
+                proceed(prompt, priorContext, '', null, [], null,
+                    resolution ? resolution.decision : null);
                 return;
             }
             log.info('resolver.applied', {
@@ -1270,3 +1422,4 @@ exports.synthesisMessages = synthesisMessages;
 exports.synthesisContext = synthesisContext;
 exports.synthesisPayload = synthesisPayload;
 exports.priorExchange = priorExchange;
+exports.sourceCandidates = sourceCandidates;

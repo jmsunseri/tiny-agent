@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+var log = require('../agent/log');
+
 // The timeline public URL root
 var API_URL_ROOT = 'https://timeline-api.rebble.io/';
 
@@ -24,7 +26,7 @@ function timelineRequest(pin, type, topics, apiKey, callback) {
     // Create XHR
     var xhr = new XMLHttpRequest();
     xhr.onload = function () {
-        console.log('timeline: response received: ' + this.responseText);
+        log.info('timeline.response', { body: this.responseText });
         if (callback) {
             callback(this.responseText);
         }
@@ -45,8 +47,8 @@ function timelineRequest(pin, type, topics, apiKey, callback) {
 
         // Send
         xhr.send(JSON.stringify(pin));
-        console.log('timeline: request sent.');
-    }, function(error) { console.log('timeline: error getting timeline token: ' + error); });
+        log.info('timeline.request', { id: pin.id, type: type });
+    }, function(error) { log.error('timeline.token', error); });
 }
 
 // Insert a pin into the timeline

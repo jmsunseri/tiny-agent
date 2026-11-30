@@ -100,6 +100,16 @@ pebble install --emulator gabbro
 
 Targets: **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
 
+Logging is on during development. For a production bundle, turn it off at
+build time:
+
+```sh
+TINY_AGENT_LOG=0 pebble build
+```
+
+The build writes `src/pkjs/agent/log-config.js` from that variable; it is
+git-ignored, and a checkout without it defaults to logging on.
+
 ### Model evaluation
 
 `tools/eval/` reuses the app's own model registry, search payload and router to

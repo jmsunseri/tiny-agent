@@ -12,7 +12,10 @@ var cloudflare = require('./cloudflare');
 var timeConvert = require('./time-convert');
 var timeWindow = require('./time-window');
 var extract = require('./extract');
+var router = require('./router');
+var tools = require('./tools');
 var location = require('../location');
+var settings = require('./settings');
 var log = require('./log');
 
 var FACTS = {
@@ -60,64 +63,29 @@ function locationLine() {
 function contextState(context, prompt) {
     var parts = [];
     if (context) {
-        parts.push('Recent conversation:');
+        parts.push('Previous conversation:');
         parts.push(context);
         parts.push('');
     }
     parts.push('Current local time: ' + timeConvert.localNow() + '.');
+    parts.push('Preferred units: ' + (settings.getUnits() || 'automatic'));
+    parts.push('Location available: ' + (location.isReady() ? 'yes' : 'no'));
     parts.push(locationLine());
+    parts.push('');
     parts.push('User: ' + prompt);
     return parts.join('\n');
 }
 
 function detect(prompt, context, callback) {
-    var questions = {
-        needs_resolution: {
-            type: 'noul',
-            instructions: 'Does the current request contain a relative or context-dependent phrase that must be resolved before choosing a tool? Answer yes for today, tomorrow, tonight, this week, next, here, that, it, or a named thing that depends on the previous turn. Answer no for a self-contained request with explicit dates, places, or names.'
-        },
-        needs_context: {
-            type: 'noul',
-            instructions: 'Does answering the current request require information from a previous turn? Answer yes for follow-ups, pronouns, "that", or a topic already discussed. Answer no for a new topic.'
-        },
-        target: {
-            type: 'choice',
-            instructions: 'What kind of value does the user need from the result?',
-            criteria: {
-                time: 'When something happens, whether it happens at a time, or when it starts.',
-                value: 'A number, price, measurement, name, or other specific value.',
-                news: 'News or an update about the thing.',
-                other: 'Anything else.'
-            }
-        },
-        polar: {
-            type: 'noul',
-            instructions: 'Is the current request a yes/no question? Answer yes for questions like "Did they have a game today?", "Is the store open?", or "Will it rain?". Answer no for questions that ask for a value, a time, or an explanation.'
-        }
-    };
-    cloudflare.clef(contextState(context, prompt), questions, function(err, response) {
+    // The router owns the resolution questions so one Clef call can answer
+    // both "which tool?" and "does this need resolving?". detect() remains
+    // available for callers that only want the resolution signal.
+    cloudflare.clef(contextState(context, prompt), router.resolutionQuestions(), function(err, response) {
         if (err) {
             callback(err);
             return;
         }
-        var answers = response.answers || {};
-        var resolution = answers.needs_resolution || {};
-        var contextAnswer = answers.needs_context || {};
-        // Relative-window prompts sit near the decision boundary ("when is
-        // the next ... game?" scored 0.46 on one run and 0.74 on another).
-        // A missed window costs the whole date-scoped search, so accept the
-        // lower side; a false positive only costs one extra extraction.
-        var needsResolution = typeof resolution.noul === 'number' ? resolution.noul >= 0.4 : false;
-        var needsContext = typeof contextAnswer.noul === 'number' ? contextAnswer.noul >= 0.5 : false;
-        var targetAnswer = answers.target || {};
-        var polarAnswer = answers.polar || {};
-        callback(null, {
-            needed: needsResolution || needsContext,
-            needsResolution: needsResolution,
-            needsContext: needsContext,
-            target: targetAnswer.choice || 'other',
-            polar: typeof polarAnswer.noul === 'number' ? polarAnswer.noul >= 0.5 : false
-        });
+        callback(null, router.evaluateResolution(response.answers || {}));
     });
 }
 
@@ -205,16 +173,50 @@ function selectContext(reference, messages) {
     return transcript(messages.slice(-2));
 }
 
-exports.resolve = function(prompt, recentMessages, callback) {
+function build(prompt, messages, signal, values) {
+    values = values || {};
+    var base = queryBase(values, prompt, signal.target);
+    var selected = signal.needsContext ? selectContext(values.reference, messages) : '';
+    return {
+        needed: true,
+        needsContext: signal.needsContext,
+        needsResolution: signal.needsResolution,
+        prompt: prompt,
+        queryBase: base,
+        queries: timeWindow.queries(base, values.window),
+        window: values.window || null,
+        context: selected,
+        reference: values.reference || '',
+        topic: values.topic || '',
+        place: values.place || '',
+        targetKind: signal.target,
+        polar: signal.polar
+    };
+}
+
+// The router answers the resolution questions in its own Clef call. When it
+// says no resolution is needed, its decision is already the turn's routing
+// decision, so the engine does not need a second Clef pass. When it does need
+// resolution, Clairic extracts the facts and the engine routes again with the
+// resolved state.
+function resolveWithRouter(prompt, recentMessages, callback) {
     var messages = recentMessages || [];
     var context = transcript(messages);
-    detect(prompt, context, function(err, signal) {
+    router.decide(contextState(context, prompt), tools.criteria(), function(err, decision) {
         if (err) {
             callback(err);
             return;
         }
+        var signal = {
+            needed: !!decision.needed,
+            needsResolution: !!decision.needsResolution,
+            needsContext: !!decision.needsContext,
+            target: decision.targetKind || 'other',
+            polar: !!decision.polar
+        };
         if (!signal.needed) {
-            callback(null, { needed: false, needsContext: false });
+            log.info('resolver.clean', { prompt: prompt });
+            callback(null, { needed: false, needsContext: false, decision: decision });
             return;
         }
         facts(prompt, context, function(factErr, values) {
@@ -225,31 +227,21 @@ exports.resolve = function(prompt, recentMessages, callback) {
                 callback(factErr);
                 return;
             }
-            values = values || {};
-            var base = queryBase(values, prompt, signal.target);
-            var selected = signal.needsContext ? selectContext(values.reference, messages) : '';
-            var result = {
-                needed: true,
-                needsContext: signal.needsContext,
-                prompt: prompt,
-                queryBase: base,
-                queries: timeWindow.queries(base, values.window),
-                window: values.window || null,
-                context: selected,
-                reference: values.reference || '',
-                topic: values.topic || '',
-                place: values.place || '',
-                targetKind: signal.target,
-                polar: signal.polar
-            };
+            var result = build(prompt, messages, signal, values);
             log.info('resolver.result', result);
             callback(null, result);
         });
     });
-};
+}
 
+exports.resolve = resolveWithRouter;
+// The unit-test setup stubs exports.resolve so a turn never reaches the
+// network by accident. preflight is the same function under a name the stub
+// does not replace, so the combined-call behaviour can still be tested.
+exports.preflight = resolveWithRouter;
 exports.detect = detect;
 exports.facts = facts;
+exports.build = build;
 exports.queryBase = queryBase;
 exports.overlaps = overlaps;
 exports.selectContext = selectContext;

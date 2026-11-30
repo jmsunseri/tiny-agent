@@ -69,6 +69,73 @@ describe("resolver", () => {
 		});
 	});
 
+	it("reuses the router decision for a clean prompt without a second Clef call", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			expect(questions.tool).toBeTruthy();
+			expect(questions.needs_resolution).toBeTruthy();
+			callback(null, {
+				answers: {
+					tool: {
+						choice: "websearch",
+						probabilities: { websearch: 0.9, chat: 0.02 },
+						confidence: 0.9,
+					},
+					needs_resolution: { noul: 0.1 },
+					needs_context: { noul: 0.1 },
+					target: { choice: "value" },
+					polar: { noul: 0.1 },
+				},
+			});
+		});
+		cloudflare.clairic = vi.fn();
+		const result = await new Promise(resolve => {
+			resolver.preflight("What is the capital of Australia?", [], (err, value) => resolve(value));
+		});
+		expect(result.needed).toBe(false);
+		expect(result.decision.kind).toBe("tool");
+		expect(result.decision.tool).toBe("websearch");
+		expect(cloudflare.clef).toHaveBeenCalledTimes(1);
+		expect(cloudflare.clairic).not.toHaveBeenCalled();
+	});
+
+	it("extracts facts and builds a resolution when the router asks for one", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback(null, {
+				answers: {
+					tool: {
+						choice: "websearch",
+						probabilities: { websearch: 0.8, chat: 0.1 },
+						confidence: 0.8,
+					},
+					needs_resolution: { noul: 0.9 },
+					needs_context: { noul: 0.1 },
+					target: { choice: "time" },
+					polar: { noul: 0.2 },
+				},
+			});
+		});
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					window: { value: "today" },
+					date: { value: null },
+					place: { value: null },
+					reference: { value: "New Orleans Pelicans" },
+					topic: { value: "game" },
+				},
+			});
+		});
+		const result = await new Promise(resolve => {
+			resolver.preflight("Do the Pelicans have a game today?", [], (err, value) => resolve(value));
+		});
+		expect(result.needed).toBe(true);
+		expect(result.reference).toBe("New Orleans Pelicans");
+		expect(result.targetKind).toBe("time");
+		expect(result.queries[0]).toBe("New Orleans Pelicans game start time November 29 2026");
+		expect(cloudflare.clef).toHaveBeenCalledTimes(1);
+		expect(cloudflare.clairic).toHaveBeenCalledTimes(1);
+	});
+
 	it("resolves a prompt whose relative wording is borderline", async () => {
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
 			callback(null, {

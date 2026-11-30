@@ -33,11 +33,11 @@ function resultCriteria(payload) {
 }
 
 function buildQuestions(payload) {
+    // `answer_source` already carries the sufficiency signal: an explicit
+    // result choice is an answer, and `none` is not. A separate `sufficient`
+    // noul was computed but never read by the engine, so it only lengthened
+    // the prompt and competed for the model's attention.
     return {
-        sufficient: {
-            type: 'noul',
-            instructions: 'Does the tool result contain the exact value the user asked for? For a yes/no question, does it contain a clear yes or no, or the value that settles it? For a time question, does it contain a time? Answer no for background, a generic page, or a different thing.'
-        },
         answer_source: {
             type: 'choice',
             instructions: 'Which result directly answers the user\'s question? Choose the result that states the requested value (a time, date, number, price, name, or a clear yes/no), not background or a page about the topic. Choose none when no result answers it.',
@@ -79,20 +79,29 @@ function sourceList(answer) {
 
 function evaluate(result) {
     var answers = result.answers || {};
-    var sufficientAnswer = answers.sufficient || {};
     var sourceAnswer = answers.answer_source || {};
     var nextAnswer = answers.next || {};
     var probabilities = nextAnswer.probabilities || {};
     var next = nextAnswer.choice || 'answer';
-    var sufficient = typeof sufficientAnswer.noul === 'number' ? sufficientAnswer.noul >= 0.5 : next === 'answer';
     var answerSource = sourceIndex(sourceAnswer);
     if (!ACTIONS[next]) {
         next = 'answer';
     }
+    // An explicit "none" source means no result answered, even if Clef also
+    // chose "answer". Sending the whole result set to synthesis is exactly the
+    // noise the focused-result path exists to avoid, so treat it as a request
+    // for another query. The engine falls back to chat when the resolved
+    // window has no dates left. A missing answer_source is left alone for
+    // compatibility with older or partial responses.
+    var sourceChoice = sourceAnswer && sourceAnswer.choice ?
+        String(sourceAnswer.choice) : '';
+    if (next === 'answer' && answerSource === null && sourceChoice === 'none') {
+        next = 'search_again';
+    }
     return {
-        sufficient: sufficient,
         answerSource: answerSource,
         answerSources: sourceList(sourceAnswer),
+        noSource: sourceChoice === 'none',
         next: next,
         probabilities: probabilities,
         confidence: typeof nextAnswer.confidence === 'number' ? nextAnswer.confidence : 0
@@ -129,7 +138,6 @@ exports.decide = function(ctx, tool, result, callback) {
             callback(null, {
                 failed: true,
                 error: err,
-                sufficient: false,
                 answerSource: null,
                 answerSources: [],
                 next: 'answer',

@@ -6,6 +6,8 @@
  * weather requests ask for a fresh position and wait for it.
  */
 
+var log = require('./agent/log');
+
 var cachedLat;
 var cachedLon;
 var cachedAt = 0;
@@ -85,10 +87,10 @@ function request(callback) {
     try {
         navigator.geolocation.getCurrentPosition(function(position) {
             save(position);
-            console.log("tiny-agent location: " + cachedLat + ", " + cachedLon);
+            log.info('location.cached', { lat: cachedLat, lon: cachedLon });
             complete(null, { lat: cachedLat, lon: cachedLon });
         }, function(error) {
-            console.log("tiny-agent location failed: " + JSON.stringify(error));
+            log.warn('location.failed', error);
             complete({ code: error && error.code, message: errorMessage(error) });
         }, {
             enableHighAccuracy: true,
@@ -97,7 +99,7 @@ function request(callback) {
         });
     }
     catch (error) {
-        console.log("tiny-agent location exception: " + error);
+        log.error('location.exception', error);
         complete({ code: 0, message: "Location isn't available on this phone." });
     }
 }

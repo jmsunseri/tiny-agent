@@ -16,6 +16,9 @@ var MAX_RESULTS = 10;
 // the description is the only evidence we get.
 var MAX_EXTRA_SNIPPETS = 3;
 var MAX_RESULT_TEXT = 600;
+// A page read for evidence gets one result, so it can afford the whole
+// readable projection. Snippets still use the tighter synthesis budget.
+var MAX_PAGE_TEXT = 6000;
 
 function plainText(value) {
     return text.clean(value);
@@ -24,8 +27,9 @@ function plainText(value) {
 // Flatten the description and Brave's extra snippets into the single text
 // block the synthesis model sees. Capping keeps one verbose result from
 // crowding the other four out of the prompt.
-function resultText(raw) {
+function resultText(raw, limit) {
     raw = raw || {};
+    var max = limit || MAX_RESULT_TEXT;
     var parts = [];
     var description = plainText(raw.description);
     if (description) {
@@ -41,8 +45,8 @@ function resultText(raw) {
         }
     }
     var text = parts.join(' ');
-    if (text.length > MAX_RESULT_TEXT) {
-        text = text.substring(0, MAX_RESULT_TEXT - 3) + '...';
+    if (text.length > max) {
+        text = text.substring(0, max - 3) + '...';
     }
     return text;
 }
@@ -204,11 +208,12 @@ exports.websearch = {
     synthesisData: function(result) {
         var data = result.data || {};
         var raw = data.results || [];
+        var limit = data.source === 'page' ? MAX_PAGE_TEXT : MAX_RESULT_TEXT;
         var results = [];
         for (var i = 0; i < raw.length; i++) {
             results.push({
                 title: raw[i].title || '',
-                description: resultText(raw[i])
+                description: resultText(raw[i], limit)
             });
         }
         return { results: results };

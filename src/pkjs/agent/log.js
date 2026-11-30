@@ -4,7 +4,19 @@
  * Everything here stays on the phone: the logs are only visible through
  * `pebble logs` while the app is running. API keys are redacted; other request
  * data is safe to log for this build.
+ *
+ * The build writes log-config.js from TINY_AGENT_LOG. `TINY_AGENT_LOG=0
+ * pebble build` makes emit() a no-op for production. A fresh checkout or unit
+ * test has no generated file, so logging defaults to on.
  */
+
+var config = { enabled: true };
+try {
+    config = require('./log-config');
+} catch (e) {
+    // No build-time config yet; keep logging on for development and tests.
+}
+var ENABLED = config.enabled !== false;
 
 var SECRET_KEYS = {
     CF_API_TOKEN: true,
@@ -74,6 +86,9 @@ function scrub(value, depth) {
 }
 
 function emit(level, stage, data) {
+    if (!ENABLED) {
+        return;
+    }
     var entry = {
         t: new Date().toISOString(),
         level: level,
@@ -102,3 +117,4 @@ exports.error = function(stage, err) {
 };
 
 exports.scrub = scrub;
+exports.enabled = ENABLED;

@@ -21,8 +21,8 @@ The loop is deliberately split into five jobs:
    `p_null`.
 4. **Act and check**. The phone runs the tool. A next-event question can use
    `events` to read the official schedule page and answer deterministically.
-   For web results, a second Clef call decides whether the result is
-   sufficient, which result contains the answer, and what to do next.
+   For web results, a second Clef call decides which result contains the
+   answer and what to do next.
 5. **Answer**. Deterministic tools reply from a template. Open-ended and
    synthesis requests go to the chat model. Requests that need more than one
    tool fail fast with "One thing at a time please."
@@ -48,17 +48,17 @@ flowchart TD
     D -- no --> DL["location.request()"]
     DL --> E
     D -- yes --> E["history.begin(threadId)<br/>append user turn"]
-    E --> RES0["Pre-tool resolver<br/>Clef: needs_resolution / needs_context<br/>reads last 8 turns"]
+    E --> RES0["Router preflight (Clef)<br/>tool + needs_resolution / needs_context<br/>+ target / polar<br/>reads last 8 turns"]
     RES0 --> RES1{"needs resolution<br/>or context?"}
-    RES1 -- no --> F["buildState()<br/>prior 4 turns, local time, tz,<br/>units, location, user prompt"]
+    RES1 -- no --> F["Use the preflight decision<br/>no second Clef call"]
     RES1 -- yes --> RES2["Clairic facts<br/>window, date, place, reference"]
     RES2 --> RES3["time-window.js<br/>absolute UTC window"]
     RES3 --> RES4["Deterministic queries<br/>reference + topic + target<br/>one per window date"]
     RES4 --> RES5["buildState()<br/>original prompt + resolved facts,<br/>selected context, time window"]
-    RES5 --> G
-    F --> G["Clef router<br/>choice + needs_synthesis + uses_prior"]
+    RES5 --> G["Second Clef router<br/>resolved state"]
     G -- "router error" --> CHAT
-    G --> I{"decision.kind"}
+    F --> I{"decision.kind"}
+    G --> I
     I -- "multi" --> I1["Reply: One thing<br/>at a time please."]
     I -- "chat /<br/>unknown tool" --> CHAT["Chat fallback"]
     I -- "tool" --> K["Fast path"]
@@ -76,7 +76,7 @@ flowchart TD
     Q -- no --> Q1["Template error text"]
     Q -- yes --> R{"decision.needsSynthesis<br/>or tool.alwaysSynthesis?"}
     R -- "no, or tool.noSynthesis" --> TPL["Template reply<br/>timer/alarm/weather/note ack"]
-    R -- "yes, websearch" --> CTRL["Clef controller<br/>sufficient / answer_source / next"]
+    R -- "yes, websearch" --> CTRL["Clef controller<br/>answer_source / next"]
     CTRL -- "answer" --> CTIME["Clairic: answer + time/zone/date<br/>convert, validate window"]
     CTIME -- "polar + inside window" --> DONE
     CTIME --> SYN["Synthesis LLM<br/>local fact or projected results"]
@@ -111,12 +111,16 @@ Key invariants:
 - The **fast path is the common path**: resolver → router → extractor → tool →
   deterministic template. The chat model is only invoked for `chat`,
   low-confidence routing, synthesis, or the time follow-up.
-- Clef is called at three points: the pre-tool resolution gate, the router,
-  and the post-tool controller for web results. The router itself makes one
-  full-`clef` call per turn; there is no flash model and no tiebreak pass.
-- The pre-tool resolver runs only when Clef says the request contains a
-  relative phrase or a context reference. Clean requests skip Clairic and the
-  deterministic query builder entirely. No chat model is called in this step.
+- Clef is called at three points: the router preflight, the optional second
+  router pass after resolution, and the post-tool controller for web results.
+  A clean request needs **one** Clef call: the preflight answers the tool choice
+  and the resolution questions together. There is no flash model and no
+  tiebreak pass.
+- The preflight runs on every turn, but Clairic and the deterministic query
+  builder run only when its `needs_resolution` or `needs_context` answer says
+  the request is relative or referential. A clean request reuses the preflight
+  decision and skips the second router call. No chat model is called in this
+  step.
   The `needs_resolution` threshold is `0.4`, not `0.5`: “when is the next …?”
   scored `0.46` on one run and `0.74` on another, and a missed window costs the
   whole date-scoped search. A false positive only costs one extra extraction.
@@ -144,17 +148,19 @@ Key invariants:
 
 ## Pre-tool resolution
 
-Before Clef chooses a tool, the resolver decides whether the request needs
-disambiguation. It reads the recent eight turns, not just the four that
-`buildState()` uses.
+The router’s first Clef call is a preflight: it chooses a tool **and** decides
+whether the request needs disambiguation. It reads the recent eight turns, not
+just the four that `buildState()` uses. A clean request keeps that tool choice
+and never makes a second router call.
 
-1. Clef answers `needs_resolution`, `needs_context`, `target` (`time`,
-   `value`, `news`, `other`), and `polar` (is this a yes/no question?). “Capital of
-   Australia” is clean; “weather today” and “what time is that in Taipei?”
-   are not.
-2. Clairic extracts the grounded facts: the relative window (`today`,
-   `tomorrow`, `tonight`, `this_week`, `next`), an explicit date, a place, the
-   thing a pronoun refers to, the topic, and the target value type.
+1. The preflight answers the tool choice plus `needs_resolution`,
+   `needs_context`, `target` (`time`, `value`, `news`, `other`), and `polar`
+   (is this a yes/no question?). “Capital of Australia” is clean; “weather
+   today” and “what time is that in Taipei?” are not.
+2. If resolution is needed, Clairic extracts the grounded facts: the relative
+   window (`today`, `tomorrow`, `tonight`, `this_week`, `next`), an explicit
+   date, a place, the thing a pronoun refers to, the topic, and the target
+   value type.
 3. `time-window.js` turns the window into absolute instants using the user’s
    local offset. “Today” in Taipei is `2026-11-29T16:00Z`–`2026-11-30T16:00Z`,
    not the string `2026-11-30`. That range contains the Pelicans–Trail
@@ -243,7 +249,7 @@ sequenceDiagram
     end
 
     E->>C: question + window + ranked results
-    C-->>E: sufficient, answer_source, next
+    C-->>E: answer_source, next
     alt answer_source
         E->>X: extract answer + time/zone/date
         X-->>E: {answer, time, zone, date}
@@ -297,18 +303,20 @@ Details worth knowing:
   the Clef calls per search and helped push a burst of questions into a 429.
   Only the focused result reaches synthesis.
 - **Clef decides what happens after the tool returns.** A second Clef call
-  answers three questions: is the result sufficient, which result contains the
+  answers two questions: which result contains the
   answer (`answer_source`, with `none` as an option), and
   what the agent should do next (`answer`, `search_again`, `chat`, or
   `clarify`). The engine executes that decision. `answer_source`
-  comes back with a ranked candidate list; the engine tries up to five
-  results and accepts the first event whose converted timestamp falls inside
-  the resolved window. Only an explicit `answer_source` choice is a
-  candidate: a `none` choice still carries probabilities, but those are not
-  evidence that any result answered. `search_again` spends the next date
-  query before extracting a span, so a generic schedule page cannot be read
-  as the next opponent. When the window has no more dates, the existing
-  results go to synthesis. `chat` hands the turn to conversation; `clarify`
+  comes back with a ranked candidate list; the explicit choice is tried first,
+  then the ranked remainder, up to five results. The engine accepts the first
+  event whose converted timestamp falls inside the resolved window. Only an
+  explicit `answer_source` choice is a candidate: a `none` choice still carries
+  probabilities, but those are not evidence that any result answered. An
+  `answer` with no source is treated as `search_again`, so the whole result set
+  never reaches synthesis. `search_again` spends the next date query before
+  extracting a span, so a generic schedule page cannot be read as the next
+  opponent. When the window has no more dates and nothing answered, the turn
+  falls back to conversation. `chat` hands the turn to conversation; `clarify`
   asks the user. No date-word, clock-time, or network-name patterns are
   involved.
 - **Low-confidence spans are rejected.** Clairic returns `p_null` and
@@ -477,7 +485,7 @@ sequenceDiagram
     participant L as Synthesis LLM
 
     E->>C: resolved question + window + ranked results
-    C-->>E: sufficient, answer_source list, next
+    C-->>E: answer_source list, next
     alt answer_source
         E->>X: one ranked result
         X-->>E: {time, zone, date}
@@ -500,7 +508,7 @@ sequenceDiagram
 ```
 
 The controller returns the full `answer_source` probability ranking, not just
-the top choice. The engine tries up to three results; the first converted
+the top choice. The engine tries up to five results; the first converted
 instant inside the window wins. If none fit, synthesis is told the event is
 outside the window.
 
@@ -634,10 +642,10 @@ Details:
 | --- | --- |
 | `src/pkjs/index.js` | Watch bridge, prompt entry point, reply/error delivery |
 | `src/pkjs/agent/engine.js` | Turn orchestration, fast path, chat loop, synthesis |
-| `src/pkjs/agent/router.js` | Clef routing and confidence thresholds |
-| `src/pkjs/agent/resolver.js` | Pre-tool ambiguity detection, context selection, and precise query |
+| `src/pkjs/agent/router.js` | Clef preflight: tool choice, resolution signal, and confidence thresholds |
+| `src/pkjs/agent/resolver.js` | Clairic facts, context selection, and precise query after a preflight |
 | `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
-| `src/pkjs/agent/controller.js` | Clef post-tool sufficiency, answer source, and next action |
+| `src/pkjs/agent/controller.js` | Clef post-tool answer source and next action |
 | `src/pkjs/agent/extract.js` | Clairic argument extraction and field checks |
 | `src/pkjs/agent/cloudflare.js` | Workers AI HTTP client and response parsing |
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |

@@ -45,6 +45,7 @@ npm run eval:pairs    # follow-up pairs: fast vs history shapes
 npm run eval:analyze  # table of every report in tools/eval/out
 npm run eval:router   # where the router sends each follow-up
 npm run eval:multi    # where the router sends mixed-action prompts
+npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:notes    # note cleanup, note updates, and note routing
 npm run eval:catalog  # free, ZDR, Cloudflare-hosted models vs the registry
 ```

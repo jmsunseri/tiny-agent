@@ -23,6 +23,20 @@ describe("agent engine", () => {
 		expect(result.text).toContain("Cloudflare account ID");
 	});
 
+	it("keeps the explicit answer source ahead of a higher-probability result", () => {
+		const candidates = engine.sourceCandidates(2, [
+			{ index: 1, probability: 0.7 },
+			{ index: 2, probability: 0.3 },
+			{ index: 3, probability: 0.1 },
+		]);
+		expect(candidates.map(c => c.index)).toEqual([2, 1, 3]);
+		expect(candidates[0].probability).toBe(0.3);
+	});
+
+	it("has no candidates when the controller chose no source", () => {
+		expect(engine.sourceCandidates(null, [{ index: 1, probability: 0.9 }])).toEqual([]);
+	});
+
 	it("sanitizes entities and tags in replies", () => {
 		expect(engine.truncate("Gulf Coast Sports &amp; Entertainment <b>Network</b>"))
 			.toBe("Gulf Coast Sports & Entertainment Network");

@@ -3,6 +3,7 @@
 #
 # Feel free to customize this to your needs.
 #
+import os
 import os.path
 
 top = '.'
@@ -45,6 +46,16 @@ def build(ctx):
         else:
             binaries.append({'platform': platform, 'app_elf': app_elf})
     ctx.env = cached_env
+
+    # Logging is on for normal development. A production build can remove all
+    # log output with: TINY_AGENT_LOG=0 pebble build
+    log_enabled = os.environ.get('TINY_AGENT_LOG', '1').strip().lower() not in (
+        '0', 'false', 'off', 'no'
+    )
+    with open(os.path.join('src', 'pkjs', 'agent', 'log-config.js'), 'w') as config_file:
+        config_file.write('module.exports = { enabled: %s };\n' % (
+            'true' if log_enabled else 'false'
+        ))
 
     ctx.set_group('bundle')
     ctx.pbl_bundle(binaries=binaries,

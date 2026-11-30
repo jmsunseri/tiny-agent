@@ -1143,6 +1143,54 @@ describe("synthesis", () => {
 		expect(cloudflare.chat).not.toHaveBeenCalled();
 	});
 
+	it("falls back to chat when the controller chooses no answer source", async () => {
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "pelicans game today" }, issues: [] });
+		};
+		tools.execute = vi.fn(function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Schedule", description: "Generic schedule page." }] },
+				text: "Schedule",
+			});
+		});
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				noSource: true,
+				answerSource: null,
+				answerSources: [{ index: 1, probability: 0.2 }],
+				next: "search_again",
+				probabilities: {},
+				confidence: 0.2,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
+			callback(null, { text: "I couldn't find that game." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Do the Pelicans have a game today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "I couldn't find that game." });
+		expect(controller.extractFacts).not.toHaveBeenCalled();
+		expect(tools.execute).toHaveBeenCalledTimes(1);
+	});
+
 	it("stops on a controller rate limit instead of searching again", async () => {
 		let searches = 0;
 		resolver.resolve = function(prompt, recent, callback) {

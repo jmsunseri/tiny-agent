@@ -63,6 +63,17 @@ describe("controller questions", () => {
 		expect(decision.answerSources).toHaveLength(2);
 	});
 
+	it("turns an answer with no source into search_again", () => {
+		const decision = controller.evaluate({
+			answers: {
+				answer_source: { choice: "none", probabilities: { r1: 0.1, none: 0.9 } },
+				next: { choice: "answer", probabilities: { answer: 0.9 } },
+			},
+		});
+		expect(decision.answerSource).toBe(null);
+		expect(decision.next).toBe("search_again");
+	});
+
 	it("writes the local time and numbered results into Clef's state", () => {
 		const state = controller.stateFor(
 			{ prompt: "Do they play today?" },

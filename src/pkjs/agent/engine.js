@@ -523,48 +523,42 @@ function rememberedEvent(resolution) {
     if (resolution.targetKind === 'time') {
         return null;
     }
-    // The remembered event is the next one. A question that names a different
-    // day is not about it, so leave that to a fresh search.
-    if (resolution.window && resolution.window.kind !== 'next') {
-        return null;
-    }
     var event = history.getEventFact();
     if (!event || !event.description) {
         return null;
     }
-    // A "next" question cannot be answered by an event that has already
-    // happened. Without a converted time, a date before the user's local day
-    // is enough to rule it out.
-    if (resolution.window && resolution.window.kind === 'next') {
-        if (event.timestamp && event.timestamp < resolution.window.start) {
-            return null;
-        }
-        if (!event.timestamp && event.date &&
-            event.date < localIsoDate(resolution.window.start)) {
-            return null;
-        }
-    }
     if (!mentionsEvent(event, resolution.reference)) {
         return null;
+    }
+    // Recall only when the remembered event belongs to the resolved window.
+    // This is the same test for every window kind, so "next" is not a special
+    // case: a past event fails "next", and a today event passes "today".
+    if (resolution.window) {
+        if (event.timestamp) {
+            if (!timeWindow.contains(resolution.window, event.timestamp)) {
+                return null;
+            }
+        } else if (event.date) {
+            if (!dateInWindow(event.date, resolution.window)) {
+                return null;
+            }
+        } else {
+            return null;
+        }
     }
     return event;
 }
 
-function localIsoDate(timestamp) {
-    var offset = -(new Date()).getTimezoneOffset();
-    var local = new Date(timestamp + offset * 60000);
-    return local.getUTCFullYear() + '-' + pad(local.getUTCMonth() + 1) + '-' +
-        pad(local.getUTCDate());
-}
-
-// The window's UTC dates are exactly the source dates that can fall inside
-// the user's local day. For a date-only event this is enough to answer a
-// "today" question without inventing a clock time.
+// The window's UTC dates are the source dates that can fall inside it. A
+// date-only event is inside when its date lies between the first and last of
+// those, which works for a one-day window and for an open-ended "next" one.
 function dateInWindow(date, window) {
-    if (!date || !window || !window.utcDates) {
+    if (!date || !window || !window.utcDates || !window.utcDates.length) {
         return false;
     }
-    return window.utcDates.indexOf(String(date)) !== -1;
+    var value = String(date);
+    return value >= window.utcDates[0] &&
+        value <= window.utcDates[window.utcDates.length - 1];
 }
 
 // The follow-up may name the subject ("the Pelicans") or the detail that was

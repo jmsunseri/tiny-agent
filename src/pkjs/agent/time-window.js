@@ -8,6 +8,10 @@
  */
 
 var DAY_MS = 86400000;
+// Two date-specific queries are the budget for a watch turn. Each one costs a
+// search and a controller pass; a later event needs a page-level schedule read,
+// not another round of searches.
+var MAX_QUERY_DATES = 2;
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -64,7 +68,7 @@ function make(kind, start, duration, offset) {
         utcDates: utcDates(start, end)
     };
     if (kind === 'next') {
-        window.localDates = localDateLabels(start, offset, 7);
+        window.localDates = localDateLabels(start, offset, MAX_QUERY_DATES);
     }
     return window;
 }
@@ -149,7 +153,7 @@ function queries(base, window) {
     }
     var dates = queryDates(window);
     var out = [];
-    for (var i = 0; i < dates.length && i < 2; i++) {
+    for (var i = 0; i < dates.length && i < MAX_QUERY_DATES; i++) {
         var query = base;
         if (query.indexOf('{DATE}') !== -1) {
             query = query.replace('{DATE}', dates[i]);

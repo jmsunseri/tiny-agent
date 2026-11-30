@@ -344,12 +344,12 @@ Details worth knowing:
   reference against the event's subject, title and results, so a follow-up that
   names the detail just answered (“Sacramento Kings”) still finds the event.
   This is generic: the same path answers a concert's venue or a flight's
-  destination. A `next` question cannot be answered by an event that has
-  already happened: if the stored event has a converted timestamp before the
-  window start, or only a source date before the user's local day, the recall
-  is skipped and a fresh search runs. This is what stopped “who do they play
-  next?” from returning the Bengals game the user had just asked about. The
-  event is dropped when the thread changes or history is cleared.
+  destination. Recall only uses an event that belongs to the resolved window:
+  a converted timestamp must fall inside it, and a date-only event must fall
+  between the window's UTC dates. The same test covers `today`, `next` and an
+  explicit date, so “who do they play next?” cannot return a game that has
+  already been played. The event is dropped when the thread changes or history
+  is cleared.
 - **The two 429s are handled differently.** Workers AI returns `3036` when
   the account’s free daily allocation (10,000 neurons, resetting at 00:00
   UTC) is gone, and `3040` when no GPU is free for that request. `3036` is not

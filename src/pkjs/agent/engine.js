@@ -26,7 +26,48 @@ var location = require('../location');
 var MAX_CHAT_ROUNDS = 10;
 var MAX_TEXT = 700;
 var MULTI_REPLY = 'One thing at a time please.';
-var RATE_LIMIT_REPLY = 'Cloudflare is rate limiting me. Try again in a minute.';
+// Workers AI has two different 429s. 3036 is the daily allowance: it resets
+// at 00:00 UTC and retrying before then cannot work. 3040 is a temporary lack
+// of GPU capacity, where a retry can work. The old single message told the
+// user to "wait a moment" for both, which is wrong for the daily allowance.
+function clockText(date) {
+    var hours = date.getHours();
+    var minutes = date.getMinutes();
+    var suffix = hours >= 12 ? 'PM' : 'AM';
+    var hour = hours % 12;
+    if (hour === 0) {
+        hour = 12;
+    }
+    return hour + ':' + pad(minutes) + ' ' + suffix;
+}
+
+function untilText(resetAt) {
+    var minutes = Math.max(0, Math.ceil((resetAt - Date.now()) / 60000));
+    var hours = Math.floor(minutes / 60);
+    var rest = minutes % 60;
+    if (hours && rest) {
+        return hours + 'h ' + rest + 'm';
+    }
+    if (hours) {
+        return hours + 'h';
+    }
+    return rest + 'm';
+}
+
+function rateLimitReply(err) {
+    if (err && err.code === 'cloudflare-quota') {
+        var resetAt = err.resetAt || Date.now();
+        return 'Today\'s free Workers AI allowance is used up. It resets at ' +
+            clockText(new Date(resetAt)) + ' (in ' + untilText(resetAt) + ').';
+    }
+    if (err && err.code === 'cloudflare-capacity') {
+        return 'Cloudflare is briefly out of capacity. Try again in a few seconds.';
+    }
+    if (err && err.retryAfter) {
+        return 'Cloudflare is rate limiting me. Try again in ' + err.retryAfter + ' seconds.';
+    }
+    return 'Cloudflare is rate limiting me. Try again in a minute.';
+}
 
 function truncate(value, limit) {
     var cleaned = text.clean(value);
@@ -729,7 +770,7 @@ function runFastPath(ctx, decision, state, callback) {
                         // A raw snippet is not a better answer than a plain
                         // "try again" when the model never ran.
                         if (synthErr && synthErr.status === 429) {
-                            warnAndDone(RATE_LIMIT_REPLY, callback);
+                            warnAndDone(rateLimitReply(synthErr), callback);
                             return;
                         }
                         finish(template.text, callback);
@@ -776,7 +817,7 @@ function runFastPath(ctx, decision, state, callback) {
                     controller.extractFacts(synthesisPayload(tool, focused), ctx.resolvedPrompt || ctx.prompt,
                         function(extractErr, found) {
                         if (extractErr && extractErr.status === 429) {
-                            warnAndDone(RATE_LIMIT_REPLY, callback);
+                            warnAndDone(rateLimitReply(extractErr), callback);
                             return;
                         }
                         if (extractErr || !found) {
@@ -887,7 +928,7 @@ function runFastPath(ctx, decision, state, callback) {
                         // searching again only spends more of the quota. Stop
                         // and say so instead of digging a deeper hole.
                         if (next.error && next.error.status === 429) {
-                            warnAndDone(RATE_LIMIT_REPLY, callback);
+                            warnAndDone(rateLimitReply(next.error), callback);
                             return;
                         }
                         synthesizeResult(focusResult(webResult, 1), false, usedArgs);
@@ -1062,7 +1103,7 @@ exports.runTurn = function(opts) {
             if (resolveErr) {
                 log.warn('resolver.failed', resolveErr);
                 if (resolveErr.status === 429) {
-                    warnAndDone(RATE_LIMIT_REPLY, callback);
+                    warnAndDone(rateLimitReply(resolveErr), callback);
                     return;
                 }
                 proceed(prompt, priorContext, '', null, [], null);
@@ -1100,7 +1141,7 @@ exports.runTurn = function(opts) {
                         return;
                     }
                     if (recallErr && recallErr.status === 429) {
-                        warnAndDone(RATE_LIMIT_REPLY, callback);
+                        warnAndDone(rateLimitReply(recallErr), callback);
                         return;
                     }
                     proceed(resolution.prompt || prompt, routerContext, selected,

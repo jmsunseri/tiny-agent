@@ -3,12 +3,36 @@
  * helper keeps every network call in one place with a consistent error shape.
  */
 
+// Response headers are not part of the usual JSON callback, but the rate-limit
+// headers are the only place Cloudflare says how long to wait. XMLHttpRequest
+// exposes them through getAllResponseHeaders() unless CORS hides them, so parse
+// what is there and never let a header problem fail the request.
+function responseHeaders(req) {
+    var out = {};
+    var raw = '';
+    try {
+        raw = req.getAllResponseHeaders() || '';
+    } catch (e) {
+        return out;
+    }
+    var lines = raw.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        var index = line.indexOf(':');
+        if (index > 0) {
+            out[line.slice(0, index).replace(/^\s+|\s+$/g, '').toLowerCase()] =
+                line.slice(index + 1).replace(/^\s+|\s+$/g, '');
+        }
+    }
+    return out;
+}
+
 function request(method, url, headers, body, timeoutMs, callback) {
     var done = false;
     var req = new XMLHttpRequest();
     var timer = null;
 
-    function finish(err, status, text, json) {
+    function finish(err, status, text, json, response) {
         if (done) {
             return;
         }
@@ -17,7 +41,7 @@ function request(method, url, headers, body, timeoutMs, callback) {
             clearTimeout(timer);
             timer = null;
         }
-        callback(err, status, text, json);
+        callback(err, status, text, json, response || {});
     }
 
     try {
@@ -49,7 +73,7 @@ function request(method, url, headers, body, timeoutMs, callback) {
                 json = null;
             }
         }
-        finish(null, req.status, text, json);
+        finish(null, req.status, text, json, responseHeaders(req));
     };
 
     req.onerror = function() {

@@ -29,9 +29,53 @@ function isPlanProblem(detail) {
     return /not available on the .*plan/i.test(detail) || /upgrade to access/i.test(detail);
 }
 
-function errorFromResponse(status, json, fallback) {
+// Workers AI puts its real reason in errors[0].code. The HTTP status alone
+// cannot tell "the free daily allowance is gone" (3036, waiting a minute will
+// never help) from "no GPU free right now" (3040, retrying will help).
+function internalCode(json) {
+    if (json && json.errors && json.errors.length) {
+        var code = json.errors[0] && json.errors[0].code;
+        if (typeof code === 'number') {
+            return code;
+        }
+        if (typeof code === 'string' && code) {
+            return Number(code) || code;
+        }
+    }
+    return null;
+}
+
+function nextUtcMidnight(now) {
+    var date = new Date(now);
+    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1, 0, 0, 0);
+}
+
+// The platform API documents retry-after for REST rate limits. Workers AI's
+// own 3036/3040 pages do not, so treat it as a bonus, not a contract.
+function retryAfterSeconds(headers) {
+    if (!headers) {
+        return null;
+    }
+    var value = headers['retry-after'];
+    if (!value) {
+        return null;
+    }
+    var seconds = Number(value);
+    if (!isNaN(seconds)) {
+        return Math.max(0, Math.ceil(seconds));
+    }
+    var when = Date.parse(value);
+    if (!isNaN(when)) {
+        return Math.max(0, Math.ceil((when - Date.now()) / 1000));
+    }
+    return null;
+}
+
+function errorFromResponse(status, json, fallback, headers) {
     var detail = firstError(json);
     var message = detail || fallback;
+    var inner = internalCode(json);
+    var retryAfter = retryAfterSeconds(headers);
     if (status === 401) {
         message = 'Cloudflare rejected the API token (HTTP 401). Check the token and its Workers AI permission.';
     } else if (status === 403) {
@@ -40,17 +84,42 @@ function errorFromResponse(status, json, fallback) {
         message = isPlanProblem(detail) ?
             'That model needs the Workers Paid plan. Upgrade the account in the Cloudflare dashboard or choose a free-tier model in settings.' :
             'Cloudflare refused the request (HTTP 403). The token may be missing the Workers AI permission.';
+    } else if (status === 429 && (inner === 3036 || /daily free allocation/i.test(detail))) {
+        return {
+            code: 'cloudflare-quota',
+            status: 429,
+            internalCode: inner,
+            resetAt: nextUtcMidnight(Date.now()),
+            message: 'The free Workers AI allowance is used up until 00:00 UTC.'
+        };
+    } else if (status === 429 && (inner === 3040 || /capacity temporarily exceeded/i.test(detail))) {
+        return {
+            code: 'cloudflare-capacity',
+            status: 429,
+            internalCode: inner,
+            retryAfter: retryAfter || 2,
+            message: 'Cloudflare is temporarily out of capacity.'
+        };
     } else if (status === 429) {
-        message = 'Cloudflare rate limit hit. Wait a moment and try again.';
+        message = retryAfter ?
+            'Cloudflare rate limit hit. Try again in ' + retryAfter + ' seconds.' :
+            'Cloudflare rate limit hit. Wait a moment and try again.';
     } else if (status === 410) {
         message = 'That model was retired by Cloudflare (HTTP 410). Choose another model in settings.';
     } else if (status >= 500) {
         message = 'Cloudflare had a problem (HTTP ' + status + '). Try again shortly.';
     }
-    return { code: 'cloudflare', status: status, message: message };
+    return {
+        code: 'cloudflare',
+        status: status,
+        internalCode: inner,
+        retryAfter: retryAfter,
+        message: message
+    };
 }
 
-function runRaw(modelId, body, callback) {
+function runRaw(modelId, body, callback, attempt) {
+    attempt = attempt || 0;
     var cf = settings.getCloudflare();
     if (!cf.accountId || !cf.token) {
         callback({
@@ -64,15 +133,28 @@ function runRaw(modelId, body, callback) {
     http.postJson(url, {
         'Authorization': 'Bearer ' + cf.token,
         'Content-Type': 'application/json'
-    }, body, 30000, function(err, status, text, json) {
+    }, body, 30000, function(err, status, text, json, headers) {
         if (err) {
             log.error('cf.network', err);
             callback(err);
             return;
         }
         if (status !== 200 || (json && json.success === false)) {
-            var failure = errorFromResponse(status, json, 'Cloudflare returned HTTP ' + status + '.');
+            var failure = errorFromResponse(status, json, 'Cloudflare returned HTTP ' + status + '.', headers);
             log.error('cf.response', failure);
+            // 3040 means no GPU was free for this request; it did not run and
+            // it did not consume the daily allowance. One short retry is much
+            // cheaper than failing the whole turn. 3036 is the opposite: the
+            // daily allowance is gone, so retrying only wastes requests.
+            if (failure.code === 'cloudflare-capacity' && attempt < 1) {
+                var wait = Math.min(3000, (failure.retryAfter || 2) * 1000) +
+                    Math.floor(Math.random() * 250);
+                log.warn('cf.capacity.retry', { waitMs: wait, attempt: attempt + 1 });
+                setTimeout(function() {
+                    runRaw(modelId, body, callback, attempt + 1);
+                }, wait);
+                return;
+            }
             callback(failure);
             return;
         }
@@ -81,7 +163,14 @@ function runRaw(modelId, body, callback) {
             callback({ code: 'empty', status: status, message: 'Cloudflare returned an empty response.' });
             return;
         }
-        log.info('cf.response', { model: modelId, status: status, result: result });
+        // cf-ai-neurons is not in the public docs, but when present it is the
+        // only per-call view of the daily allowance. Log it, do not depend on it.
+        log.info('cf.response', {
+            model: modelId,
+            status: status,
+            neurons: headers ? headers['cf-ai-neurons'] : undefined,
+            result: result
+        });
         callback(null, result);
     });
 }

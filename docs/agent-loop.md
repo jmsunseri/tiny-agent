@@ -323,10 +323,16 @@ Details worth knowing:
   This is generic: the same path answers a concert's venue or a flight's
   destination. The event is dropped when the thread changes or history is
   cleared.
-- **A rate limit stops the turn.** A Cloudflare 429 from the resolver,
-  controller or recall extraction replies “Cloudflare is rate limiting me.
-  Try again in a minute.” and does not start another search, which would only
-  spend more of the failing quota.
+- **The two 429s are handled differently.** Workers AI returns `3036` when
+  the account’s free daily allocation (10,000 neurons, resetting at 00:00
+  UTC) is gone, and `3040` when no GPU is free for that request. `3036` is not
+  retryable; the reply names the local reset time and how long that is. `3040`
+  did not run and did not spend neurons, so the client waits about two seconds
+  and retries once. A platform-level 429 honours the documented `retry-after`
+  header when it is present. Neither Workers AI error page documents a wait
+  time, which is why `3036` computes 00:00 UTC itself and `3040` uses
+  backoff. When a 429 still blocks the turn, it is not treated as “the result
+  was insufficient”: the turn stops instead of spending another search.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall

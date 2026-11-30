@@ -704,6 +704,32 @@ describe("synthesis", () => {
 		expect(result.text).not.toContain("Canberra");
 	});
 
+	it("reports when the daily allowance resets, not just 'wait a minute'", async () => {
+		resolver.resolve = function(prompt, recent, callback) {
+			callback({
+				code: "cloudflare-quota",
+				status: 429,
+				resetAt: Date.now() + 3 * 60 * 60 * 1000,
+				message: "The free Workers AI allowance is used up until 00:00 UTC.",
+			});
+		};
+		router.decide = vi.fn();
+		cloudflare.chat = vi.fn();
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "When is the next New Orleans Pelicans game?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.text).toContain("allowance");
+		expect(result.text).toContain("resets at");
+		expect(result.text).toContain("3h");
+		expect(router.decide).not.toHaveBeenCalled();
+	});
+
 	it("stops when the resolver is rate limited", async () => {
 		resolver.resolve = function(prompt, recent, callback) {
 			callback({ code: "cloudflare", status: 429, message: "rate limited" });

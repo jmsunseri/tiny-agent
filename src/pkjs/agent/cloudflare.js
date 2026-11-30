@@ -118,6 +118,35 @@ function errorFromResponse(status, json, fallback, headers) {
     };
 }
 
+// A 429 that carries retry-after is an instruction: wait that long and try
+// again. Keep the pause inside the turn so the user gets the answer instead of
+// a "try later" message. The cap stops a platform limit from holding the watch
+// for minutes; above it the engine reports the wait instead.
+var MAX_CAPACITY_RETRIES = 2;
+var MAX_HEADER_RETRIES = 1;
+var MAX_PAUSE_MS = 60000;
+var CAPACITY_PAUSE_MS = 2000;
+
+function retryPause(failure, attempt) {
+    if (failure.code === 'cloudflare-quota') {
+        return 0;
+    }
+    if (failure.code === 'cloudflare-capacity') {
+        if (attempt >= MAX_CAPACITY_RETRIES) {
+            return 0;
+        }
+        return Math.min(MAX_PAUSE_MS, (failure.retryAfter || 2) * 1000) +
+            Math.floor(Math.random() * 250);
+    }
+    if (failure.retryAfter) {
+        if (attempt >= MAX_HEADER_RETRIES || failure.retryAfter * 1000 > MAX_PAUSE_MS) {
+            return 0;
+        }
+        return failure.retryAfter * 1000 + Math.floor(Math.random() * 250);
+    }
+    return 0;
+}
+
 function runRaw(modelId, body, callback, attempt) {
     attempt = attempt || 0;
     var cf = settings.getCloudflare();
@@ -143,16 +172,22 @@ function runRaw(modelId, body, callback, attempt) {
             var failure = errorFromResponse(status, json, 'Cloudflare returned HTTP ' + status + '.', headers);
             log.error('cf.response', failure);
             // 3040 means no GPU was free for this request; it did not run and
-            // it did not consume the daily allowance. One short retry is much
-            // cheaper than failing the whole turn. 3036 is the opposite: the
-            // daily allowance is gone, so retrying only wastes requests.
-            if (failure.code === 'cloudflare-capacity' && attempt < 1) {
-                var wait = Math.min(3000, (failure.retryAfter || 2) * 1000) +
-                    Math.floor(Math.random() * 250);
-                log.warn('cf.capacity.retry', { waitMs: wait, attempt: attempt + 1 });
+            // it did not consume the daily allowance. A 429 with retry-after
+            // says exactly how long to wait. Both are worth pausing for;
+            // 3036 (daily allowance) is not, because the wait is until 00:00
+            // UTC and retrying only wastes requests.
+            var pause = retryPause(failure, attempt);
+            if (pause) {
+                log.warn('cf.retry.pause', {
+                    code: failure.code,
+                    internalCode: failure.internalCode,
+                    retryAfter: failure.retryAfter,
+                    waitMs: pause,
+                    attempt: attempt + 1
+                });
                 setTimeout(function() {
                     runRaw(modelId, body, callback, attempt + 1);
-                }, wait);
+                }, pause);
                 return;
             }
             callback(failure);

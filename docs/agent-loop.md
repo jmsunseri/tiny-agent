@@ -328,11 +328,13 @@ Details worth knowing:
   UTC) is gone, and `3040` when no GPU is free for that request. `3036` is not
   retryable; the reply names the local reset time and how long that is. `3040`
   did not run and did not spend neurons, so the client waits about two seconds
-  and retries once. A platform-level 429 honours the documented `retry-after`
-  header when it is present. Neither Workers AI error page documents a wait
-  time, which is why `3036` computes 00:00 UTC itself and `3040` uses
-  backoff. When a 429 still blocks the turn, it is not treated as “the result
-  was insufficient”: the turn stops instead of spending another search.
+  and retries. A platform-level 429 honours the documented `retry-after`
+  header by pausing that many seconds and retrying once; above 60 seconds the
+  turn reports the wait instead of holding the watch. Neither Workers AI error
+  page documents a wait time, which is why `3036` computes 00:00 UTC itself
+  and `3040` uses backoff. When a 429 still blocks the turn, it is not treated
+  as “the result was insufficient”: the turn stops instead of spending another
+  search.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall

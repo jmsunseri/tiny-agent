@@ -95,6 +95,53 @@ describe("cloudflare client", () => {
 		vi.useRealTimers();
 	});
 
+	it("pauses for retry-after and retries", async () => {
+		vi.useFakeTimers();
+		let calls = 0;
+		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
+			calls++;
+			if (calls === 1) {
+				callback(null, 429, "{}", {
+					success: false,
+					errors: [{ code: 10000, message: "Rate limited" }],
+				}, { "retry-after": "5" });
+				return;
+			}
+			callback(null, 200, "{}", {
+				success: true,
+				result: { answers: { tool: { choice: "chat" } } },
+			});
+		});
+
+		const pending = new Promise(resolve => {
+			cloudflare.clef("User: hello", {}, (err, value) => resolve({ err, value }));
+		});
+		await vi.advanceTimersByTimeAsync(6000);
+		const result = await pending;
+
+		expect(result.err).toBe(null);
+		expect(calls).toBe(2);
+		vi.useRealTimers();
+	});
+
+	it("does not hold the watch for a retry-after above the cap", async () => {
+		let calls = 0;
+		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
+			calls++;
+			callback(null, 429, "{}", {
+				success: false,
+				errors: [{ code: 10000, message: "Rate limited" }],
+			}, { "retry-after": "120" });
+		});
+
+		const result = await new Promise(resolve => {
+			cloudflare.clef("User: hello", {}, (err, value) => resolve({ err, value }));
+		});
+
+		expect(result.err.retryAfter).toBe(120);
+		expect(calls).toBe(1);
+	});
+
 	it("does not retry the daily allowance", async () => {
 		let calls = 0;
 		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {

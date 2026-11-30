@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import { parseNotesReport, normalizeReport } from "../tools/eval/dashboard.mjs";
+
+const notesReport = `# Notes evaluation: @cf/test/model
+
+- effort: \`low\`
+- repeats: 1
+- runs: 2 (1 pass, 1 fail)
+- generated: 2026-12-01T00:00:00.000Z
+
+## Failures
+
+- clean / clean-bad: expected "clean"
+
+### clean / clean-bad
+
+- checks: expected "clean"
+
+\`\`\`
+raw text
+\`\`\`
+
+\`\`\`
+wrong text
+\`\`\`
+
+## All results
+
+### clean
+
+| case | result | note |
+| --- | --- | --- |
+| clean-good | pass | 1.2s |
+| clean-bad | fail | wrong text |
+
+## Details
+
+### clean / clean-good
+
+Before:
+
+\`\`\`
+uhh milk and eggs
+\`\`\`
+
+After:
+
+\`\`\`
+milk and eggs
+\`\`\`
+
+### clean / clean-bad
+
+Before:
+
+\`\`\`
+raw text
+\`\`\`
+
+After:
+
+\`\`\`
+wrong text
+\`\`\`
+`;
+
+describe("eval dashboard", () => {
+	it("parses notes reports into prompts and responses", () => {
+		const report = parseNotesReport("notes.md", notesReport);
+		expect(report.model).toBe("@cf/test/model");
+		expect(report.effort).toBe("low");
+		expect(report.entries).toHaveLength(2);
+		const good = report.entries.find(entry => entry.title === "clean / clean-good");
+		expect(good.result).toBe("pass");
+		expect(good.promptBlocks[0].text).toBe("uhh milk and eggs");
+		expect(good.responseBlocks[0].text).toBe("milk and eggs");
+		const bad = report.entries.find(entry => entry.title === "clean / clean-bad");
+		expect(bad.result).toBe("fail");
+	});
+
+	it("normalizes preflight and router reports", () => {
+		const preflight = normalizeReport("preflight-report.json", {
+			generatedAt: "2026-12-01T00:00:00.000Z",
+			prompts: ["q01"],
+			totals: {},
+			rows: [{
+				prompt: "What is the capital of Australia?",
+				old: { decision: { kind: "tool", tool: "websearch" }, clef: 2, input: 100, ms: 10 },
+				new: { decision: { kind: "tool", tool: "websearch" }, clef: 1, input: 80, ms: 5 },
+				same: true,
+				skipped: false,
+				comparable: true,
+			}],
+		});
+		expect(preflight.kind).toBe("preflight");
+		expect(preflight.entries[0].metrics).toContainEqual({ label: "Clef calls", value: "2 -> 1" });
+		expect(preflight.entries[0].responseBlocks.map(block => block.text)).toEqual([
+			"kind=tool  tool=websearch  needsSynthesis=no  usesPrior=no",
+			"kind=tool  tool=websearch  needsSynthesis=no  usesPrior=no",
+		]);
+
+		const router = normalizeReport("router-report.json", {
+			generatedAt: "2026-12-01T00:00:00.000Z",
+			mode: "pairs",
+			rows: [{
+				id: "p1",
+				prompt: "Is that taller?",
+				prior: "User: How tall is Kilimanjaro?",
+				expect: "a comparison",
+				decision: {
+					kind: "chat",
+					tool: "chat",
+					needsSynthesis: false,
+					usesPrior: true,
+					probabilities: { chat: 0.7, websearch: 0.2 },
+				},
+			}],
+		});
+		expect(router.kind).toBe("router");
+		expect(router.entries[0].responseBlocks[0].text).toContain("kind=chat");
+		expect(router.entries[0].responseBlocks[1].text).toContain("chat=0.700");
+		expect(router.entries[0].extraBlocks.map(block => block.label)).toEqual([
+			"Previous conversation",
+			"Expected",
+		]);
+	});
+
+	it("normalizes a context report and marks the trace verdicts", () => {
+		const item = {
+			id: "ctx-clean",
+			prompt: "Search the web for a price.",
+			expect: "no leak",
+			expectContext: false,
+			turn: { error: null, text: "It costs $5." },
+			records: [{
+				case: { prior: [["user", "old"], ["assistant", "old answer"]] },
+				kind: "clef",
+				stage: "preflight",
+				chars: 100,
+				sentinel: 1,
+				preview: "old",
+			}, {
+				kind: "clairic",
+				stage: "extract",
+				chars: 50,
+				sentinel: 0,
+				preview: "current",
+			}],
+		};
+		const report = normalizeReport("context-report.json", {
+			generatedAt: "2026-12-01T00:00:00.000Z",
+			cases: [item],
+			checks: { controller: { ok: true }, history: { ok: true } },
+			failures: [],
+		});
+		expect(report.kind).toBe("context");
+		expect(report.entries[0].result).toBe("pass");
+		expect(report.entries[0].trace.map(row => row.verdict)).toEqual(["ALLOW", "PASS"]);
+		expect(report.entries[0].extraBlocks[0].text).toContain("User: old");
+	});
+});

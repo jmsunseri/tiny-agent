@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { OUT_DIR, REPO_ROOT } from './config.mjs';
+import { writeJsonReport } from './reports.mjs';
 
 const require = createRequire(import.meta.url);
 const registry = require('../../src/pkjs/agent/models.js');
@@ -147,6 +148,21 @@ async function main() {
         row.inRegistry &&
         (row.deprecated || (!row.free && row.registryPaid === false)));
 
+    const catalogReportPath = path.join(OUT_DIR, 'catalog-report.json');
+    writeJsonReport(catalogReportPath, {
+        generatedAt: new Date().toISOString(),
+        catalogUrl: CATALOG_URL,
+        rows: rows,
+        newCandidates: newCandidates,
+        attention: attention,
+        rejected: Array.from(rejected.values()),
+        registry: registry.MODELS.map(model => ({
+            id: model.id,
+            label: model.label,
+            paid: !!model.paid,
+        })),
+    });
+
     console.log('Cloudflare-hosted, zero-data-retention text models: ' + rows.length);
     console.log('free and current: ' + candidates.length +
         '   in registry: ' + rows.filter(row => row.inRegistry).length +
@@ -202,6 +218,7 @@ async function main() {
     }
 
     console.log('');
+    console.log('report: ' + catalogReportPath);
     console.log('Prices are per million tokens and come from each model page. ' +
         'Re-run with --refresh after a catalog change.');
 }

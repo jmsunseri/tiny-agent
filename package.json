@@ -9,15 +9,16 @@
   "scripts": {
     "test": "vitest run",
     "check-memory": "node tools/memory-budget.mjs --check",
-    "eval": "node tools/eval/run.mjs",
-    "eval:dry": "node tools/eval/run.mjs --dry",
-    "eval:pairs": "node tools/eval/run.mjs --mode=pairs",
+    "eval:pairs": "node tools/eval/pairs.mjs",
     "eval:analyze": "node tools/eval/analyze.mjs",
     "eval:router": "node tools/eval/router-check.mjs",
     "eval:multi": "node tools/eval/router-check.mjs --multi",
     "eval:preflight": "node tools/eval/preflight-check.mjs",
+    "eval:context": "node tools/eval/context-check.mjs",
+    "eval:dashboard": "node tools/eval/dashboard.mjs",
+    "eval:archive": "node tools/eval/archive-old.mjs",
     "eval:notes": "node tools/eval/notes.mjs",
-    "eval:catalog": "node tools/eval/catalog.mjs"
+    "catalog": "node tools/eval/catalog.mjs"
   },
   "dependencies": {
     "@moddable/pebbleproxy": "^0.2.2",

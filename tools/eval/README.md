@@ -39,27 +39,25 @@ flags override them. Keep the file at mode 600 — the loader warns otherwise.
 ## Commands
 
 ```bash
-npm run eval:dry      # Brave only: validate the key, size both payloads
-npm run eval          # payload A/B, production synthesis effort (low), every question
 npm run eval:pairs    # follow-up pairs: fast vs history shapes
-npm run eval:analyze  # table of every report in tools/eval/out
+npm run eval:analyze  # table of saved follow-up pair reports
 npm run eval:router   # where the router sends each follow-up
 npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
+npm run eval:context  # context disclosure: history leakage and controller payload size
+npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
+npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes    # note cleanup, note updates, and note routing
-npm run eval:catalog  # free, ZDR, Cloudflare-hosted models vs the registry
+npm run catalog       # Cloudflare model catalog (maintenance, not an eval)
 ```
-
-`npm run eval` defaults to the production synthesis effort, `low`. Use
-`--effort=all` to run the none/low/high sweep manually.
 
 Useful flags (all scripts accept `--config=`):
 
 ```bash
-node tools/eval/run.mjs --effort=low --questions=q01,q08 --repeats=3
-node tools/eval/run.mjs --model=@cf/zai-org/glm-5.3 --effort=all
-node tools/eval/run.mjs --mode=pairs --model=@cf/deepseek-ai/deepseek-v4.1-flash-1017
-node tools/eval/run.mjs --refresh          # refetch Brave instead of the cache
+node tools/eval/pairs.mjs --effort=low
+node tools/eval/pairs.mjs --model=@cf/deepseek-ai/deepseek-v4.1-flash-1017
+node tools/eval/pairs.mjs --dry
+node tools/eval/pairs.mjs --refresh       # refetch Brave instead of the cache
 node tools/eval/notes.mjs --effort=low --only=edit-add-and-remove,edit-no-duplicate
 ```
 
@@ -93,13 +91,75 @@ npm run eval:notes -- --only=clean-prose-correction,edit-add-and-remove --repeat
 npm run eval:notes -- --dry
 ```
 
+## Evaluating context disclosure
+
+`context-check.mjs` runs the production `engine.runTurn` with real Brave,
+Clef, Clairic, chat and tools. The only fixture is the seeded conversation
+history. It checks that the preflight may read recent turns while the router,
+extractor, controller and chat only see context when the request needs it.
+
+`CONTEXT` in `cases.mjs` holds the probes. A sentinel in the prior history is
+counted in every captured payload; the report shows `ALLOW`, `PASS`, `LEAK`,
+`DUP` or `BUDGET` per stage. It also checks the controller payload and the
+resolver history budget offline.
+
+```bash
+npm run eval:context -- --dry
+npm run eval:context -- --only=ctx-clean,ctx-relative
+npm run eval:context -- --strict
+```
+
+There is no Brave cache in this eval: search probes spend real Brave quota.
+`--strict` makes a leak, a duplicate chat context, or a budget overrun exit
+non-zero. Chat wording is not graded; the payload metrics are deterministic.
+
+## Evaluating with the dashboard
+
+`npm run eval:dashboard` reads the current reports in `tools/eval/out` and
+writes `docs/eval-dashboard.html` so it can be checked in and served by GitHub
+Pages. The file is self-contained and opens from `file://` without a server or
+network access. Archived runs are not read into the HTML; use `--out=<path>` to
+write somewhere else.
+
+- Follow-up pair reports show turn 1, the fast control and the history
+  response side by side.
+- Context reports show the prompt, seeded history, final reply and the
+  per-stage context trace with `ALLOW` / `PASS` / `LEAK` / `DUP` verdicts.
+- Notes reports show the before text, instruction, extracted values and the
+  after text for every clean, edit and router case.
+- The Wikipedia regression report shows the Brave and Wikipedia answers.
+- Preflight and router reports show the prompt, the decision, the top
+  probabilities and the call/token deltas. The catalog report shows the model
+  registry, new free candidates and models needing attention.
+
+The sidebar filters by kind, model, effort, result and free text. Use
+`--out=<path>` to write somewhere else.
+
+Reports use stable filenames. When a run replaces an existing report, the old
+file is moved to `tools/eval/out/archive/<name>-<creation-time>.<ext>` before
+the new one is written. The timestamp comes from the old file's creation time
+(birthtime when available, otherwise mtime).
+
+Run `npm run eval:archive` once to migrate reports written before this naming
+scheme. It keeps the newest report per kind/model/effort under the stable name
+and moves the rest into `archive/`. Old blind grading packets and Wikipedia
+markdown are archived as well. Use `-- --dry` to preview the moves.
+
+```bash
+npm run eval:dashboard
+node tools/eval/dashboard.mjs --out=/tmp/tiny-eval.html
+```
+
+Dashboard input is the same `tools/eval/out` directory as `eval:analyze`.
+`eval:preflight`, `eval:router` and `eval:multi` write JSON artifacts alongside
+their console output, so the dashboard includes them too. The catalog report is
+kept in the separate **Cloudflare models** tab instead of the eval list.
+
 ## Curating cases
 
-Edit `cases.mjs`. It holds three lists:
+Edit `cases.mjs`. It holds four lists:
 
-- `QUESTIONS` — single-turn probes. `text` is searched (relative dates are
-  anchored by `queryFor()`) and synthesised; `probe` is a note for whoever
-  reads the report.
+- `QUESTIONS` — preflight probes used by `eval:preflight`.
 - `PAIRS` — follow-ups. Turn 1 is searched and answered, then turn 2 is
   searched separately. `search1`/`search2` are the resolved queries Clairic
   would produce, while `q2` is the raw follow-up that production puts in the
@@ -107,13 +167,16 @@ Edit `cases.mjs`. It holds three lists:
 - `MULTI` — mixed-action prompts for `eval:multi`. These check whether the
   router sends requests that need more than one tool to the `multi` path,
   which production rejects with "One thing at a time please."
+- `CONTEXT` — context-disclosure probes for `eval:context`. `prior` is the
+  seeded history, `sentinel` is the token the report counts, and
+  `expectContext` says whether that history is allowed downstream.
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.
 
 ## Monitoring the catalog
 
-`npm run eval:catalog` fetches the Cloudflare model catalog, keeps the
+`npm run catalog` fetches the Cloudflare model catalog, keeps the
 Cloudflare-hosted, zero-data-retention, text-generation models, and checks each
 model page for the free-tier notice and the deprecated badge. It then compares
 that list with `models.js` and prints:
@@ -132,22 +195,24 @@ LoRA adapters are excluded automatically.
 
 Everything generated goes to `tools/eval/out/` (git-ignored):
 
-- `brave-cache.json` — frozen Brave results, so A/B and shape comparisons see
-  identical evidence and re-runs cost no search quota.
-- `eval-report-*.json` — per-call tokens, latency, `finish_reason`, errors.
-- `eval-blind-*.md` and `.key.json` — shuffled answers for scoring before
+- `brave-cache.json` — frozen Brave results, so pair comparisons see identical
+  evidence and re-runs cost no search quota.
+- `eval-report-pairs-*.json` — per-call tokens, latency, `finish_reason`, errors.
+- `eval-blind-pairs-*.md` and `.key.json` — shuffled answers for scoring before
   unblinding.
+- `archive/` — previous versions of a report, renamed with the old file's
+  creation timestamp before a new run overwrites it.
 
 Override the directory with `TINY_AGENT_EVAL_OUT`.
 
 ## Notes
 
-- Workers AI rate-limits inference requests per minute. `run.mjs` backs off
+- Workers AI rate-limits inference requests per minute. `pairs.mjs` backs off
   15s→480s on 429 and paces calls; without that, one limit event makes every
   later call fail in milliseconds and silently shrinks the sample. Check the
   `err` column in `analyze.mjs` before trusting a row.
 - Prompt-token counts come from `usage.prompt_tokens` and are exact. Latency is
   a p50 over few samples and should be treated as indicative, not a benchmark.
-- The `fast` shape in `--mode=pairs` is a control that reproduces the old
+- The `fast` shape in `eval:pairs` is a control that reproduces the old
   history-less synthesis, so a difference between the shapes is attributable to
   the previous exchange and nothing else.

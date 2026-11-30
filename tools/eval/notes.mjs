@@ -16,11 +16,11 @@
  *   npm run eval:notes -- --strict
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CLEAN, EDIT, ROUTER } from './notes-cases.mjs';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
+import { writeTextReport } from './reports.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
@@ -297,9 +297,9 @@ function checkArgs(args, expected) {
     return failures;
 }
 
-function reportPath(count) {
+function reportPath() {
     const safe = model.id.replace(/[^a-zA-Z0-9._-]+/g, '_');
-    return path.join(OUT_DIR, 'notes-report-' + safe + '-' + EFFORT + '-n' + count + '.md');
+    return path.join(OUT_DIR, 'notes-report-' + safe + '-' + EFFORT + '.md');
 }
 
 function block(text) {
@@ -501,8 +501,8 @@ async function main() {
         lines.push('');
     }
 
-    const file = reportPath(results.length);
-    fs.writeFileSync(file, lines.join('\n'));
+    const file = reportPath();
+    writeTextReport(file, lines.join('\n'));
     console.log('');
     console.log('report: ' + path.relative(process.cwd(), file));
     console.log((results.length - failed.length) + '/' + results.length + ' passed');

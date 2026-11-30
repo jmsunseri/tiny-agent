@@ -117,15 +117,24 @@ compare models, reasoning levels and follow-up behaviour against the live APIs.
 Credentials stay outside the repo; see `tools/eval/README.md`.
 
 ```sh
-npm run eval:dry       # validate keys and size the payloads
-npm run eval           # synthesis A/B on the configured model
 npm run eval:pairs     # follow-up pairs: fast control vs history
 npm run eval:router    # where Clef sends each follow-up
 npm run eval:multi     # mixed-action routing
+npm run eval:context   # context disclosure and payload budgets
+npm run eval:dashboard # current eval reports and Cloudflare models
+npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes     # note cleanup, edits and routing
-npm run eval:catalog   # model catalog and free-tier check
-npm run eval:analyze   # table of all saved runs
+npm run eval:analyze   # table of the saved follow-up pair runs
+npm run catalog        # Cloudflare model catalog (maintenance, not an eval)
 ```
+
+`npm run eval:dashboard` writes `docs/eval-dashboard.html`, a self-contained
+page for browsing the current eval prompts, responses and context traces. It
+includes no archived runs or local paths. Open it directly or link it from
+GitHub Pages. Evals use stable report names and move the previous report to
+`tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one.
+
+[Open the eval dashboard](docs/eval-dashboard.html)
 
 ## How it works
 
@@ -140,7 +149,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 ```
 
 - The watch is a thin client. It sends the dictation transcript as `Prompt` and renders `Reply`.
-- The phone keeps the authoritative transcript. The pre-tool resolver reads the last eight turns and, when it resolves a request, selects the relevant context; the router, extractor and synthesis then see only that selection. Clean requests keep the default four-turn state.
+- The phone keeps the authoritative transcript. The preflight reads the last eight turns within a 3,000-character budget, always keeping the newest exchange, to decide whether a request is relative or referential. When it is, the resolver selects the relevant exchange; only that selection reaches the router, extractor and chat. Clean and relative-only requests send no earlier turns downstream. The extractor gets the selected exchange only when the router marks the turn as a follow-up.
 - Relative times are resolved before routing. “Today” becomes the user’s local day as a UTC range, so an event in another timezone is compared by instant, not by date string.
 - Timer and alarm commands go from phone to watch over `Command`/`CommandResult`; the watch owns the wakeup.
 - The watch sends timer completion events back to the phone so they land in the full history.

@@ -13,7 +13,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, OUT_DIR, die } from './config.mjs';
+import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
+import { writeJsonReport } from './reports.mjs';
 import { MULTI } from './cases.mjs';
 
 const require = createRequire(import.meta.url);
@@ -37,7 +38,7 @@ const { creds, source } = loadCredentials(argValue('config', null));
 const MULTI_MODE = args.includes('--multi');
 const reportPath = MULTI_MODE ? null : argValue('report', newestPairsReport());
 if (!MULTI_MODE && (!reportPath || !fs.existsSync(reportPath))) {
-    die('no pairs report. Run "node tools/eval/run.mjs --mode=pairs" first.');
+    die('no pairs report. Run "node tools/eval/pairs.mjs" first.');
 }
 const report = reportPath ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : null;
 
@@ -155,17 +156,32 @@ const probes = MULTI_MODE
     }));
 
 let multiCount = 0;
+const rows = [];
 for (const probe of probes) {
     const state = buildState(probe.prompt, probe.prior);
     const decision = await new Promise(resolve => {
         router.decide(state, criteria, (err, result) => resolve({ err, result }));
     });
     if (decision.err) {
+        rows.push({
+            id: probe.id,
+            prompt: probe.prompt,
+            prior: probe.prior || '',
+            expect: probe.expect || '',
+            error: decision.err.message || JSON.stringify(decision.err),
+        });
         console.log(probe.id + '  ERROR ' + (decision.err.message || JSON.stringify(decision.err)));
         continue;
     }
     const d = decision.result;
     if (d.kind === 'multi') multiCount++;
+    rows.push({
+        id: probe.id,
+        prompt: probe.prompt,
+        prior: probe.prior || '',
+        expect: probe.expect || '',
+        decision: d,
+    });
     console.log(probe.id + '  "' + probe.prompt + '"');
     if (probe.expect) console.log('    expect: ' + probe.expect);
     console.log('    kind=' + d.kind + '  tool=' + (d.tool || '-') +
@@ -186,3 +202,16 @@ if (MULTI_MODE) {
     console.log('');
     console.log('multi route: ' + multiCount + '/' + probes.length);
 }
+
+ensureOutDir();
+const reportFile = MULTI_MODE ? 'router-multi-report.json' : 'router-report.json';
+const outputPath = path.join(OUT_DIR, reportFile);
+writeJsonReport(outputPath, {
+    generatedAt: new Date().toISOString(),
+    credentials: source,
+    mode: MULTI_MODE ? 'multi' : 'pairs',
+    sourceReport: MULTI_MODE ? null : reportPath,
+    multiCount: multiCount,
+    rows: rows,
+});
+console.log('report: ' + outputPath);

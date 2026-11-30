@@ -21,12 +21,16 @@ var ACTIONS = {
     clarify: 'The request is ambiguous; ask the user for clarification.'
 };
 
+// Ten results at this length plus the state stay under 3,000 characters.
+var MAX_RESULT_LABEL = 190;
+
 function resultCriteria(payload) {
     var criteria = {};
     var results = (payload && payload.results) || [];
     for (var i = 0; i < results.length; i++) {
         var label = (results[i].title || '') + '. ' + (results[i].description || '');
-        criteria['r' + (i + 1)] = label.length > 280 ? label.substring(0, 280) : label;
+        criteria['r' + (i + 1)] = label.length > MAX_RESULT_LABEL ?
+            label.substring(0, MAX_RESULT_LABEL) : label;
     }
     criteria.none = 'None of the results answers the question.';
     return criteria;
@@ -115,16 +119,16 @@ function stateFor(ctx, tool, result) {
         state += '\nTime window: ' + ctx.timeWindow.label +
             ' (' + timeWindow.rangeText(ctx.timeWindow) + ')';
     }
-    state += '\nTool: ' + tool.name + '\nResult:';
+    state += '\nTool: ' + tool.name + '\n';
     var results = result && result.results;
     if (results && typeof results.length === 'number') {
-        for (var i = 0; i < results.length; i++) {
-            state += '\n' + (i + 1) + '. ' + (results[i].title || '') + ': ' +
-                String(results[i].description || '').slice(0, 300);
-        }
+        // The result text is already in the answer_source choice criteria.
+        // Repeating it here doubled the controller payload for no new signal.
+        state += 'Result: ' + results.length +
+            ' candidate results are listed in the choice options.';
         return state;
     }
-    return state + ' ' + JSON.stringify(result);
+    return state + 'Result: ' + JSON.stringify(result);
 }
 
 exports.decide = function(ctx, tool, result, callback) {
@@ -251,3 +255,4 @@ exports.buildQuestions = buildQuestions;
 exports.evaluate = evaluate;
 exports.stateFor = stateFor;
 exports.ACTIONS = ACTIONS;
+exports.MAX_RESULT_LABEL = MAX_RESULT_LABEL;

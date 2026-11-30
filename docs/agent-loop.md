@@ -138,10 +138,17 @@ Key invariants:
   history, and sends the reply to the watch.
 - Router failure falls through to chat with early finish disabled. An unknown
   tool choice becomes chat. `multi` fails fast instead.
-- History is bounded. `buildState()` sees the last four turns (two
-  exchanges), capped at 2,000 characters. The pre-tool resolver sees the last
-  eight turns so it can select the relevant context. The chat fallback also
-  receives the last four turns.
+- History is bounded. The default recent window is four turns (two
+  exchanges), capped at 2,000 characters. The preflight resolver sees the last
+  eight turns within a 3,000-character budget, always keeping the newest
+  exchange, so it can select the relevant context. After the preflight, the
+  router, extractor and chat receive conversation only when `needs_context` or
+  `uses_prior` is true; clean and relative-only requests carry no earlier
+  turns. The chat fallback receives the last four turns only for a follow-up or
+  when the router failed.
+- The controller payload lists each result once. `answer_source` choice labels
+  are capped at 190 characters and `stateFor()` points at those labels instead
+  of repeating every description.
 - Tools are centrally registered in `src/pkjs/agent/tools/index.js`. The same
   registry provides chat tool schemas, fast-path execution, availability
   checks (`requiresKeys`), and deterministic template metadata.
@@ -160,7 +167,9 @@ and never makes a second router call.
 2. If resolution is needed, Clairic extracts the grounded facts: the relative
    window (`today`, `tomorrow`, `tonight`, `this_week`, `next`), an explicit
    date, a place, the thing a pronoun refers to, the topic, and the target
-   value type.
+   value type. The previous transcript is included only when the preflight
+   answered `needs_context`; a relative-time-only request extracts from the
+   current prompt alone.
 3. `time-window.js` turns the window into absolute instants using the user’s
    local offset. “Today” in Taipei is `2026-11-29T16:00Z`–`2026-11-30T16:00Z`,
    not the string `2026-11-30`. That range contains the Pelicans–Trail
@@ -302,6 +311,10 @@ Details worth knowing:
   states the answer. Running a second, question-blind ranker before it doubled
   the Clef calls per search and helped push a burst of questions into a 429.
   Only the focused result reaches synthesis.
+- **The controller sees each result once.** The `answer_source` choice labels
+  carry the result text, capped at 190 characters. `stateFor()` names the tool
+  and the candidate count instead of repeating the descriptions, which used to
+  double the controller prompt.
 - **Clef decides what happens after the tool returns.** A second Clef call
   answers two questions: which result contains the
   answer (`answer_source`, with `none` as an option), and

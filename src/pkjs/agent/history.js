@@ -13,6 +13,7 @@ var MAX_TURNS = 500;
 var MAX_TOTAL_CHARS = 200000;
 var MAX_CONTEXT_MESSAGES = 4;
 var CONTEXT_CHARS = 2000;
+var RESOLVER_CONTEXT_CHARS = 3000;
 
 function storage() {
     if (typeof localStorage === 'undefined') {
@@ -145,7 +146,7 @@ function recentContext() {
     return lines.join('\n');
 }
 
-function recentMessages(maxTurns) {
+function recentMessages(maxTurns, maxChars) {
     var data = load();
     var turns = data.turns.slice(-(maxTurns || MAX_CONTEXT_MESSAGES));
     var messages = [];
@@ -155,7 +156,24 @@ function recentMessages(maxTurns) {
             content: turns[i].text
         });
     }
-    return messages;
+    var limit = typeof maxChars === 'number' ? maxChars : CONTEXT_CHARS;
+    if (messages.length <= 2) {
+        return messages;
+    }
+    // Keep the newest exchange whole, then add older messages until the
+    // character budget is reached. The resolver can read eight turns to find
+    // a reference, but it must not grow without bound.
+    var kept = [];
+    var chars = 0;
+    for (var j = messages.length - 1; j >= 0; j--) {
+        var length = messages[j].content.length;
+        if (kept.length >= 2 && chars + length > limit) {
+            break;
+        }
+        kept.unshift(messages[j]);
+        chars += length;
+    }
+    return kept;
 }
 
 function clear() {
@@ -235,3 +253,5 @@ exports.clearFacts = clearFacts;
 exports.newThreadId = newThreadId;
 exports.STORAGE_KEY = STORAGE_KEY;
 exports.MAX_CONTEXT_MESSAGES = MAX_CONTEXT_MESSAGES;
+exports.CONTEXT_CHARS = CONTEXT_CHARS;
+exports.RESOLVER_CONTEXT_CHARS = RESOLVER_CONTEXT_CHARS;

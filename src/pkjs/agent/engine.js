@@ -123,6 +123,29 @@ function buildState(prompt, priorContext, locationError) {
     return parts.join('\n');
 }
 
+// The router, extractor and synthesis all need the same resolved facts, but
+// they do not all need the same conversation. Build the state with the
+// context each stage is allowed to see.
+function buildTurnState(prompt, priorContext, ctx) {
+    var state = buildState(prompt, priorContext, ctx.locationError);
+    if (ctx.timeWindow) {
+        state += '\nTime window: ' + ctx.timeWindow.label +
+            ' (' + timeWindow.rangeText(ctx.timeWindow) + ').';
+    }
+    if (ctx.resolvedFacts) {
+        if (ctx.resolvedFacts.reference) {
+            state += '\nResolved reference: ' + ctx.resolvedFacts.reference + '.';
+        }
+        if (ctx.resolvedFacts.topic) {
+            state += '\nResolved topic: ' + ctx.resolvedFacts.topic + '.';
+        }
+        if (ctx.resolvedFacts.place) {
+            state += '\nResolved place: ' + ctx.resolvedFacts.place + '.';
+        }
+    }
+    return state;
+}
+
 function systemPrompt(ctx) {
     var parts = [];
     parts.push('You are Tiny, a helpful assistant running on a Pebble smartwatch.');
@@ -258,6 +281,26 @@ function withoutOffset(text) {
     return value.slice(0, start) + value.slice(end + 1);
 }
 
+// The chat fallback needs the current prompt, but the system prompt may
+// already carry the selected exchange. Do not send the same lines twice, and
+// do not replay earlier turns when the router said this is not a follow-up.
+function chatHistory(ctx) {
+    var recent = history.recentMessages(4);
+    if (ctx.usePrior === false) {
+        recent = recent.filter(function(message) {
+            return message.role === 'user' && message.content === ctx.prompt;
+        });
+    }
+    if (ctx.relevantContext) {
+        recent = recent.filter(function(message) {
+            var line = (message.role === 'user' ? 'User: ' : 'Assistant: ') +
+                message.content;
+            return ctx.relevantContext.indexOf(line) === -1;
+        });
+    }
+    return recent;
+}
+
 function runChat(ctx, options, callback) {
     options = options || {};
     var prompt = systemPrompt(ctx);
@@ -271,7 +314,7 @@ function runChat(ctx, options, callback) {
         var offset = offsetLabel(new Date());
         prompt += ' This is a follow-up about a time you already gave. If the previous answer names a source time and timezone, convert from that source time. If it only gives a local time, that time is already in the user\'s local timezone (' + offset + '); if the named place is in the same timezone, repeat it unchanged. Never answer with the current clock time.';
     }
-    var messages = [{ role: 'system', content: prompt }].concat(history.recentMessages(4));
+    var messages = [{ role: 'system', content: prompt }].concat(chatHistory(ctx));
     var schemas = tools.chatTools().concat([timeConvert.tool]);
     var model = settings.getModelId();
     var lastCall = '';
@@ -1205,7 +1248,9 @@ function runFastPath(ctx, decision, state, callback) {
             execute({ subject: ctx.resolvedFacts.reference });
             return;
         }
-        extract.run(tool, state, function(err, extraction) {
+        var extractState = decision.usesPrior ?
+            (ctx.extractState || state) : (ctx.cleanState || state);
+        extract.run(tool, extractState, function(err, extraction) {
             if (err) {
                 log.warn('extract.failed', err);
                 runChat(ctx, { allowEarlyFinish: !decision.needsSynthesis }, function(chatErr, text) {
@@ -1251,9 +1296,9 @@ exports.runTurn = function(opts) {
 
     function continueTurn(locationError) {
         ctx.locationError = locationError || null;
-        var priorContext = history.recentContext();
-        var recent = history.recentMessages(8);
         history.begin(opts.threadId);
+        var priorContext = history.recentContext();
+        var recent = history.recentMessages(8, history.RESOLVER_CONTEXT_CHARS);
         history.append('user', prompt);
         var criteria = tools.criteria();
 
@@ -1265,22 +1310,12 @@ exports.runTurn = function(opts) {
             ctx.resolvedFacts = facts || null;
             ctx.polar = facts ? !!facts.polar : false;
             ctx.targetKind = facts ? facts.targetKind || '' : '';
-            var state = buildState(question, routerContext, ctx.locationError);
-            if (ctx.timeWindow) {
-                state += '\nTime window: ' + ctx.timeWindow.label +
-                    ' (' + timeWindow.rangeText(ctx.timeWindow) + ').';
-            }
-            if (ctx.resolvedFacts) {
-                if (ctx.resolvedFacts.reference) {
-                    state += '\nResolved reference: ' + ctx.resolvedFacts.reference + '.';
-                }
-                if (ctx.resolvedFacts.topic) {
-                    state += '\nResolved topic: ' + ctx.resolvedFacts.topic + '.';
-                }
-                if (ctx.resolvedFacts.place) {
-                    state += '\nResolved place: ' + ctx.resolvedFacts.place + '.';
-                }
-            }
+            var state = buildTurnState(question, routerContext, ctx);
+            // The extractor may need the selected exchange for a genuine
+            // follow-up, but it never needs the full recent window, and a
+            // clean request needs no earlier turn at all.
+            ctx.extractState = buildTurnState(question, routerContext, ctx);
+            ctx.cleanState = buildTurnState(question, '', ctx);
             function applyDecision(decision) {
                 ctx.usePrior = !!decision.usesPrior;
                 if (decision.kind === 'multi') {
@@ -1352,14 +1387,14 @@ exports.runTurn = function(opts) {
                     warnAndDone(rateLimitReply(resolveErr), callback);
                     return;
                 }
-                proceed(prompt, priorContext, '', null, [], null);
+                proceed(prompt, '', '', null, [], null);
                 return;
             }
             if (!resolution || !resolution.needed) {
                 // The resolver's combined Clef call already chose the tool
                 // when the request was self-contained. Reuse that decision
                 // instead of spending a second router call on the same turn.
-                proceed(prompt, priorContext, '', null, [], null,
+                proceed(prompt, '', '', null, [], null,
                     resolution ? resolution.decision : null);
                 return;
             }
@@ -1369,15 +1404,9 @@ exports.runTurn = function(opts) {
                 context: resolution.context,
                 window: resolution.window
             });
-            var selected = resolution.context || '';
-            var routerContext = resolution.context;
-            if (!routerContext && resolution.needsContext) {
-                routerContext = priorContext;
-                selected = priorContext;
-            }
-            if (!routerContext) {
-                routerContext = priorContext;
-            }
+            var routerContext = resolution.context ||
+                (resolution.needsContext ? priorContext : '');
+            var selected = routerContext;
             var event = rememberedEvent(resolution);
             if (event) {
                 log.info('event.recall.pending', {
@@ -1415,6 +1444,8 @@ exports.runTurn = function(opts) {
 exports.MAX_CHAT_ROUNDS = MAX_CHAT_ROUNDS;
 exports.MULTI_REPLY = MULTI_REPLY;
 exports.buildState = buildState;
+exports.buildTurnState = buildTurnState;
+exports.chatHistory = chatHistory;
 exports.truncate = truncate;
 exports.nowSentence = nowSentence;
 exports.formatLocalTime = formatLocalTime;

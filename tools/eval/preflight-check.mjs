@@ -15,7 +15,8 @@
 
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, REPO_ROOT, die } from './config.mjs';
+import { loadCredentials, ensureOutDir, OUT_DIR, REPO_ROOT, die } from './config.mjs';
+import { writeJsonReport } from './reports.mjs';
 import { QUESTIONS } from './cases.mjs';
 
 const require = createRequire(import.meta.url);
@@ -248,3 +249,20 @@ console.log(
     ', ms ' + sum('ms', 'old').toFixed(0) + '->' + sum('ms', 'new').toFixed(0)
 );
 console.log(changed.length + ' routing decision(s) changed; ! marks them.');
+
+ensureOutDir();
+const reportPath = path.join(OUT_DIR, 'preflight-report.json');
+writeJsonReport(reportPath, {
+    generatedAt: new Date().toISOString(),
+    credentials: source,
+    prompts: probes.map(probe => probe.id),
+    rows: rows,
+    totals: {
+        measured: measured.length,
+        changed: changed.length,
+        clef: { old: sum('clef', 'old'), new: sum('clef', 'new') },
+        input: { old: sum('input', 'old'), new: sum('input', 'new') },
+        ms: { old: sum('ms', 'old'), new: sum('ms', 'new') }
+    }
+});
+console.log('report: ' + reportPath);

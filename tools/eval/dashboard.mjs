@@ -1,0 +1,1224 @@
+#!/usr/bin/env node
+/**
+ * Build a static HTML dashboard from the eval artifacts in tools/eval/out.
+ *
+ * The output is self-contained: every report, prompt and response is embedded
+ * in the HTML, so it opens from file:// with no server and no external assets.
+ * By default it writes docs/eval-dashboard.html so the page can be checked in
+ * and served by GitHub Pages.
+ *
+ * Usage:
+ *   npm run eval:dashboard
+ *   node tools/eval/dashboard.mjs --out=/tmp/tiny-eval.html
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { OUT_DIR, REPO_ROOT, die } from './config.mjs';
+
+function readText(file) {
+    try {
+        return fs.readFileSync(file, 'utf8');
+    } catch (error) {
+        return '';
+    }
+}
+
+function readJson(file) {
+    try {
+        return JSON.parse(readText(file));
+    } catch (error) {
+        return null;
+    }
+}
+
+function trim(value) {
+    return String(value == null ? '' : value).replace(/^\s+|\s+$/g, '');
+}
+
+function metaOf(data) {
+    var meta = (data && data.meta) || {};
+    return {
+        model: meta.model || '',
+        effort: meta.effort || '',
+        generatedAt: meta.generatedAt || meta.generated || '',
+    };
+}
+
+function usageMeta(value) {
+    var usage = (value && value.usage) || {};
+    var meta = {};
+    if (typeof value.ms === 'number') meta.ms = value.ms;
+    if (typeof usage.prompt_tokens === 'number') meta.promptTokens = usage.prompt_tokens;
+    if (typeof usage.completion_tokens === 'number') meta.completionTokens = usage.completion_tokens;
+    if (typeof usage.total_tokens === 'number') meta.totalTokens = usage.total_tokens;
+    if (typeof value.finishReason === 'string') meta.finishReason = value.finishReason;
+    if (value.retried) meta.retried = true;
+    return meta;
+}
+
+function codeBlockAfter(body, label) {
+    var index = body.indexOf(label + ':');
+    if (index === -1) return '';
+    var rest = body.slice(index + label.length + 1);
+    var match = rest.match(/```\n([\s\S]*?)\n```/);
+    return match ? match[1] : '';
+}
+
+function tableRows(text, group) {
+    var re = new RegExp('^### ' + group + '\\n\\n\\| case \\| result \\| note \\|\\n' +
+        '\\| --- \\| --- \\| --- \\|\\n((?:\\|.*\\|\\n?)*)', 'm');
+    var match = text.match(re);
+    var rows = {};
+    if (!match) return rows;
+    var lines = match[1].split('\n');
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        if (!line || line.charAt(0) !== '|') continue;
+        var cells = line.split('|').slice(1, -1);
+        if (cells.length < 2) continue;
+        var id = trim(cells[0]);
+        if (!id || id === 'case') continue;
+        rows[id] = {
+            result: trim(cells[1]),
+            note: trim(cells[2] || ''),
+        };
+    }
+    return rows;
+}
+
+export function parseNotesReport(file, text) {
+    var modelMatch = text.match(/^# Notes evaluation: (.+)$/m);
+    var effortMatch = text.match(/^- effort: `?([^`\n]+)`?$/m);
+    var generatedMatch = text.match(/^- generated: (.+)$/m);
+    var runsMatch = text.match(/^- runs: (.*)$/m);
+    var model = modelMatch ? trim(modelMatch[1]) : '';
+    var effort = effortMatch ? trim(effortMatch[1]) : '';
+    var generatedAt = generatedMatch ? trim(generatedMatch[1]) : '';
+    var results = {};
+    var groups = ['clean', 'edit', 'router'];
+    for (var g = 0; g < groups.length; g++) {
+        var rows = tableRows(text, groups[g]);
+        for (var id in rows) {
+            if (Object.prototype.hasOwnProperty.call(rows, id)) {
+                results[groups[g] + '/' + id] = rows[id];
+            }
+        }
+    }
+
+    var entries = [];
+    var detailsStart = text.indexOf('## Details');
+    var details = detailsStart === -1 ? text : text.slice(detailsStart);
+    var parts = details.split(/^### /m);
+    for (var i = 1; i < parts.length; i++) {
+        var part = parts[i];
+        var firstLine = part.split('\n')[0];
+        var heading = firstLine.match(/^(clean|edit|router) \/ (.+)$/);
+        if (!heading) continue;
+        var group = heading[1];
+        var id = trim(heading[2]);
+        var body = part.slice(firstLine.length);
+        var before = codeBlockAfter(body, 'Before');
+        var after = codeBlockAfter(body, 'After');
+        var instructionMatch = body.match(/^Instruction: (.*)$/m);
+        var extractedMatch = body.match(/^Extracted: (.*)$/m);
+        var result = results[group + '/' + id] || {};
+        var extra = [];
+        if (instructionMatch) {
+            extra.push({ label: 'Instruction', text: trim(instructionMatch[1]) });
+        }
+        if (extractedMatch) {
+            extra.push({ label: 'Extracted', text: trim(extractedMatch[1]) });
+        }
+        entries.push({
+            key: file + ':' + group + '/' + id,
+            kind: 'notes',
+            source: file,
+            model: model,
+            effort: effort,
+            generatedAt: generatedAt,
+            title: group + ' / ' + id,
+            subtitle: result.note || '',
+            result: result.result || '',
+            promptBlocks: [{ label: 'Before', text: before }],
+            responseBlocks: [{
+                label: group === 'router' ? 'Routed to' : 'After',
+                text: after,
+                meta: {},
+            }],
+            extraBlocks: extra,
+            metrics: [],
+            trace: null,
+            raw: null,
+        });
+    }
+
+    return {
+        kind: 'notes',
+        model: model,
+        effort: effort,
+        generatedAt: generatedAt,
+        runs: runsMatch ? trim(runsMatch[1]) : '',
+        entries: entries,
+    };
+}
+
+function pairEntries(file, data) {
+    var meta = metaOf(data);
+    var entries = [];
+    var pairs = data.perPair || [];
+    for (var i = 0; i < pairs.length; i++) {
+        var pair = pairs[i];
+        var responses = [];
+        if (pair.turn1) {
+            responses.push({
+                label: 'Turn 1 answer',
+                text: pair.turn1.text || '',
+                meta: usageMeta(pair.turn1),
+            });
+        }
+        if (pair.fast) {
+            responses.push({
+                label: 'Follow-up: fast (no history)',
+                text: pair.fast.text || '',
+                meta: usageMeta(pair.fast),
+            });
+        }
+        if (pair.history) {
+            responses.push({
+                label: 'Follow-up: history',
+                text: pair.history.text || '',
+                meta: usageMeta(pair.history),
+            });
+        }
+        entries.push({
+            key: file + ':' + pair.id,
+            kind: 'pairs',
+            source: file,
+            model: meta.model,
+            effort: meta.effort,
+            generatedAt: meta.generatedAt,
+            title: pair.id + ' — ' + (pair.q2 || ''),
+            subtitle: pair.expect || '',
+            result: '',
+            promptBlocks: [
+                { label: 'Turn 1', text: pair.q1 || '' },
+                { label: 'Turn 2', text: pair.q2 || '' },
+            ],
+            responseBlocks: responses,
+            extraBlocks: [
+                pair.search2 ? { label: 'Search 2 query', text: pair.search2 } : null,
+                pair.expect ? { label: 'Expected', text: pair.expect } : null,
+            ].filter(Boolean),
+            metrics: [],
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
+function wikipediaEntries(file, data) {
+    var meta = metaOf(data);
+    var entries = [];
+    var questions = data.perQuestion || [];
+    for (var i = 0; i < questions.length; i++) {
+        var q = questions[i];
+        var responses = [];
+        var brave = q.brave || {};
+        var wikipedia = q.wikipedia || {};
+        responses.push({ label: 'Brave', text: brave.text || '', meta: usageMeta(brave) });
+        responses.push({ label: 'Wikipedia', text: wikipedia.text || '', meta: usageMeta(wikipedia) });
+        var extra = [];
+        if (q.probe) extra.push({ label: 'Probe', text: q.probe });
+        var evidence = q.wikipediaEvidence && q.wikipediaEvidence.results;
+        if (evidence && evidence.length) {
+            extra.push({
+                label: 'Wikipedia evidence',
+                text: evidence.map(function(result) {
+                    return (result.title || '') + ': ' + (result.description || '');
+                }).join('\n\n'),
+            });
+        }
+        entries.push({
+            key: file + ':' + q.id,
+            kind: 'wikipedia',
+            source: file,
+            model: meta.model,
+            effort: meta.effort,
+            generatedAt: meta.generatedAt,
+            title: (q.id || 'question') + ' — ' + (q.question || ''),
+            subtitle: q.probe || '',
+            result: '',
+            promptBlocks: [{ label: 'Prompt', text: q.question || '' }],
+            responseBlocks: responses,
+            extraBlocks: extra,
+            metrics: [],
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
+function contextVerdict(item, record) {    if (record.stage === 'preflight') return 'ALLOW';
+    if (record.stage === 'tool') return 'INFO';
+    if (item.expectContext) {
+        if (record.stage === 'chat' && record.sentinel !== 1) return 'DUP';
+        if (record.sentinel > 1) return 'DUP';
+        return record.sentinel === 1 ? 'OK' : 'PASS';
+    }
+    return record.sentinel === 0 ? 'PASS' : 'LEAK';
+}
+
+function contextEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var item = cases[i];
+        var prior = [];
+        var records = item.records || [];
+        for (var r = 0; r < records.length; r++) {
+            if (records[r].case && records[r].case.prior) {
+                prior = records[r].case.prior;
+                break;
+            }
+        }
+        var trace = records.map(function(record) {
+            return {
+                stage: record.stage,
+                chars: record.chars,
+                sentinel: record.sentinel,
+                verdict: contextVerdict(item, record),
+                preview: record.preview || '',
+                tool: record.kind === 'tool' ? record.preview : '',
+            };
+        });
+        var failed = trace.some(function(row) {
+            return row.verdict === 'LEAK' || row.verdict === 'DUP' ||
+                row.verdict === 'BUDGET' || row.verdict === 'ERROR';
+        });
+        entries.push({
+            key: file + ':' + item.id,
+            kind: 'context',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: item.id + ' — ' + (item.prompt || ''),
+            subtitle: item.expect || '',
+            result: item.turn && item.turn.error ? 'error' : (failed ? 'fail' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: item.prompt || '' }],
+            responseBlocks: [{
+                label: 'Final reply',
+                text: (item.turn && item.turn.text) || '',
+                meta: typeof item.elapsedMs === 'number' ? { ms: item.elapsedMs } : {},
+            }],
+            extraBlocks: [
+                prior.length ? {
+                    label: 'Seeded prior conversation',
+                    text: prior.map(function(turn) {
+                        return (turn[0] === 'user' ? 'User: ' : 'Assistant: ') + turn[1];
+                    }).join('\n'),
+                } : null,
+                item.expect ? { label: 'Expected', text: item.expect } : null,
+            ].filter(Boolean),
+            metrics: [],
+            trace: trace,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
+export function decisionText(decision) {
+    if (!decision) return 'no decision';
+    return 'kind=' + (decision.kind || '-') +
+        '  tool=' + (decision.tool || '-') +
+        '  needsSynthesis=' + (decision.needsSynthesis ? 'yes' : 'no') +
+        '  usesPrior=' + (decision.usesPrior ? 'yes' : 'no');
+}
+
+function preflightEntries(file, data) {
+    var entries = [];
+    var rows = data.rows || [];
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        var old = row.old || {};
+        var current = row.new || {};
+        var response = [
+            { label: 'Two calls', text: decisionText(old.decision), meta: {} },
+            { label: 'Combined', text: decisionText(current.decision), meta: {} },
+        ];
+        var metrics = [];
+        if (old.clef != null || current.clef != null) {
+            metrics.push({ label: 'Clef calls', value: old.clef + ' -> ' + current.clef });
+        }
+        if (old.input != null || current.input != null) {
+            metrics.push({ label: 'Input tokens', value: old.input + ' -> ' + current.input });
+        }
+        if (old.ms != null || current.ms != null) {
+            metrics.push({ label: 'Latency', value: Math.round(old.ms) + ' ms -> ' + Math.round(current.ms) + ' ms' });
+        }
+        entries.push({
+            key: file + ':' + row.prompt,
+            kind: 'preflight',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: 'Preflight — ' + row.prompt,
+            subtitle: row.skipped ? 'skipped: needs resolution' : (row.same ? 'same routing decision' : 'routing decision changed'),
+            result: row.skipped ? 'skipped' : (row.same ? 'pass' : 'changed'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: response,
+            extraBlocks: [],
+            metrics: metrics,
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
+function routerEntries(file, data) {
+    var entries = [];
+    var rows = data.rows || [];
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        var decision = row.decision || {};
+        var probabilities = decision.probabilities || {};
+        var ranked = Object.keys(probabilities).sort(function(a, b) {
+            return probabilities[b] - probabilities[a];
+        }).slice(0, 6).map(function(key) {
+            return key + '=' + Number(probabilities[key]).toFixed(3);
+        }).join('\n');
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'router',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'router') + ' — ' + (row.prompt || ''),
+            subtitle: data.mode === 'multi' ? 'mixed-action routing' : 'follow-up routing',
+            result: row.error ? 'error' : '',
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: [
+                { label: 'Decision', text: row.error || decisionText(decision), meta: {} },
+                { label: 'Top probabilities', text: ranked || 'none', meta: {} },
+            ],
+            extraBlocks: [
+                row.prior ? { label: 'Previous conversation', text: row.prior } : null,
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+            ].filter(Boolean),
+            metrics: [],
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
+export function normalizeReport(file, data) {
+    if (data && data.rows && data.prompts && data.totals) {
+        return {
+            kind: 'preflight',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: preflightEntries(file, data),
+        };
+    }
+    if (data && data.rows && (data.mode === 'multi' || data.mode === 'pairs')) {
+        return {
+            kind: 'router',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: routerEntries(file, data),
+        };
+    }
+
+    var meta = metaOf(data);
+    if (data && data.perPair) {
+        return {
+            kind: 'pairs',
+            model: meta.model,
+            effort: meta.effort,
+            generatedAt: meta.generatedAt,
+            entries: pairEntries(file, data),
+        };
+    }
+    if (data && data.perQuestion) {
+        var first = data.perQuestion[0] || {};
+        if (first.brave || first.wikipedia) {
+            return {
+                kind: 'wikipedia',
+                model: meta.model,
+                effort: meta.effort,
+                generatedAt: meta.generatedAt,
+                entries: wikipediaEntries(file, data),
+            };
+        }
+    }
+    if (data && data.cases && data.checks) {
+        var contextEntriesList = contextEntries(file, data);
+        if (data.checks) {
+            var extra = [];
+            if (data.failures && data.failures.length) {
+                extra.push({ label: 'Failures', text: data.failures.join('\n') });
+            }
+            contextEntriesList.push({
+                key: file + ':checks',
+                kind: 'context',
+                source: file,
+                model: '',
+                effort: '',
+                generatedAt: data.generatedAt || '',
+                title: 'Context payload checks',
+                subtitle: 'Controller and history budgets',
+                result: data.failures && data.failures.length ? 'fail' : 'pass',
+                promptBlocks: [],
+                responseBlocks: [
+                    {
+                        label: 'Controller payload',
+                        text: JSON.stringify(data.checks.controller || {}, null, 2),
+                        meta: {},
+                    },
+                    {
+                        label: 'History window',
+                        text: JSON.stringify(data.checks.history || {}, null, 2),
+                        meta: {},
+                    },
+                ],
+                extraBlocks: extra,
+                metrics: [],
+                trace: null,
+                raw: null,
+            });
+        }
+        return {
+            kind: 'context',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: contextEntriesList,
+            checks: data.checks,
+            failures: data.failures || [],
+        };
+    }
+    return null;
+}
+
+export function collectDashboard(outDir) {
+    var files = [];
+    try {
+        files = fs.readdirSync(outDir).sort();
+    } catch (error) {
+        die('cannot read ' + outDir + ': ' + error.message);
+    }
+
+    var reports = [];
+    var entries = [];
+    var skipped = [];
+    for (var i = 0; i < files.length; i++) {
+        var file = files[i];
+        var full = path.join(outDir, file);
+        if (/^eval-report-.*\.json$/.test(file)) {
+            var data = readJson(full);
+            var normalized = data ? normalizeReport(file, data) : null;
+            if (normalized) reports.push({ file: file, kind: normalized.kind, model: normalized.model, effort: normalized.effort, generatedAt: normalized.generatedAt, count: normalized.entries.length });
+            if (normalized) entries = entries.concat(normalized.entries);
+            else skipped.push(file);
+            continue;
+        }
+        if (file === 'context-report.json' || /^wikipedia-regression-.*\.json$/.test(file)) {
+            var contextData = readJson(full);
+            var contextNormalized = contextData ? normalizeReport(file, contextData) : null;
+            if (contextNormalized) {
+                reports.push({ file: file, kind: contextNormalized.kind, model: contextNormalized.model, effort: contextNormalized.effort, generatedAt: contextNormalized.generatedAt, count: contextNormalized.entries.length });
+                entries = entries.concat(contextNormalized.entries);
+            } else {
+                skipped.push(file);
+            }
+            continue;
+        }
+        if (/^(preflight-report|router-report|router-multi-report)\.json$/.test(file)) {
+            var runData = readJson(full);
+            var runNormalized = runData ? normalizeReport(file, runData) : null;
+            if (runNormalized) {
+                reports.push({ file: file, kind: runNormalized.kind, model: runNormalized.model, effort: runNormalized.effort, generatedAt: runNormalized.generatedAt, count: runNormalized.entries.length });
+                entries = entries.concat(runNormalized.entries);
+            } else {
+                skipped.push(file);
+            }
+            continue;
+        }
+        if (/^notes-report-.*\.md$/.test(file)) {
+            var notes = parseNotesReport(file, readText(full));
+            if (notes.entries.length) {
+                reports.push({ file: file, kind: 'notes', model: notes.model, effort: notes.effort, generatedAt: notes.generatedAt, count: notes.entries.length });
+                entries = entries.concat(notes.entries);
+            } else {
+                skipped.push(file);
+            }
+            continue;
+        }
+        if (file === 'catalog-report.json') {
+            continue;
+        }
+        if (/\.json$/.test(file) && !/\.key\.json$/.test(file)) {
+            skipped.push(file);
+        }
+    }
+
+    var unique = {};
+    for (var u = 0; u < entries.length; u++) {
+        var current = entries[u];
+        var score = (current.promptBlocks || []).concat(current.responseBlocks || [])
+            .reduce(function(total, block) { return total + String(block.text || '').length; }, 0);
+        var previous = unique[current.key];
+        if (!previous) {
+            unique[current.key] = { entry: current, score: score };
+            continue;
+        }
+        if (score > previous.score) {
+            unique[current.key] = { entry: current, score: score };
+        }
+    }
+    var deduped = [];
+    for (var d = 0; d < entries.length; d++) {
+        if (unique[entries[d].key].entry === entries[d]) {
+            deduped.push(entries[d]);
+        }
+    }
+    entries = deduped;
+
+    entries.sort(function(a, b) {
+        var ak = (a.kind || '') + '\u0000' + (a.model || '') + '\u0000' + (a.effort || '');
+        var bk = (b.kind || '') + '\u0000' + (b.model || '') + '\u0000' + (b.effort || '');
+        if (ak !== bk) return ak < bk ? -1 : 1;
+        return String(a.title || '').localeCompare(String(b.title || ''));
+    });
+
+    var catalog = null;
+    var catalogFile = path.join(outDir, 'catalog-report.json');
+    if (fs.existsSync(catalogFile)) {
+        catalog = readJson(catalogFile);
+    }
+
+    return {
+        generatedAt: new Date().toISOString(),
+        reports: reports,
+        entries: entries,
+        catalog: catalog,
+        skipped: skipped,
+    };
+}
+
+var HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Agent eval dashboard</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b1020;
+  --panel: #141a2d;
+  --panel-2: #1b2340;
+  --line: #2b3555;
+  --text: #e7eaf3;
+  --muted: #98a2bd;
+  --accent: #7dd3fc;
+  --accent-2: #a78bfa;
+  --good: #6ee7b7;
+  --bad: #fca5a5;
+  --warn: #fcd34d;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(1200px 700px at 10% -10%, #1b2a52 0%, var(--bg) 55%);
+  color: var(--text);
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header {
+  padding: 24px 28px 16px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: end;
+  justify-content: space-between;
+}
+h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+h1 span { color: var(--accent); }
+.sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo { width: 42px; height: 42px; border-radius: 11px; overflow: hidden; flex: none; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+.logo svg { display: block; width: 42px; height: 42px; }
+.view-tabs { display: flex; gap: 6px; padding: 10px 28px 0; border-bottom: 1px solid var(--line); }
+.view-tab {
+  appearance: none; border: 1px solid var(--line); border-bottom: 0;
+  background: transparent; color: var(--muted); padding: 8px 13px;
+  border-radius: 8px 8px 0 0; font: inherit; cursor: pointer;
+}
+.view-tab:hover { color: var(--text); background: var(--panel); }
+.view-tab.active { color: var(--text); background: var(--panel); border-color: var(--accent); }
+.view[hidden] { display: none; }
+.models-view { padding: 24px 28px 60px; }
+.models-head h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -0.02em; }
+.models-head p { margin: 0 0 18px; color: var(--muted); }
+.model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.model-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.model-card h3 { margin: 0 0 8px; font-size: 13px; }
+.model-card .big { font-size: 26px; font-weight: 700; }
+.model-card .muted { color: var(--muted); font-size: 12px; }
+.model-table-wrap { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
+.model-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.model-table th, .model-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.model-table th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.model-table tr:last-child td { border-bottom: 0; }
+.model-table code { color: #c7d2fe; }
+.model-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+.model-pill.free { color: var(--good); border-color: #276749; }
+.model-pill.paid { color: var(--warn); border-color: #6b5520; }
+.model-pill.new { color: var(--accent); border-color: #155e75; }
+.model-pill.bad { color: var(--bad); border-color: #7f2d2d; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.stat {
+  background: rgba(20, 26, 45, 0.8);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-width: 92px;
+}
+.stat b { display: block; font-size: 18px; }
+.stat small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.layout {
+  display: grid;
+  grid-template-columns: 370px minmax(0, 1fr);
+  min-height: calc(100vh - 92px);
+}
+aside {
+  border-right: 1px solid var(--line);
+  padding: 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: calc(100vh - 92px);
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-width: 0;
+}
+.controls { display: grid; gap: 8px; margin-bottom: 12px; }
+input, select {
+  width: 100%;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 10px;
+  font: inherit;
+}
+input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border-color: var(--accent); }
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.list { display: grid; gap: 6px; min-width: 0; }
+.item {
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 11px;
+  cursor: pointer;
+  font: inherit;
+}
+.item:hover { border-color: #4b5b88; background: var(--panel-2); }
+.item.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.25) inset; }
+.item .top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; min-width: 0; }
+.item .title { font-weight: 650; font-size: 13px; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.item .sub { color: var(--muted); font-size: 11px; margin-top: 4px; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.badge.pairs { color: #c4b5fd; border-color: #463a7a; }
+.badge.context { color: #6ee7b7; border-color: #276749; }
+.badge.notes { color: #fcd34d; border-color: #6b5520; }
+.badge.wikipedia { color: #f9a8d4; border-color: #7a3d5c; }
+.badge.preflight { color: #67e8f9; border-color: #155e75; }
+.badge.router { color: #f0abfc; border-color: #6b21a8; }
+.badge.pass { color: var(--good); border-color: #276749; }
+.badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }
+.badge.warn { color: var(--warn); border-color: #6b5520; }
+main { padding: 22px 28px 60px; overflow: auto; }
+.empty { color: var(--muted); padding: 40px 0; }
+.detail-head { display: flex; gap: 12px; align-items: start; justify-content: space-between; flex-wrap: wrap; }
+.detail-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.section { margin-top: 20px; }
+.section h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.blocks { display: grid; gap: 10px; }
+.block {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.block-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255,255,255,0.02);
+}
+.block-head b { font-size: 12px; }
+.block-head .meta { color: var(--muted); font-size: 11px; }
+pre {
+  margin: 0;
+  padding: 12px 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #dbe4ff;
+}
+.responses { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+details.block summary { cursor: pointer; list-style: none; }
+details.block summary::-webkit-details-marker { display: none; }
+details.block summary::after { content: "open"; color: var(--muted); font-size: 11px; }
+details.block[open] summary::after { content: "close"; }
+.trace { width: 100%; border-collapse: collapse; font-size: 12px; }
+.trace th, .trace td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.trace th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.trace td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.trace tr:last-child td { border-bottom: 0; }
+.verdict { font-weight: 700; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
+.verdict.PASS, .verdict.OK { color: var(--good); }
+.verdict.ALLOW, .verdict.INFO { color: var(--muted); }
+.verdict.LEAK, .verdict.DUP, .verdict.BUDGET, .verdict.ERROR { color: var(--bad); }
+.sources { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+.sources h3 { margin: 0 0 8px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+.source { display: flex; gap: 8px; justify-content: space-between; padding: 5px 0; color: var(--muted); font-size: 11px; }
+.source code { color: #c7d2fe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  aside { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 18px 16px 50px; }
+  header { padding: 18px 16px 12px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" width="42" height="42">
+        <rect x="0" y="0" width="25" height="25" fill="#000000"/>
+        <rect x="1" y="1" width="23" height="23" fill="#FFFFFF"/>
+        <g transform="translate(12.5,12.5) scale(0.27) translate(-40,-38.5)" stroke="#000000" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M 20,34 40,26 31.548387,10.44086 16,8 11.548387,21.967742 Z" fill="#FFFFFF" stroke-width="4.8"/>
+          <path d="M 60,34 40,26 48.451613,10.44086 64,8 68.451613,21.967742 Z" fill="#FFFFFF" stroke-width="4.8"/>
+          <path d="m 24.564516,27.086022 7.021506,-2.817205 -3.220431,-5.860215 -6.768817,-2.526882 -0.612903,6.83871 z" fill="none" stroke-width="3.6"/>
+          <path d="m 55.435484,27.086022 -7.021506,-2.817205 3.220431,-5.860215 6.768817,-2.526882 0.612903,6.83871 z" fill="none" stroke-width="3.6"/>
+          <path d="M40 22 L54 26 L66 38 L66 46 L58 54 L40 70 L22 54 L14 46 L14 38 L26 26 Z" fill="#FFFFFF" stroke-width="4.8"/>
+          <circle cx="30" cy="43" r="4.5" fill="#000000" stroke="none"/>
+          <circle cx="50" cy="43" r="4.5" fill="#000000" stroke="none"/>
+          <path d="M 33,62.7 47,62.7 40,69 Z" fill="#000000" stroke-width="3"/>
+          <g fill="none" stroke-width="3.6">
+            <path d="M 33.053763,57.172044 10,59"/>
+            <path d="M 33.268817,60.32258 10,66"/>
+            <path d="M 46.946237,57.172044 70,59"/>
+            <path d="M 46.731183,60.32258 70,66"/>
+          </g>
+        </g>
+      </svg>
+    </span>
+    <div>
+      <h1>Tiny Agent <span>eval dashboard</span></h1>
+      <div class="sub" id="generated"></div>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<nav class="view-tabs" aria-label="Dashboard views">
+  <button class="view-tab active" id="tab-evals" type="button">Evals</button>
+  <button class="view-tab" id="tab-models" type="button">Cloudflare models</button>
+</nav>
+<div class="view" id="evals-view">
+<div class="layout">
+  <aside>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search prompts, responses, models, files...">
+      <div class="filters">
+        <select id="kind"></select>
+        <select id="model"></select>
+        <select id="effort"></select>
+        <select id="result"></select>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="sources" id="sources"></div>
+  </aside>
+  <main id="detail"><div class="empty">Select an eval result.</div></main>
+</div>
+</div>
+<section class="view models-view" id="models-view" hidden>
+  <div class="models-head">
+    <h2>Cloudflare models</h2>
+    <p>Model catalog and free-tier status. This is maintenance information, separate from agent eval results.</p>
+  </div>
+  <div id="models-content"><div class="empty">No catalog report. Run <code>npm run catalog</code>.</div></div>
+</section>
+<script id="eval-data" type="application/json">__DATA__</script>
+<script>
+(function() {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("eval-data").textContent);
+  var state = { q: "", kind: "all", model: "all", effort: "all", result: "all", selected: null };
+  var $ = function(id) { return document.getElementById(id); };
+  var esc = function(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  };
+  var lower = function(value) { return String(value == null ? "" : value).toLowerCase(); };
+
+  function metaLine(meta) {
+    if (!meta) return "";
+    var parts = [];
+    if (meta.ms != null) parts.push(meta.ms + " ms");
+    if (meta.promptTokens != null) parts.push(meta.promptTokens + " in");
+    if (meta.completionTokens != null) parts.push(meta.completionTokens + " out");
+    if (meta.totalTokens != null) parts.push(meta.totalTokens + " total");
+    if (meta.finishReason) parts.push(meta.finishReason);
+    if (meta.retried) parts.push("retried");
+    return parts.join(" · ");
+  }
+
+  function entryText(entry) {
+    var bits = [entry.title, entry.subtitle, entry.model, entry.effort, entry.source, entry.result];
+    (entry.promptBlocks || []).forEach(function(block) { bits.push(block.label, block.text); });
+    (entry.responseBlocks || []).forEach(function(block) { bits.push(block.label, block.text); });
+    (entry.extraBlocks || []).forEach(function(block) { bits.push(block.label, block.text); });
+    (entry.trace || []).forEach(function(row) { bits.push(row.stage, row.preview, row.verdict); });
+    return lower(bits.join("\\n"));
+  }
+
+  function filtered() {
+    var q = lower(state.q);
+    return DATA.entries.filter(function(entry) {
+      if (state.kind !== "all" && entry.kind !== state.kind) return false;
+      if (state.model !== "all" && entry.model !== state.model) return false;
+      if (state.effort !== "all" && entry.effort !== state.effort) return false;
+      if (state.result !== "all" && lower(entry.result) !== state.result) return false;
+      if (q && entryText(entry).indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
+  function option(select, value, label, selected) {
+    var opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    if (selected) opt.selected = true;
+    select.appendChild(opt);
+  }
+
+  function uniques(key) {
+    var seen = {};
+    DATA.entries.forEach(function(entry) {
+      var value = entry[key];
+      if (value) seen[value] = true;
+    });
+    return Object.keys(seen).sort();
+  }
+
+  function initFilters() {
+    var kinds = uniques("kind");
+    option($("kind"), "all", "All kinds");
+    kinds.forEach(function(kind) { option($("kind"), kind, kind); });
+    option($("model"), "all", "All models");
+    uniques("model").forEach(function(model) { option($("model"), model, model); });
+    option($("effort"), "all", "All efforts");
+    uniques("effort").forEach(function(effort) { option($("effort"), effort, effort); });
+    option($("result"), "all", "All results");
+    var results = {};
+    DATA.entries.forEach(function(entry) {
+      if (entry.result) results[lower(entry.result)] = true;
+    });
+    Object.keys(results).sort().forEach(function(result) {
+      option($("result"), result, result);
+    });
+  }
+
+  function renderStats() {
+    var models = uniques("model").length;
+    var reports = DATA.reports.length;
+    var passed = DATA.entries.filter(function(entry) { return lower(entry.result) === "pass"; }).length;
+    var failed = DATA.entries.filter(function(entry) { return lower(entry.result) === "fail" || lower(entry.result) === "error"; }).length;
+    $("stats").innerHTML =
+      '<div class="stat"><b>' + DATA.entries.length + '</b><small>results</small></div>' +
+      '<div class="stat"><b>' + reports + '</b><small>reports</small></div>' +
+      '<div class="stat"><b>' + models + '</b><small>models</small></div>' +
+      '<div class="stat"><b>' + passed + '</b><small>pass</small></div>' +
+      '<div class="stat"><b>' + failed + '</b><small>fail</small></div>';
+    $("generated").textContent = "Generated " + new Date(DATA.generatedAt).toLocaleString();
+  }
+
+  function renderSources() {
+    var html = "<h3>Reports</h3>";
+    DATA.reports.forEach(function(report) {
+      html += '<div class="source"><code title="' + esc(report.file) + '">' + esc(report.file) + '</code><span>' +
+        report.count + " · " + esc(report.kind) + "</span></div>";
+    });
+    $("sources").innerHTML = html;
+  }
+
+  function badge(kind, result) {
+    var html = '<span class="badge ' + esc(kind) + '">' + esc(kind) + '</span>';
+    if (result) {
+      var cls = lower(result) === "pass" ? "pass" : lower(result) === "fail" || lower(result) === "error" ? "fail" : "warn";
+      html += ' <span class="badge ' + cls + '">' + esc(result) + '</span>';
+    }
+    return html;
+  }
+
+  function renderList() {
+    var rows = filtered();
+    $("list").innerHTML = rows.length ? rows.map(function(entry) {
+      var active = state.selected === entry.key ? " active" : "";
+      return '<button class="item' + active + '" data-key="' + esc(entry.key) + '">' +
+        '<div class="top"><span class="title">' + esc(entry.title) + '</span>' + badge(entry.kind, entry.result) + '</div>' +
+        '<div class="sub">' + esc([entry.model, entry.effort, entry.source].filter(Boolean).join(" · ")) + '</div>' +
+        '</button>';
+    }).join("") : '<div class="empty">No matching results.</div>';
+  }
+
+  function blockHtml(block, open) {
+    var meta = metaLine(block.meta);
+    if (!open) {
+      return '<details class="block"><summary class="block-head"><b>' + esc(block.label) + '</b><span class="meta">' +
+        esc(meta) + '</span></summary><pre>' + esc(block.text) + '</pre></details>';
+    }
+    return '<div class="block"><div class="block-head"><b>' + esc(block.label) + '</b><span class="meta">' +
+      esc(meta) + '</span></div><pre>' + esc(block.text) + '</pre></div>';
+  }
+
+  function traceHtml(trace) {
+    if (!trace || !trace.length) return "";
+    var rows = trace.map(function(row) {
+      var label = row.tool || row.stage;
+      return '<tr><td>' + esc(label) + '</td><td class="num">' + row.chars + '</td><td class="num">' +
+        row.sentinel + '</td><td><span class="verdict ' + esc(row.verdict) + '">' + esc(row.verdict) +
+        '</span></td><td>' + esc(row.preview) + '</td></tr>';
+    }).join("");
+    return '<div class="section"><h3>Context trace</h3><div class="block"><table class="trace">' +
+      '<thead><tr><th>stage</th><th>chars</th><th>sentinel</th><th>verdict</th><th>preview</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div></div>';
+  }
+
+  function renderDetail() {
+    var entry = DATA.entries.filter(function(item) { return item.key === state.selected; })[0];
+    if (!entry) {
+      $("detail").innerHTML = '<div class="empty">Select an eval result.</div>';
+      return;
+    }
+    var html = '<div class="detail-head"><div><h2>' + esc(entry.title) + '</h2>' +
+      '<div class="sub">' + esc(entry.subtitle || "") + '</div>' +
+      '<div class="chips">' + badge(entry.kind, entry.result) +
+      (entry.model ? '<span class="badge">' + esc(entry.model) + '</span>' : "") +
+      (entry.effort ? '<span class="badge">' + esc(entry.effort) + '</span>' : "") +
+      (entry.generatedAt ? '<span class="badge">' + esc(entry.generatedAt) + '</span>' : "") +
+      '<span class="badge">' + esc(entry.source) + '</span></div></div></div>';
+
+    if (entry.promptBlocks && entry.promptBlocks.length) {
+      html += '<div class="section"><h3>Prompt</h3><div class="blocks">' +
+        entry.promptBlocks.map(function(block) { return blockHtml(block, true); }).join("") + '</div></div>';
+    }
+    if (entry.responseBlocks && entry.responseBlocks.length) {
+      html += '<div class="section"><h3>Agent response</h3><div class="responses">' +
+        entry.responseBlocks.map(function(block) { return blockHtml(block, true); }).join("") + '</div></div>';
+    }
+    if (entry.metrics && entry.metrics.length) {
+      html += '<div class="section"><h3>Metrics</h3><div class="chips">' +
+        entry.metrics.map(function(metric) {
+          return '<span class="badge">' + esc(metric.label) + ': ' + esc(metric.value) + '</span>';
+        }).join("") + '</div></div>';
+    }
+    if (entry.extraBlocks && entry.extraBlocks.length) {
+      html += '<div class="section"><h3>Details</h3><div class="blocks">' +
+        entry.extraBlocks.map(function(block) { return blockHtml(block, false); }).join("") + '</div></div>';
+    }
+    html += traceHtml(entry.trace);
+    $("detail").innerHTML = html;
+  }
+
+  function renderModels() {
+    var catalog = DATA.catalog;
+    if (!catalog) {
+      $("models-content").innerHTML = '<div class="empty">No catalog report. Run <code>npm run catalog</code>.</div>';
+      return;
+    }
+    var rows = catalog.rows || [];
+    var newCandidates = catalog.newCandidates || [];
+    var attention = catalog.attention || [];
+    var rejected = catalog.rejected || [];
+    var newSet = {};
+    newCandidates.forEach(function(row) { newSet[row.id] = true; });
+    var attentionSet = {};
+    attention.forEach(function(row) { attentionSet[row.id] = true; });
+    var order = function(row) {
+      if (newSet[row.id]) return 0;
+      if (row.inRegistry) return 1;
+      if (attentionSet[row.id]) return 2;
+      return 3;
+    };
+    var sorted = rows.slice().sort(function(a, b) {
+      var byOrder = order(a) - order(b);
+      if (byOrder) return byOrder;
+      return String(a.id).localeCompare(String(b.id));
+    });
+    var html = '<div class="model-grid">' +
+      '<div class="model-card"><h3>Catalog rows</h3><div class="big">' + rows.length + '</div><div class="muted">Cloudflare-hosted, zero-retention text models</div></div>' +
+      '<div class="model-card"><h3>New candidates</h3><div class="big">' + newCandidates.length + '</div><div class="muted">Free and not yet in the registry</div></div>' +
+      '<div class="model-card"><h3>Needs attention</h3><div class="big">' + attention.length + '</div><div class="muted">Deprecated or no longer free-tier</div></div>' +
+      '</div>';
+    html += '<div class="model-table-wrap"><table class="model-table"><thead><tr>' +
+      '<th>Model</th><th>Status</th><th>Price</th><th>Context</th><th>Capabilities</th>' +
+      '</tr></thead><tbody>';
+    sorted.forEach(function(row) {
+      var status = '';
+      if (row.deprecated) {
+        status = '<span class="model-pill bad">deprecated' + (row.deprecatedOn ? ' ' + esc(row.deprecatedOn) : '') + '</span>';
+      } else if (row.inRegistry) {
+        status = '<span class="model-pill ' + (row.registryPaid ? 'paid' : 'free') + '">' +
+          (row.registryPaid ? 'paid' : 'free') + ' registry</span>';
+      } else if (newSet[row.id]) {
+        status = '<span class="model-pill new">new</span>';
+      } else if (!row.free) {
+        status = '<span class="model-pill bad">not free</span>';
+      } else {
+        status = '<span class="model-pill free">free</span>';
+      }
+      html += '<tr><td><code>' + esc(row.id) + '</code><div class="muted">' + esc(row.author || '') + '</div></td>' +
+        '<td>' + status + '</td>' +
+        '<td>' + esc(row.pricing || '—') + '</td>' +
+        '<td>' + esc(row.context || '—') + '</td>' +
+        '<td>' + esc(String(row.capabilities || '').split('|').join(', ')) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    if (rejected.length) {
+      html += '<div class="model-card" style="margin-top:12px"><h3>Tested and rejected</h3><pre>' +
+        esc(rejected.map(function(entry) {
+          return entry.id + (entry.reason ? '\\n  ' + entry.reason : '');
+        }).join('\\n')) + '</pre></div>';
+    }
+    $("models-content").innerHTML = html;
+  }
+
+  function setView(name) {
+    var models = name === 'models';
+    $("evals-view").hidden = models;
+    $("models-view").hidden = !models;
+    $("tab-evals").classList.toggle("active", !models);
+    $("tab-models").classList.toggle("active", models);
+    $("stats").style.visibility = models ? "hidden" : "visible";
+  }
+
+  function select(key) {
+    state.selected = key;
+    if (key) location.hash = encodeURIComponent(key);
+    renderList();
+    renderDetail();
+  }
+
+  function applyFilters() {
+    renderStats();
+    renderSources();
+    renderList();
+    var rows = filtered();
+    if (!rows.some(function(entry) { return entry.key === state.selected; })) {
+      state.selected = rows.length ? rows[0].key : null;
+    }
+    renderDetail();
+  }
+
+  $("search").addEventListener("input", function(event) {
+    state.q = event.target.value;
+    applyFilters();
+  });
+  ["kind", "model", "effort", "result"].forEach(function(id) {
+    $(id).addEventListener("change", function(event) {
+      state[id] = event.target.value;
+      applyFilters();
+    });
+  });
+  $("tab-evals").addEventListener("click", function() { setView("evals"); });
+  $("tab-models").addEventListener("click", function() { setView("models"); });
+  $("list").addEventListener("click", function(event) {
+    var button = event.target.closest(".item");
+    if (button) select(button.getAttribute("data-key"));
+  });
+
+  initFilters();
+  var initial = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  state.selected = DATA.entries.some(function(entry) { return entry.key === initial; }) ?
+    initial : (DATA.entries[0] ? DATA.entries[0].key : null);
+  renderModels();
+  applyFilters();
+})();
+</script>
+</body>
+</html>`;
+
+export function renderDashboard(data) {
+    var json = JSON.stringify(data).replace(/</g, '\\u003c');
+    return HTML.replace('__DATA__', function() {
+        return json;
+    });
+}
+
+export function main() {
+    var args = process.argv.slice(2);
+    var out = path.join(REPO_ROOT, 'docs', 'eval-dashboard.html');
+    for (var i = 0; i < args.length; i++) {
+        if (args[i].indexOf('--out=') === 0) {
+            out = args[i].slice('--out='.length);
+        }
+    }
+    var data = collectDashboard(OUT_DIR);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, renderDashboard(data));
+    console.log('dashboard: ' + out);
+    console.log('reports: ' + data.reports.length + ', results: ' + data.entries.length);
+    if (data.skipped.length) {
+        console.log('skipped: ' + data.skipped.length + ' unsupported file(s)');
+    }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    main();
+}

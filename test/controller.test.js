@@ -74,7 +74,7 @@ describe("controller questions", () => {
 		expect(decision.next).toBe("search_again");
 	});
 
-	it("writes the local time and numbered results into Clef's state", () => {
+	it("writes the local time and points at the result choices", () => {
 		const state = controller.stateFor(
 			{ prompt: "Do they play today?" },
 			{ name: "websearch" },
@@ -82,8 +82,8 @@ describe("controller questions", () => {
 		);
 		expect(state).toContain("Current local time:");
 		expect(state).toContain("Question: Do they play today?");
-		expect(state).toContain("1. Schedule:");
-		expect(state).toContain("2. Blazer's Edge:");
+		expect(state).toContain("Result: 2 candidate results are listed in the choice options.");
+		expect(state).not.toContain("Schedule");
 	});
 });
 

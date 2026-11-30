@@ -178,7 +178,11 @@ The fields are generic: `window`, `date`, `place`, `reference`, `topic`, and `ta
    only if it falls inside the window. A `polar` question whose event is
    inside the window is answered directly from that local fact (“Yes, it
    happened on Monday, November 30 at 7:00 AM.”), with no synthesis call. If
-   the first query has no event inside, it runs the next date query; if none
+   the result gives only a date, a `today` question is settled by comparing
+   that source date with the window’s UTC dates (“Yes, it happened today.”);
+   a US Sunday game at 12 p.m. ET is Monday morning for a +08 user, so
+   answering from the word “Sunday” alone said “No” incorrectly. If the
+   first query has no event inside, it runs the next date query; if none
    fit, synthesis is told the event is outside the requested window instead
    of answering with the wrong game.
 
@@ -340,8 +344,12 @@ Details worth knowing:
   reference against the event's subject, title and results, so a follow-up that
   names the detail just answered (“Sacramento Kings”) still finds the event.
   This is generic: the same path answers a concert's venue or a flight's
-  destination. The event is dropped when the thread changes or history is
-  cleared.
+  destination. A `next` question cannot be answered by an event that has
+  already happened: if the stored event has a converted timestamp before the
+  window start, or only a source date before the user's local day, the recall
+  is skipped and a fresh search runs. This is what stopped “who do they play
+  next?” from returning the Bengals game the user had just asked about. The
+  event is dropped when the thread changes or history is cleared.
 - **The two 429s are handled differently.** Workers AI returns `3036` when
   the account’s free daily allocation (10,000 neurons, resetting at 00:00
   UTC) is gone, and `3040` when no GPU is free for that request. `3036` is not

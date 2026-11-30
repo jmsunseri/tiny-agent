@@ -482,6 +482,206 @@ describe("synthesis", () => {
 		expect(cloudflare.chat).not.toHaveBeenCalled();
 	});
 
+	it("answers a date-only polar question from the local-day window", async () => {
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: false,
+				prompt: prompt,
+				queryBase: "New Orleans Saints",
+				queries: ["New Orleans Saints November 29 2026"],
+				context: "",
+				window: {
+					kind: "today",
+					label: "Monday, November 30, 2026",
+					start: Date.parse("2026-11-29T16:00:00Z"),
+					end: Date.parse("2026-11-30T16:00:00Z"),
+					utcDates: ["2026-11-29", "2026-11-30"],
+				},
+				reference: "New Orleans Saints",
+				topic: "New Orleans Saints",
+				place: "",
+				targetKind: "news",
+				polar: true,
+			});
+		};
+		extract.run = vi.fn();
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Game recap", description: "Bengals beat the Saints on Sunday." }] },
+				text: "Game recap",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				sufficient: false,
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.48 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.56,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, {
+				answer: "Cincinnati beat the New Orleans Saints 19-9 on Sunday",
+				time: "",
+				zone: "",
+				date: "2026-11-29",
+			});
+		};
+		cloudflare.chat = vi.fn();
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Did the New Orleans Saints play today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "Yes, it happened today." });
+		expect(cloudflare.chat).not.toHaveBeenCalled();
+	});
+
+	it("says no when the only date is outside the local day", async () => {
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: false,
+				prompt: prompt,
+				queryBase: "New Orleans Saints",
+				queries: ["New Orleans Saints November 28 2026"],
+				context: "",
+				window: {
+					kind: "today",
+					label: "Monday, November 30, 2026",
+					start: Date.parse("2026-11-29T16:00:00Z"),
+					end: Date.parse("2026-11-30T16:00:00Z"),
+					utcDates: ["2026-11-29", "2026-11-30"],
+				},
+				reference: "New Orleans Saints",
+				topic: "New Orleans Saints",
+				place: "",
+				targetKind: "news",
+				polar: true,
+			});
+		};
+		extract.run = vi.fn();
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Last week", description: "A game last week." }] },
+				text: "Last week",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				sufficient: false,
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.5 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.5,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, {
+				answer: "The Saints lost last week",
+				time: "",
+				zone: "",
+				date: "2026-11-22",
+			});
+		};
+		cloudflare.chat = vi.fn();
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Did the New Orleans Saints play today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "No, it was not today." });
+	});
+
+	it("does not answer a next question from a past event", async () => {
+		history.begin();
+		history.setEventFact({
+			reference: "New Orleans Saints",
+			title: "Bengals 19-9 Saints (Nov 29, 2026) Game Recap",
+			description: "Cincinnati beat the New Orleans Saints 19-9 on Sunday.",
+			date: "2026-11-29",
+			results: [{ title: "Bengals 19-9 Saints", description: "Cincinnati beat the Saints." }],
+		});
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				queryBase: "New Orleans Saints",
+				queries: ["New Orleans Saints November 30 2026"],
+				context: "User: Did the New Orleans Saints play today?",
+				window: {
+					kind: "next",
+					label: "the next 30 days",
+					start: Date.parse("2026-11-30T07:26:00Z"),
+					end: Date.parse("2026-12-30T07:26:00Z"),
+					utcDates: ["2026-11-30", "2026-12-30"],
+					localDates: ["November 30 2026"],
+				},
+				reference: "New Orleans Saints",
+				topic: "Saints",
+				place: "",
+				targetKind: "value",
+				polar: false,
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "chat",
+				reason: "low-confidence",
+				needsSynthesis: false,
+				usesPrior: false,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
+			callback(null, { text: "Looked it up." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Who do they play next?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "Looked it up." });
+		expect(controller.extractFacts).not.toHaveBeenCalled();
+	});
+
 	it("answers a next-time question deterministically from the local fact", async () => {
 		router.decide = function(state, criteria, callback) {
 			callback(null, {

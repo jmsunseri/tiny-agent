@@ -500,6 +500,7 @@ function rememberEvent(ctx, focused, source, found, converted) {
         time: found && found.time ? found.time : '',
         zone: found && found.zone ? found.zone : '',
         date: found && found.date ? found.date : '',
+        timestamp: converted ? converted.timestamp : 0,
         local: converted ? converted.text : ''
     };
     history.setEventFact(event);
@@ -531,10 +532,39 @@ function rememberedEvent(resolution) {
     if (!event || !event.description) {
         return null;
     }
+    // A "next" question cannot be answered by an event that has already
+    // happened. Without a converted time, a date before the user's local day
+    // is enough to rule it out.
+    if (resolution.window && resolution.window.kind === 'next') {
+        if (event.timestamp && event.timestamp < resolution.window.start) {
+            return null;
+        }
+        if (!event.timestamp && event.date &&
+            event.date < localIsoDate(resolution.window.start)) {
+            return null;
+        }
+    }
     if (!mentionsEvent(event, resolution.reference)) {
         return null;
     }
     return event;
+}
+
+function localIsoDate(timestamp) {
+    var offset = -(new Date()).getTimezoneOffset();
+    var local = new Date(timestamp + offset * 60000);
+    return local.getUTCFullYear() + '-' + pad(local.getUTCMonth() + 1) + '-' +
+        pad(local.getUTCDate());
+}
+
+// The window's UTC dates are exactly the source dates that can fall inside
+// the user's local day. For a date-only event this is enough to answer a
+// "today" question without inventing a clock time.
+function dateInWindow(date, window) {
+    if (!date || !window || !window.utcDates) {
+        return false;
+    }
+    return window.utcDates.indexOf(String(date)) !== -1;
 }
 
 // The follow-up may name the subject ("the Pelicans") or the detail that was
@@ -874,6 +904,22 @@ function runFastPath(ctx, decision, state, callback) {
                                 finish(tense + withoutOffset(converted.text) + '.', callback);
                                 return;
                             }
+                        }
+                        // "Did they play today?" needs only the event date when
+                        // the snippet gives no kickoff time. A date inside the
+                        // user's local-day window settles it; without this the
+                        // model saw "Sunday" and answered "No" for a game that
+                        // was Monday morning in the user's timezone.
+                        if (!converted && ctx.polar && found.date && ctx.timeWindow &&
+                            ctx.timeWindow.kind === 'today') {
+                            var today = dateInWindow(found.date, ctx.timeWindow);
+                            log.info('controller.polar-date', {
+                                date: found.date,
+                                today: today,
+                                position: position
+                            });
+                            finish(today ? 'Yes, it happened today.' : 'No, it was not today.', callback);
+                            return;
                         }
                         if (!found.answer && !converted) {
                             attempt(position + 1);

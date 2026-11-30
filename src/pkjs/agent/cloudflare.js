@@ -120,31 +120,35 @@ function errorFromResponse(status, json, fallback, headers) {
 
 // A 429 that carries retry-after is an instruction: wait that long and try
 // again. Keep the pause inside the turn so the user gets the answer instead of
-// a "try later" message. The cap stops a platform limit from holding the watch
-// for minutes; above it the engine reports the wait instead.
+// a "try later" message. A watch turn should not sit for longer than ten
+// seconds; above that the engine reports the wait instead.
 var MAX_CAPACITY_RETRIES = 2;
 var MAX_HEADER_RETRIES = 1;
-var MAX_PAUSE_MS = 60000;
+var MAX_PAUSE_MS = 10000;
 var CAPACITY_PAUSE_MS = 2000;
 
 function retryPause(failure, attempt) {
     if (failure.code === 'cloudflare-quota') {
         return 0;
     }
+    var seconds = null;
     if (failure.code === 'cloudflare-capacity') {
         if (attempt >= MAX_CAPACITY_RETRIES) {
             return 0;
         }
-        return Math.min(MAX_PAUSE_MS, (failure.retryAfter || 2) * 1000) +
-            Math.floor(Math.random() * 250);
-    }
-    if (failure.retryAfter) {
-        if (attempt >= MAX_HEADER_RETRIES || failure.retryAfter * 1000 > MAX_PAUSE_MS) {
+        seconds = failure.retryAfter || CAPACITY_PAUSE_MS / 1000;
+    } else if (failure.retryAfter) {
+        if (attempt >= MAX_HEADER_RETRIES) {
             return 0;
         }
-        return failure.retryAfter * 1000 + Math.floor(Math.random() * 250);
+        seconds = failure.retryAfter;
+    } else {
+        return 0;
     }
-    return 0;
+    if (seconds * 1000 > MAX_PAUSE_MS) {
+        return 0;
+    }
+    return Math.min(MAX_PAUSE_MS, seconds * 1000 + Math.floor(Math.random() * 250));
 }
 
 function runRaw(modelId, body, callback, attempt) {

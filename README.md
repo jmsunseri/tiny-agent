@@ -13,22 +13,27 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
 - Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
+- Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
 - Theme colours and a font-size override in Clay, plus a Notes tab with the most recently changed notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
 
-## A faster agent loop: two System One models and one LLM
+## A faster agent loop: resolve, route, extract, act, answer
 
-Most assistants send every request to a large language model and wait for it to generate tokens. Tiny Agent splits the turn into three jobs, and only the last one uses a traditional LLM:
+Most assistants send every request to a large language model and wait for it to generate tokens. Tiny Agent splits the turn into five jobs, and only the last one uses a traditional LLM:
 
-1. **Clef decides what the request is.** The phone sends the conversation state and a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass. This is the router.
-2. **Clairic extracts the arguments.** For the chosen tool, the phone sends the state and a schema of typed fields. Clairic returns one typed value per field — a text span, a number, a date, a time, a duration — with `confidence` and `p_null`. This is the extractor.
-3. **The LLM writes the answer, only when needed.** Open-ended, ambiguous, and web-synthesis requests go to a normal chat model (Gemma 4 26B by default). Requests that need more than one tool are rejected early with "One thing at a time please." Deterministic tool calls — timers, alarms, weather, reminders — run the tool and answer from a template without invoking the LLM at all. Notes are saved locally first, so the reply is "Noted" before the optional cleanup or update model finishes.
+1. **Resolve the language.** Clef decides whether the request contains a relative phrase such as “today” or “tomorrow”, a place such as “here”, or a reference such as “that” or “the game” that must be resolved before a tool is chosen. When it does, Clairic extracts the grounded window, date, place and reference, and the chat model writes a precise `REQUEST`, a `QUERY`, and the previous turns that matter. “Today” becomes an absolute UTC window, not a single date string.
+2. **Route with Clef.** The router receives the resolved request and the selected context, plus a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass.
+3. **Extract the arguments with Clairic.** For the chosen tool, the phone sends the state and a schema of typed fields. Clairic returns one typed value per field — a text span, a number, a date, a time, a duration — with `confidence` and `p_null`.
+4. **Act and check.** The phone runs the tool. For web results, a second Clef call decides whether the result is sufficient, which result states the event time inside the user’s window, and what to do next: answer, convert the time, search again, use the conversation, or ask for clarification.
+5. **Answer.** Deterministic tool calls — timers, alarms, weather, reminders — reply from a template without invoking the LLM. Open-ended, ambiguous, and web-synthesis requests go to the chat model. Requests that need more than one tool are rejected early with “One thing at a time please.” Notes are saved locally first, so the reply is “Noted” before the optional cleanup or update model finishes.
 
-Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes "set a timer for ten minutes" or "what's the weather in Paris?" feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
+Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes “set a timer for ten minutes” or “what’s the weather in Paris?” feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
+
+The Clef gate and the post-tool controller are System One decisions. The resolver only calls the chat model when the gate says a rewrite is needed; the chat model is reserved for that rewrite, the final answer, and note cleanup.
 
 ### What are Clef and Clairic?
 
-- **Clef** is Cloudflare's open-weight decision model. You give it a state and a schema of typed questions (`noul`, `choice`, or `score`), and it returns a calibrated probability for every allowed answer. Tiny Agent uses full `@cf/cloudflare/clef` on every turn; each user supplies their own Workers AI token, so the smaller `clef-flash` variant is not needed.
-- **Clairic** is Cloudflare's System One extraction model. You give it a state and a schema of typed fields (`text`, `number`, `date`, `time`, `datetime`, `duration`, `list`, `estimate`, `forecast`), and it returns one typed value per field, plus `confidence` and `p_null`. It does not generate tokens: it reads the input in one pass and decodes each answer under the rules of its type. Tiny Agent uses `@cf/cloudflare/clairic` for tool arguments such as `what`, `when`, `query`, and `in_seconds`.
+- **Clef** is Cloudflare's open-weight decision model. You give it a state and a schema of typed questions (`noul`, `choice`, or `score`), and it returns a calibrated probability for every allowed answer. Tiny Agent uses full `@cf/cloudflare/clef` for the pre-tool ambiguity gate, the router, and the post-tool controller; each user supplies their own Workers AI token, so the smaller `clef-flash` variant is not needed.
+- **Clairic** is Cloudflare's System One extraction model. You give it a state and a schema of typed fields (`text`, `number`, `date`, `time`, `datetime`, `duration`, `list`, `estimate`, `forecast`), and it returns one typed value per field, plus `confidence` and `p_null`. It does not generate tokens: it reads the input in one pass and decodes each answer under the rules of its type. Tiny Agent uses `@cf/cloudflare/clairic` for tool arguments such as `what`, `when`, `query`, and `in_seconds`, and for the pre-tool window, place and reference facts.
 
 The chat model is a normal System Two model. The dropdown lists all six: **Gemma 4 26B**, **Granite 4.0 H Micro**, and **GLM-4.7 Flash** on the free tier, plus **DeepSeek V4.1 Flash**, **Inkling 2 Small**, and **GLM 5.3** on Workers Paid. All are Cloudflare-hosted with zero data retention.
 
@@ -98,8 +103,12 @@ Credentials stay outside the repo; see `tools/eval/README.md`.
 
 ```sh
 npm run eval:dry       # validate keys and size the payloads
-npm run eval           # every model/effort combination
-npm run eval:pairs     # follow-up pairs
+npm run eval           # synthesis A/B on the configured model
+npm run eval:pairs     # follow-up pairs: fast control vs history
+npm run eval:router    # where Clef sends each follow-up
+npm run eval:multi     # mixed-action routing
+npm run eval:notes     # note cleanup, edits and routing
+npm run eval:catalog   # model catalog and free-tier check
 npm run eval:analyze   # table of all saved runs
 ```
 
@@ -107,16 +116,17 @@ npm run eval:analyze   # table of all saved runs
 
 ```
 watch (Alloy/Poco)                    phone (PebbleKit JS)
-┌──────────────────────┐             ┌──────────────────────────────┐
-│ conversation + mic   │  Prompt →   │ router → extractor → tools   │
-│ dictation            │             │ Cloudflare Workers AI        │
-│ timers / wakeups     │  ← Reply    │ full transcript (Clay)       │
-│ last 5 exchanges     │  ← History  │ reminders / timeline pins    │
-└──────────────────────┘             └──────────────────────────────┘
+┌──────────────────────┐             ┌─────────────────────────────────────────┐
+│ conversation + mic   │  Prompt →   │ resolver → router → extractor → tool    │
+│ dictation            │             │   window     context    controller      │
+│ timers / wakeups     │  ← Reply    │                  → answer / template    │
+│ last 5 exchanges     │  ← History  │ Cloudflare Workers AI · full transcript │
+└──────────────────────┘             └─────────────────────────────────────────┘
 ```
 
 - The watch is a thin client. It sends the dictation transcript as `Prompt` and renders `Reply`.
-- The phone keeps the authoritative transcript. The model sees only the last two exchanges.
+- The phone keeps the authoritative transcript. The pre-tool resolver reads the last eight turns and, when it resolves a request, selects the relevant context; the router, extractor and synthesis then see only that selection. Clean requests keep the default four-turn state.
+- Relative times are resolved before routing. “Today” becomes the user’s local day as a UTC range, so an event in another timezone is compared by instant, not by date string.
 - Timer and alarm commands go from phone to watch over `Command`/`CommandResult`; the watch owns the wakeup.
 - The watch sends timer completion events back to the phone so they land in the full history.
 - If a reply arrives while the watch app is closed, the phone saves it and sends it on the next history sync.
@@ -129,7 +139,10 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/c/ffi.c` | Exposes the watch's text-size preference to JavaScript |
 | `src/c/mdbl.c` | Moddable machine heap and FFI wiring |
 | `src/pkjs/index.js` | Clay page, agent entry point, history/settings/notes sync |
-| `src/pkjs/agent/` | Agent engine, router, extractor, tools, Cloudflare client |
+| `src/pkjs/agent/` | Agent engine, resolver, router, controller, extractor, tools, Cloudflare client |
+| `src/pkjs/agent/resolver.js` | Pre-tool ambiguity detection, context selection and precise query |
+| `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
+| `src/pkjs/agent/controller.js` | Post-tool sufficiency, time source and next action |
 | `src/pkjs/lib/clay-config.js` | Setup / Options / Notes / About tabs |
 | `src/pkjs/lib/notes.js` | Phone-side note store, search, caps, undo |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with pending deletions |

@@ -1,19 +1,28 @@
 # Tiny Agent loop
 
 This document describes the on-phone agent loop in `src/pkjs/agent/`, with
-extra detail on the `websearch` and notes tool calls.
+extra detail on pre-tool resolution, the `websearch` controller, and notes
+tool calls.
 
 ## Overview
 
-The loop is deliberately split into three jobs:
+The loop is deliberately split into five jobs:
 
-1. **Route** with full `clef`. The phone sends the conversation state and a
+1. **Resolve** before choosing a tool. Clef decides whether the request needs
+   disambiguation or prior context. If it does, Clairic extracts the grounded
+   window, date, place and reference, `time-window.js` turns the window into
+   absolute UTC instants, and the chat model writes a precise `REQUEST`,
+   `QUERY` and `CONTEXT`.
+2. **Route** with full `clef`. The phone sends the conversation state and a
    schema with one `choice` question listing every available tool, plus a
    `noul` question asking whether the result needs synthesis.
-2. **Extract** arguments with `clairic` when the chosen tool declares typed
+3. **Extract** arguments with `clairic` when the chosen tool declares typed
    fields. Clairic returns one value per field with `confidence` and
    `p_null`.
-3. **Answer**. Deterministic tools reply from a template. Open-ended,
+4. **Act and check**. The phone runs the tool. For web results, a second Clef
+   call decides whether the result is sufficient, which result states the
+   event time inside the user's window, and what to do next.
+5. **Answer**. Deterministic tools reply from a template. Open-ended,
    ambiguous, and synthesis requests go to the chat model. Requests that need
    more than one tool fail fast with "One thing at a time please."
 
@@ -28,57 +37,77 @@ flowchart TD
     B --> C{"Cloudflare account ID<br/>and token configured?"}
     C -- no --> C1["Reply: add credentials<br/>in app settings"]
     C -- yes --> D{"Location already ready?"}
-    D -- no --> D1["location.request()"]
-    D1 --> E
+    D -- no --> DL["location.request()"]
+    DL --> E
     D -- yes --> E["history.begin(threadId)<br/>append user turn"]
-    E --> F["buildState()<br/>prior 4 turns, local time, tz,<br/>units, location, user prompt"]
-    F --> G["Clef router<br/>choice + needs_synthesis"]
-    G -- "router error" --> J
+    E --> RES0["Pre-tool resolver<br/>Clef: needs_resolution / needs_context<br/>reads last 8 turns"]
+    RES0 --> RES1{"needs resolution<br/>or context?"}
+    RES1 -- no --> F["buildState()<br/>prior 4 turns, local time, tz,<br/>units, location, user prompt"]
+    RES1 -- yes --> RES2["Clairic facts<br/>window, date, place, reference"]
+    RES2 --> RES3["time-window.js<br/>absolute UTC window"]
+    RES3 --> RES4["Chat model<br/>REQUEST, QUERY, CONTEXT"]
+    RES4 --> RES5["buildState()<br/>resolved request, selected context,<br/>local time, time window"]
+    RES5 --> G
+    F --> G["Clef router<br/>choice + needs_synthesis + uses_prior"]
+    G -- "router error" --> CHAT
     G --> I{"decision.kind"}
     I -- "multi" --> I1["Reply: One thing<br/>at a time please."]
-    I -- "chat /<br/>unknown tool" --> J["Chat fallback"]
+    I -- "chat /<br/>unknown tool" --> CHAT["Chat fallback"]
     I -- "tool" --> K["Fast path"]
 
-    K --> L{"tool.fields?"}
-    L -- yes --> M["Clairic extraction<br/>value + confidence + p_null"]
-    M --> N{"required field missing<br/>or uncertain?"}
-    N -- "websearch.query only" --> P
-    N -- "any other field" --> N1["Clarification question<br/>no tool run"]
-    N -- no --> P["tools.execute(name, args, ctx)"]
-    L -- no --> P
+    K --> L{"resolved query for<br/>websearch?"}
+    L -- yes --> P["tools.execute(name, args, ctx)"]
+    L -- no --> M{"tool.fields?"}
+    M -- yes --> N["Clairic extraction<br/>value + confidence + p_null"]
+    N --> O{"required field missing<br/>or uncertain?"}
+    O -- "websearch.query only" --> P
+    O -- "any other field" --> CLAR["Clarification question<br/>no tool run"]
+    O -- no --> P
+    M -- no --> P
     P --> Q{"result.ok?"}
     Q -- no --> Q1["Template error text"]
     Q -- yes --> R{"decision.needsSynthesis<br/>or tool.alwaysSynthesis?"}
-    R -- "no, or tool.noSynthesis" --> R1["Template reply<br/>timer/alarm/weather/note ack"]
-    R -- yes --> S["Synthesis LLM<br/>effort low, convert_time tool"]
-    S -- "error or empty" --> R1
-    S --> T["finish(): truncate to 700 chars,<br/>append assistant turn,<br/>send Reply to watch"]
-    R1 --> T
-    Q1 --> T
-    N1 --> T
-    I1 --> T
+    R -- "no, or tool.noSynthesis" --> TPL["Template reply<br/>timer/alarm/weather/note ack"]
+    R -- "yes, websearch" --> CTRL["Clef controller<br/>sufficient / time_source / next"]
+    CTRL -- "answer or convert_time" --> CTIME["Extract event time + date<br/>convert, validate window"]
+    CTIME --> SYN["Synthesis LLM<br/>local fact or projected results"]
+    CTRL -- "search_again" --> SEARCH2["Chat writes refined query<br/>one more search"]
+    SEARCH2 --> P
+    CTRL -- "chat" --> CHAT
+    CTRL -- "clarify" --> CLAR
+    R -- "yes, other tool" --> SYN
+    SYN -- "error or empty" --> TPL
+    SYN --> DONE["finish(): truncate to 700 chars,<br/>append assistant turn,<br/>send Reply to watch"]
+    TPL --> DONE
+    Q1 --> DONE
+    CLAR --> DONE
+    I1 --> DONE
 
-    J --> U["Chat loop, round 0"]
+    CHAT --> U["Chat loop, round 0"]
     U --> V{"round < MAX_CHAT_ROUNDS (10)?"}
     V -- no --> V1["Reply: couldn't finish"]
-    V1 --> T
-    V -- yes --> X["Cloudflare chat<br/>system + last 4 turns<br/>+ tool schemas"]
-    X -- error --> X1["Reply error"] --> T
+    V1 --> DONE
+    V -- yes --> X["Cloudflare chat<br/>system + selected context<br/>+ last 4 turns + tool schemas"]
+    X -- error --> X1["Reply error"] --> DONE
     X --> Y{"tool_calls?"}
-    Y -- no --> Y1["Model text"] --> T
+    Y -- no --> Y1["Model text"] --> DONE
     Y -- yes --> Z["Execute first tool call<br/>parallel_tool_calls = false"]
     Z --> Z1{"allowEarlyFinish and<br/>tool not alwaysSynthesis?"}
-    Z1 -- yes --> R1
+    Z1 -- yes --> TPL
     Z1 -- no --> Z2["Append tool result JSON"] --> U
 ```
 
 Key invariants:
 
-- The **fast path is the common path**: router → extractor → tool →
-  deterministic template. The chat model is only invoked for `chat`,
-  low-confidence routing, or synthesis.
-- The router makes one full-`clef` call per turn. There is no flash model and
-  no tiebreak pass.
+- The **fast path is the common path**: resolver → router → extractor → tool →
+  deterministic template. The chat model is only invoked for a resolved
+  ambiguous request, `chat`, low-confidence routing, or synthesis.
+- Clef is called at three points: the pre-tool resolution gate, the router,
+  and the post-tool controller for web results. The router itself makes one
+  full-`clef` call per turn; there is no flash model and no tiebreak pass.
+- The pre-tool resolver runs only when Clef says the request contains a
+  relative phrase or a context reference. Clean requests skip Clairic and the
+  rewrite model entirely.
 - `TOOL_THRESHOLD = 0.60`, `CHAT_MARGIN = 0.15` (`router.js`). A tool is only
   accepted when its probability clears both; `chat` and `multi` are accepted
   directly as model choices.
@@ -134,22 +163,41 @@ disambiguation. It reads the recent eight turns, not just the four that
 sequenceDiagram
     participant W as Watch
     participant E as Engine
-    participant R as Clef router
+    participant P as Resolver
     participant X as Clairic
+    participant M as Chat model
+    participant R as Clef router
+    participant C as Clef controller
     participant T as websearch
     participant N as HTTP
     participant S as Brave / Wikipedia
     participant L as Synthesis LLM
 
     W->>E: "what's the euro rate in Taipei?"
-    E->>R: state + tool criteria
+    E->>P: last 8 turns + current prompt
+    alt relative time or reference
+        P->>X: window, date, place, reference
+        X-->>P: grounded facts
+        P->>P: time-window.js → absolute UTC window
+        P->>M: REQUEST / QUERY / CONTEXT
+        M-->>P: precise request, query, selected context
+        P-->>E: resolved request + query + context + window
+    else clean request
+        P-->>E: no resolution needed
+    end
+
+    E->>R: selected state + tool criteria
     R-->>E: tool = websearch
-    E->>X: state + query field
-    X-->>E: query, or query missing/uncertain
-    alt query missing, uncertain, or under 3 words
-        E->>T: execute with query = ctx.prompt
-    else grounded query
-        E->>T: execute with extracted query
+    alt resolved query
+        E->>T: execute with resolved query
+    else no resolved query
+        E->>X: state + query field
+        X-->>E: query, or query missing/uncertain
+        alt query missing, uncertain, or under 3 words
+            E->>T: execute with query = ctx.prompt
+        else grounded query
+            E->>T: execute with extracted query
+        end
     end
 
     alt Brave key configured
@@ -166,7 +214,23 @@ sequenceDiagram
         T-->>E: ok, data.source = "wikipedia", 3 results
     end
 
-    E->>L: synthesis question + projected results
+    E->>C: question + window + ranked results
+    C-->>E: sufficient, time_source, next
+    alt time_source
+        E->>X: extract time, zone, event date
+        X-->>E: {time, zone, date}
+        E->>E: convert, compare timestamp to window
+        alt inside window
+            E->>L: one local fact
+        else outside window
+            E->>E: try next ranked result
+        end
+    else search_again
+        E->>M: refined query
+        E->>T: one more search
+    else chat / clarify
+        E->>E: conversation or clarification
+    end
     L-->>E: ≤ 50 words, no markdown
     E->>W: Reply
 ```
@@ -175,15 +239,17 @@ Details worth knowing:
 
 - **It is always available.** `websearch` has `requiresKeys: []`; the Brave
   key only changes the provider.
-- **Query quality is defended twice.** Clairic is told to preserve names,
-  numbers, currencies, dates, and locations, and `queryFor()` replaces an
-  empty or fewer-than-3-word query with the full `ctx.prompt`. In the fast
-  path, an uncertain/missing `query` is not clarified: the engine directly
-  runs `execute({ query: ctx.prompt })` (`engine.js` lines 305–310).
-- **The query is searched as-is.** The search layer does not append date
-  words, duplicate searches, infer a timezone from a network name, or parse
-  “today”/“tomorrow”/“yesterday”. Relative-date handling belongs in a
-  structured event pipeline, not in query string rewriting.
+- **Query quality is defended in three places.** The pre-tool resolver writes
+  a precise query when Clef flags a relative time or reference. Otherwise
+  Clairic preserves names, numbers, currencies, dates, and locations, and
+  `queryFor()` replaces an empty or fewer-than-3-word query with the full
+  `ctx.prompt`. In the fast path, an uncertain/missing `query` is not
+  clarified: the engine directly runs `execute({ query: ctx.prompt })`.
+- **The search layer does not rewrite.** Relative words are resolved by the
+  pre-tool resolver, which may put the window’s dates into the query. The
+  search layer itself does not append date words, duplicate searches, infer a
+  timezone from a network name, or parse
+  “today”/“tomorrow”/“yesterday”.
 - **Brave request**:
   `https://api.search.brave.com/res/v1/web/search`, `count=10`,
   `text_decorations=false`, `result_filter=web`, `extra_snippets=true`, 20 s
@@ -201,17 +267,20 @@ Details worth knowing:
   answers three questions: is the result sufficient, which result states the
   event time and its timezone (`time_source`, with `none` as an option), and
   what the agent should do next (`answer`, `convert_time`, `search_again`,
-  `chat`, or `clarify`). The engine executes that decision. `search_again`
-  asks the chat model for a new query and runs one more search; `chat` hands
-  the turn to conversation; `clarify` asks the user. No date-word, clock-time,
-  or network-name patterns are involved.
+  `chat`, or `clarify`). The engine executes that decision. `time_source`
+  comes back with a ranked candidate list; the engine tries up to three
+  results and accepts the first event whose converted timestamp falls inside
+  the resolved window. `search_again` asks the chat model for a new query and
+  runs one more search; `chat` hands the turn to conversation; `clarify` asks
+  the user. No date-word, clock-time, or network-name patterns are involved.
 - **Time extraction is structured.** When Clef points at a time-bearing
   result, the chat model reads that one result and returns
-  `{"time":"3:00 PM","zone":"Pacific"}`. The engine converts it with
-  `timeConvert`, then gives synthesis a single local fact such as “Monday,
-  November 30 at 7:00 AM (+08:00), today.” The source time and zone are kept
-  alongside it. The source snippet is dropped from that final pass so its
-  source date cannot pull the answer back to “yesterday.”
+  `{"time":"3:00 PM","zone":"Pacific","date":"2026-11-29"}`. The engine
+  converts it with `timeConvert`, checks the UTC timestamp against the
+  resolved window, then gives synthesis a single local fact such as “Monday,
+  November 30 at 7:00 AM (+08:00), today.” The source time, zone and event
+  date are kept alongside it. The source snippet is dropped from that final
+  pass so its source date cannot pull the answer back to “yesterday.”
 - **Follow-ups reuse the stored event zone.** The engine saves the last
   converted event as `{time, zone, local}` in `history`. A referential
   question such as “what time is that in Taipei?” starts from that stored
@@ -236,12 +305,14 @@ Details worth knowing:
 - **Synthesis context**: the synthesis system prompt carries the user's
   current local time with its `+HH:MM` offset and their latitude/longitude
   when a position is available.
-- **Absolute timestamps only**: if a snippet contains an unambiguous instant
-  (ISO 8601, or a clock time with UTC/GMT/an explicit offset), the engine
-  converts it to the user's timezone and local day and prepends a fact note
-  such as “Monday, November 30 at 7:00 AM (+08:00), today.” It does not
-  interpret relative words. ISO 8601 is language-independent; the UTC clock
-  fallback uses the JS engine's date parser.
+- **Absolute timestamps only** in the snippet formatter: if a snippet contains
+  an unambiguous instant (ISO 8601, or a clock time with UTC/GMT/an explicit
+  offset), the engine converts it to the user's timezone and local day and
+  prepends a fact note such as “Monday, November 30 at 7:00 AM (+08:00),
+  today.” It does not interpret relative words; those are resolved earlier by
+  the pre-tool resolver into an absolute window. ISO 8601 is
+  language-independent; the UTC clock fallback uses the JS engine's date
+  parser.
 - **No raw timestamps leave the phone**: before synthesis, the result text is
   rewritten so ISO/UTC forms become local time; after synthesis, the answer is
   passed through the same formatter. A model that repeats the source timestamp
@@ -249,10 +320,11 @@ Details worth knowing:
   watch.
 - **Generic time conversion**: synthesis and chat are given a `convert_time`
   tool. It handles ET/CT/MT/PT, Pacific/Eastern/Central/Mountain, UTC, numeric
-  offsets, and US daylight saving. Its schema deliberately omits a date, so
-  the model cannot guess the year; the tool uses today in the source zone. If
-  the structured extraction does not run, synthesis can still force one
-  `convert_time` call for a clock time with a named zone.
+  offsets, and US daylight saving. Its schema deliberately omits a date so the
+  chat model cannot guess the year; the structured extraction supplies the
+  event date to the engine, and the fallback uses today in the source zone
+  when no date is known. If the structured extraction does not run, synthesis
+  can still force one `convert_time` call for a clock time with a named zone.
 - **Clock tool vs. conversation**: the `time` tool is only the watch's current
   clock. A referential question such as “what time is that in Taipei?” is
   routed to chat, where the previous exchange and `convert_time` are
@@ -260,10 +332,12 @@ Details worth knowing:
   already in the user's local zone, so a same-zone city repeats it unchanged.
   This keeps the watch clock from replacing the event time.
 - **Known limitation**: the Free Brave plan returns one short description per
-  result, and those descriptions do not always contain an absolute timestamp.
-  A structured-event pipeline (JSON-LD event dates from result pages, or the
-  Brave LLM Context endpoint) is the next step; the search layer no longer
-  guesses dates from snippets.
+  result, and those descriptions do not always contain a timestamp. The
+  resolver narrows the window and the controller rejects events outside it,
+  but neither can invent a missing time. The Brave LLM Context endpoint
+  returns extracted page chunks rather than the sports widget, and it is
+  gated to the Brave Search plan (the legacy Free plan returns
+  `OPTION_NOT_IN_PLAN`); JSON-LD/page extraction is the structured next step.
 - **Anti-guessing note**: for Wikipedia the synthesis prompt says, “If the
   article text does not answer the question, reply exactly: ‘I searched
   Wikipedia but nothing came up.’ Do not guess.” For Brave: if a result names
@@ -271,8 +345,9 @@ Details worth knowing:
   `convert_time` for any timezone conversion; if no result gives a time, say
   you could not find an answer instead of guessing.
 - **Synthesis cost**: `effort: 'low'`, only the `convert_time` tool, max 50
-  words, no markdown, lead with the clear value. Prior exchange is included
-  only when Clef answered `uses_prior` for the turn.
+  words, no markdown, lead with the clear value. The resolver’s selected
+  context is used when present; otherwise the prior exchange is included only
+  when Clef answered `uses_prior` for the turn.
 - **Failure path**: 401/403 becomes “Brave rejected the API key.”; other
   non-200s become “Brave search failed (HTTP n).”; empty results become
   “Brave found no web results.”; Wikipedia empty/failure suggests adding a
@@ -282,6 +357,45 @@ Details worth knowing:
 - Logs: `websearch.result` includes `query`, `source`, and `count`; failures
   log `websearch.brave.failed` / `websearch.wikipedia.failed`; the registry
   logs `tool.execute` and `tool.result`.
+
+## Post-tool controller
+
+```mermaid
+sequenceDiagram
+    participant E as Engine
+    participant C as Clef controller
+    participant X as Chat extractor
+    participant V as timeConvert
+    participant W as timeWindow
+    participant L as Synthesis LLM
+
+    E->>C: resolved question + window + ranked results
+    C-->>E: sufficient, time_source list, next
+    alt time_source
+        E->>X: one ranked result
+        X-->>E: {time, zone, date}
+        E->>V: convert(time, zone, date, local offset)
+        V-->>E: local time + UTC timestamp
+        E->>W: contains(timestamp)
+        alt inside window
+            E->>L: one local fact
+        else outside window
+            E->>E: try next ranked result
+        end
+    else search_again
+        E->>X: write refined query
+        E->>E: one more web search
+    else chat
+        E->>E: conversation path
+    else clarify
+        E->>E: ask the user
+    end
+```
+
+The controller returns the full `time_source` probability ranking, not just
+the top choice. The engine tries up to three results; the first converted
+instant inside the window wins. If none fit, synthesis is told the event is
+outside the window.
 
 ## Notes tool calls
 
@@ -363,10 +477,10 @@ Details:
   `{ ok: true, text: 'Noted', data: { id } }`. The user hears “Noted” before
   cleanup starts.
 - **Content can come from the previous reply.** If `content` is empty and the
-  prompt says “save that”, “the answer”, “what you said”, etc., it pulls the
-  last non-acknowledgement assistant message. `Noted`, `Deleted`, and
-  `Undone` are skipped so they are not saved as notes. A bare “make a note”
-  with no content still returns “What should the note say?”.
+  router answered `uses_prior` for the turn (for example “save that to a
+  note”), it pulls the last non-acknowledgement assistant message. `Noted`,
+  `Deleted`, and `Undone` are skipped so they are not saved as notes. A bare
+  “make a note” with no content still returns “What should the note say?”.
 - **Cleanup is background and serialised per note.** `cleanText()` sends
   `CLEAN_PROMPT` with `effort: 'low'`. A truncated or empty response is
   rejected. The result is written only if the note still exists and is still

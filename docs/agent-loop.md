@@ -70,6 +70,7 @@ flowchart TD
     R -- "no, or tool.noSynthesis" --> TPL["Template reply<br/>timer/alarm/weather/note ack"]
     R -- "yes, websearch" --> CTRL["Clef controller<br/>sufficient / answer_source / next"]
     CTRL -- "answer" --> CTIME["Clairic: answer + time/zone/date<br/>convert, validate window"]
+    CTIME -- "polar + inside window" --> DONE
     CTIME --> SYN["Synthesis LLM<br/>local fact or projected results"]
     CTRL -- "search_again" --> SEARCH2["Next window date query<br/>one more search"]
     SEARCH2 --> P
@@ -136,8 +137,8 @@ Before Clef chooses a tool, the resolver decides whether the request needs
 disambiguation. It reads the recent eight turns, not just the four that
 `buildState()` uses.
 
-1. Clef answers `needs_resolution`, `needs_context`, and a small `target`
-   choice (`time`, `value`, `news`, `other`). “Capital of
+1. Clef answers `needs_resolution`, `needs_context`, `target` (`time`,
+   `value`, `news`, `other`), and `polar` (is this a yes/no question?). “Capital of
    Australia” is clean; “weather today” and “what time is that in Taipei?”
    are not.
 2. Clairic extracts the grounded facts: the relative window (`today`,
@@ -159,9 +160,12 @@ The fields are generic: `window`, `date`, `place`, `reference`, `topic`, and `ta
 
 5. When the controller points at a time-bearing result, Clairic extracts the
    time, zone and event date. The engine converts the instant and accepts it
-   only if it falls inside the window. If the first query has no event inside,
-   it runs the next date query; if none fit, synthesis is told the event is
-   outside the requested window instead of answering with the wrong game.
+   only if it falls inside the window. A `polar` question whose event is
+   inside the window is answered directly from that local fact (“Yes, it
+   happened on Monday, November 30 at 7:00 AM.”), with no synthesis call. If
+   the first query has no event inside, it runs the next date query; if none
+   fit, synthesis is told the event is outside the requested window instead
+   of answering with the wrong game.
 
 ## Web search tool
 
@@ -225,7 +229,11 @@ sequenceDiagram
         X-->>E: {answer, time, zone, date}
         E->>E: convert, compare timestamp to window
         alt inside window
-            E->>L: one local fact
+            alt polar question
+                E->>E: reply Yes/No from local fact
+            else open question
+                E->>L: one local fact
+            end
         else outside window
             E->>E: try next ranked result
         end
@@ -353,9 +361,10 @@ Details worth knowing:
   `convert_time` for any timezone conversion; if no result gives a time, say
   you could not find an answer instead of guessing.
 - **Synthesis cost**: `effort: 'low'`, only the `convert_time` tool, max 50
-  words, no markdown, lead with the clear value. The resolver’s selected
-  context is used when present; otherwise the prior exchange is included only
-  when Clef answered `uses_prior` for the turn.
+  words, no markdown, lead with the clear value. Polar time questions inside
+  the window skip synthesis entirely. The resolver’s selected context is used
+  when present; otherwise the prior exchange is included only when Clef
+  answered `uses_prior` for the turn.
 - **Failure path**: 401/403 becomes “Brave rejected the API key.”; other
   non-200s become “Brave search failed (HTTP n).”; empty results become
   “Brave found no web results.”; Wikipedia empty/failure suggests adding a

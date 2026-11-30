@@ -105,7 +105,7 @@ function systemPrompt(ctx) {
     return parts.join(' ');
 }
 
-var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question.';
+var SYNTHESIS_PROMPT = 'You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user\'s local time is given above. Absolute times, when present, are already converted to the user\'s timezone. Always answer in the user\'s local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question.';
 
 function synthesisPayload(tool, result) {
     // A tool may narrow what the synthesis model sees. The raw tool result is
@@ -388,7 +388,7 @@ function factResult(result, found, converted, outside) {
             parts.push('This time is outside the user\'s requested time window.');
         }
         if (found && found.time && found.zone) {
-            parts.push('Source time: ' + found.time + ' ' + found.zone + '.');
+            parts.push('Source time: ' + cleanTime(found.time, found.zone) + ' ' + found.zone + '.');
         }
     } else if (found && found.answer) {
         parts.push(found.answer);
@@ -399,6 +399,7 @@ function factResult(result, found, converted, outside) {
             description: parts.join(' ')
         }]
     };
+    focused.authoritative = true;
     return focused;
 }
 
@@ -419,6 +420,7 @@ function localizeResult(tool, result, offset) {
     }
     var localized = {
         ok: result.ok,
+        authoritative: result.authoritative,
         data: {},
         text: eventTime.localize(result.text || '', offset)
     };
@@ -440,9 +442,14 @@ function synthesize(ctx, tool, result, callback, options) {
     var offset = -(new Date()).getTimezoneOffset();
     var note = absoluteTimeNote(tool, result);
     var localized = localizeResult(tool, result, offset);
-    var prior = ctx.relevantContext ? [] : priorExchange();
-    var usePrior = ctx.relevantContext ? false : ctx.usePrior;
-    var messages = synthesisMessages(ctx.resolvedPrompt || ctx.prompt, tool, localized, prior, usePrior, ctx.relevantContext);
+    var authoritative = !!result.authoritative;
+    var prior = authoritative || ctx.relevantContext ? [] : priorExchange();
+    var usePrior = authoritative || ctx.relevantContext ? false : ctx.usePrior;
+    var messages = synthesisMessages(ctx.resolvedPrompt || ctx.prompt, tool, localized, prior, usePrior,
+        authoritative ? '' : ctx.relevantContext);
+    if (authoritative) {
+        messages[0].content += ' The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it.';
+    }
     if (ctx.timeWindow) {
         messages[0].content += ' Time window: ' + ctx.timeWindow.label +
             ' (' + timeWindow.rangeText(ctx.timeWindow) + ').';
@@ -650,6 +657,12 @@ function runFastPath(ctx, decision, state, callback) {
                                 date: found.date || '',
                                 local: converted.text
                             });
+                            if (ctx.polar) {
+                                var verb = converted.timestamp < Date.now() ?
+                                    'happened on ' : 'is scheduled for ';
+                                finish('Yes, it ' + verb + withoutOffset(converted.text) + '.', callback);
+                                return;
+                            }
                         }
                         if (!found.answer && !converted) {
                             attempt(position + 1);
@@ -659,6 +672,8 @@ function runFastPath(ctx, decision, state, callback) {
                             answer: found.answer || '',
                             time: found.time || '',
                             zone: found.zone || '',
+                            date: found.date || '',
+                            converted: converted ? converted.text : '',
                             position: position
                         });
                         synthesizeResult(factResult(focused, found, converted, false), false, usedArgs);
@@ -797,6 +812,7 @@ exports.runTurn = function(opts) {
             ctx.timeWindow = window || null;
             ctx.searchQueries = queries || [];
             ctx.resolvedFacts = facts || null;
+            ctx.polar = facts ? !!facts.polar : false;
             var state = buildState(question, routerContext, ctx.locationError);
             if (ctx.timeWindow) {
                 state += '\nTime window: ' + ctx.timeWindow.label +

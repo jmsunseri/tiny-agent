@@ -400,9 +400,85 @@ describe("synthesis", () => {
 		expect(routerState).toContain("Resolved reference: New Orleans Pelicans");
 		expect(routerState).toContain("Resolved topic: game");
 		expect(controllerCtx.timeWindow.start).toBe(Date.parse("2026-11-29T16:00:00Z"));
-		expect(synthesisMessages[0].content).toContain("Relevant previous conversation:");
+		expect(synthesisMessages[0].content).toContain("authoritative current answer");
+		expect(synthesisMessages[0].content).not.toContain("It's 3:24 AM");
 		expect(synthesisMessages[0].content).toContain("Resolved reference: New Orleans Pelicans");
 		expect(synthesisMessages[synthesisMessages.length - 1].content)
 			.toContain("Do the Pelicans have a game today?");
+	});
+
+	it("answers a polar time question deterministically from the local fact", async () => {
+		history.begin();
+		history.append("user", "Do the Pelicans have a game today?");
+		history.append("assistant", "No, the New Orleans Pelicans do not have a game scheduled for today.");
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: true,
+			});
+		};
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				prompt: prompt,
+				queryBase: "New Orleans Pelicans start time",
+				queries: ["New Orleans Pelicans start time November 29 2026"],
+				context: "User: Do the Pelicans have a game today?\nAssistant: No, they do not.",
+				window: {
+					label: "Monday, November 30, 2026",
+					start: Date.parse("2026-11-29T16:00:00Z"),
+					end: Date.parse("2026-11-30T16:00:00Z"),
+					utcDates: ["2026-11-29", "2026-11-30"],
+				},
+				reference: "New Orleans Pelicans",
+				topic: "game",
+				place: "",
+				polar: true,
+			});
+		};
+		extract.run = vi.fn();
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Preview", description: "A game is listed." }] },
+				text: "Preview",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				sufficient: true,
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = function(payload, callback) {
+			callback(null, {
+				answer: "Sunday, November 29, 2026",
+				time: "6:00 PM ET",
+				zone: "ET",
+				date: "2026-11-29",
+			});
+		};
+		cloudflare.chat = vi.fn();
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Did the New Orleans Pelicans have a game today?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({
+			error: null,
+			text: "Yes, it happened on Monday, November 30 at 7:00 AM.",
+		});
+		expect(cloudflare.chat).not.toHaveBeenCalled();
 	});
 });

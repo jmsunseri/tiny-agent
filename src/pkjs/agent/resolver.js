@@ -89,6 +89,10 @@ function detect(prompt, context, callback) {
                 news: 'News or an update about the thing.',
                 other: 'Anything else.'
             }
+        },
+        polar: {
+            type: 'noul',
+            instructions: 'Is the current request a yes/no question? Answer yes for questions like "Did they have a game today?", "Is the store open?", or "Will it rain?". Answer no for questions that ask for a value, a time, or an explanation.'
         }
     };
     cloudflare.clef(contextState(context, prompt), questions, function(err, response) {
@@ -102,11 +106,13 @@ function detect(prompt, context, callback) {
         var needsResolution = typeof resolution.noul === 'number' ? resolution.noul >= 0.5 : false;
         var needsContext = typeof contextAnswer.noul === 'number' ? contextAnswer.noul >= 0.5 : false;
         var targetAnswer = answers.target || {};
+        var polarAnswer = answers.polar || {};
         callback(null, {
             needed: needsResolution || needsContext,
             needsResolution: needsResolution,
             needsContext: needsContext,
-            target: targetAnswer.choice || 'other'
+            target: targetAnswer.choice || 'other',
+            polar: typeof polarAnswer.noul === 'number' ? polarAnswer.noul >= 0.5 : false
         });
     });
 }
@@ -136,7 +142,7 @@ function queryBase(values, prompt, target) {
     if (values.reference) {
         base = values.reference;
     }
-    if (values.topic) {
+    if (values.topic && String(values.topic).toLowerCase() !== String(values.reference || '').toLowerCase()) {
         base += (base ? ' ' : '') + values.topic;
     }
     if (!base) {
@@ -187,7 +193,8 @@ exports.resolve = function(prompt, recentMessages, callback) {
                 context: selected,
                 reference: values.reference || '',
                 topic: values.topic || '',
-                place: values.place || ''
+                place: values.place || '',
+                polar: signal.polar
             };
             log.info('resolver.result', result);
             callback(null, result);

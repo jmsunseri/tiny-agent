@@ -31,6 +31,7 @@ describe("resolver", () => {
 					needs_resolution: { noul: 0.9 },
 					needs_context: { noul: 0.8 },
 					target: { choice: "time" },
+					polar: { noul: 0.9 },
 				},
 			});
 		});
@@ -42,6 +43,7 @@ describe("resolver", () => {
 			needsResolution: true,
 			needsContext: true,
 			target: "time",
+			polar: true,
 		});
 	});
 
@@ -51,6 +53,7 @@ describe("resolver", () => {
 				answers: {
 					needs_resolution: { noul: 0.1 },
 					needs_context: { noul: 0.1 },
+					polar: { noul: 0.1 },
 				},
 			});
 		});
@@ -62,6 +65,7 @@ describe("resolver", () => {
 			needsResolution: false,
 			needsContext: false,
 			target: "other",
+			polar: false,
 		});
 	});
 

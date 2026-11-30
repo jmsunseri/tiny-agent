@@ -45,6 +45,7 @@ npm run eval:router   # where the router sends each follow-up
 npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:context  # context disclosure: history leakage and controller payload size
+npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
 npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes    # note cleanup, note updates, and note routing
@@ -113,6 +114,27 @@ There is no Brave cache in this eval: search probes spend real Brave quota.
 `--strict` makes a leak, a duplicate chat context, or a budget overrun exit
 non-zero. Chat wording is not graded; the payload metrics are deterministic.
 
+## Evaluating end to end
+
+`e2e.mjs` runs the agent-facing prompts through `engine.runTurn`: all
+`QUESTIONS`, `MULTI`, `CONTEXT` cases and both turns of every `PAIRS` case. It
+uses real Clef, Clairic, tools, Brave and chat, and records wall-clock time from
+the start of each turn to the final reply, plus Clef, Clairic, chat and tool
+call counts.
+
+```bash
+npm run eval:e2e -- --dry
+npm run eval:e2e -- --only=q01,q08,p1
+npm run eval:e2e -- --only=p1 --quiet  # suppress agent decision logs
+npm run eval:e2e -- --only=p1 --out=/tmp/p1.json
+npm run eval:e2e -- --strict
+```
+
+E2E runs print the structured agent logs by default so a slow or clarified turn
+can be drilled into. The saved report also includes each turn's step trace.
+
+Notes and catalog remain component checks rather than full agent turns.
+
 ## Evaluating with the dashboard
 
 `npm run eval:dashboard` reads the current reports in `tools/eval/out` and
@@ -123,6 +145,10 @@ write somewhere else.
 
 - Follow-up pair reports show turn 1, the fast control and the history
   response side by side.
+- E2E reports show the full prompt-to-final-reply time, per-turn timing and
+  Clef, Clairic, chat and tool call counts.
+- E2E entries include a **View details →** step trace with the state, questions,
+  answers, tool arguments/results and chat messages for each turn.
 - Context reports show the prompt, seeded history, final reply and the
   per-stage context trace with `ALLOW` / `PASS` / `LEAK` / `DUP` verdicts.
 - Notes reports show the before text, instruction, extracted values and the

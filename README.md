@@ -121,6 +121,7 @@ npm run eval:pairs     # follow-up pairs: fast control vs history
 npm run eval:router    # where Clef sends each follow-up
 npm run eval:multi     # mixed-action routing
 npm run eval:context   # context disclosure and payload budgets
+npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
 npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes     # note cleanup, edits and routing
@@ -135,6 +136,12 @@ GitHub Pages. Evals use stable report names and move the previous report to
 `tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one.
 
 [Open the eval dashboard](docs/eval-dashboard.html)
+
+`npm run eval:e2e` runs the agent-facing prompts through the complete
+`engine.runTurn` loop with real tools and chat. Each result reports wall-clock
+time from prompt start to final reply, plus Clef, Clairic, chat and tool call
+counts. Agent logs print by default, and the saved report includes a full step
+trace for the dashboard drill-down.
 
 ## How it works
 

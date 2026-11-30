@@ -55,6 +55,71 @@ afterEach(() => {
 });
 
 describe("synthesis", () => {
+	it("tries a selected controller source before asking for clarification", async () => {
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: false,
+				needsContext: false,
+				decision: {
+					kind: "tool",
+					tool: "websearch",
+					needsSynthesis: true,
+					usesPrior: false,
+					reason: "confident",
+				},
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "Osaka population vs Tokyo" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [
+						{ title: "Tokyo", description: "Tokyo has 14 million people." },
+						{ title: "Osaka", description: "Osaka has 2.8 million people." },
+					],
+				},
+				text: "Tokyo and Osaka populations.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.3 }],
+				noSource: false,
+				next: "clarify",
+				probabilities: {},
+				confidence: 0.3,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, {
+				answer: "Osaka is about 11.2 million smaller than Tokyo.",
+				time: "",
+				zone: "",
+				date: "",
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, messages, schemas, options, callback) {
+			callback(null, { text: "Osaka is about 11.2 million smaller than Tokyo." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "How much smaller is Osaka?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		expect(result.text).toBe("Osaka is about 11.2 million smaller than Tokyo.");
+		expect(result.text).not.toContain("clarify");
+		expect(cloudflare.chat).toHaveBeenCalled();
+	});
+
 	it("uses the low effort level in production", async () => {
 		let options = null;
 		let messages = null;

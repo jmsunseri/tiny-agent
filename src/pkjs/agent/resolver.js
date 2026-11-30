@@ -33,7 +33,23 @@ var FACTS = {
     },
     reference: {
         type: 'text',
-        instructions: 'The person, thing, or event the user refers to, using the previous conversation. Prefer the subject of the earlier question over a detail that only appeared in the earlier answer. Leave empty if there is no reference.'
+        instructions: 'The person, thing, or event the current request is about. For a comparison, use the entity being asked about in the current request, not the thing it is compared with (for example, Osaka in "How much smaller is Osaka?"). For a pronoun such as he, she, it, or that, resolve it to the specific value from the previous answer when one is named (for example, Node.js 26.13.0), not just the general topic. Leave empty if there is no reference.'
+    },
+    attribute: {
+        type: 'text',
+        instructions: 'The property or relation the user asks about, using a word from the request: for example height, population, price, start time, opponent, venue, or date. Do not repeat the reference. Leave empty if there is no property.'
+    },
+    compare_to: {
+        type: 'text',
+        instructions: 'Only for a comparison: the entity or value from the previous turn that the current request compares against. For example, for "Is that taller than Denali?" after a question about Kilimanjaro, use Mount Kilimanjaro. Leave empty when this is not a comparison.'
+    },
+    prior_value: {
+        type: 'text',
+        instructions: 'For a follow-up that refers to a specific value from the previous answer, copy that exact value here, for example Node.js 26.13.0 or 14.27 million people. Leave empty when the current request does not refer to a specific previous value.'
+    },
+    relation: {
+        type: 'text',
+        instructions: 'One of: compare, lookup, follow_up, news, time, none. Use compare when the request compares the current reference with an earlier entity or value.'
     },
     topic: {
         type: 'text',
@@ -103,6 +119,10 @@ function facts(prompt, context, callback) {
             date: date,
             place: answers.place && answers.place.value,
             reference: answers.reference && answers.reference.value,
+            attribute: answers.attribute && answers.attribute.value,
+            compareTo: answers.compare_to && answers.compare_to.value,
+            priorValue: answers.prior_value && answers.prior_value.value,
+            relation: answers.relation && answers.relation.value,
             topic: answers.topic && answers.topic.value,
             window: timeWindow.build(kind, date, Date.now(), offset)
         });
@@ -143,17 +163,33 @@ function dedupeWords(value) {
 }
 
 // The query is built from the grounded pieces, so it stays a name plus the
-// property that was asked for instead of the raw dictated sentence.
+// property that was asked for instead of the raw dictated sentence. A
+// comparison also carries the earlier entity, so the search does not collapse
+// into a search for the new name alone.
 function queryBase(values, prompt, target) {
     var base = normalized(values.reference);
-    var topic = normalized(values.topic);
-    if (topic && !overlaps(base, topic)) {
-        base += (base ? ' ' : '') + topic;
+    var attribute = normalized(values.attribute) || normalized(values.topic);
+    var compareTo = normalized(values.compare_to) || normalized(values.compareTo);
+    var priorValue = normalized(values.prior_value) || normalized(values.priorValue);
+    if (/^(supported|support|supported until|support ends)$/i.test(attribute)) {
+        attribute = 'end of life';
+    }
+    if (!compareTo && priorValue &&
+        (base.toLowerCase().indexOf(priorValue.toLowerCase()) !== -1 ||
+            priorValue.toLowerCase().indexOf(base.toLowerCase()) !== -1)) {
+        base = priorValue;
+    }
+    if (attribute && !overlaps(base, attribute)) {
+        base += (base ? ' ' : '') + attribute;
+    }
+    if (compareTo && !overlaps(base, compareTo)) {
+        base += (base ? ' ' : '') + 'vs ' + compareTo;
     }
     if (!base) {
         base = normalized(prompt);
     }
-    if (target === 'time' && !hasWord(base, 'time')) {
+    if (target === 'time' && !hasWord(base, 'time') &&
+        !/end of life|eol|lifecycle|support/i.test(base)) {
         base += ' start time';
     }
     return dedupeWords(base);
@@ -187,6 +223,10 @@ function build(prompt, messages, signal, values) {
         window: values.window || null,
         context: selected,
         reference: values.reference || '',
+        attribute: values.attribute || '',
+        compareTo: values.compareTo || values.compare_to || '',
+        priorValue: values.priorValue || values.prior_value || '',
+        relation: values.relation || '',
         topic: values.topic || '',
         place: values.place || '',
         targetKind: signal.target,

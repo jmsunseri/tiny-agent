@@ -197,7 +197,50 @@ describe("resolver", () => {
 			.toBe("New Orleans Pelicans start time");
 	});
 
+	it("keeps both sides of a comparison in the query", () => {
+		expect(resolver.queryBase({
+			reference: "Denali",
+			attribute: "height",
+			compareTo: "Mount Kilimanjaro",
+			relation: "compare",
+		}, "Is that taller than Denali?", "value"))
+			.toBe("Denali height vs Mount Kilimanjaro");
+	});
 
+	it("extracts an attribute and comparison target when present", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			expect(fields.attribute).toBeTruthy();
+			expect(fields.compare_to).toBeTruthy();
+			callback(null, {
+				answers: {
+					window: { type: "text", value: "none" },
+					date: { type: "date", value: null },
+					place: { type: "text", value: null },
+					reference: { type: "text", value: "Denali" },
+					attribute: { type: "text", value: "height" },
+					compare_to: { type: "text", value: "Mount Kilimanjaro" },
+					relation: { type: "text", value: "compare" },
+					topic: { type: "text", value: "Denali" },
+				},
+			});
+		});
+		const values = await new Promise(resolve => {
+			resolver.facts("Is that taller than Denali?", "User: How tall is Mount Kilimanjaro?", (err, value) => resolve(value));
+		});
+		expect(values.attribute).toBe("height");
+		expect(values.compareTo).toBe("Mount Kilimanjaro");
+		expect(values.relation).toBe("compare");
+	});
+
+
+
+	it("builds an end-of-life query instead of a start time", () => {
+		expect(resolver.queryBase({
+			reference: "Node.js version",
+			attribute: "supported",
+		}, "When does it stop being supported?", "time"))
+			.toBe("Node.js version end of life");
+	});
 
 	it("selects the previous turn that mentions the reference", () => {
 		const messages = [

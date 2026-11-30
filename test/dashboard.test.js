@@ -125,6 +125,32 @@ describe("eval dashboard", () => {
 		]);
 	});
 
+	it("normalizes an e2e timing report", () => {
+		const report = normalizeReport("e2e-report.json", {
+			generatedAt: "2026-12-01T00:00:00.000Z",
+			model: "@cf/test/model",
+			cases: [{
+				id: "q01",
+				kind: "question",
+				prompt: "What is the capital of Australia?",
+				totalMs: 1234,
+				turns: [{
+					prompt: "What is the capital of Australia?",
+					reply: "Canberra.",
+					ms: 1234,
+					error: null,
+					calls: { clef: 1, clairic: 1, chat: 1, tools: ["websearch"] },
+					trace: [{ step: "tool", name: "websearch", args: { query: "Canberra" } }],
+				}],
+			}],
+		});
+		expect(report.kind).toBe("e2e");
+		expect(report.entries[0].subtitle).toContain("1234 ms");
+		expect(report.entries[0].responseBlocks[0].text).toBe("Canberra.");
+		expect(report.entries[0].metrics).toContainEqual({ label: "E2E time", value: "1234 ms" });
+		expect(report.entries[0].steps[0].label).toContain("tool");
+	});
+
 	it("normalizes a context report and marks the trace verdicts", () => {
 		const item = {
 			id: "ctx-clean",

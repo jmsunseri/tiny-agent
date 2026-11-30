@@ -139,6 +139,15 @@ function buildTurnState(prompt, priorContext, ctx) {
         if (ctx.resolvedFacts.topic) {
             state += '\nResolved topic: ' + ctx.resolvedFacts.topic + '.';
         }
+        if (ctx.resolvedFacts.attribute) {
+            state += '\nResolved attribute: ' + ctx.resolvedFacts.attribute + '.';
+        }
+        if (ctx.resolvedFacts.compareTo) {
+            state += '\nCompared with: ' + ctx.resolvedFacts.compareTo + '.';
+        }
+        if (ctx.resolvedFacts.priorValue) {
+            state += '\nPrevious value: ' + ctx.resolvedFacts.priorValue + '.';
+        }
         if (ctx.resolvedFacts.place) {
             state += '\nResolved place: ' + ctx.resolvedFacts.place + '.';
         }
@@ -756,7 +765,9 @@ function synthesize(ctx, tool, result, callback, options) {
     var offset = -(new Date()).getTimezoneOffset();
     var note = absoluteTimeNote(tool, result);
     var localized = localizeResult(tool, result, offset);
-    var authoritative = !!result.authoritative;
+    var comparison = !!(ctx.resolvedFacts &&
+        (ctx.resolvedFacts.compareTo || ctx.resolvedFacts.compare_to));
+    var authoritative = !!result.authoritative && !comparison;
     var prior = authoritative || ctx.relevantContext ? [] : priorExchange();
     var usePrior = authoritative || ctx.relevantContext ? false : ctx.usePrior;
     var messages = synthesisMessages(ctx.resolvedPrompt || ctx.prompt, tool, localized, prior, usePrior,
@@ -774,6 +785,15 @@ function synthesize(ctx, tool, result, callback, options) {
         }
         if (ctx.resolvedFacts.topic) {
             messages[0].content += ' Resolved topic: ' + ctx.resolvedFacts.topic + '.';
+        }
+        if (ctx.resolvedFacts.attribute) {
+            messages[0].content += ' Resolved attribute: ' + ctx.resolvedFacts.attribute + '.';
+        }
+        if (ctx.resolvedFacts.compareTo) {
+            messages[0].content += ' Compared with: ' + ctx.resolvedFacts.compareTo + '.';
+        }
+        if (ctx.resolvedFacts.priorValue) {
+            messages[0].content += ' Previous value: ' + ctx.resolvedFacts.priorValue + '.';
         }
     }
     if (note) {
@@ -866,6 +886,22 @@ function warnAndDone(message, callback) {
     var clean = truncate(message);
     history.append('assistant', clean);
     callback(null, clean);
+}
+
+function usableResolvedQuery(ctx, query) {
+    var value = String(query || '').replace(/^\s+|\s+$/g, '');
+    if (!value) return '';
+    if (value.split(/\s+/).length < 2) return '';
+    var facts = ctx.resolvedFacts || {};
+    var reference = String(facts.reference || '').replace(/^\s+|\s+$/g, '');
+    if (reference && !/[a-zA-Z]/.test(reference)) {
+        return '';
+    }
+    var compareTo = facts.compareTo || facts.compare_to || '';
+    if (compareTo && value.toLowerCase().indexOf(String(compareTo).toLowerCase()) === -1) {
+        return '';
+    }
+    return value;
 }
 
 function runFastPath(ctx, decision, state, callback) {
@@ -1161,7 +1197,7 @@ function runFastPath(ctx, decision, state, callback) {
 
             function nextWindowQuery(webResult, lastOutside, next, usedArgs) {
                 if (ctx.searchQueries && ctx.searchIndex < ctx.searchQueries.length) {
-                    var query = ctx.searchQueries[ctx.searchIndex++];
+                    var query = usableResolvedQuery(ctx, ctx.searchQueries[ctx.searchIndex++]) || ctx.prompt;
                     log.info('websearch.window-next', { query: query });
                     tools.execute(tool.name, { query: query }, ctx, function(result) {
                         if (!result.ok) {
@@ -1197,9 +1233,15 @@ function runFastPath(ctx, decision, state, callback) {
                         answerFromChat();
                         return;
                     }
-                    if (next.next === 'clarify') {
+                    if (next.next === 'clarify' && !next.answerSource) {
                         finish('Could you clarify what you are asking about?', callback);
                         return;
+                    }
+                    if (next.next === 'clarify') {
+                        log.info('controller.clarify-with-source', {
+                            source: next.answerSource,
+                            candidates: next.answerSources
+                        });
                     }
                     // "search_again" means the current results do not answer
                     // it. Spend the next date query before extracting a span
@@ -1237,8 +1279,29 @@ function runFastPath(ctx, decision, state, callback) {
 
     if (tool.fields && Object.keys(tool.fields).length) {
         if (tool.name === 'websearch' && ctx.searchQueries && ctx.searchQueries.length) {
-            ctx.searchIndex = 1;
-            execute({ query: ctx.searchQueries[0] });
+            var resolvedQuery = '';
+            for (var q = 0; q < ctx.searchQueries.length; q++) {
+                resolvedQuery = usableResolvedQuery(ctx, ctx.searchQueries[q]);
+                if (resolvedQuery) {
+                    ctx.searchIndex = q + 1;
+                    break;
+                }
+            }
+            if (!resolvedQuery) {
+                log.warn('websearch.query.insufficient', {
+                    queries: ctx.searchQueries,
+                    facts: ctx.resolvedFacts
+                });
+                runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                    if (chatErr) {
+                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
+                        return;
+                    }
+                    finish(text, callback);
+                });
+                return;
+            }
+            execute({ query: resolvedQuery });
             return;
         }
         // The resolver already extracted the subject. Asking Clairic for it

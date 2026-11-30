@@ -272,6 +272,134 @@ function contextVerdict(item, record) {    if (record.stage === 'preflight') ret
     return record.sentinel === 0 ? 'PASS' : 'LEAK';
 }
 
+function formatStep(step) {
+    var lines = [];
+    if (step.step === 'clef') {
+        lines.push('Stage: ' + (step.stage || 'clef'));
+        if (step.state) lines.push('State:\n' + step.state);
+        if (step.questions && step.questions.length) {
+            lines.push('Questions: ' + step.questions.join(', '));
+        }
+        if (step.answers) lines.push('Answers:\n' + JSON.stringify(step.answers, null, 2));
+        if (step.error) lines.push('Error:\n' + JSON.stringify(step.error, null, 2));
+        return lines.join('\n\n');
+    }
+    if (step.step === 'clairic') {
+        lines.push('Stage: ' + (step.stage || 'extract'));
+        if (step.state) lines.push('State:\n' + step.state);
+        if (step.fields && step.fields.length) {
+            lines.push('Fields: ' + step.fields.join(', '));
+        }
+        if (step.answers) lines.push('Answers:\n' + JSON.stringify(step.answers, null, 2));
+        if (step.error) lines.push('Error:\n' + JSON.stringify(step.error, null, 2));
+        return lines.join('\n\n');
+    }
+    if (step.step === 'tool') {
+        lines.push('Tool: ' + (step.name || 'tool'));
+        lines.push('Arguments:\n' + JSON.stringify(step.args || {}, null, 2));
+        lines.push('Result: ' + (step.ok ? 'ok' : 'failed') +
+            (step.source ? ' (' + step.source + ')' : ''));
+        if (step.error) lines.push('Error: ' + step.error);
+        if (step.text) lines.push('Text:\n' + step.text);
+        if (step.data) lines.push('Data:\n' + JSON.stringify(step.data, null, 2));
+        return lines.join('\n\n');
+    }
+    if (step.step === 'chat') {
+        lines.push('Model: ' + (step.model || ''));
+        lines.push('Tools offered: ' + ((step.tools || []).join(', ') || 'none'));
+        if (step.messages) {
+            lines.push('Messages:\n' + step.messages.map(function(message) {
+                return message.role.toUpperCase() + ':\n' + message.content;
+            }).join('\n\n'));
+        }
+        if (step.toolCalls && step.toolCalls.length) {
+            lines.push('Tool calls:\n' + JSON.stringify(step.toolCalls, null, 2));
+        }
+        if (step.text) lines.push('Reply:\n' + step.text);
+        if (step.error) lines.push('Error:\n' + JSON.stringify(step.error, null, 2));
+        return lines.join('\n\n');
+    }
+    return JSON.stringify(step, null, 2);
+}
+
+function e2eEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var item = cases[i];
+        var turns = item.turns || [];
+        var promptBlocks = [];
+        var responseBlocks = [];
+        var clef = 0;
+        var clairic = 0;
+        var chat = 0;
+        var toolNames = [];
+        var errors = [];
+        var replyText = '';
+        var steps = [];
+        for (var t = 0; t < turns.length; t++) {
+            var turn = turns[t];
+            replyText += ' ' + (turn.reply || '');
+            var suffix = turns.length > 1 ? 'Turn ' + (t + 1) : '';
+            var stepPrefix = turns.length > 1 ? 'Turn ' + (t + 1) : 'Turn';
+            (turn.trace || []).forEach(function(step) {
+                var label = stepPrefix + ' · ' + step.step;
+                if (step.stage) label += ' · ' + step.stage;
+                if (step.name) label += ' · ' + step.name;
+                steps.push({
+                    label: label,
+                    text: formatStep(step),
+                    meta: {},
+                });
+            });
+            promptBlocks.push({
+                label: suffix ? suffix + ' prompt' : 'Prompt',
+                text: turn.prompt || '',
+            });
+            responseBlocks.push({
+                label: suffix ? suffix + ' reply' : 'Final reply',
+                text: turn.reply || '',
+                meta: { ms: turn.ms },
+            });
+            var calls = turn.calls || {};
+            clef += calls.clef || 0;
+            clairic += calls.clairic || 0;
+            chat += calls.chat || 0;
+            toolNames = toolNames.concat(calls.tools || []);
+            if (turn.error) errors.push(turn.error);
+        }
+        var result = errors.length ? 'error' : 'pass';
+        if (!errors.length && /clarif|what are you asking/i.test(replyText)) {
+            result = 'clarification';
+        }
+        entries.push({
+            key: file + ':' + item.id,
+            kind: 'e2e',
+            source: file,
+            model: data.model || '',
+            effort: 'low',
+            generatedAt: data.generatedAt || '',
+            title: item.id + ' — ' + (item.prompt || ''),
+            subtitle: item.kind + ' · ' + item.totalMs + ' ms',
+            result: result,
+            promptBlocks: promptBlocks,
+            responseBlocks: responseBlocks,
+            extraBlocks: errors.length ? [{ label: 'Errors', text: errors.join('\n') }] : [],
+            metrics: [
+                { label: 'E2E time', value: item.totalMs + ' ms' },
+                { label: 'Clef calls', value: String(clef) },
+                { label: 'Clairic calls', value: String(clairic) },
+                { label: 'Chat calls', value: String(chat) },
+                { label: 'Tools', value: toolNames.length ? toolNames.join(', ') : 'none' },
+            ],
+            steps: steps,
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 function contextEntries(file, data) {
     var entries = [];
     var cases = data.cases || [];
@@ -463,6 +591,15 @@ export function normalizeReport(file, data) {
             };
         }
     }
+    if (data && data.cases && data.model) {
+        return {
+            kind: 'e2e',
+            model: data.model,
+            effort: 'low',
+            generatedAt: data.generatedAt || '',
+            entries: e2eEntries(file, data),
+        };
+    }
     if (data && data.cases && data.checks) {
         var contextEntriesList = contextEntries(file, data);
         if (data.checks) {
@@ -545,7 +682,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(preflight-report|router-report|router-multi-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report)\.json$/.test(file)) {
             var runData = readJson(full);
             var runNormalized = runData ? normalizeReport(file, runData) : null;
             if (runNormalized) {
@@ -746,6 +883,7 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .item .top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; min-width: 0; }
 .item .title { font-weight: 650; font-size: 13px; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .item .sub { color: var(--muted); font-size: 11px; margin-top: 4px; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.item .details-link { color: var(--accent); font-size: 10px; margin-top: 5px; text-transform: uppercase; letter-spacing: 0.06em; }
 .badge {
   display: inline-flex; align-items: center; gap: 5px;
   border: 1px solid var(--line);
@@ -762,8 +900,10 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.notes { color: #fcd34d; border-color: #6b5520; }
 .badge.wikipedia { color: #f9a8d4; border-color: #7a3d5c; }
 .badge.preflight { color: #67e8f9; border-color: #155e75; }
+.badge.e2e { color: #86efac; border-color: #166534; }
 .badge.router { color: #f0abfc; border-color: #6b21a8; }
 .badge.pass { color: var(--good); border-color: #276749; }
+.badge.clarification { color: var(--warn); border-color: #6b5520; }
 .badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }
 .badge.warn { color: var(--warn); border-color: #6b5520; }
 main { padding: 22px 28px 60px; overflow: auto; }
@@ -969,8 +1109,9 @@ details.block[open] summary::after { content: "close"; }
     DATA.entries.forEach(function(entry) {
       if (entry.result) results[lower(entry.result)] = true;
     });
+    var resultLabels = { changed: "routing changed" };
     Object.keys(results).sort().forEach(function(result) {
-      option($("result"), result, result);
+      option($("result"), result, resultLabels[result] || result);
     });
   }
 
@@ -1013,6 +1154,7 @@ details.block[open] summary::after { content: "close"; }
       return '<button class="item' + active + '" data-key="' + esc(entry.key) + '">' +
         '<div class="top"><span class="title">' + esc(entry.title) + '</span>' + badge(entry.kind, entry.result) + '</div>' +
         '<div class="sub">' + esc([entry.model, entry.effort, entry.source].filter(Boolean).join(" · ")) + '</div>' +
+        '<div class="details-link">View details →</div>' +
         '</button>';
     }).join("") : '<div class="empty">No matching results.</div>';
   }
@@ -1071,6 +1213,10 @@ details.block[open] summary::after { content: "close"; }
     if (entry.extraBlocks && entry.extraBlocks.length) {
       html += '<div class="section"><h3>Details</h3><div class="blocks">' +
         entry.extraBlocks.map(function(block) { return blockHtml(block, false); }).join("") + '</div></div>';
+    }
+    if (entry.steps && entry.steps.length) {
+      html += '<div class="section"><h3>Steps</h3><div class="blocks">' +
+        entry.steps.map(function(step) { return blockHtml(step, true); }).join("") + '</div></div>';
     }
     html += traceHtml(entry.trace);
     $("detail").innerHTML = html;

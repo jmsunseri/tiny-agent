@@ -29,6 +29,13 @@ The loop is deliberately split into five jobs:
 The watch is a thin client: it sends the dictation transcript as `Prompt` and
 renders `Reply`. The phone owns routing, tools, history, and storage.
 
+The watch waits `COMMAND_TIMEOUT` (30 seconds) for a reply. If the phone is
+still working, the watch shows “That took too long. Try again.” and clears
+its pending state. A reply that arrives after that is dropped rather than
+appended under the timeout message, which used to produce a second,
+unrelated-looking answer. The timeout is a turn guard, separate from the
+10-second maximum a rate-limit pause may add.
+
 ## Main loop
 
 ```mermaid
@@ -291,10 +298,22 @@ Details worth knowing:
   `clarify`). The engine executes that decision. `answer_source`
   comes back with a ranked candidate list; the engine tries up to five
   results and accepts the first event whose converted timestamp falls inside
-  the resolved window. `search_again` runs the next date query when the
-  window has another date; otherwise the existing results go to synthesis.
-  `chat` hands the turn to conversation; `clarify` asks the user. No
-  date-word, clock-time, or network-name patterns are involved.
+  the resolved window. Only an explicit `answer_source` choice is a
+  candidate: a `none` choice still carries probabilities, but those are not
+  evidence that any result answered. `search_again` spends the next date
+  query before extracting a span, so a generic schedule page cannot be read
+  as the next opponent. When the window has no more dates, the existing
+  results go to synthesis. `chat` hands the turn to conversation; `clarify`
+  asks the user. No date-word, clock-time, or network-name patterns are
+  involved.
+- **Low-confidence spans are rejected.** Clairic returns `p_null` and
+  `confidence` for each field. A span is only used when `p_null` is at most
+  `0.03` (or, if `p_null` is absent, confidence is at least `0.10`).
+  Otherwise the result is treated as not answering, and the engine moves to
+  the next date query or the next candidate. Without this, a generic “Saints
+  Home” blurb became “playing against the Cincinnati Bengals in Week 12” for
+  a next-game question, and that wrong event was then remembered for the
+  follow-up.
 - **Time extraction is structured.** When Clef points at a time-bearing
   result, Clairic reads that one result and returns a generic `answer` span
   plus optional `time`, `zone` and `date` values. The engine converts them with `timeConvert`, checks the UTC

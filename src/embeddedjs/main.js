@@ -925,6 +925,11 @@ function setupMessage() {
 }
 
 function handleReply(text, isError) {
+	// The watch already gave up after COMMAND_TIMEOUT and showed "That took
+	// too long." A late answer must not arrive under that message as a second,
+	// unrelated reply. Async note errors still belong in the conversation.
+	if (!isError && !pending)
+		return;
 	historyLoading = false;
 	historyError = false;
 	stopLoadingAnimation();

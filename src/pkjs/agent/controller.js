@@ -163,6 +163,27 @@ var FACT_FIELDS = {
     }
 };
 
+// Clairic reports how likely a field is null. A low-confidence span is how a
+// "Saints Home" blurb became "against the Cincinnati Bengals in Week 12" even
+// though that game had already been played. Reject the span and let the engine
+// search the next date instead of answering from a result the controller had
+// already marked insufficient.
+var MAX_NULL = 0.03;
+var MIN_CONFIDENCE = 0.10;
+
+function usable(field) {
+    if (!field || field.value === null || field.value === undefined || field.value === '') {
+        return false;
+    }
+    if (typeof field.p_null === 'number') {
+        return field.p_null <= MAX_NULL;
+    }
+    if (typeof field.confidence === 'number') {
+        return field.confidence >= MIN_CONFIDENCE;
+    }
+    return true;
+}
+
 exports.extractFacts = function(payload, question, callback) {
     // Accept the older (payload, callback) form too. The question matters:
     // without it Clairic cannot tell which clause answers the request, so a
@@ -194,17 +215,21 @@ exports.extractFacts = function(payload, question, callback) {
             return;
         }
         var answers = result.answers || {};
-        var answer = answers.answer && answers.answer.value;
-        var time = answers.time && answers.time.value;
+        var answer = usable(answers.answer) ? answers.answer.value : '';
+        var time = usable(answers.time) ? answers.time.value : '';
         if (!answer && !time) {
             callback(null, null);
             return;
         }
+        var dateField = answers.date;
+        var date = dateField && dateField.value &&
+            (typeof dateField.confidence !== 'number' || dateField.confidence >= MIN_CONFIDENCE) ?
+            String(dateField.value) : '';
         callback(null, {
             answer: answer ? String(answer) : '',
             time: time ? String(time) : '',
             zone: answers.zone && answers.zone.value ? String(answers.zone.value) : '',
-            date: answers.date && answers.date.value ? String(answers.date.value) : ''
+            date: date
         });
     });
 };

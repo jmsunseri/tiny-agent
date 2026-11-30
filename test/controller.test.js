@@ -147,6 +147,46 @@ describe("fact extraction", () => {
 		expect(found).toEqual({ answer: "", time: "09:00:00", zone: "", date: "2026-11-30" });
 	});
 
+	it("rejects a low-confidence span", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					answer: {
+						type: "text",
+						value: "against the Cincinnati Bengals in Week 12",
+						confidence: 0.096,
+						p_null: 0.0604,
+					},
+					time: { type: "text", value: null, p_null: 0.99 },
+					zone: { type: "text", value: "ET", p_null: 0.47 },
+					date: { type: "date", value: "2026-12-31", confidence: 0.008 },
+				},
+			});
+		});
+		const found = await new Promise(resolve => controller.extractFacts(payload, (err, value) => resolve(value)));
+		expect(found).toBe(null);
+	});
+
+	it("keeps a confident span", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					answer: {
+						type: "text",
+						value: "Sacramento Kings",
+						confidence: 0.72,
+						p_null: 0.00003,
+					},
+					time: { type: "text", value: null, p_null: 0.99 },
+					zone: { type: "text", value: null, p_null: 0.99 },
+					date: { type: "date", value: null, p_null: 0.99 },
+				},
+			});
+		});
+		const found = await new Promise(resolve => controller.extractFacts(payload, (err, value) => resolve(value)));
+		expect(found.answer).toBe("Sacramento Kings");
+	});
+
 	it("returns nothing when Clairic finds no answer or time", async () => {
 		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
 			callback(null, {

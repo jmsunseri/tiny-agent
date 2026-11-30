@@ -704,6 +704,89 @@ describe("synthesis", () => {
 		expect(result.text).not.toContain("Canberra");
 	});
 
+	it("runs the next date query before extracting from a rejected result", async () => {
+		let decideCalls = 0;
+		let extractCalls = 0;
+		const queries = [];
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: false,
+				prompt: prompt,
+				queryBase: "New Orleans Saints",
+				queries: ["New Orleans Saints November 30 2026", "New Orleans Saints December 1 2026"],
+				context: "",
+				reference: "New Orleans Saints",
+				topic: "New Orleans Saints",
+				place: "",
+				targetKind: "value",
+				polar: false,
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		extract.run = vi.fn();
+		tools.execute = function(name, args, ctx, callback) {
+			queries.push(args.query);
+			callback({
+				ok: true,
+				data: { results: [{ title: "Schedule", description: "Generic schedule page." }] },
+				text: "Schedule",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			decideCalls++;
+			if (decideCalls === 1) {
+				callback(null, {
+					sufficient: false,
+					answerSource: null,
+					answerSources: [{ index: 1, probability: 0.12 }],
+					next: "search_again",
+					probabilities: {},
+					confidence: 0.65,
+				});
+				return;
+			}
+			callback(null, {
+				sufficient: true,
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			extractCalls++;
+			callback(null, { answer: "Kansas City Chiefs", time: "", zone: "", date: "" });
+		};
+		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
+			callback(null, { text: "They play the Kansas City Chiefs." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Who and when are the New Orleans Saints playing next?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(queries).toEqual([
+			"New Orleans Saints November 30 2026",
+			"New Orleans Saints December 1 2026",
+		]);
+		expect(extractCalls).toBe(1);
+		expect(result.text).toBe("They play the Kansas City Chiefs.");
+	});
+
 	it("reports when the daily allowance resets, not just 'wait a minute'", async () => {
 		resolver.resolve = function(prompt, recent, callback) {
 			callback({

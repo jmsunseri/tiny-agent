@@ -781,9 +781,13 @@ function runFastPath(ctx, decision, state, callback) {
             }
 
             function answerResult(webResult, next, usedArgs, noFit) {
-                var candidates = next.answerSources && next.answerSources.length ?
-                    next.answerSources :
-                    (next.answerSource ? [{ index: next.answerSource }] : []);
+                // A "none" choice still returns a probability list. Those are
+                // not candidates: the controller just said no result answered
+                // it. Only an explicit choice is worth extracting.
+                var candidates = next.answerSource ?
+                    (next.answerSources && next.answerSources.length ?
+                        next.answerSources : [{ index: next.answerSource }]) :
+                    [];
                 if (!candidates.length) {
                     if (noFit) {
                         noFit(webResult, null, next, usedArgs);
@@ -946,6 +950,18 @@ function runFastPath(ctx, decision, state, callback) {
                     }
                     if (next.next === 'clarify') {
                         finish('Could you clarify what you are asking about?', callback);
+                        return;
+                    }
+                    // "search_again" means the current results do not answer
+                    // it. Spend the next date query before extracting a span
+                    // from a result Clef already rejected; otherwise a generic
+                    // schedule page can be mistaken for the answer.
+                    if (next.next === 'search_again' && ctx.searchQueries &&
+                        ctx.searchIndex < ctx.searchQueries.length) {
+                        log.info('controller.search-again', {
+                            query: ctx.searchQueries[ctx.searchIndex]
+                        });
+                        nextWindowQuery(webResult, null, next, usedArgs);
                         return;
                     }
                     // The window fallback is a data problem, not a second

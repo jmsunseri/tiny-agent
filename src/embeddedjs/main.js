@@ -1013,39 +1013,50 @@ function handleSettings(raw) {
 /* ------------------------------------------------------------------ */
 
 let dictation = null;
-try {
-	dictation = new Dictation({
-		byteLength: PROMPT_MAX,
-		onReadable() {
-			dictating = false;
-			if (dictationTimer) {
-				clearTimeout(dictationTimer);
-				dictationTimer = null;
-			}
-			const text = this.read();
-			if (text && String(text).trim())
-				queuePrompt(String(text).trim());
-		},
-		onError(status) {
-			dictating = false;
-			if (dictationTimer) {
-				clearTimeout(dictationTimer);
-				dictationTimer = null;
-			}
-		},
-	});
+
+function createDictation() {
+	if (dictation)
+		return dictation;
+	try {
+		dictation = new Dictation({
+			byteLength: PROMPT_MAX,
+			onReadable() {
+				dictating = false;
+				if (dictationTimer) {
+					clearTimeout(dictationTimer);
+					dictationTimer = null;
+				}
+				const text = this.read();
+				if (text && String(text).trim())
+					queuePrompt(String(text).trim());
+			},
+			onError(status) {
+				dictating = false;
+				if (dictationTimer) {
+					clearTimeout(dictationTimer);
+					dictationTimer = null;
+				}
+			},
+		});
+	}
+	catch (error) {
+		// Session creation fails when the phone app is not connected or the
+		// platform has no dictation. Leave it unset so the next tap retries,
+		// and let Pebble's own dictation UI report any failure to the user.
+		dictation = null;
+	}
+	return dictation;
 }
-catch (error) {
-}
+
+createDictation();
 
 function startDictation() {
 	if (alert || pending || dictating)
 		return;
-	if (!dictation) {
-		appendMessage("assistant", "Dictation is not available on this watch.");
+	const session = createDictation();
+	if (!session)
 		return;
-	}
-	dictation.configure({
+	session.configure({
 		confirm: !!settings.confirm,
 		errorDialogs: true,
 	});
@@ -1057,7 +1068,7 @@ function startDictation() {
 			dictationTimer = null;
 			dictating = false;
 		}, 30000);
-		dictation.start();
+		session.start();
 	}
 	catch (error) {
 		dictating = false;

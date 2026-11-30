@@ -292,7 +292,7 @@ describe("synthesis", () => {
 		};
 		controller.extractFacts = function(payload, callback) {
 			extractCalls++;
-			callback(null, { answer: "", time: "3:00pm", zone: "Pacific", date: "2026-11-29" });
+			callback(null, { answer: "Sunday, November 29, 2026", time: "3:00pm", zone: "Pacific", date: "2026-11-29" });
 		};
 		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
 			synthesisMessages = messages;
@@ -312,6 +312,8 @@ describe("synthesis", () => {
 		expect(question).toContain("Time");
 		expect(question).toContain("7:00 AM");
 		expect(question).toContain("Source time: 3:00pm Pacific");
+		expect(question).not.toContain("Sunday, November 29");
+		expect(question).toContain("Monday, November 30 at 7:00 AM");
 		expect(decideCalls).toBe(1);
 		expect(extractCalls).toBe(1);
 	});

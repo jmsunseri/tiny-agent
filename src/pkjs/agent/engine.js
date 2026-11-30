@@ -376,10 +376,10 @@ function factResult(result, found, converted, outside) {
         }
     }
     var parts = [];
-    if (found && found.answer) {
-        parts.push(found.answer);
-    }
     if (converted) {
+        // The converted local time is authoritative. Do not include the raw
+        // answer span when it carries the source date: a snippet that says
+        // "Sunday, November 29" must not pull the answer back to yesterday.
         parts.push(converted.text + ' (' + converted.relative + ').');
         if (converted.timestamp < Date.now()) {
             parts.push('This time has already passed.');
@@ -390,10 +390,12 @@ function factResult(result, found, converted, outside) {
         if (found && found.time && found.zone) {
             parts.push('Source time: ' + found.time + ' ' + found.zone + '.');
         }
+    } else if (found && found.answer) {
+        parts.push(found.answer);
     }
     focused.data = {
         results: [{
-            title: found && found.answer ? 'Answer' : 'Time',
+            title: converted ? 'Time' : 'Answer',
             description: parts.join(' ')
         }]
     };

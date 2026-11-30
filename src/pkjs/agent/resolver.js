@@ -30,7 +30,7 @@ var FACTS = {
     },
     reference: {
         type: 'text',
-        instructions: 'The person, thing, or event the user refers to, using the previous conversation. Leave empty if there is no reference.'
+        instructions: 'The person, thing, or event the user refers to, using the previous conversation. Prefer the subject of the earlier question over a detail that only appeared in the earlier answer. Leave empty if there is no reference.'
     },
     topic: {
         type: 'text',
@@ -103,7 +103,11 @@ function detect(prompt, context, callback) {
         var answers = response.answers || {};
         var resolution = answers.needs_resolution || {};
         var contextAnswer = answers.needs_context || {};
-        var needsResolution = typeof resolution.noul === 'number' ? resolution.noul >= 0.5 : false;
+        // Relative-window prompts sit near the decision boundary ("when is
+        // the next ... game?" scored 0.46 on one run and 0.74 on another).
+        // A missed window costs the whole date-scoped search, so accept the
+        // lower side; a false positive only costs one extra extraction.
+        var needsResolution = typeof resolution.noul === 'number' ? resolution.noul >= 0.4 : false;
         var needsContext = typeof contextAnswer.noul === 'number' ? contextAnswer.noul >= 0.5 : false;
         var targetAnswer = answers.target || {};
         var polarAnswer = answers.polar || {};
@@ -120,7 +124,7 @@ function detect(prompt, context, callback) {
 function facts(prompt, context, callback) {
     cloudflare.clairic(contextState(context, prompt), FACTS, extract.referenceDate(), function(err, result) {
         if (err) {
-            callback(null, {});
+            callback(err);
             return;
         }
         var answers = result.answers || {};
@@ -137,21 +141,54 @@ function facts(prompt, context, callback) {
     });
 }
 
-function queryBase(values, prompt, target) {
-    var base = '';
-    if (values.reference) {
-        base = values.reference;
+function normalized(value) {
+    return String(value || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+}
+
+// Clairic often returns the reference again as the topic ("New Orleans
+// Pelicans" + "New Orleans Pelicans game"), and the old equality check let the
+// name through twice. Compare by containment so a query never repeats a phrase.
+function overlaps(haystack, needle) {
+    var outer = normalized(haystack).toLowerCase();
+    var inner = normalized(needle).toLowerCase();
+    if (!outer || !inner) {
+        return false;
     }
-    if (values.topic && String(values.topic).toLowerCase() !== String(values.reference || '').toLowerCase()) {
-        base += (base ? ' ' : '') + values.topic;
+    return outer.indexOf(inner) !== -1 || inner.indexOf(outer) !== -1;
+}
+
+function hasWord(value, word) {
+    var words = normalized(value).toLowerCase().split(' ');
+    return words.indexOf(word) !== -1;
+}
+
+function dedupeWords(value) {
+    var words = normalized(value).split(' ');
+    var out = [];
+    for (var i = 0; i < words.length; i++) {
+        if (i && words[i].toLowerCase() === words[i - 1].toLowerCase()) {
+            continue;
+        }
+        out.push(words[i]);
+    }
+    return out.join(' ');
+}
+
+// The query is built from the grounded pieces, so it stays a name plus the
+// property that was asked for instead of the raw dictated sentence.
+function queryBase(values, prompt, target) {
+    var base = normalized(values.reference);
+    var topic = normalized(values.topic);
+    if (topic && !overlaps(base, topic)) {
+        base += (base ? ' ' : '') + topic;
     }
     if (!base) {
-        base = prompt;
+        base = normalized(prompt);
     }
-    if (target === 'time' && values.reference) {
+    if (target === 'time' && !hasWord(base, 'time')) {
         base += ' start time';
     }
-    return base;
+    return dedupeWords(base);
 }
 
 function selectContext(reference, messages) {
@@ -181,7 +218,15 @@ exports.resolve = function(prompt, recentMessages, callback) {
             return;
         }
         facts(prompt, context, function(factErr, values) {
-            var base = queryBase(values || {}, prompt, signal.target);
+            // A rate limit here means the rest of the turn will hit the same
+            // wall. Report it instead of routing into a burst of calls that
+            // can only fail.
+            if (factErr && factErr.status === 429) {
+                callback(factErr);
+                return;
+            }
+            values = values || {};
+            var base = queryBase(values, prompt, signal.target);
             var selected = signal.needsContext ? selectContext(values.reference, messages) : '';
             var result = {
                 needed: true,
@@ -206,6 +251,7 @@ exports.resolve = function(prompt, recentMessages, callback) {
 exports.detect = detect;
 exports.facts = facts;
 exports.queryBase = queryBase;
+exports.overlaps = overlaps;
 exports.selectContext = selectContext;
 exports.transcript = transcript;
 exports.contextState = contextState;

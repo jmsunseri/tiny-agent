@@ -77,6 +77,19 @@ describe("controller questions", () => {
 });
 
 describe("fact extraction", () => {
+	it("puts the question in Clairic's state", async () => {
+		let state = "";
+		cloudflare.clairic = vi.fn(function(text, fields, referenceDate, callback) {
+			state = text;
+			callback(null, { answers: {} });
+		});
+		await new Promise(resolve => controller.extractFacts(
+			payload, "Who are they playing?", () => resolve()
+		));
+		expect(state).toContain("Question: Who are they playing?");
+		expect(state).toContain("Blazer's Edge");
+	});
+
 	it("reads a generic answer plus optional time facts", async () => {
 		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
 			expect(fields.answer).toBeTruthy();

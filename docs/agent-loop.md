@@ -109,6 +109,9 @@ Key invariants:
 - The pre-tool resolver runs only when Clef says the request contains a
   relative phrase or a context reference. Clean requests skip Clairic and the
   deterministic query builder entirely. No chat model is called in this step.
+  The `needs_resolution` threshold is `0.4`, not `0.5`: “when is the next …?”
+  scored `0.46` on one run and `0.74` on another, and a missed window costs the
+  whole date-scoped search. A false positive only costs one extra extraction.
 - `TOOL_THRESHOLD = 0.60`, `CHAT_MARGIN = 0.15` (`router.js`). A tool is only
   accepted when its probability clears both; `chat` and `multi` are accepted
   directly as model choices.
@@ -152,12 +155,15 @@ disambiguation. It reads the recent eight turns, not just the four that
 4. The engine builds one precise query per date in the window from the
    reference, topic and target: for example
    `New Orleans Pelicans game start time November 29 2026` and
-   `... November 30 2026`. It also carries forward the previous turn that
-   mentions the reference. The router, extractor and synthesis use those
-   facts and that context; the original prompt stays in history. No chat model
-   is called in this step. A `next` window starts at the current instant and
-   runs forward; its search dates are the current local date and the following
-   days, so “next game” does not return a stale “next” page from last week.
+   `... November 30 2026`. Reference and topic are merged by containment, so
+   a grounded topic that repeats the reference (`New Orleans Pelicans` plus
+   `New Orleans Pelicans game`) never produces a doubled query. It also
+   carries forward the previous turn that mentions the reference. The router,
+   extractor and synthesis use those facts and that context; the original
+   prompt stays in history. No chat model is called in this step. A `next`
+   window starts at the current instant and runs forward; its search dates are
+   the current local date and the following days, so “next game” does not
+   return a stale “next” page from last week.
 The fields are generic: `window`, `date`, `place`, `reference`, `topic`, and `target` (`time`, `value`, `news`, `other`). Nothing is specific to sports; the same path works for a concert, a rally, a flight, or any other scheduled thing.
 
 5. When the controller points at a time-bearing result, Clairic extracts the
@@ -272,11 +278,12 @@ Details worth knowing:
   `{title, url, description, extra_snippets}`. Extra snippets are a Brave
   AI-plan feature; the free plan returns an empty array, so the description
   must still carry the answer.
-- **Clef ranks the snippets.** A choice question over `r1`…`rN` asks Clef
-  which result most likely contains the exact answer, not just a page about
-  the topic. The top five are kept for the controller and synthesis. If Clef
-  fails or returns no probabilities, every result is used so the answer cannot
-  be dropped.
+- **The controller ranks the snippets.** There is no separate ranking pass.
+  Brave's ten results go straight to the post-tool controller, whose
+  `answer_source` question sees the user's question and picks the result that
+  states the answer. Running a second, question-blind ranker before it doubled
+  the Clef calls per search and helped push a burst of questions into a 429.
+  Only the focused result reaches synthesis.
 - **Clef decides what happens after the tool returns.** A second Clef call
   answers three questions: is the result sufficient, which result contains the
   answer (`answer_source`, with `none` as an option), and
@@ -305,6 +312,21 @@ Details worth knowing:
   day cannot shift the answer. If the model returns a conversion, the engine
   formats the final local time deterministically; no second model pass can
   recompute the wrong zone.
+- **The phone remembers the event, not just its time.** When a web result
+  answers the question, the engine also stores the result set it came from
+  (`{reference, title, results, time, zone, date, local}`). A follow-up that
+  refers to the same event — “who are they playing?”, “where is it?” — is read
+  from that stored evidence with one Clairic extraction, instead of another
+  search, controller decision and synthesis pass. The recall matches the new
+  reference against the event's subject, title and results, so a follow-up that
+  names the detail just answered (“Sacramento Kings”) still finds the event.
+  This is generic: the same path answers a concert's venue or a flight's
+  destination. The event is dropped when the thread changes or history is
+  cleared.
+- **A rate limit stops the turn.** A Cloudflare 429 from the resolver,
+  controller or recall extraction replies “Cloudflare is rate limiting me.
+  Try again in a minute.” and does not start another search, which would only
+  spend more of the failing quota.
 - **Wikipedia fallback**: MediaWiki `generator=search` with `gsrlimit=3`,
   `prop=extracts`, `exintro=1`, `explaintext=1`, `exsentences=6`.
   `searchText()` strips question openers such as “who is the…” and “how tall

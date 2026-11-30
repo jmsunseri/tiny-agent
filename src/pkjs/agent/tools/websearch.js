@@ -6,17 +6,11 @@
 
 var http = require('../http');
 var settings = require('../settings');
-var cloudflare = require('../cloudflare');
 var log = require('../log');
 var wikipedia = require('./wikipedia');
 var text = require('../text');
 
 var MAX_RESULTS = 10;
-// Clef ranks the snippets and keeps the most likely candidates. Five focused
-// results beat ten noisy ones: the controller can see the time-bearing
-// snippet, and synthesis has less unrelated text to ignore. If Clef fails,
-// every result is kept so the answer cannot be dropped.
-var MAX_SYNTHESIS_RESULTS = 5;
 // Brave's extra snippets are only returned on its AI plans. Keep asking for
 // them when they are available, but do not depend on them: on the free plan
 // the description is the only evidence we get.
@@ -115,66 +109,6 @@ function braveSearch(query, callback) {
     });
 }
 
-function snippetCriteria(results) {
-    var criteria = {};
-    for (var i = 0; i < results.length; i++) {
-        var label = (results[i].title || '') + '. ' + resultText(results[i]);
-        if (label.length > 400) {
-            label = label.substring(0, 400);
-        }
-        criteria['r' + (i + 1)] = label;
-    }
-    return criteria;
-}
-
-function rankResults(query, results, callback) {
-    if (results.length <= MAX_SYNTHESIS_RESULTS) {
-        callback(results);
-        return;
-    }
-    var questions = {
-        snippet: {
-            type: 'choice',
-            instructions: 'Which search result is most likely to contain the exact answer to the question? Choose the snippet that contains the answer, not just a page about the topic.',
-            criteria: snippetCriteria(results)
-        }
-    };
-    cloudflare.clef(query, questions, function(err, result) {
-        if (err) {
-            log.warn('websearch.rank.failed', err);
-            callback(results);
-            return;
-        }
-        var answer = result.answers && result.answers.snippet;
-        var probabilities = (answer && answer.probabilities) || {};
-        var ranked = [];
-        var any = false;
-        for (var i = 0; i < results.length; i++) {
-            var key = 'r' + (i + 1);
-            var probability = typeof probabilities[key] === 'number' ? probabilities[key] : 0;
-            if (probability > 0) {
-                any = true;
-            }
-            ranked.push({ index: i, probability: probability });
-        }
-        if (!any) {
-            callback(results);
-            return;
-        }
-        ranked.sort(function(a, b) {
-            return b.probability - a.probability;
-        });
-        var picked = [];
-        var picks = [];
-        for (var j = 0; j < ranked.length && j < MAX_SYNTHESIS_RESULTS; j++) {
-            picked.push(results[ranked[j].index]);
-            picks.push({ index: ranked[j].index, probability: ranked[j].probability });
-        }
-        log.info('websearch.rank', { query: query, picks: picks });
-        callback(picked);
-    });
-}
-
 function firstResultText(source, results) {
     var first = results[0] || {};
     var prefix = source === 'wikipedia' ? 'Wikipedia: ' : 'Top result: ';
@@ -230,18 +164,21 @@ function run(args, ctx, callback) {
             callback({ ok: false, error: err.message || 'Web search failed.' });
             return;
         }
-        rankResults(query, results, function(ranked) {
-            log.info('websearch.result', {
-                query: query,
-                source: 'brave',
-                candidates: results.length,
-                count: ranked.length
-            });
-            callback({
-                ok: true,
-                data: { query: query, source: 'brave', results: ranked },
-                text: firstResultText('brave', ranked)
-            });
+        // The controller already chooses the one result that answers the
+        // question, and it sees the question while this ranker did not. Running
+        // both doubled the Cloudflare calls per search and was the call that
+        // tipped a burst of questions into a 429. Keep all candidates for the
+        // controller; only the focused result reaches synthesis.
+        log.info('websearch.result', {
+            query: query,
+            source: 'brave',
+            candidates: results.length,
+            count: results.length
+        });
+        callback({
+            ok: true,
+            data: { query: query, source: 'brave', results: results },
+            text: firstResultText('brave', results)
         });
     });
 }
@@ -291,6 +228,4 @@ exports.websearch = {
 
 exports.queryFor = queryFor;
 exports.braveSearch = braveSearch;
-exports.rankResults = rankResults;
-exports.snippetCriteria = snippetCriteria;
 exports.firstResultText = firstResultText;

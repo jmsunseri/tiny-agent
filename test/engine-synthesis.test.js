@@ -290,7 +290,7 @@ describe("synthesis", () => {
 				confidence: 0.5,
 			});
 		};
-		controller.extractFacts = function(payload, callback) {
+		controller.extractFacts = function(payload, question, callback) {
 			extractCalls++;
 			callback(null, { answer: "Sunday, November 29, 2026", time: "3:00pm", zone: "Pacific", date: "2026-11-29" });
 		};
@@ -376,7 +376,7 @@ describe("synthesis", () => {
 				confidence: 0.8,
 			});
 		};
-		controller.extractFacts = function(payload, callback) {
+		controller.extractFacts = function(payload, question, callback) {
 			callback(null, { time: "6:00 PM", zone: "ET", date: "2026-11-29" });
 		};
 		cloudflare.chat = vi.fn(function(model, chatMessages, chatTools, chatOptions, callback) {
@@ -457,7 +457,7 @@ describe("synthesis", () => {
 				confidence: 0.9,
 			});
 		};
-		controller.extractFacts = function(payload, callback) {
+		controller.extractFacts = function(payload, question, callback) {
 			callback(null, {
 				answer: "Sunday, November 29, 2026",
 				time: "6:00 PM ET",
@@ -532,7 +532,7 @@ describe("synthesis", () => {
 				confidence: 0.9,
 			});
 		};
-		controller.extractFacts = function(payload, callback) {
+		controller.extractFacts = function(payload, question, callback) {
 			callback(null, {
 				answer: "9:00 PM CST",
 				time: "9:00 PM CST",
@@ -554,6 +554,235 @@ describe("synthesis", () => {
 			error: null,
 			text: "It is Tuesday, December 1 at 11:00 AM.",
 		});
+		expect(cloudflare.chat).not.toHaveBeenCalled();
+		const event = history.getEventFact();
+		expect(event.reference).toBe("New Orleans Pelicans");
+		expect(event.description).toContain("9 PM CST");
+		expect(event.local).toContain("Tuesday, December 1 at 11:00 AM");
+	});
+
+	it("answers a follow-up from the remembered event without searching", async () => {
+		history.begin();
+		history.setEventFact({
+			reference: "New Orleans Pelicans",
+			topic: "game",
+			title: "New Orleans Pelicans vs Sacramento Kings Nov 30, 2026 Game Details",
+			description: "Pelicans · @Golden 1 Center · Kings · Date & Start Time: Monday, November 30, 2026 · 9:00 PM CST",
+			local: "Tuesday, December 1 at 11:00 AM (+08:00)",
+		});
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				queryBase: "New Orleans Pelicans opponent",
+				queries: [],
+				context: "User: When is the next New Orleans Pelicans game?\nAssistant: It is Tuesday, December 1 at 11:00 AM.",
+				reference: "New Orleans Pelicans",
+				topic: "game",
+				attribute: "opponent",
+				place: "",
+				targetKind: "value",
+				polar: false,
+			});
+		};
+		router.decide = vi.fn();
+		tools.execute = vi.fn();
+		cloudflare.chat = vi.fn();
+		controller.extractFacts = function(payload, question, callback) {
+			expect(question.text).toBe("Who are they playing?");
+			expect(question.context).toContain("New Orleans Pelicans");
+			expect(payload.results[0].title).toContain("Sacramento Kings");
+			callback(null, { answer: "Sacramento Kings", time: "", zone: "", date: "" });
+		};
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Who are they playing?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "Sacramento Kings" });
+		expect(router.decide).not.toHaveBeenCalled();
+		expect(tools.execute).not.toHaveBeenCalled();
+		expect(cloudflare.chat).not.toHaveBeenCalled();
+	});
+
+	it("recalls the same event when the follow-up names the detail just answered", async () => {
+		history.begin();
+		history.setEventFact({
+			reference: "New Orleans Pelicans",
+			title: "New Orleans Pelicans vs Sacramento Kings Nov 30, 2026 Game Details",
+			description: "Pelicans · @Golden 1 Center · Kings · 9:00 PM CST",
+			results: [
+				{ title: "New Orleans Pelicans vs Sacramento Kings Nov 30, 2026", description: "Golden 1 Center" },
+			],
+		});
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				queryBase: "Sacramento Kings game",
+				queries: [],
+				context: "User: Who are they playing?\nAssistant: Sacramento Kings",
+				reference: "Sacramento Kings",
+				topic: "Sacramento Kings",
+				place: "",
+				targetKind: "value",
+				polar: false,
+			});
+		};
+		router.decide = vi.fn();
+		tools.execute = vi.fn();
+		cloudflare.chat = vi.fn();
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, { answer: "Golden 1 Center", time: "", zone: "", date: "" });
+		};
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Where are they playing?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result).toEqual({ error: null, text: "Golden 1 Center" });
+		expect(tools.execute).not.toHaveBeenCalled();
+		expect(cloudflare.chat).not.toHaveBeenCalled();
+	});
+
+	it("reports a rate limit instead of showing the raw snippet", async () => {
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "capital of Australia" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: { results: [{ title: "Canberra", description: "Canberra is the capital." }] },
+				text: "Canberra",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				sufficient: true,
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, { answer: "Canberra", time: "", zone: "", date: "" });
+		};
+		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
+			callback({ code: "cloudflare", status: 429, message: "rate limited" });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "What is the capital of Australia?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.text).toContain("rate limiting");
+		expect(result.text).not.toContain("Canberra");
+	});
+
+	it("stops when the resolver is rate limited", async () => {
+		resolver.resolve = function(prompt, recent, callback) {
+			callback({ code: "cloudflare", status: 429, message: "rate limited" });
+		};
+		router.decide = vi.fn();
+		cloudflare.chat = vi.fn();
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "When is the next New Orleans Pelicans game?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.text).toContain("rate limiting");
+		expect(router.decide).not.toHaveBeenCalled();
+		expect(cloudflare.chat).not.toHaveBeenCalled();
+	});
+
+	it("stops on a controller rate limit instead of searching again", async () => {
+		let searches = 0;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: false,
+				prompt: prompt,
+				queryBase: "New Orleans Pelicans start time",
+				queries: ["first query", "second query"],
+				context: "",
+				reference: "New Orleans Pelicans",
+				topic: "game",
+				place: "",
+				targetKind: "time",
+				polar: false,
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: false,
+			});
+		};
+		extract.run = vi.fn();
+		tools.execute = function(name, args, ctx, callback) {
+			searches++;
+			callback({
+				ok: true,
+				data: { results: [{ title: "Game", description: "Tip-off is at 9 PM CST." }] },
+				text: "Game",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				failed: true,
+				error: { code: "cloudflare", status: 429, message: "rate limited" },
+				sufficient: false,
+				answerSource: null,
+				answerSources: [],
+				next: "answer",
+				probabilities: {},
+				confidence: 0,
+			});
+		};
+		cloudflare.chat = vi.fn();
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "When is the next New Orleans Pelicans game?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.text).toContain("rate limiting");
+		expect(searches).toBe(1);
 		expect(cloudflare.chat).not.toHaveBeenCalled();
 	});
 });

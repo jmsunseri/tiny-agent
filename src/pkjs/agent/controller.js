@@ -123,7 +123,19 @@ exports.decide = function(ctx, tool, result, callback) {
     cloudflare.clef(stateFor(ctx, tool, result), questions, function(err, response) {
         if (err) {
             log.warn('controller.failed', err);
-            callback(null, { sufficient: false, answerSource: null, answerSources: [], next: 'answer', probabilities: {}, confidence: 0 });
+            // Mark this as a failure rather than a "no answer" decision. The
+            // engine must not treat a 429 as evidence that it needs to search
+            // again, which is what made one rate limit cost a second query.
+            callback(null, {
+                failed: true,
+                error: err,
+                sufficient: false,
+                answerSource: null,
+                answerSources: [],
+                next: 'answer',
+                probabilities: {},
+                confidence: 0
+            });
             return;
         }
         var decision = evaluate(response);
@@ -135,7 +147,7 @@ exports.decide = function(ctx, tool, result, callback) {
 var FACT_FIELDS = {
     answer: {
         type: 'text',
-        instructions: 'The sentence or clause in this result that directly answers the user\'s question. For a yes/no question, it must contain yes or no, or the value that settles it. For a time question, it must contain a time. If the result only describes the topic or gives background, leave empty. Quote it exactly.'
+        instructions: 'The sentence or clause in these results that directly answers the user\'s question. For a yes/no question, it must contain yes or no, or the value that settles it. For a time question, it must contain a time. For a who, what, or where question, it must contain the name or place asked for, even when the sentence is just that name. Never answer with the subject itself or with a bare result title; the answer is the other thing the question asks for. If the results only describe the topic or give background, leave empty. Quote it exactly.'
     },
     time: {
         type: 'text',
@@ -151,13 +163,32 @@ var FACT_FIELDS = {
     }
 };
 
-exports.extractFacts = function(payload, callback) {
+exports.extractFacts = function(payload, question, callback) {
+    // Accept the older (payload, callback) form too. The question matters:
+    // without it Clairic cannot tell which clause answers the request, so a
+    // "who are they playing?" lookup returned the schedule's own title.
+    if (typeof question === 'function') {
+        callback = question;
+        question = '';
+    }
+    var questionText = typeof question === 'string' ?
+        question : (question && question.text) || '';
+    var context = typeof question === 'object' && question ? question.context || '' : '';
+    questionText = String(questionText).replace(/^\s+|\s+$/g, '');
     var results = (payload && payload.results) || [];
     var lines = [];
     for (var i = 0; i < results.length; i++) {
         lines.push((results[i].title || '') + ': ' + (results[i].description || ''));
     }
-    cloudflare.clairic(lines.join('\n'), FACT_FIELDS, extract.referenceDate(), function(err, result) {
+    var state = '';
+    if (questionText) {
+        state += 'Question: ' + questionText + '\n';
+    }
+    if (context) {
+        state += String(context).replace(/^\s+|\s+$/g, '') + '\n';
+    }
+    state += lines.join('\n');
+    cloudflare.clairic(state, FACT_FIELDS, extract.referenceDate(), function(err, result) {
         if (err) {
             callback(err);
             return;

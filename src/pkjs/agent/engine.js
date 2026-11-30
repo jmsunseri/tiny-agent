@@ -26,6 +26,7 @@ var location = require('../location');
 var MAX_CHAT_ROUNDS = 10;
 var MAX_TEXT = 700;
 var MULTI_REPLY = 'One thing at a time please.';
+var RATE_LIMIT_REPLY = 'Cloudflare is rate limiting me. Try again in a minute.';
 
 function truncate(value, limit) {
     var cleaned = text.clean(value);
@@ -404,6 +405,149 @@ function factResult(result, found, converted, outside) {
     return focused;
 }
 
+// The results the answer was read from. The snippet holding the time is often
+// a bare fixture line ("Mon. Nov 30, 9:00 PM CST"), while a neighbouring
+// result names the other side. Keeping the whole evidence set lets the next
+// follow-up ("who are they playing?", "where is it?") be read from what the
+// phone already fetched instead of searching for the same event again.
+function eventResults(focused, source) {
+    var results = [];
+    var seen = {};
+    function add(result) {
+        var item = result || {};
+        var title = text.clean(item.title || '');
+        var description = text.clean(item.description || '');
+        if (!description && !title) {
+            return;
+        }
+        var key = (title + '\n' + description).toLowerCase();
+        if (seen[key]) {
+            return;
+        }
+        seen[key] = true;
+        results.push({
+            title: title,
+            description: description.slice(0, 400)
+        });
+    }
+    var focusList = focused && focused.data && focused.data.results;
+    if (focusList) {
+        add(focusList[0]);
+    }
+    var all = source && source.data && source.data.results;
+    if (all) {
+        for (var i = 0; i < all.length && results.length < 5; i++) {
+            add(all[i]);
+        }
+    }
+    return results;
+}
+
+function rememberEvent(ctx, focused, source, found, converted) {
+    var facts = ctx.resolvedFacts || {};
+    var results = eventResults(focused, source);
+    if (!results.length || !facts.reference) {
+        return;
+    }
+    var event = {
+        reference: facts.reference,
+        topic: facts.topic || '',
+        question: ctx.resolvedPrompt || ctx.prompt || '',
+        title: results[0].title,
+        description: results[0].description,
+        results: results,
+        time: found && found.time ? found.time : '',
+        zone: found && found.zone ? found.zone : '',
+        date: found && found.date ? found.date : '',
+        local: converted ? converted.text : ''
+    };
+    history.setEventFact(event);
+    log.info('event.remembered', {
+        reference: event.reference,
+        title: event.title,
+        results: results.length,
+        time: event.local || event.time
+    });
+}
+
+// A follow-up about the event that was just answered ("who are they playing?",
+// "where is it?") can be read from the remembered snippet. That costs one
+// extraction instead of a search, a controller decision and a synthesis pass,
+// and it cannot return a different event from the one the user is asking about.
+function rememberedEvent(resolution) {
+    if (!resolution || !resolution.needsContext || resolution.polar) {
+        return null;
+    }
+    if (resolution.targetKind === 'time') {
+        return null;
+    }
+    // The remembered event is the next one. A question that names a different
+    // day is not about it, so leave that to a fresh search.
+    if (resolution.window && resolution.window.kind !== 'next') {
+        return null;
+    }
+    var event = history.getEventFact();
+    if (!event || !event.description) {
+        return null;
+    }
+    if (!mentionsEvent(event, resolution.reference)) {
+        return null;
+    }
+    return event;
+}
+
+// The follow-up may name the subject ("the Pelicans") or the detail that was
+// just answered ("Sacramento Kings"). Both point at the same remembered event,
+// so match against the event title as well as its reference.
+function mentionsEvent(event, value) {
+    if (!value) {
+        return false;
+    }
+    if (resolver.overlaps(event.reference, value)) {
+        return true;
+    }
+    if (resolver.overlaps(event.title, value)) {
+        return true;
+    }
+    var results = event.results || [];
+    for (var i = 0; i < results.length; i++) {
+        if (resolver.overlaps(results[i].title, value)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function recallEvent(event, question, callback) {
+    var results = event.results && event.results.length ?
+        event.results :
+        [{ title: event.title || '', description: event.description }];
+    var context = 'Subject: ' + event.reference;
+    if (event.local) {
+        context += '\nEvent time: ' + withoutOffset(event.local);
+    }
+    controller.extractFacts({ results: results }, {
+        text: question,
+        context: context
+    }, function(err, found) {
+        if (err) {
+            callback('', err);
+            return;
+        }
+        if (!found || !found.answer) {
+            callback('');
+            return;
+        }
+        var answer = text.clean(found.answer);
+        if (!answer || answer.length > 200) {
+            callback('');
+            return;
+        }
+        log.info('event.recall', { question: question, answer: answer });
+        callback(answer);
+    });
+}
+
 function localizeResult(tool, result, offset) {
     var payload = synthesisPayload(tool, result);
     if (!payload || !payload.results) {
@@ -582,6 +726,12 @@ function runFastPath(ctx, decision, state, callback) {
                         if (synthErr) {
                             log.warn('synthesis.failed', synthErr);
                         }
+                        // A raw snippet is not a better answer than a plain
+                        // "try again" when the model never ran.
+                        if (synthErr && synthErr.status === 429) {
+                            warnAndDone(RATE_LIMIT_REPLY, callback);
+                            return;
+                        }
                         finish(template.text, callback);
                         return;
                     }
@@ -623,7 +773,12 @@ function runFastPath(ctx, decision, state, callback) {
                         return;
                     }
                     var focused = focusResult(webResult, candidates[position].index);
-                    controller.extractFacts(synthesisPayload(tool, focused), function(extractErr, found) {
+                    controller.extractFacts(synthesisPayload(tool, focused), ctx.resolvedPrompt || ctx.prompt,
+                        function(extractErr, found) {
+                        if (extractErr && extractErr.status === 429) {
+                            warnAndDone(RATE_LIMIT_REPLY, callback);
+                            return;
+                        }
                         if (extractErr || !found) {
                             attempt(position + 1);
                             return;
@@ -658,6 +813,11 @@ function runFastPath(ctx, decision, state, callback) {
                                 date: found.date || '',
                                 local: converted.text
                             });
+                        }
+                        if (converted || found.answer) {
+                            rememberEvent(ctx, focused, webResult, found, converted);
+                        }
+                        if (converted) {
                             if (ctx.polar) {
                                 var verb = converted.timestamp < Date.now() ?
                                     'happened on ' : 'is scheduled for ';
@@ -719,7 +879,18 @@ function runFastPath(ctx, decision, state, callback) {
                 var payload = synthesisPayload(tool, webResult);
                 controller.decide(ctx, tool, payload, function(controllerErr, next) {
                     if (controllerErr || !next) {
-                        synthesizeResult(webResult, false, usedArgs);
+                        synthesizeResult(focusResult(webResult, 1), false, usedArgs);
+                        return;
+                    }
+                    if (next.failed) {
+                        // A rate limit is not "the result was insufficient":
+                        // searching again only spends more of the quota. Stop
+                        // and say so instead of digging a deeper hole.
+                        if (next.error && next.error.status === 429) {
+                            warnAndDone(RATE_LIMIT_REPLY, callback);
+                            return;
+                        }
+                        synthesizeResult(focusResult(webResult, 1), false, usedArgs);
                         return;
                     }
                     if (next.next === 'chat') {
@@ -736,6 +907,10 @@ function runFastPath(ctx, decision, state, callback) {
                         finish('Could you clarify what you are asking about?', callback);
                         return;
                     }
+                    // The window fallback is a data problem, not a second
+                    // opinion: every candidate was for the wrong date. Ask
+                    // for the next date before giving up, even when Clef was
+                    // confident about the first set.
                     answerResult(webResult, next, usedArgs, nextWindowQuery);
                 });
             }
@@ -886,6 +1061,10 @@ exports.runTurn = function(opts) {
         resolver.resolve(prompt, recent, function(resolveErr, resolution) {
             if (resolveErr) {
                 log.warn('resolver.failed', resolveErr);
+                if (resolveErr.status === 429) {
+                    warnAndDone(RATE_LIMIT_REPLY, callback);
+                    return;
+                }
                 proceed(prompt, priorContext, '', null, [], null);
                 return;
             }
@@ -907,6 +1086,27 @@ exports.runTurn = function(opts) {
             }
             if (!routerContext) {
                 routerContext = priorContext;
+            }
+            var event = rememberedEvent(resolution);
+            if (event) {
+                log.info('event.recall.pending', {
+                    question: prompt,
+                    reference: event.reference,
+                    title: event.title
+                });
+                recallEvent(event, prompt, function(answer, recallErr) {
+                    if (answer) {
+                        finish(answer, callback);
+                        return;
+                    }
+                    if (recallErr && recallErr.status === 429) {
+                        warnAndDone(RATE_LIMIT_REPLY, callback);
+                        return;
+                    }
+                    proceed(resolution.prompt || prompt, routerContext, selected,
+                        resolution.window, resolution.queries, resolution);
+                });
+                return;
             }
             proceed(resolution.prompt || prompt, routerContext, selected, resolution.window, resolution.queries, resolution);
         });

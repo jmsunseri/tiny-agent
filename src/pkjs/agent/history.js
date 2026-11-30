@@ -7,6 +7,7 @@
 
 var STORAGE_KEY = 'ta.transcript';
 var TIME_FACT_KEY = 'ta.timefact';
+var EVENT_FACT_KEY = 'ta.eventfact';
 var SCHEMA_VERSION = 2;
 var MAX_TURNS = 500;
 var MAX_TOTAL_CHARS = 200000;
@@ -88,10 +89,22 @@ function trim(data) {
     }
 }
 
+function clearFacts() {
+    var store = storage();
+    if (!store) {
+        return;
+    }
+    store.removeItem(TIME_FACT_KEY);
+    store.removeItem(EVENT_FACT_KEY);
+}
+
 function begin(preferredThreadId) {
     var data = load();
     if (preferredThreadId && preferredThreadId !== data.threadId) {
         data = empty(preferredThreadId);
+        // A new thread has no shared subject, so the remembered event and its
+        // source snippet must not leak into it.
+        clearFacts();
     }
     if (!data.threadId) {
         data.threadId = newThreadId();
@@ -146,10 +159,7 @@ function recentMessages(maxTurns) {
 }
 
 function clear() {
-    var store = storage();
-    if (store) {
-        store.removeItem(TIME_FACT_KEY);
-    }
+    clearFacts();
     var data = empty(newThreadId());
     save(data);
     return data.threadId;
@@ -182,6 +192,34 @@ function getTimeFact() {
     }
 }
 
+// The last event the engine actually read, including the snippet the answer
+// came from. A follow-up such as "who are they playing?" or "where is it?"
+// can then be answered from that snippet instead of searching again: the
+// opponent and venue were already on screen in the source result.
+function setEventFact(fact) {
+    var store = storage();
+    if (!store || !fact) {
+        return;
+    }
+    store.setItem(EVENT_FACT_KEY, JSON.stringify(fact));
+}
+
+function getEventFact() {
+    var store = storage();
+    if (!store) {
+        return null;
+    }
+    var raw = store.getItem(EVENT_FACT_KEY);
+    if (!raw) {
+        return null;
+    }
+    try {
+        return JSON.parse(raw);
+    } catch (error) {
+        return null;
+    }
+}
+
 exports.begin = begin;
 exports.append = append;
 exports.recentContext = recentContext;
@@ -191,6 +229,9 @@ exports.load = load;
 exports.save = save;
 exports.setTimeFact = setTimeFact;
 exports.getTimeFact = getTimeFact;
+exports.setEventFact = setEventFact;
+exports.getEventFact = getEventFact;
+exports.clearFacts = clearFacts;
 exports.newThreadId = newThreadId;
 exports.STORAGE_KEY = STORAGE_KEY;
 exports.MAX_CONTEXT_MESSAGES = MAX_CONTEXT_MESSAGES;

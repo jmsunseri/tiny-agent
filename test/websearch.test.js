@@ -3,7 +3,6 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const http = require("../src/pkjs/agent/http.js");
-const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const websearchModule = require("../src/pkjs/agent/tools/websearch.js");
 const websearch = websearchModule.websearch;
 const wikipedia = require("../src/pkjs/agent/tools/wikipedia.js");
@@ -11,7 +10,6 @@ const tools = require("../src/pkjs/agent/tools/index.js");
 const engine = require("../src/pkjs/agent/engine.js");
 
 const originalGet = http.getJson;
-const originalClef = cloudflare.clef;
 
 const result = {
 	ok: true,
@@ -41,7 +39,6 @@ function runSearch(query, prompt) {
 
 afterEach(() => {
 	http.getJson = originalGet;
-	cloudflare.clef = originalClef;
 	vi.restoreAllMocks();
 });
 
@@ -108,52 +105,6 @@ describe("web search query", () => {
 			{ query: "Pelicans" },
 			{ prompt: "Are the New Orleans Pelicans playing today?" },
 		)).toBe("Are the New Orleans Pelicans playing today?");
-	});
-});
-
-describe("snippet ranking", () => {
-	function snippets(count) {
-		const out = [];
-		for (let i = 1; i <= count; i++) {
-			out.push({
-				title: "Result " + i,
-				description: i === 9 ? "New Orleans Saints at Cincinnati Bengals, 1 p.m., CBS." : "Generic schedule page.",
-			});
-		}
-		return out;
-	}
-
-	it("keeps the five snippets Clef thinks are most likely to contain the answer", async () => {
-		const results = snippets(11);
-		cloudflare.clef = vi.fn(function(state, questions, callback) {
-			expect(questions.snippet.criteria.r9).toContain("1 p.m.");
-			const probabilities = {};
-			for (let i = 1; i <= 11; i++)
-				probabilities["r" + i] = i === 9 ? 0.9 : 0.01;
-			callback(null, { answers: { snippet: { probabilities } } });
-		});
-
-		const ranked = await new Promise(resolve => websearchModule.rankResults("what time is the game?", results, resolve));
-		expect(ranked).toHaveLength(5);
-		expect(ranked[0].description).toContain("1 p.m.");
-	});
-
-	it("uses every snippet when Clef fails", async () => {
-		const results = snippets(11);
-		cloudflare.clef = vi.fn(function(state, questions, callback) {
-			callback({ code: "clef-failed", message: "nope" });
-		});
-
-		const ranked = await new Promise(resolve => websearchModule.rankResults("what time is the game?", results, resolve));
-		expect(ranked).toBe(results);
-	});
-
-	it("skips Clef when there are already five or fewer results", async () => {
-		const results = snippets(5);
-		cloudflare.clef = vi.fn();
-		const ranked = await new Promise(resolve => websearchModule.rankResults("what time is the game?", results, resolve));
-		expect(cloudflare.clef).not.toHaveBeenCalled();
-		expect(ranked).toBe(results);
 	});
 });
 

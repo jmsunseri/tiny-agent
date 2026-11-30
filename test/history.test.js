@@ -33,4 +33,23 @@ describe("history", () => {
 		expect(after).not.toBe(before);
 		expect(history.load().turns).toEqual([]);
 	});
+
+	it("remembers the event a reply was read from", () => {
+		history.begin();
+		history.setEventFact({
+			reference: "New Orleans Pelicans",
+			title: "Pelicans vs Kings",
+			description: "Pelicans vs Sacramento Kings, 9:00 PM CST.",
+		});
+		expect(history.getEventFact().description).toContain("Sacramento Kings");
+		history.clear();
+		expect(history.getEventFact()).toBe(null);
+	});
+
+	it("drops the remembered event when the thread changes", () => {
+		history.begin("thread-a");
+		history.setEventFact({ reference: "New Orleans Pelicans", description: "Kings" });
+		history.begin("thread-b");
+		expect(history.getEventFact()).toBe(null);
+	});
 });

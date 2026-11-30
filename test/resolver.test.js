@@ -69,6 +69,25 @@ describe("resolver", () => {
 		});
 	});
 
+	it("resolves a prompt whose relative wording is borderline", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback(null, {
+				answers: {
+					needs_resolution: { noul: 0.46 },
+					needs_context: { noul: 0.49 },
+					target: { choice: "time" },
+					polar: { noul: 0.02 },
+				},
+			});
+		});
+		const signal = await new Promise(resolve => {
+			resolver.detect("When is the next New Orleans Pelicans game?", "", (err, value) => resolve(value));
+		});
+		expect(signal.needed).toBe(true);
+		expect(signal.needsResolution).toBe(true);
+		expect(signal.needsContext).toBe(false);
+	});
+
 	it("builds an absolute window and topic from Clairic facts", async () => {
 		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
 			expect(fields.window).toBeTruthy();
@@ -102,6 +121,15 @@ describe("resolver", () => {
 			topic: "game",
 		}, "Do the Pelicans have a game today?", "other")).toBe("New Orleans Pelicans game");
 	});
+
+	it("never repeats the reference in the query", () => {
+		expect(resolver.queryBase({
+			reference: "New Orleans Pelicans",
+			topic: "New Orleans Pelicans game",
+		}, "When is the next New Orleans Pelicans game?", "time"))
+			.toBe("New Orleans Pelicans start time");
+	});
+
 
 
 	it("selects the previous turn that mentions the reference", () => {

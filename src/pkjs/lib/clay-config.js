@@ -238,6 +238,10 @@ function buildConfig(settings, allNotes, noteStats) {
 			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
 		},
 		{
+			type: "text",
+			defaultValue: "<small>Go to Settings → General → Enable Index Feed.</small>",
+		},
+		{
 			type: "notes-list",
 			id: "notes-list",
 			messageKey: "DELETED_NOTES",
@@ -254,7 +258,7 @@ function buildConfig(settings, allNotes, noteStats) {
 	const about = tagGroup([
 		{
 			type: "text",
-			defaultValue: "<strong>Tiny Agent " + esc(settings.VERSION || "0.2.0") + "</strong><br>" +
+			defaultValue: "<strong>Tiny Agent " + esc(settings.VERSION || "0.2.1") + "</strong><br>" +
 				"A voice-first AI assistant for Pebble, built with Alloy and Poco.",
 		},
 		{

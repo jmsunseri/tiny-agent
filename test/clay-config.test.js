@@ -15,7 +15,7 @@ const settings = {
 	themeAccent: "#FF0000",
 	themeUserText: "#0000AA",
 	themeAgentText: "#AA0000",
-	VERSION: "0.2.0",
+	VERSION: "0.2.1",
 };
 
 describe("Clay config", () => {
@@ -112,6 +112,19 @@ describe("Clay config", () => {
 		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
 		expect(toggle.defaultValue).toBe(false);
 		expect(toggle.group).toBe("notes");
+	});
+
+	it("tells people where to enable the Index feed", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const hint = config.find(item =>
+			item.group === "notes" &&
+			typeof item.defaultValue === "string" &&
+			item.defaultValue.includes("Enable Index Feed")
+		);
+		expect(hint).toBeDefined();
+		expect(hint.type).toBe("text");
+		expect(hint.defaultValue).toContain("<small>");
+		expect(hint.defaultValue).toContain("Settings → General");
 	});
 
 	it("keeps the Index feed copy on when stored", () => {

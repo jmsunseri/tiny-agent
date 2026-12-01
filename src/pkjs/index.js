@@ -16,7 +16,7 @@ const { tabsComponent, clayTabsCustomFn } = require("./lib/clay-tabs");
 const { notesListComponent } = require("./lib/notes-list");
 
 const SETTINGS_KEY = "clay-settings";
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 const REGISTRATION_CONFIG = [
 	{ type: "heading", defaultValue: "" },

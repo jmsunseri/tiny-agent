@@ -18,7 +18,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
 - Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
-- Theme colours and a font-size override in Clay, plus a Notes tab with the most recently changed notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
+- Theme colours and a font-size override in Clay, plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note deletion, an optional AI cleanup toggle, and an off-by-default copy to the Pebble Index feed.
 
 ## A faster agent loop: resolve, route, extract, act, answer
 
@@ -128,6 +128,7 @@ npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
 npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes     # note cleanup, edits and routing
+npm run eval:notes:e2e # multi-turn note conversations through the agent loop
 npm run eval:analyze   # table of the saved follow-up pair runs
 npm run catalog        # Cloudflare model catalog (maintenance, not an eval)
 ```
@@ -178,9 +179,11 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
 | `src/pkjs/agent/controller.js` | Post-tool sufficiency, answer source and next action |
 | `src/pkjs/lib/clay-config.js` | Setup / Options / Notes / About tabs |
-| `src/pkjs/lib/notes.js` | Phone-side note store, search, caps, undo |
-| `src/pkjs/lib/notes-list.js` | Expandable Clay note list with pending deletions |
-| `src/pkjs/agent/tools/notes.js` | Note tools, cleanup and update prompts, background reflow |
+| `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
+| `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
+| `src/pkjs/lib/index-feed.js` | Opt-in copy of notes into the Pebble Index feed |
+| `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
+| `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
 | `src/pkjs/agent/tools/convert.js` | Deterministic unit conversion (length, mass, volume, temperature, speed, area, time) |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list |
@@ -188,13 +191,18 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 
 ## Notes
 
-Say "make a note that...", "remember that...", or "jot this down" and Tiny saves the note on the phone and replies "Noted". After a reply, "save that to a note" saves the answer itself; a bare "make a note" with no content still asks what the note should say. Notes live in phone storage, most recently changed first, in the **Notes** tab in Clay. Tap a note to expand it. Each note has a Delete control, but deletions are pending until you tap **Save**.
+Say "make a note that...", "remember that...", or "jot this down" and Tiny saves the note on the phone and replies "Noted". After a reply, "save that to a note" saves the answer itself; a bare "make a note" with no content still asks what the note should say. Notes live in phone storage, most recently changed first, in the **Notes** tab in Clay. Each note has a title, optional prose content, and a list of items. Tap a note to expand the prose and items. Each note has a Delete control, but deletions are pending until you tap **Save**.
 
-- **Updating**: "add carrots to my grocery list" finds the most recently changed matching note and applies the change. The updated note moves back to the top of the list. The model may add, remove, reorder, correct, or replace items, so "add carrots and remove celery" works. With no matching note, Tiny starts a new one from the words you used to refer to it.
+- **Structure**: "make a grocery list with milk and eggs" becomes a note titled *Grocery list* with milk and eggs as separate items. A prose note keeps its wording in content. The cleanup model proposes the title, prose and items; a title the user dictated, or a list name recovered from the command ("make a shopping list"), wins over the model's suggestion.
+- **Updating**: "add carrots to my grocery list" finds the matching note and appends carrots to its items. "Remove celery" removes that item. "Add carrots and remove celery" does both. Simple add/remove/replace instructions are applied deterministically without a rewrite, so the common case cannot turn into a duplicate note.
+- **References**: "add bread to that note", "add bread to the note", or just "add bread" use the most recently changed note. A named reference is matched against titles first, then items, then prose. On an update, if a list name misses the generated title, the only list note is used. With no matching named note, Tiny starts a new one from the reference.
+- **Complex edits**: reordering, changing a quantity, or rewriting prose uses the chat model. The model receives the structured note and returns the complete updated title, content and items. The updated note moves back to the top of the list.
 - **Cleanup**: the **Use AI to clean up note text** toggle (on by default) removes fillers and false starts and resolves corrections such as "never mind, burgers instead". With it off, the extracted text is stored exactly as dictated. There is no regex-based text surgery either way.
-- **Speed**: both creating and updating reply "Noted" immediately. Cleanup and updates run in the background. A failed update leaves the note unchanged and posts "I couldn't update your note, so it was left unchanged." into the conversation. Creating a note whose cleanup fails simply keeps the raw text.
-- **Undo**: "undo that last change" restores the previous version of the most recently changed note. It is one step deep; saying it twice redoes the change.
-- **Capacity**: up to 200 notes, 2,000 characters per note. The least recently changed notes are pruned automatically when the 200-note limit is reached, and the Notes tab shows the current count. The tab renders the 50 most recently changed notes, stopping earlier if the page payload would grow too large for Clay's data URI; older notes stay on the phone and can be read by asking.
+- **Speed**: both creating and updating reply "Noted" immediately. Cleanup and complex updates run in the background. Simple item edits land at once. A failed update leaves the note unchanged and posts "I couldn't update your note, so it was left unchanged." into the conversation. Creating a note whose cleanup fails simply keeps the raw text.
+- **Undo**: "undo that last change" restores the previous title, prose and items of the most recently changed note. It is one step deep; saying it twice redoes the change.
+- **Index feed copy**: the **Also send notes to the Index feed** toggle (off by default) copies each new or updated note into the Pebble Index feed through its built-in Notes (Index) plugin. The feed only supports `create_note`, so an update appears there as a new note with the note's current text; deleting a note here does not delete the feed copy. Only notes taken or changed while the option is on are copied. The first copy may ask for the **WriteIndexNotes** permission, and the Index feed must be enabled in the Pebble app.
+- **Existing notes**: notes saved by the earlier plain-text version are converted on first load. A heading line such as "Groceries:" becomes the title and the following lines become items; a headingless list stays a list.
+- **Capacity**: up to 200 notes, 2,000 characters per note across the title, prose and items. The least recently changed notes are pruned automatically when the 200-note limit is reached, and the Notes tab shows the current count. The tab renders the 50 most recently changed notes, stopping earlier if the page payload would grow too large for Clay's data URI; older notes stay on the phone and can be read by asking.
 - **Offline**: notes are stored locally, but routing still goes through Cloudflare, so capturing a note needs the configured credentials and a network connection.
 
 ## Timers and reminders
@@ -207,6 +215,6 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. If the Index feed copy option is on, a copy of each new or updated note is also passed to the Pebble app's Index feed. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

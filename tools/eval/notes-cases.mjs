@@ -339,3 +339,106 @@ export const ROUTER = [
         args: { content: ['water'] },
     },
 ];
+
+/**
+ * SCENARIOS: multi-turn notes conversations for the end-to-end harness.
+ *
+ * These are the production agent loop, not isolated prompts. Each scenario
+ * shares one history and one notes store, and the report shows every Clef,
+ * Clairic, tool and chat step. `expect` is checked against the final notes:
+ *   noteCount      exact number of notes
+ *   title          words that must appear in the combined titles
+ *   items          items that must be present
+ *   missingItems   items that must not be present
+ *   textContains   words present anywhere in title, content or items
+ *   lastReply      words the final reply must contain
+ */
+export const SCENARIOS = [
+    {
+        id: 'notes-append-that',
+        turns: [
+            'make a note to buy milk and eggs',
+            'add bread to that note',
+        ],
+        expect: { noteCount: 1, items: ['milk', 'eggs', 'bread'] },
+    },
+    {
+        id: 'notes-append-named',
+        turns: [
+            'make a grocery list with milk and eggs',
+            'add carrots to my grocery list',
+        ],
+        expect: { noteCount: 1, title: ['grocer'], items: ['milk', 'eggs', 'carrots'] },
+    },
+    {
+        id: 'notes-append-no-reference',
+        turns: [
+            'make a note to buy milk and eggs',
+            'add bread',
+        ],
+        expect: { noteCount: 1, items: ['milk', 'eggs', 'bread'] },
+    },
+    {
+        id: 'notes-remove-item',
+        turns: [
+            'make a grocery list with milk, eggs, and celery',
+            'remove celery from my grocery list',
+        ],
+        expect: {
+            noteCount: 1,
+            title: ['grocer'],
+            items: ['milk', 'eggs'],
+            missingItems: ['celery'],
+        },
+    },
+    {
+        id: 'notes-add-and-remove',
+        turns: [
+            'make a grocery list with milk, eggs, and celery',
+            'add carrots and remove celery',
+        ],
+        expect: {
+            noteCount: 1,
+            items: ['milk', 'eggs', 'carrots'],
+            missingItems: ['celery'],
+        },
+    },
+    {
+        id: 'notes-prose-add',
+        turns: [
+            'make a note that I want pizza for dinner',
+            'also add garlic bread',
+        ],
+        expect: { noteCount: 1, textContains: ['pizza', 'garlic bread'] },
+    },
+    {
+        id: 'notes-named-among-several',
+        turns: [
+            'make a grocery list with milk',
+            'make a note that the car needs an oil change',
+            'add eggs to my grocery list',
+        ],
+        expect: {
+            noteCount: 2,
+            title: ['grocer', 'car'],
+            items: ['milk', 'eggs'],
+        },
+    },
+    {
+        id: 'notes-read',
+        turns: [
+            'make a grocery list with milk and eggs',
+            "what's on my grocery list?",
+        ],
+        expect: { noteCount: 1, lastReply: ['milk', 'eggs'] },
+    },
+    {
+        id: 'notes-undo',
+        turns: [
+            'make a grocery list with milk',
+            'add eggs',
+            'undo that last change',
+        ],
+        expect: { noteCount: 1, items: ['milk'], missingItems: ['eggs'] },
+    },
+];

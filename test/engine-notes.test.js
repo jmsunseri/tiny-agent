@@ -77,11 +77,12 @@ describe("engine note turns", () => {
 		});
 		const result = await turn("make a note that I want pizza for dinner");
 		expect(result).toEqual({ error: null, text: "Noted" });
-		expect(notes.all()[0].text).toBe("I want pizza for dinner");
+		expect(notes.all()[0].content).toBe("I want pizza for dinner");
 		// One model call: the background cleanup. Synthesis is skipped.
 		expect(calls).toHaveLength(1);
-		calls[0].callback(null, { text: "I want pizza for dinner." });
-		expect(notes.all()[0].text).toBe("I want pizza for dinner.");
+		calls[0].callback(null, { text: '{"title":"Dinner","content":"I want pizza for dinner.","items":[]}' });
+		expect(notes.all()[0].title).toBe("Dinner");
+		expect(notes.all()[0].content).toBe("I want pizza for dinner.");
 	});
 
 	it("saves the previous assistant reply for a 'save that' request", async () => {
@@ -97,22 +98,34 @@ describe("engine note turns", () => {
 		install({ tool: "save_note", args: {}, usesPrior: true });
 		const result = await turn("Could you save that information to a note?");
 		expect(result).toEqual({ error: null, text: "Noted" });
-		expect(notes.all()[0].text).toBe("Lil Rel Howery provides the voice for the Chief.");
+		expect(notes.all()[0].content).toBe("Lil Rel Howery provides the voice for the Chief.");
 	});
 
 	it("updates a note optimistically and reports a failure later", async () => {
-		const note = notes.add("Groceries: milk", false);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
 		install({
 			tool: "update_note",
-			args: { find: "grocery", change: "add carrots" },
+			args: { find: "grocery", change: "make it Wednesday" },
 		});
 		const notified = [];
-		const result = await turn("add carrots to my grocery list", text => notified.push(text));
+		const result = await turn("change my grocery note to Wednesday", text => notified.push(text));
 		expect(result.text).toBe("Noted");
-		expect(notes.get(note.id).text).toBe("Groceries: milk");
+		expect(notes.get(note.id).items).toEqual(["milk"]);
 		expect(calls).toHaveLength(1);
 		calls[0].callback({ message: "offline" });
-		expect(notes.get(note.id).text).toBe("Groceries: milk");
+		expect(notes.get(note.id).items).toEqual(["milk"]);
 		expect(notified).toEqual([require("../src/pkjs/agent/tools/notes.js").UPDATE_FAILED]);
+	});
+
+	it("appends a simple item to the most recent note", async () => {
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		install({
+			tool: "update_note",
+			args: { find: "that note", change: "add carrots" },
+		});
+		const result = await turn("add carrots to that note");
+		expect(result.text).toBe("Noted");
+		expect(calls).toHaveLength(0);
+		expect(notes.get(note.id).items).toEqual(["milk", "carrots"]);
 	});
 });

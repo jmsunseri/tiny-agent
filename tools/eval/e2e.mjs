@@ -4,8 +4,9 @@
  *
  * Runs every agent-facing prompt through engine.runTurn with real Clef,
  * Clairic, tools, Brave and chat, and records wall-clock time from the start of
- * the turn to the final reply. Questions, Multi, Context and both Pairs turns
- * are included; notes and catalog remain focused component checks.
+ * the turn to the final reply. Questions, Multi, Context, both Pairs turns and
+ * the note scenarios are included; the catalog remains a focused component
+ * check.
  *
  * Usage:
  *   npm run eval:e2e
@@ -19,6 +20,7 @@ import { createRequire } from 'node:module';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
 import { writeJsonReport } from './reports.mjs';
 import { QUESTIONS, PAIRS, MULTI, CONTEXT } from './cases.mjs';
+import { SCENARIOS } from './notes-cases.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
@@ -42,6 +44,7 @@ function argValue(name, fallback) {
 
 const DRY = argv.includes('--dry');
 const STRICT = argv.includes('--strict');
+const NOTES_ONLY = argv.includes('--notes');
 const ONLY = argValue('only', null);
 const OUT_ARG = argValue('out', null);
 const { creds, source } = loadCredentials(argValue('config', null));
@@ -134,6 +137,8 @@ const engine = require('../../src/pkjs/agent/engine.js');
 const history = require('../../src/pkjs/agent/history.js');
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 const tools = require('../../src/pkjs/agent/tools/index.js');
+const noteTools = require('../../src/pkjs/agent/tools/notes.js');
+const notesStore = require('../../src/pkjs/lib/notes.js');
 
 let activeStats = null;
 let activeTrace = null;
@@ -267,6 +272,15 @@ function cases() {
             turns: [pair.q1, pair.q2],
         });
     }
+    for (const scenario of SCENARIOS) {
+        out.push({
+            id: scenario.id,
+            kind: 'notes',
+            prompt: scenario.turns[scenario.turns.length - 1],
+            turns: scenario.turns,
+            expect: scenario.expect,
+        });
+    }
     return out;
 }
 
@@ -274,6 +288,51 @@ function selected(list) {
     if (!ONLY) return list;
     const ids = ONLY.split(',');
     return list.filter(item => ids.indexOf(item.id) !== -1);
+}
+
+function containsWord(text, word) {
+    const value = String(text || '').toLowerCase();
+    const wanted = String(word || '').toLowerCase();
+    if (!wanted) return true;
+    if (value.indexOf(wanted) !== -1) return true;
+    // A plural expected word also matches the singular cleanup may produce.
+    if (/s$/.test(wanted) && value.indexOf(wanted.slice(0, -1)) !== -1) return true;
+    return false;
+}
+
+function idleNotes() {
+    return new Promise(resolve => noteTools.whenIdle(resolve));
+}
+
+function expectNotes(expect, turns) {
+    const failures = [];
+    const list = notesStore.all();
+    if (typeof expect.noteCount === 'number' && list.length !== expect.noteCount) {
+        failures.push('expected ' + expect.noteCount + ' note(s), found ' + list.length);
+    }
+    const titles = list.map(note => note.title || '').join(' ');
+    const items = list.map(note => (note.items || []).join(' ')).join(' ');
+    const text = list.map(note =>
+        [note.title || '', note.content || ''].concat(note.items || []).join(' ')).join(' ');
+    for (const word of expect.title || []) {
+        if (!containsWord(titles, word)) failures.push('title missing "' + word + '"');
+    }
+    for (const word of expect.items || []) {
+        if (!containsWord(items, word)) failures.push('items missing "' + word + '"');
+    }
+    for (const word of expect.missingItems || []) {
+        if (containsWord(items, word)) failures.push('items still contain "' + word + '"');
+    }
+    for (const word of expect.textContains || []) {
+        if (!containsWord(text, word)) failures.push('note missing "' + word + '"');
+    }
+    if (turns.length && expect.lastReply) {
+        const reply = turns[turns.length - 1].reply;
+        for (const word of expect.lastReply) {
+            if (!containsWord(reply, word)) failures.push('reply missing "' + word + '"');
+        }
+    }
+    return failures;
 }
 
 function seed(item) {
@@ -308,9 +367,10 @@ function runTurn(prompt, threadId) {
     }));
 }
 
-const selectedCases = selected(cases());
+const allCases = cases();
+const selectedCases = selected(NOTES_ONLY ? allCases.filter(item => item.kind === 'notes') : allCases);
 if (!selectedCases.length) {
-    die('no matching e2e cases: ' + ONLY);
+    die('no matching e2e cases: ' + (ONLY || (NOTES_ONLY ? 'notes' : 'all')));
 }
 
 if (DRY) {
@@ -324,26 +384,42 @@ if (DRY) {
 
 const results = [];
 for (const item of selectedCases) {
+    if (item.kind === 'notes') {
+        notesStore.clear();
+    }
     const threadId = seed(item);
     const started = performance.now();
     const turns = [];
     const prompts = item.turns || [item.prompt];
     for (const prompt of prompts) {
         const turn = await runTurn(prompt, threadId);
+        if (item.kind === 'notes') {
+            // Note cleanup runs after the reply. Wait for it so the next turn
+            // and the assertions see the final note, and the trace includes it.
+            await idleNotes();
+        }
         turns.push(turn);
         process.stdout.write('  ' + item.id + ' ' + (turn.error ? 'ERROR ' : '') +
             turn.ms + 'ms  ' + turn.reply.slice(0, 80) + '\n');
     }
+    const failures = item.kind === 'notes' && item.expect ? expectNotes(item.expect, turns) : [];
     results.push({
         id: item.id,
         kind: item.kind,
         prompt: item.prompt,
         turns: turns,
+        failures: failures,
+        notes: item.kind === 'notes' ? notesStore.all() : [],
         totalMs: Math.round(performance.now() - started),
     });
+    if (failures.length) {
+        process.stdout.write('    FAIL ' + failures.join('; ') + '\n');
+    }
 }
 
-const failures = results.filter(item => item.turns.some(turn => turn.error));
+const errors = results.filter(item => item.turns.some(turn => turn.error));
+const failed = results.filter(item =>
+    item.turns.some(turn => turn.error) || (item.failures && item.failures.length));
 console.log('');
 console.log('case'.padEnd(20) + 'kind'.padEnd(10) + 'ms'.padStart(8) + '  reply');
 console.log('-'.repeat(80));
@@ -355,7 +431,7 @@ for (const item of results) {
 }
 console.log('');
 console.log('total: ' + results.length + ' cases, ' +
-    (failures.length ? failures.length + ' error(s)' : 'no errors'));
+    (failed.length ? failed.length + ' failed (' + errors.length + ' error)' : 'no errors'));
 
 ensureOutDir();
 const reportPath = OUT_ARG || path.join(OUT_DIR, 'e2e-report.json');
@@ -367,4 +443,4 @@ writeJsonReport(reportPath, {
 });
 console.log('report: ' + reportPath);
 
-if (STRICT && failures.length) process.exit(1);
+if (STRICT && failed.length) process.exit(1);

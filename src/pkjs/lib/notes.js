@@ -1,5 +1,10 @@
 /**
- * Notes. Plain text, stored on the phone, newest first.
+ * Notes. Structured, stored on the phone, newest first.
+ *
+ * A note has a short title, optional prose content, and an optional list of
+ * items. The split matters: "add bread to that note" appends one item instead
+ * of asking a model to rewrite the whole note, and the Clay page can render a
+ * real title and list instead of one wall of text.
  *
  * This module is pure storage: no network, no model, no watch. The agent's
  * note tools and the Clay Notes tab share it. The tab renders a bounded
@@ -8,9 +13,11 @@
  */
 
 var STORAGE_KEY = 'ta.notes';
-var SCHEMA_VERSION = 1;
+var SCHEMA_VERSION = 2;
 var MAX_NOTES = 200;
 var MAX_NOTE_CHARS = 2000;
+var MAX_TITLE_CHARS = 80;
+var MAX_ITEM_CHARS = 800;
 var MATCH_THRESHOLD = 0.5;
 
 var STOPWORDS = {
@@ -18,20 +25,23 @@ var STOPWORDS = {
     to: true, for: true, of: true, on: true, in: true, at: true,
     and: true, or: true, is: true, are: true, was: true, were: true,
     it: true, that: true, this: true, with: true, about: true,
-    please: true, note: true, notes: true, list: true,
+    please: true, note: true, notes: true, list: true, lists: true,
     me: true, i: true, we: true, you: true,
-    // Command verbs can leak into an extracted note reference; they are never
-    // the distinguishing part of a note's content.
+    // Command verbs and filler nouns can leak into an extracted note
+    // reference; they are never the distinguishing part of a note.
     add: true, get: true, got: true, buy: true, remove: true, delete: true,
     change: true, put: true, take: true, make: true, remember: true,
-    also: true, plus: true, new: true
+    also: true, plus: true, new: true, thing: true, things: true,
+    stuff: true, item: true, items: true, entry: true, entries: true,
+    write: true, wrote: true, written: true, say: true, said: true,
+    tell: true, told: true, mention: true, mentioned: true
 };
 
 // Common ways people name the same note. Matching is still deterministic; this
 // only maps the vocabulary, so "my shopping list" reaches a note titled
 // "Groceries" without asking a model or guessing at the note's text.
 var CONCEPTS = {
-    grocery: { grocery: true, shopping: true, shop: true },
+    grocery: { grocery: true, groceries: true, shopping: true, shop: true },
     car: { car: true, auto: true, vehicle: true },
     trip: { trip: true, travel: true, vacation: true },
     medicine: {
@@ -67,6 +77,222 @@ function empty() {
     };
 }
 
+function tidy(text) {
+    return String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
+}
+
+function itemKey(item) {
+    return tidy(item).toLowerCase().replace(/[.,;:!?]+$/g, '').replace(/\s+/g, ' ');
+}
+
+function sameItem(a, b) {
+    return itemKey(a) === itemKey(b);
+}
+
+function normalizeItems(items) {
+    var out = [];
+    var source;
+    if (Object.prototype.toString.call(items) === '[object Array]') {
+        source = items;
+    } else if (typeof items === 'string') {
+        source = items.indexOf('\n') !== -1 ? items.split('\n') :
+            (items.indexOf(',') !== -1 || items.indexOf(';') !== -1 ? items.split(/,|;/) : [items]);
+    } else {
+        source = [];
+    }
+    for (var i = 0; i < source.length; i++) {
+        var item = tidy(source[i]).replace(/^[-*\u2022]\s+/, '');
+        if (!item) {
+            continue;
+        }
+        var duplicate = false;
+        for (var j = 0; j < out.length; j++) {
+            if (sameItem(out[j], item)) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate) {
+            out.push(item);
+        }
+    }
+    return out;
+}
+
+/**
+ * Turn one block of dictated text into a title, prose, and list items.
+ *
+ * The first line is treated as a heading when the note spans several lines,
+ * which is how people already dictate headings ("Groceries:") and how the
+ * previous plain-text store laid notes out. Single-line notes stay prose until
+ * the cleanup model supplies a title.
+ */
+function parseText(text) {
+    var raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    var lines = raw.split('\n');
+    var nonEmpty = [];
+    for (var i = 0; i < lines.length; i++) {
+        var line = tidy(lines[i]).replace(/^[-*\u2022]\s+/, '');
+        if (line) {
+            nonEmpty.push(line);
+        }
+    }
+    if (!nonEmpty.length) {
+        return { title: '', content: '', items: [] };
+    }
+    if (nonEmpty.length === 1) {
+        var single = nonEmpty[0];
+        var heading = single.match(/^([^:]{1,80}):\s*(.+)$/);
+        if (heading) {
+            var rest = tidy(heading[2]);
+            var parts = rest.split(/,|;|\s+and\s+/);
+            if (parts.length > 1) {
+                return {
+                    title: tidy(heading[1]),
+                    content: '',
+                    items: normalizeItems(parts)
+                };
+            }
+            return {
+                title: tidy(heading[1]),
+                content: rest,
+                items: []
+            };
+        }
+        return { title: '', content: single, items: [] };
+    }
+    // A bare list with no heading ("milk\neggs\nbread") should stay a list;
+    // taking the first line as a title would turn the first item into a name.
+    var bareList = true;
+    for (var b = 0; b < nonEmpty.length; b++) {
+        if (nonEmpty[b].indexOf(' ') !== -1) {
+            bareList = false;
+            break;
+        }
+    }
+    if (bareList && nonEmpty[0].slice(-1) !== ':') {
+        return { title: '', content: '', items: normalizeItems(nonEmpty) };
+    }
+    var first = nonEmpty[0].replace(/:\s*$/, '');
+    if (first.length <= MAX_TITLE_CHARS) {
+        return {
+            title: first,
+            content: '',
+            items: normalizeItems(nonEmpty.slice(1))
+        };
+    }
+    return {
+        title: '',
+        content: nonEmpty.join('\n'),
+        items: []
+    };
+}
+
+function normalizeValue(value) {
+    if (typeof value === 'string') {
+        return parseText(value);
+    }
+    if (!value || typeof value !== 'object') {
+        return { title: '', content: '', items: [] };
+    }
+    if (!value.title && !value.content &&
+        !(Object.prototype.toString.call(value.items) === '[object Array]' && value.items.length) &&
+        typeof value.text === 'string') {
+        return parseText(value.text);
+    }
+    return {
+        title: typeof value.title === 'string' ? value.title.replace(/:\s*$/, '') : '',
+        content: typeof value.content === 'string' ? value.content : '',
+        items: normalizeItems(value.items)
+    };
+}
+
+/**
+ * Clamp a structured note to the storage caps. The budget subtracts line
+ * separators too, so format() can never exceed MAX_NOTE_CHARS.
+ */
+function clampValue(value) {
+    var title = tidy(value.title);
+    var content = tidy(value.content);
+    var items = normalizeItems(value.items);
+    var lines = (title ? 1 : 0) + (content ? 1 : 0) + items.length;
+    var budget = Math.max(0, MAX_NOTE_CHARS - lines);
+
+    if (title.length > MAX_TITLE_CHARS) {
+        title = title.substring(0, MAX_TITLE_CHARS);
+    }
+    if (title.length > budget) {
+        title = title.substring(0, budget);
+        budget = 0;
+    } else {
+        budget -= title.length;
+    }
+
+    if (content.length > budget) {
+        content = content.substring(0, budget);
+        budget = 0;
+    } else {
+        budget -= content.length;
+    }
+
+    var kept = [];
+    for (var i = 0; i < items.length && budget > 0; i++) {
+        var item = items[i];
+        if (item.length > MAX_ITEM_CHARS) {
+            item = item.substring(0, MAX_ITEM_CHARS);
+        }
+        if (item.length > budget) {
+            item = item.substring(0, budget);
+        }
+        if (item) {
+            kept.push(item);
+            budget -= item.length;
+        }
+    }
+    return { title: title, content: content, items: kept };
+}
+
+function format(note) {
+    var value = normalizeValue(note);
+    var lines = [];
+    var hasBody = !!value.content || value.items.length > 0;
+    if (value.title) {
+        lines.push(value.title + (hasBody ? ':' : ''));
+    }
+    if (value.content) {
+        lines.push(value.content);
+    }
+    for (var i = 0; i < value.items.length; i++) {
+        lines.push(value.items[i]);
+    }
+    return lines.join('\n');
+}
+
+function previousValue(previous) {
+    if (!previous) {
+        return null;
+    }
+    if (!previous.title && !previous.content &&
+        !(Object.prototype.toString.call(previous.items) === '[object Array]' && previous.items.length) &&
+        typeof previous.text === 'string') {
+        var parsed = parseText(previous.text);
+        return {
+            title: parsed.title,
+            content: parsed.content,
+            items: parsed.items,
+            cleaned: !!previous.cleaned,
+            at: Number(previous.at) || 0
+        };
+    }
+    return {
+        title: String(previous.title || ''),
+        content: String(previous.content || ''),
+        items: normalizeItems(previous.items),
+        cleaned: !!previous.cleaned,
+        at: Number(previous.at) || 0
+    };
+}
+
 function load() {
     var store = storage();
     if (!store) {
@@ -87,28 +313,29 @@ function load() {
     } catch (e) {
         return empty();
     }
-    if (!data || data.version !== SCHEMA_VERSION ||
+    if (!data || (data.version !== 1 && data.version !== SCHEMA_VERSION) ||
         Object.prototype.toString.call(data.notes) !== '[object Array]') {
         return empty();
     }
     var clean = [];
     for (var i = 0; i < data.notes.length; i++) {
         var note = data.notes[i];
-        if (!note || typeof note.id !== 'string' || typeof note.text !== 'string') {
+        if (!note || typeof note.id !== 'string') {
             continue;
         }
-        var previous = null;
-        if (note.previous && typeof note.previous.text === 'string') {
-            previous = {
-                text: String(note.previous.text),
-                cleaned: !!note.previous.cleaned,
-                at: Number(note.previous.at) || 0
-            };
+        var value = normalizeValue(note);
+        if (!value.title && !value.content && !value.items.length &&
+            typeof note.text !== 'string') {
+            continue;
         }
+        var previous = previousValue(note.previous);
         clean.push({
             id: note.id,
-            text: String(note.text),
-            raw: typeof note.raw === 'string' ? String(note.raw) : String(note.text),
+            title: String(value.title || ''),
+            content: String(value.content || ''),
+            items: normalizeItems(value.items),
+            raw: typeof note.raw === 'string' ? String(note.raw) :
+                (typeof note.text === 'string' ? String(note.text) : format(value)),
             createdAt: Number(note.createdAt) || 0,
             updatedAt: Number(note.updatedAt) || Number(note.createdAt) || 0,
             cleaned: !!note.cleaned,
@@ -116,6 +343,7 @@ function load() {
         });
     }
     data.notes = clean;
+    data.version = SCHEMA_VERSION;
     return data;
 }
 
@@ -136,18 +364,6 @@ function save(data) {
             // Give up quietly rather than break the turn.
         }
     }
-}
-
-function tidy(text) {
-    return String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
-}
-
-function clampText(text) {
-    var value = tidy(text);
-    if (value.length > MAX_NOTE_CHARS) {
-        value = value.substring(0, MAX_NOTE_CHARS);
-    }
-    return value;
 }
 
 function newId(now) {
@@ -185,6 +401,10 @@ function get(id) {
     return findBy(load(), id);
 }
 
+function mostRecent() {
+    return all()[0] || null;
+}
+
 function oldestIndexExcept(notes, keepId) {
     for (var i = 0; i < notes.length; i++) {
         if (notes[i].id !== keepId) {
@@ -209,58 +429,162 @@ function trim(data, keepId) {
     }
 }
 
-function add(text, cleaned) {
+function add(value, cleaned) {
     var data = load();
     var now = Date.now();
-    var value = clampText(text);
-    var note = {
+    var note = clampValue(normalizeValue(value));
+    var raw = typeof value === 'string' ? value :
+        (value && typeof value.raw === 'string' ? value.raw : format(note));
+    var created = {
         id: newId(now),
-        text: value,
-        raw: value,
+        title: note.title,
+        content: note.content,
+        items: note.items,
+        raw: String(raw).substring(0, MAX_NOTE_CHARS),
         createdAt: now,
         updatedAt: now,
         cleaned: !!cleaned,
         previous: null
     };
-    data.notes.push(note);
-    trim(data, note.id);
+    data.notes.push(created);
+    trim(data, created.id);
     save(data);
-    return note;
+    return created;
 }
 
-function setText(id, text, cleaned) {
+function setNote(id, value, cleaned) {
     var data = load();
     var note = findBy(data, id);
     if (!note) {
         return null;
     }
-    var value = clampText(text);
-    if (!value) {
+    var next = clampValue(normalizeValue(value));
+    if (!next.title && !next.content && !next.items.length) {
         return null;
     }
-    note.text = value;
+    note.title = next.title;
+    note.content = next.content;
+    note.items = next.items;
     note.cleaned = !!cleaned;
     trim(data, note.id);
     save(data);
     return note;
 }
 
-function applyEdit(id, text, cleaned) {
+function snapshot(note) {
+    return {
+        title: note.title,
+        content: note.content,
+        items: note.items.slice(),
+        cleaned: !!note.cleaned,
+        at: note.updatedAt
+    };
+}
+
+function applyEdit(id, value, cleaned) {
     var data = load();
     var note = findBy(data, id);
     if (!note) {
         return null;
     }
-    var value = clampText(text);
-    if (!value) {
+    var next = clampValue(normalizeValue(value));
+    if (!next.title && !next.content && !next.items.length) {
         return null;
     }
-    note.previous = {
-        text: note.text,
-        cleaned: !!note.cleaned,
-        at: note.updatedAt
-    };
-    note.text = value;
+    note.previous = snapshot(note);
+    note.title = next.title;
+    note.content = next.content;
+    note.items = next.items;
+    note.cleaned = !!cleaned;
+    note.updatedAt = Date.now();
+    trim(data, note.id);
+    save(data);
+    return note;
+}
+
+function appendItems(id, items, cleaned) {
+    var data = load();
+    var note = findBy(data, id);
+    if (!note) {
+        return null;
+    }
+    var add = normalizeItems(items);
+    if (!add.length) {
+        return note;
+    }
+    var next = note.items.slice();
+    var changed = false;
+    for (var i = 0; i < add.length; i++) {
+        var present = false;
+        for (var j = 0; j < next.length; j++) {
+            if (sameItem(next[j], add[i])) {
+                present = true;
+                break;
+            }
+        }
+        if (!present) {
+            next.push(add[i]);
+            changed = true;
+        }
+    }
+    if (!changed) {
+        return note;
+    }
+    note.previous = snapshot(note);
+    note.items = next;
+    note.cleaned = !!cleaned;
+    note.updatedAt = Date.now();
+    trim(data, note.id);
+    save(data);
+    return note;
+}
+
+function removeItems(id, items, cleaned) {
+    var data = load();
+    var note = findBy(data, id);
+    if (!note) {
+        return null;
+    }
+    var remove = [];
+    var wanted = normalizeItems(items);
+    for (var i = 0; i < wanted.length; i++) {
+        remove.push(itemKey(wanted[i]));
+    }
+    if (!remove.length) {
+        return note;
+    }
+    var exact = {};
+    for (var r = 0; r < remove.length; r++) {
+        exact[remove[r]] = false;
+        for (var e = 0; e < note.items.length; e++) {
+            if (itemKey(note.items[e]) === remove[r]) {
+                exact[remove[r]] = true;
+                break;
+            }
+        }
+    }
+    var next = [];
+    var changed = false;
+    for (var j = 0; j < note.items.length; j++) {
+        var key = itemKey(note.items[j]);
+        var drop = false;
+        for (var k = 0; k < remove.length; k++) {
+            if (exact[remove[k]] ? key === remove[k] : key.indexOf(remove[k]) !== -1) {
+                drop = true;
+                break;
+            }
+        }
+        if (drop) {
+            changed = true;
+        } else {
+            next.push(note.items[j]);
+        }
+    }
+    if (!changed) {
+        return null;
+    }
+    note.previous = snapshot(note);
+    note.items = next;
     note.cleaned = !!cleaned;
     note.updatedAt = Date.now();
     trim(data, note.id);
@@ -274,12 +598,10 @@ function undo(id) {
     if (!note || !note.previous) {
         return null;
     }
-    var current = {
-        text: note.text,
-        cleaned: !!note.cleaned,
-        at: note.updatedAt
-    };
-    note.text = note.previous.text;
+    var current = snapshot(note);
+    note.title = note.previous.title;
+    note.content = note.previous.content;
+    note.items = note.previous.items.slice();
     note.cleaned = !!note.previous.cleaned;
     note.updatedAt = Date.now();
     note.previous = current;
@@ -342,21 +664,37 @@ function tokens(text) {
     return out;
 }
 
-function overlap(queryTokens, noteTokens) {
-    if (!queryTokens.length) {
-        return 0;
-    }
+function tokenSet(text) {
+    var list = tokens(text);
     var seen = {};
-    for (var i = 0; i < noteTokens.length; i++) {
-        seen[noteTokens[i]] = true;
+    for (var i = 0; i < list.length; i++) {
+        seen[list[i]] = true;
     }
-    var matched = 0;
-    for (var j = 0; j < queryTokens.length; j++) {
-        if (seen[queryTokens[j]]) {
-            matched++;
+    return seen;
+}
+
+/**
+ * Score how well a note answers a spoken reference. The title is the strongest
+ * signal, items are next, and prose is the weakest. A reference made only of
+ * generic words ("that note") scores zero, which lets update_note fall back to
+ * the most recent note instead of creating a duplicate.
+ */
+function scoreNote(wanted, note) {
+    var title = tokenSet(note.title);
+    var items = tokenSet(note.items.join(' '));
+    var content = tokenSet(note.content);
+    var total = 0;
+    for (var i = 0; i < wanted.length; i++) {
+        var token = wanted[i];
+        if (title[token]) {
+            total += 1;
+        } else if (items[token]) {
+            total += 0.85;
+        } else if (content[token]) {
+            total += 0.65;
         }
     }
-    return matched / queryTokens.length;
+    return wanted.length ? total / wanted.length : 0;
 }
 
 function find(query) {
@@ -368,7 +706,7 @@ function find(query) {
     var best = null;
     var bestScore = 0;
     for (var i = 0; i < list.length; i++) {
-        var score = overlap(wanted, tokens(list[i].text));
+        var score = scoreNote(wanted, list[i]);
         // all() is newest first, so a tie keeps the newer note.
         if (score > bestScore) {
             best = list[i];
@@ -376,6 +714,21 @@ function find(query) {
         }
     }
     return bestScore >= MATCH_THRESHOLD ? best : null;
+}
+
+/**
+ * Resolve a spoken reference. Generic references ("that note", "it") mean the
+ * most recently changed note; a named reference still has to match.
+ */
+function resolve(query) {
+    if (!tokens(query).length) {
+        return mostRecent();
+    }
+    return find(query);
+}
+
+function isGeneric(query) {
+    return tokens(query).length === 0;
 }
 
 function lastChanged() {
@@ -405,18 +758,27 @@ exports.STORAGE_KEY = STORAGE_KEY;
 exports.SCHEMA_VERSION = SCHEMA_VERSION;
 exports.MAX_NOTES = MAX_NOTES;
 exports.MAX_NOTE_CHARS = MAX_NOTE_CHARS;
+exports.MAX_TITLE_CHARS = MAX_TITLE_CHARS;
 exports.MATCH_THRESHOLD = MATCH_THRESHOLD;
 exports.load = load;
 exports.add = add;
 exports.all = all;
 exports.get = get;
-exports.setText = setText;
+exports.setNote = setNote;
 exports.applyEdit = applyEdit;
+exports.appendItems = appendItems;
+exports.removeItems = removeItems;
 exports.undo = undo;
 exports.remove = remove;
 exports.clear = clear;
 exports.find = find;
+exports.resolve = resolve;
+exports.isGeneric = isGeneric;
+exports.mostRecent = mostRecent;
 exports.lastChanged = lastChanged;
 exports.stats = stats;
 exports.tokens = tokens;
-exports.overlap = overlap;
+exports.parseText = parseText;
+exports.normalizeValue = normalizeValue;
+exports.normalizeItems = normalizeItems;
+exports.format = format;

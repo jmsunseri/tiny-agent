@@ -16,6 +16,7 @@ var DEFAULTS = {
     VIBRATION: true,
     CONFIRM_TRANSCRIPT: false,
     NOTE_AI_CLEAN: true,
+    SEND_INDEX_NOTES: false,
     FONT_OVERRIDE: 'system',
     themeBackground: '#FFFFFF',
     themeAccent: '#FF0000',
@@ -95,6 +96,9 @@ exports.getBraveKey = function() {
 };
 exports.getNoteCleanup = function() {
     return exports.getBoolean('NOTE_AI_CLEAN', DEFAULTS.NOTE_AI_CLEAN);
+};
+exports.getIndexNotes = function() {
+    return exports.getBoolean('SEND_INDEX_NOTES', DEFAULTS.SEND_INDEX_NOTES);
 };
 exports.getUnits = function() {
     var units = exports.getString('UNIT_PREFERENCE', '');

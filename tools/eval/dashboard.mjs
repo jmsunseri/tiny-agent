@@ -123,6 +123,9 @@ export function parseNotesReport(file, text) {
         var after = codeBlockAfter(body, 'After');
         var instructionMatch = body.match(/^Instruction: (.*)$/m);
         var extractedMatch = body.match(/^Extracted: (.*)$/m);
+        var titleMatch = body.match(/^Title: (.*)$/m);
+        var content = codeBlockAfter(body, 'Content');
+        var items = codeBlockAfter(body, 'Items');
         var result = results[group + '/' + id] || {};
         var extra = [];
         if (instructionMatch) {
@@ -130,6 +133,15 @@ export function parseNotesReport(file, text) {
         }
         if (extractedMatch) {
             extra.push({ label: 'Extracted', text: trim(extractedMatch[1]) });
+        }
+        if (titleMatch) {
+            extra.push({ label: 'Title', text: trim(titleMatch[1]) });
+        }
+        if (content) {
+            extra.push({ label: 'Content', text: trim(content) });
+        }
+        if (items) {
+            extra.push({ label: 'Items', text: trim(items) });
         }
         entries.push({
             key: file + ':' + group + '/' + id,
@@ -369,12 +381,36 @@ function e2eEntries(file, data) {
             if (turn.error) errors.push(turn.error);
         }
         var result = errors.length ? 'error' : 'pass';
-        if (!errors.length && /clarif|what are you asking/i.test(replyText)) {
+        if (!errors.length && item.failures && item.failures.length) {
+            result = 'fail';
+        }
+        if (!errors.length && !(item.failures && item.failures.length) &&
+            /clarif|what are you asking/i.test(replyText)) {
             result = 'clarification';
+        }
+        var extraBlocks = [];
+        if (errors.length) {
+            extraBlocks.push({ label: 'Errors', text: errors.join('\n') });
+        }
+        if (item.failures && item.failures.length) {
+            extraBlocks.push({ label: 'Expectation failures', text: item.failures.join('\n') });
+        }
+        if (item.notes && item.notes.length) {
+            extraBlocks.push({
+                label: 'Notes after the run',
+                text: item.notes.map(function(note) {
+                    var lines = ['Title: ' + (note.title || '(none)')];
+                    if (note.content) lines.push('Content: ' + note.content);
+                    for (var n = 0; n < (note.items || []).length; n++) {
+                        lines.push('Item: ' + note.items[n]);
+                    }
+                    return lines.join('\n');
+                }).join('\n\n'),
+            });
         }
         entries.push({
             key: file + ':' + item.id,
-            kind: 'e2e',
+            kind: item.kind === 'notes' ? 'notes' : 'e2e',
             source: file,
             model: data.model || '',
             effort: 'low',
@@ -384,14 +420,14 @@ function e2eEntries(file, data) {
             result: result,
             promptBlocks: promptBlocks,
             responseBlocks: responseBlocks,
-            extraBlocks: errors.length ? [{ label: 'Errors', text: errors.join('\n') }] : [],
+            extraBlocks: extraBlocks,
             metrics: [
                 { label: 'E2E time', value: item.totalMs + ' ms' },
                 { label: 'Clef calls', value: String(clef) },
                 { label: 'Clairic calls', value: String(clairic) },
                 { label: 'Chat calls', value: String(chat) },
                 { label: 'Tools', value: toolNames.length ? toolNames.join(', ') : 'none' },
-            ],
+            ].concat(item.notes ? [{ label: 'Notes', value: String(item.notes.length) }] : []),
             steps: steps,
             trace: null,
             raw: null,
@@ -732,7 +768,7 @@ export function normalizeReport(file, data) {
     }
     if (data && data.cases && data.model) {
         return {
-            kind: 'e2e',
+            kind: data.cases.length && data.cases.every(function(item) { return item.kind === 'notes'; }) ? 'notes' : 'e2e',
             model: data.model,
             effort: 'low',
             generatedAt: data.generatedAt || '',

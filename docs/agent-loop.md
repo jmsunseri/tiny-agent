@@ -531,8 +531,8 @@ The notes tool family is:
 
 | Tool | Fields | `noSynthesis` | Runs a model? |
 | --- | --- | --- | --- |
-| `save_note` | `content` | yes | Only optional background cleanup |
-| `update_note` | `find`, `change` | yes | Yes, background edit |
+| `save_note` | `content`, `title` optional | yes | Only optional background cleanup |
+| `update_note` | `find` optional, `change` | yes | Only for complex edits; simple item edits are deterministic |
 | `get_notes` | `find` optional | no | Only if synthesis is requested |
 | `delete_note` | `find` optional | yes | No |
 | `undo_note_change` | `find` optional | yes | No |
@@ -550,10 +550,10 @@ sequenceDiagram
     participant L as notes LLM
 
     W->>E: "make a note that I want pizza, no wait, burgers"
-    E->>X: extract content
+    E->>X: extract content and optional title
     X-->>E: content = "I want pizza, no wait, burgers"
-    E->>T: save_note(content)
-    T->>S: add(content, cleaned = false)
+    E->>T: save_note(content, title?)
+    T->>S: add({ title, content, items }, cleaned = false)
     S-->>T: note + id
     T-->>E: ok, "Noted"
     E->>W: "Noted" immediately
@@ -561,93 +561,131 @@ sequenceDiagram
     opt cleanup enabled
         T->>Q: enqueue(note.id, cleanup)
         Q->>L: CLEAN_PROMPT + raw text
-        L-->>Q: cleaned note
-        Q->>Q: validateRewrite()
-        Q->>S: setText(id, cleaned, cleaned = true)
+        L-->>Q: title / content / items JSON
+        Q->>Q: validateNote()
+        Q->>S: setNote(id, value, cleaned = true)
     end
 
     W->>E: "add carrots to my grocery list"
     E->>T: update_note(find, change)
-    T->>S: find("grocery list")
-    alt matching note found
+    T->>S: resolve(find)
+    S-->>T: matching note, or the most recent note
+
+    alt named find has no match and no list fallback
+        T->>S: add({ title: find, items: change })
+        T-->>E: ok, "Noted", created = true
+    else note found
         T->>Q: enqueue(note.id, edit)
         T-->>E: ok, "Noted"
         E->>W: "Noted" immediately
-        Q->>L: EDIT_PROMPT or EDIT_MINIMAL_PROMPT
-        L-->>Q: updated note
-        Q->>Q: validateRewrite()
-        alt valid
-            Q->>S: applyEdit(id, text)
+        alt simple add / remove / replace
+            Q->>S: applyEdit(id, deterministic value)
             Note over S: previous snapshot kept for undo
-        else invalid, empty, truncated, or error
-            Q->>S: leave note unchanged
-            Q-->>W: notify("I couldn't update your note, ...")
+        else complex instruction
+            Q->>L: EDIT_PROMPT or EDIT_MINIMAL_PROMPT
+            L-->>Q: updated title / content / items JSON
+            Q->>Q: validateNote()
+            alt valid
+                Q->>S: applyEdit(id, value)
+                Note over S: previous snapshot kept for undo
+            else invalid, empty, truncated, or error
+                Q->>S: leave note unchanged
+                Q-->>W: notify("I couldn't update your note, ...")
+            end
         end
-    else no matching note
-        T->>S: add(find + "\n" + change)
-        T-->>E: ok, "Noted", created = true
     end
 ```
 
 Details:
 
-- **Storage is local and deterministic.** `src/pkjs/lib/notes.js` uses
-  `localStorage` key `ta.notes`, schema v1, up to **200 notes** and **2,000
-  characters per note**. Notes are ordered by most recently changed /
-  created. When full, the least recently changed note is pruned.
+- **Storage is local and structured.** `src/pkjs/lib/notes.js` uses
+  `localStorage` key `ta.notes`, schema v2, up to **200 notes** and **2,000
+  characters per note across title, prose and items**. Every note has `title`,
+  `content`, and `items[]`. Schema-v1 plain-text notes are migrated on load
+  (a heading line becomes the title, later lines become items; a headingless
+  bare list stays a list). Notes are ordered
+  by most recently changed / created. When full, the least recently changed
+  note is pruned.
 - **Note lookup does not call a model.** `notes.find()` lowercases, strips
   apostrophes, tokenizes on non-alphanumerics, applies light stemming,
-  removes stopwords, maps concept synonyms (e.g. grocery/shopping,
-  car/auto/vehicle, medicine/medication), and accepts the best match when
-  token overlap is ≥ **0.5**. Ties keep the newer note.
-- **Saving is optimistic.** `saveNote` writes immediately with
-  `notes.add(content, false)`, then returns
-  `{ ok: true, text: 'Noted', data: { id } }`. The user hears “Noted” before
-  cleanup starts.
+  removes stopwords, and maps concept synonyms (grocery/shopping,
+  car/auto/vehicle, medicine/medication). A query token scores **1.0** in the
+  title, **0.85** in the items and **0.65** in prose. The best score at or above
+  **0.5** wins; ties keep the newer note.
+- **Generic references use the most recent note.** “that note”, “the note”,
+  “it”, or no reference at all tokenize to nothing and resolve to the most
+  recently changed note instead of creating a duplicate. On an update, a named
+  reference that misses the title falls back to the only list note, which
+  covers a cleanup title that drifted away from the name the user used.
+- **Saving is optimistic.** `saveNote` parses the dictation into title, prose
+  and items, writes immediately, then returns
+  `{ ok: true, text: 'Noted', data: { id, title, items } }`. The user hears
+  “Noted” before cleanup starts. A title extracted by Clairic, or recovered
+  from the command (“make a grocery list” → *Grocery list*), is kept.
 - **Content can come from the previous reply.** If `content` is empty and the
   router answered `uses_prior` for the turn (for example “save that to a
   note”), it pulls the last non-acknowledgement assistant message. `Noted`,
   `Deleted`, and `Undone` are skipped so they are not saved as notes. A bare
   “make a note” with no content still returns “What should the note say?”.
-- **Cleanup is background and serialised per note.** `cleanText()` sends
-  `CLEAN_PROMPT` with `effort: 'low'`. A truncated or empty response is
-  rejected. The result is written only if the note still exists and is still
-  `!cleaned`, so a concurrent edit does not get clobbered.
-- **Updating is also optimistic.** If a matching note exists, the tool queues
-  the edit and immediately replies “Noted”. The background edit uses:
+- **Cleanup is background and serialised per note.** `cleanNote()` sends
+  `CLEAN_PROMPT` with `effort: 'low'` and asks for JSON
+  (`title`, `content`, `items`). A fenced or plain-text reply falls back to the
+  text parser. A truncated or empty response is rejected. A title the user
+  dictated is never overwritten. The result is written only if the note still
+  exists, is still `!cleaned`, and has not been edited since cleanup began, so a
+  concurrent edit does not get clobbered.
+- **Simple updates are deterministic.** `src/pkjs/lib/note-items.js` parses
+  add / remove / replace instructions and applies them to `items[]`: “add
+  carrots”, “remove the eggs”, “add carrots and remove celery”, “replace the
+  list with bread and butter”. Adds are de-duplicated, removals match an item
+  by name, and the title and prose are untouched. This path calls no model.
+- **Complex updates are optimistic.** If the instruction needs interpretation
+  (reorder, quantity change, rewriting prose, or removing a phrase from prose),
+  the tool queues the edit and immediately replies “Noted”. The background edit
+  uses:
   - `EDIT_PROMPT` when cleanup is enabled: apply the instruction plus light
     dictation cleanup.
   - `EDIT_MINIMAL_PROMPT` when cleanup is off: apply only the requested
     change, preserving everything else exactly.
-- **Per-note queue**: `queues[id]` serialises all model work for one note, so
-  two quick updates compose instead of overwriting each other.
+  The model returns the complete updated `title`, `content` and `items`.
+- **Per-note queue**: `queues[id]` serialises all work for one note, so two
+  quick updates compose instead of overwriting each other.
 - **Rewrite validation** rejects bad model output without editing it:
-  - empty text,
+  - no title, prose or items,
   - text over `MAX_NOTE_CHARS`,
+  - a model edit that drops more than 60% of an existing item list,
   - a rewrite of a note longer than 20 words that collapses below
     `max(3, 40% of original word count)`, unless the instruction contains a
     replacement word such as *replace*, *clear*, *remove all*, *delete all*,
     *start over*, *scratch*, or *rewrite*.
-- **No match on update?** Instead of dropping the thought, `update_note`
-  creates a new note from `find + "\n" + change` and replies “Noted” with
-  `created: true`.
+- **No match on update?** A generic reference uses the most recent note. A
+  named reference that does not match creates a new note from the reference and
+  change, and replies “Noted” with `created: true`.
 - **Failure after “Noted”**: if the background edit fails, the note stays
   untouched and `ctx.notify()` posts “I couldn't update your note, so it was
   left unchanged.” `index.js` appends that to history and sends it to the
   watch as an `Error` message.
+- **Undo**: "undo that last change" restores the previous title, prose and items of the most recently changed note. It is one step deep; saying it twice redoes the change.
+- **Index feed copy is opt-in.** With `SEND_INDEX_NOTES` on, `src/pkjs/lib/index-feed.js` invokes the mobile app's built-in **Notes (Index)** plugin
+  (`00000000-0000-0000-0002-000000000003`) with its `create_note` action, passing the note's formatted text and
+  `destination: "Index Notes"` so the copy goes to the built-in feed even if the user's default notes destination is Notion or another app. That plugin
+  writes to the Index feed's *Notes to Self* list. The feed has no update or delete action, so an update is copied as a new feed note with the current
+  text, and deleting a local note does not delete the feed copy. The copy runs after optional cleanup for a new note and after a successful edit or undo.
+  Failures are logged and never change the local note. The first copy may ask for the `WriteIndexNotes` permission.
 - **Delete and undo are synchronous and model-free.** `delete_note` matches
   `find` or takes the most recent note, removes it, and replies “Deleted”.
-  `undo_note_change` restores the `previous` snapshot and replies “Undone”.
-  Undo is **one step deep**; saying it twice redoes the change.
-- **`get_notes` is the exception**: it returns the full matching note, or
-  lists up to four 120-character previews with a count. It is not marked
-  `noSynthesis`, so the router can ask the chat model to answer a question
-  about the note.
+  `undo_note_change` swaps the structured `previous` snapshot (title, prose and
+  items) and replies “Undone”. Undo is **one step deep**; saying it twice redoes
+  the change.
+- **`get_notes` is the exception**: it returns the formatted note and the
+  structured `title`/`content`/`items`, or lists up to four titles with a
+  count. It is not marked `noSynthesis`, so the router can ask the chat model
+  to answer a question about the note.
 - **Why `noSynthesis` on the write tools**: acknowledgements are
   deterministic, and the note body does not need to be sent through the chat
   model just to say “Noted”. That saves a round trip and avoids the model
   improvising note content. The note text does still go to the notes LLM for
-  cleanup or edits, but only in the background.
+  cleanup or complex edits, but only in the background.
 
 ## Source map
 
@@ -665,6 +703,8 @@ Details:
 | `src/pkjs/agent/tools/websearch.js` | Brave/Wikipedia search and synthesis projection |
 | `src/pkjs/agent/tools/events.js` | Structured next-event lookup from schema.org Event JSON-LD |
 | `src/pkjs/agent/tools/wikipedia.js` | Free Wikipedia search |
-| `src/pkjs/agent/tools/notes.js` | Note tools, cleanup, background edits |
-| `src/pkjs/lib/notes.js` | Phone-side note store, search, caps, undo |
+| `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and background edits |
+| `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
+| `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
+| `src/pkjs/lib/index-feed.js` | Opt-in copy of notes into the Pebble Index feed |
 | `src/pkjs/agent/history.js` | Phone-side transcript window |

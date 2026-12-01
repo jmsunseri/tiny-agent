@@ -51,6 +51,7 @@ npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
 npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes    # note cleanup, note updates, and note routing
+npm run eval:notes:e2e # multi-turn note conversations through engine.runTurn
 npm run catalog       # Cloudflare model catalog (maintenance, not an eval)
 ```
 
@@ -66,7 +67,7 @@ node tools/eval/notes.mjs --effort=low --only=edit-add-and-remove,edit-no-duplic
 
 ## Evaluating notes
 
-`notes.mjs` requires the app's own `cleanText` / `editText` / `router.decide`,
+`notes.mjs` requires the app's own `cleanNote` / `editNote` / `router.decide`,
 so it exercises the production prompts and validation rather than copies.
 Cases live in `notes-cases.mjs`:
 
@@ -76,11 +77,18 @@ Cases live in `notes-cases.mjs`:
   reorders, replacements, duplicates, quantities, negations and structure.
 - `ROUTER` — note intents must reach the right tool, not chat, and Clairic
   must extract the note reference and the change from the request.
+- `SCENARIOS` — multi-turn conversations run through `engine.runTurn`: take a
+  note, append to "that note", add and remove items, read it back, and undo.
+  These check the final store (one note, expected items, nothing removed that
+  should stay) rather than one model output. They are the regression test for
+  duplicate-note bugs.
 
 Assertions are structural (`contains`, `excludes`, line count, ordering), not
 exact wording, because two good rewrites can differ. The Markdown report prints
-every before/after pair for human review. It runs manually and spends neurons;
-`--strict` makes failures exit non-zero.
+every before/after pair, plus the structured title, content and items, for human
+review. The scenarios run through the real agent and appear in the dashboard
+with the same step trace as other e2e cases. It runs manually and spends
+neurons; `--strict` makes failures exit non-zero.
 
 Production uses effort `low` for cleanup and updates, which is also the default
 here. `--effort=none` is still available for comparison, but DeepSeek at `none`
@@ -92,6 +100,8 @@ npm run eval:notes
 npm run eval:notes -- --effort=none --model=@cf/google/gemma-4-26b-a4b-it
 npm run eval:notes -- --only=clean-prose-correction,edit-add-and-remove --repeats=3
 npm run eval:notes -- --dry
+npm run eval:notes:e2e
+npm run eval:notes:e2e -- --only=notes-append-that,notes-remove-item
 ```
 
 ## Evaluating context disclosure
@@ -179,14 +189,15 @@ its own, this eval spends Clef and Clairic neurons but no Brave quota.
 ## Evaluating end to end
 
 `e2e.mjs` runs the agent-facing prompts through `engine.runTurn`: all
-`QUESTIONS`, `MULTI`, `CONTEXT` cases and both turns of every `PAIRS` case. It
-uses real Clef, Clairic, tools, Brave and chat, and records wall-clock time from
-the start of each turn to the final reply, plus Clef, Clairic, chat and tool
-call counts.
+`QUESTIONS`, `MULTI`, `CONTEXT` cases, both turns of every `PAIRS` case, and
+every note `SCENARIOS` conversation. It uses real Clef, Clairic, tools, Brave
+and chat, and records wall-clock time from the start of each turn to the final
+reply, plus Clef, Clairic, chat and tool call counts.
 
 ```bash
 npm run eval:e2e -- --dry
 npm run eval:e2e -- --only=q01,q08,p1
+npm run eval:e2e -- --notes            # only the note scenarios
 npm run eval:e2e -- --only=p1 --quiet  # suppress agent decision logs
 npm run eval:e2e -- --only=p1 --out=/tmp/p1.json
 npm run eval:e2e -- --strict
@@ -195,7 +206,9 @@ npm run eval:e2e -- --strict
 E2E runs print the structured agent logs by default so a slow or clarified turn
 can be drilled into. The saved report also includes each turn's step trace.
 
-Notes and catalog remain component checks rather than full agent turns.
+Catalog remains a component check. Note scenarios run through the same agent
+loop via `eval:notes:e2e`, and appear in the report alongside the other e2e
+cases.
 
 ## Evaluating with the dashboard
 
@@ -213,8 +226,11 @@ write somewhere else.
   answers, tool arguments/results and chat messages for each turn.
 - Context reports show the prompt, seeded history, final reply and the
   per-stage context trace with `ALLOW` / `PASS` / `LEAK` / `DUP` verdicts.
-- Notes reports show the before text, instruction, extracted values and the
-  after text for every clean, edit and router case.
+- Notes reports show the before text, instruction, extracted values, structured
+  title/content/items and the after text for every clean, edit and router case.
+- Note scenarios are e2e entries under the **notes** kind: they show every turn,
+  the Clef/Clairic/tool/chat step trace, the final replies, the notes left in
+  the store, and any expectation failures.
 - The Wikipedia regression report shows the Brave and Wikipedia answers.
 - Preflight and router reports show the prompt, the decision, the top
   probabilities and the call/token deltas. The catalog report shows the model

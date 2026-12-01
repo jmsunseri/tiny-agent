@@ -78,6 +78,56 @@ describe("eval dashboard", () => {
 		expect(bad.result).toBe("fail");
 	});
 
+	it("parses structured note details from a notes report", () => {
+		const report = parseNotesReport("notes.md", notesReport.replace(
+			"```\nmilk and eggs\n```\n\n### clean / clean-bad",
+			"```\nGroceries:\nmilk\neggs\n```\n\nTitle: Groceries\n\nContent:\n\n```\n```\n\nItems:\n\n```\nmilk\neggs\n```\n\n### clean / clean-bad",
+		));
+		const good = report.entries.find(entry => entry.title === "clean / clean-good");
+		expect(good.extraBlocks).toContainEqual({ label: "Title", text: "Groceries" });
+		expect(good.extraBlocks).toContainEqual({ label: "Items", text: "milk\neggs" });
+	});
+
+	it("normalizes note scenarios with a step trace and note state", () => {
+		const report = normalizeReport("e2e-report.json", {
+			generatedAt: "2026-12-01T00:00:00.000Z",
+			model: "@cf/test/model",
+			cases: [{
+				id: "notes-append-that",
+				kind: "notes",
+				prompt: "add bread to that note",
+				totalMs: 900,
+				failures: ["items missing \"bread\""],
+				notes: [{ title: "Groceries", content: "", items: ["milk", "eggs"] }],
+				turns: [
+					{
+						prompt: "make a note to buy milk and eggs",
+						reply: "Noted",
+						ms: 400,
+						error: null,
+						calls: { clef: 1, clairic: 1, chat: 1, tools: ["save_note"] },
+						trace: [{ step: "tool", name: "save_note", args: { content: "milk and eggs" } }],
+					},
+					{
+						prompt: "add bread to that note",
+						reply: "Noted",
+						ms: 500,
+						error: null,
+						calls: { clef: 1, clairic: 1, chat: 0, tools: ["update_note"] },
+						trace: [{ step: "tool", name: "update_note", args: { find: "that note", change: "add bread" } }],
+					},
+				],
+			}],
+		});
+		expect(report.kind).toBe("notes");
+		expect(report.entries[0].kind).toBe("notes");
+		expect(report.entries[0].result).toBe("fail");
+		expect(report.entries[0].extraBlocks.map(block => block.label)).toContain("Expectation failures");
+		expect(report.entries[0].extraBlocks.map(block => block.label)).toContain("Notes after the run");
+		expect(report.entries[0].metrics).toContainEqual({ label: "Notes", value: "1" });
+		expect(report.entries[0].steps[0].label).toContain("Turn 1");
+	});
+
 	it("normalizes preflight and router reports", () => {
 		const preflight = normalizeReport("preflight-report.json", {
 			generatedAt: "2026-12-01T00:00:00.000Z",

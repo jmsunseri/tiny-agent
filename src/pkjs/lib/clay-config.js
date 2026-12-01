@@ -63,6 +63,16 @@ function tabOrder(settings, noteCount) {
 
 // Clay embeds the whole config in a data: URI, so the tab can only carry a
 // bounded window. The store keeps everything; this is just what the page sees.
+function noteSize(note) {
+	const title = String(note.title || "");
+	const content = String(note.content || note.text || "");
+	const items = Array.isArray(note.items) ? note.items : [];
+	let size = title.length + content.length;
+	for (const item of items)
+		size += String(item).length;
+	return size;
+}
+
 function notesPage(allNotes) {
 	const out = [];
 	let chars = 0;
@@ -70,18 +80,20 @@ function notesPage(allNotes) {
 		((b.updatedAt || 0) - (a.updatedAt || 0)) ||
 		((b.createdAt || 0) - (a.createdAt || 0)));
 	for (const note of ordered) {
-		const text = String(note.text || "");
+		const size = noteSize(note);
 		if (out.length >= NOTES_PAGE_LIMIT)
 			break;
-		if (out.length && chars + text.length > NOTES_PAGE_CHARS)
+		if (out.length && chars + size > NOTES_PAGE_CHARS)
 			break;
 		out.push({
 			id: note.id,
-			text: text,
+			title: String(note.title || ""),
+			content: String(note.content || note.text || ""),
+			items: (Array.isArray(note.items) ? note.items : []).map(item => String(item)),
 			createdAt: note.createdAt || 0,
 			updatedAt: note.updatedAt || 0,
 		});
-		chars += text.length;
+		chars += size;
 	}
 	return out;
 }
@@ -210,14 +222,27 @@ function buildConfig(settings, allNotes, noteStats) {
 	const notesTab = tagGroup([
 		{
 			type: "text",
-			defaultValue: "Notes are stored only on this phone. On the watch, press select and say \"make a note...\" or " +
-				"\"remember that...\".",
+			defaultValue: "Notes are stored only on this phone. Each note has a title, optional prose, and a list of items. " +
+				"On the watch, press select and say \"make a note...\" or \"remember that...\".",
 		},
 		{
 			type: "toggle",
 			messageKey: "NOTE_AI_CLEAN",
 			label: "Use AI to clean up note text",
 			defaultValue: isOn(settings.NOTE_AI_CLEAN, true),
+		},
+		{
+			type: "toggle",
+			messageKey: "SEND_INDEX_NOTES",
+			label: "Also send notes to the Index feed",
+			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
+		},
+		{
+			type: "text",
+			defaultValue: "When this is on, each new or updated note is copied to the Pebble Index feed. " +
+				"Updates appear as a new feed note; deleting a note here does not delete the feed copy. " +
+				"Only notes taken or changed while this is on are copied. The Pebble app asks for permission the first time, " +
+				"and the Index feed must be enabled there.",
 		},
 		{
 			type: "notes-list",
@@ -252,6 +277,8 @@ function buildConfig(settings, allNotes, noteStats) {
 				"Cloudflare credentials and the full transcript stay in this phone's local storage. " +
 				"Notes are stored on this phone. When note cleanup or a note update is enabled, the note text is sent to " +
 				"Cloudflare Workers AI for that request; the original dictation is kept locally as a fallback. " +
+				"If \"Also send notes to the Index feed\" is on, a copy of each new or updated note is passed to the " +
+				"Pebble app's Index feed, which may sync through your Pebble account. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
 				"Location uses the Pebble app's location permission and is used only to answer weather questions.",

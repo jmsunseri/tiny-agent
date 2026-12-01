@@ -63,13 +63,32 @@ describe("Clay config", () => {
 
 	it("renders notes newest first without exposing the raw capture", () => {
 		const config = clayConfig.buildConfig(settings, [
-			{ id: "old", text: "milk", raw: "raw milk", createdAt: 1, updatedAt: 1 },
-			{ id: "new", text: "eggs", raw: "raw eggs", createdAt: 2, updatedAt: 2 },
+			{ id: "old", title: "Milk", content: "raw milk", createdAt: 1, updatedAt: 1 },
+			{ id: "new", title: "Eggs", items: ["a"], createdAt: 2, updatedAt: 2 },
 		]);
 		const list = config.find(item => item.type === "notes-list");
-		expect(list.notes.map(note => note.text)).toEqual(["eggs", "milk"]);
-		expect(list.notes[0]).toEqual({ id: "new", text: "eggs", createdAt: 2, updatedAt: 2 });
+		expect(list.notes.map(note => note.title)).toEqual(["Eggs", "Milk"]);
+		expect(list.notes[0]).toEqual({
+			id: "new",
+			title: "Eggs",
+			content: "",
+			items: ["a"],
+			createdAt: 2,
+			updatedAt: 2,
+		});
 		expect(list.notes[0]).not.toHaveProperty("raw");
+	});
+
+	it("renders a note title, prose, and list items", () => {
+		const config = clayConfig.buildConfig(settings, [
+			{ id: "a", title: "Groceries", content: "For dinner", items: ["milk", "eggs"], createdAt: 1, updatedAt: 1 },
+		]);
+		const list = config.find(item => item.type === "notes-list");
+		expect(list.notes[0]).toMatchObject({
+			title: "Groceries",
+			content: "For dinner",
+			items: ["milk", "eggs"],
+		});
 	});
 
 	it("orders notes by the last edit, not just creation", () => {
@@ -88,13 +107,32 @@ describe("Clay config", () => {
 		expect(toggle.group).toBe("notes");
 	});
 
+	it("offers the Index feed copy off by default", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
+		expect(toggle.defaultValue).toBe(false);
+		expect(toggle.group).toBe("notes");
+		expect(config.some(item =>
+			item.group === "notes" &&
+			typeof item.defaultValue === "string" &&
+			item.defaultValue.includes("Index feed"))).toBe(true);
+	});
+
+	it("keeps the Index feed copy on when stored", () => {
+		const config = clayConfig.buildConfig({ ...settings, SEND_INDEX_NOTES: true }, []);
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
+		expect(toggle.defaultValue).toBe(true);
+	});
+
 	it("caps the data embedded in the Clay page", () => {
 		const many = [];
 		for (let i = 0; i < 80; i++)
-			many.push({ id: "n" + i, text: "x".repeat(2000), createdAt: i, updatedAt: i });
+			many.push({ id: "n" + i, title: "n" + i, content: "x".repeat(1990), createdAt: i, updatedAt: i });
 		const page = clayConfig.notesPage(many);
 		expect(page).toHaveLength(30);
-		const chars = page.reduce((total, note) => total + note.text.length, 0);
+		const chars = page.reduce((total, note) =>
+			total + note.title.length + note.content.length +
+			note.items.reduce((sum, item) => sum + item.length, 0), 0);
 		expect(chars).toBeLessThanOrEqual(clayConfig.NOTES_PAGE_CHARS);
 		expect(page[0].id).toBe("n79");
 	});
@@ -102,7 +140,7 @@ describe("Clay config", () => {
 	it("lists the count and hides the overflow from the page", () => {
 		const many = [];
 		for (let i = 0; i < 60; i++)
-			many.push({ id: "n" + i, text: "note", createdAt: i, updatedAt: i });
+			many.push({ id: "n" + i, title: "note", createdAt: i, updatedAt: i });
 		const config = clayConfig.buildConfig(settings, many, {
 			count: 60,
 			maxNotes: 200,

@@ -226,8 +226,13 @@ function check(text, expect) {
 function runClean(raw) {
     return new Promise(resolve => {
         const started = Date.now();
-        noteTools.cleanText(raw, (err, text) => {
-            resolve({ err, text: text || '', ms: Date.now() - started });
+        noteTools.cleanNote(raw, (err, value) => {
+            resolve({
+                err,
+                value: value || null,
+                text: value ? notesStore.format(value) : '',
+                ms: Date.now() - started,
+            });
         });
     });
 }
@@ -235,8 +240,13 @@ function runClean(raw) {
 function runEdit(note, change, polish) {
     return new Promise(resolve => {
         const started = Date.now();
-        noteTools.editText(note, change, polish !== false, (err, text) => {
-            resolve({ err, text: text || '', ms: Date.now() - started });
+        noteTools.editNote(note, change, polish !== false, (err, value) => {
+            resolve({
+                err,
+                value: value || null,
+                text: value ? notesStore.format(value) : '',
+                ms: Date.now() - started,
+            });
         });
     });
 }
@@ -384,6 +394,9 @@ async function main() {
                 id: testCase.id,
                 input: testCase.raw,
                 output: result.text,
+                title: result.value ? result.value.title || '' : '',
+                content: result.value ? result.value.content || '' : '',
+                items: result.value ? result.value.items || [] : [],
                 error: result.err ? (result.err.message || String(result.err)) : '',
                 failures: failures,
                 ms: result.ms,
@@ -406,6 +419,9 @@ async function main() {
                 change: testCase.change,
                 polish: testCase.polish !== false,
                 output: result.text,
+                title: result.value ? result.value.title || '' : '',
+                content: result.value ? result.value.content || '' : '',
+                items: result.value ? result.value.items || [] : [],
                 error: result.err ? (result.err.message || String(result.err)) : '',
                 failures: failures,
                 ms: result.ms,
@@ -499,6 +515,22 @@ async function main() {
         lines.push('');
         lines.push(block(item.output));
         lines.push('');
+        if (item.title) {
+            lines.push('Title: ' + item.title);
+            lines.push('');
+        }
+        if (item.content) {
+            lines.push('Content:');
+            lines.push('');
+            lines.push(block(item.content));
+            lines.push('');
+        }
+        if (item.items && item.items.length) {
+            lines.push('Items:');
+            lines.push('');
+            lines.push(block(item.items.join('\n')));
+            lines.push('');
+        }
     }
 
     const file = reportPath();

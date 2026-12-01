@@ -31,6 +31,10 @@ function respond(index, text) {
 	call.callback(null, { text });
 }
 
+function respondNote(index, note) {
+	respond(index, JSON.stringify(note));
+}
+
 function fail(index, error) {
 	const call = calls[index];
 	if (!call)
@@ -49,14 +53,21 @@ function run(tool, args, ctx) {
 	return new Promise(resolve => tool.run(args || {}, ctx || {}, resolve));
 }
 
+function idle() {
+	return new Promise(resolve => noteTools.whenIdle(resolve));
+}
+
 beforeEach(() => {
 	localStorage.clear();
 	setSettings({});
 	installChat();
+	noteTools.reset();
+	delete globalThis.Pebble.invokeAction;
 });
 
 afterEach(() => {
 	cloudflare.chat = originalChat;
+	delete globalThis.Pebble.invokeAction;
 	vi.restoreAllMocks();
 });
 
@@ -82,7 +93,7 @@ describe("note tools", () => {
 		history.append("user", "Could you save that information to a note?");
 		const result = await run(noteTools.saveNote, {}, { prompt: "Could you save that information to a note?", usePrior: true });
 		expect(result.text).toBe("Noted");
-		expect(notes.all()[0].text).toBe("Lil Rel Howery provides the voice for the Chief.");
+		expect(notes.all()[0].content).toBe("Lil Rel Howery provides the voice for the Chief.");
 	});
 
 	it("asks for content when there is no previous reply to save", async () => {
@@ -110,118 +121,275 @@ describe("note tools", () => {
 		expect(result.ok).toBe(false);
 	});
 
-	it("answers Noted before the cleanup lands and keeps the raw text meanwhile", async () => {
+	it("answers Noted before cleanup lands and keeps the raw text meanwhile", async () => {
 		const result = await run(noteTools.saveNote, { content: "Umm make a note that I want pizza" }, {});
 		expect(result).toEqual({ ok: true, text: "Noted", data: expect.any(Object) });
-		expect(notes.all()[0].text).toBe("Umm make a note that I want pizza");
+		expect(notes.all()[0].content).toBe("Umm make a note that I want pizza");
 		expect(notes.all()[0].cleaned).toBe(false);
 		expect(calls).toHaveLength(1);
-		respond(0, "I want pizza.");
-		expect(notes.all()[0].text).toBe("I want pizza.");
-		expect(notes.all()[0].cleaned).toBe(true);
-		expect(notes.all()[0].raw).toBe("Umm make a note that I want pizza");
+		respondNote(0, { title: "Dinner", content: "I want pizza.", items: [] });
+		const note = notes.all()[0];
+		expect(note.title).toBe("Dinner");
+		expect(note.content).toBe("I want pizza.");
+		expect(note.cleaned).toBe(true);
+		expect(note.raw).toBe("Umm make a note that I want pizza");
+	});
+
+	it("turns a cleaned list into a title and items", async () => {
+		await run(noteTools.saveNote, { content: "milk, eggs, bread" }, {});
+		respondNote(0, { title: "Groceries", items: ["milk", "eggs", "bread"] });
+		const note = notes.all()[0];
+		expect(note.title).toBe("Groceries");
+		expect(note.items).toEqual(["milk", "eggs", "bread"]);
+		expect(notes.format(note)).toBe("Groceries:\nmilk\neggs\nbread");
+	});
+
+	it("falls back to text when the model ignores the JSON shape", async () => {
+		await run(noteTools.saveNote, { content: "milk eggs" }, {});
+		respond(0, 'Here is the note:\n```\nGroceries:\nmilk\neggs\n```');
+		const note = notes.all()[0];
+		expect(note.title).toBe("Groceries");
+		expect(note.items).toEqual(["milk", "eggs"]);
+	});
+
+	it("copies a new note to the Index feed after cleanup", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		await run(noteTools.saveNote, { content: "milk and eggs" }, {});
+		expect(invoke).not.toHaveBeenCalled();
+		respondNote(0, { title: "Groceries", items: ["milk", "eggs"] });
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: "00000000-0000-0000-0002-000000000003",
+			action: "create_note",
+			args: { text: "Groceries:\nmilk\neggs", destination: "Index Notes" },
+		});
+	});
+
+	it("copies a new note immediately when cleanup is off", async () => {
+		setSettings({ SEND_INDEX_NOTES: true, NOTE_AI_CLEAN: false });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		await run(noteTools.saveNote, { content: "Groceries: milk" }, {});
+		expect(invoke).toHaveBeenCalledTimes(1);
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk");
+	});
+
+	it("copies an update as a new Index feed note", async () => {
+		setSettings({ SEND_INDEX_NOTES: true, NOTE_AI_CLEAN: false });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "add carrots" }, {});
+		await idle();
+		expect(invoke).toHaveBeenCalledTimes(1);
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk\ncarrots");
+	});
+
+	it("does not copy notes when the Index option is off", async () => {
+		setSettings({ NOTE_AI_CLEAN: false });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		await run(noteTools.saveNote, { content: "milk" }, {});
+		expect(invoke).not.toHaveBeenCalled();
+	});
+
+	it("does not copy an update that changes nothing", async () => {
+		setSettings({ SEND_INDEX_NOTES: true, NOTE_AI_CLEAN: false });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "add milk" }, {});
+		await idle();
+		expect(invoke).not.toHaveBeenCalled();
+	});
+
+	it("copies the restored note after an undo", async () => {
+		setSettings({ SEND_INDEX_NOTES: true, NOTE_AI_CLEAN: false });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		notes.applyEdit(note.id, { title: "Groceries", items: ["milk", "eggs"] }, true);
+		await run(noteTools.undoNote, {}, {});
+		await idle();
+		expect(invoke).toHaveBeenCalledTimes(1);
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk");
 	});
 
 	it("skips cleanup when the toggle is off", async () => {
 		setSettings({ NOTE_AI_CLEAN: false });
 		await run(noteTools.saveNote, { content: "make a note that I want pizza" }, {});
 		expect(calls).toHaveLength(0);
-		expect(notes.all()[0].text).toBe("make a note that I want pizza");
+		expect(notes.all()[0].content).toBe("make a note that I want pizza");
 	});
 
 	it("keeps the raw text when cleanup fails", async () => {
 		await run(noteTools.saveNote, { content: "Umm pizza" }, {});
 		fail(0, { message: "offline" });
-		expect(notes.all()[0].text).toBe("Umm pizza");
+		expect(notes.all()[0].content).toBe("Umm pizza");
 		expect(notes.all()[0].cleaned).toBe(false);
 	});
 
 	it("keeps the raw text when cleanup runs out of room", async () => {
 		await run(noteTools.saveNote, { content: "Umm pizza" }, {});
 		truncate(0);
-		expect(notes.all()[0].text).toBe("Umm pizza");
+		expect(notes.all()[0].content).toBe("Umm pizza");
 		expect(notes.all()[0].cleaned).toBe(false);
 	});
 
-	it("updates a matching note and replies Noted immediately", async () => {
-		const note = notes.add("Groceries: milk, eggs", false);
+	it("appends and removes list items without calling the model", async () => {
+		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
 		const result = await run(noteTools.updateNote, {
 			find: "my grocery list",
 			change: "add carrots and remove eggs",
 		}, {});
 		expect(result.text).toBe("Noted");
-		expect(calls).toHaveLength(1);
-		expect(calls[0].messages[1].content).toContain("Groceries: milk, eggs");
-		expect(calls[0].messages[1].content).toContain("add carrots and remove eggs");
-		expect(notes.get(note.id).text).toBe("Groceries: milk, eggs");
-		respond(0, "Groceries: milk, carrots");
+		await idle();
+		expect(calls).toHaveLength(0);
 		const updated = notes.get(note.id);
-		expect(updated.text).toBe("Groceries: milk, carrots");
-		expect(updated.previous.text).toBe("Groceries: milk, eggs");
+		expect(updated.items).toEqual(["milk", "carrots"]);
+		expect(updated.previous.items).toEqual(["milk", "eggs"]);
+		expect(updated.createdAt).toBe(note.createdAt);
+	});
+
+	it("uses the most recent note for a generic reference", async () => {
+		notes.add({ title: "Old note", items: ["one"] }, false);
+		const newest = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
+		const result = await run(noteTools.updateNote, {
+			find: "that note",
+			change: "add bread",
+		}, {});
+		expect(result.text).toBe("Noted");
+		await idle();
+		expect(notes.all()).toHaveLength(2);
+		expect(notes.get(newest.id).items).toEqual(["milk", "eggs", "bread"]);
+	});
+
+	it("uses the most recent note when no reference is extracted", async () => {
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { change: "add carrots" }, {});
+		await idle();
+		expect(notes.all()).toHaveLength(1);
+		expect(notes.get(note.id).items).toEqual(["milk", "carrots"]);
+	});
+
+	it("creates a new note when a named reference does not match", async () => {
+		notes.add({ title: "Car service", content: "Oil change" }, false);
+		await run(noteTools.updateNote, { find: "dentist", change: "book a checkup" }, {});
+		const created = notes.all()[0];
+		expect(created.title).toBe("Dentist");
+		expect(notes.all()).toHaveLength(2);
+	});
+
+	it("uses the model for a complex update and replies before it lands", async () => {
+		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
+		const result = await run(noteTools.updateNote, {
+			find: "grocery",
+			change: "actually get two litres of milk",
+		}, {});
+		expect(result.text).toBe("Noted");
+		expect(calls).toHaveLength(1);
+		expect(calls[0].messages[1].content).toContain('"items":["milk","eggs"]');
+		expect(calls[0].messages[1].content).toContain("two litres of milk");
+		expect(notes.get(note.id).items).toEqual(["milk", "eggs"]);
+		respondNote(0, { title: "Groceries", items: ["two litres of milk", "eggs"] });
+		const updated = notes.get(note.id);
+		expect(updated.items).toEqual(["two litres of milk", "eggs"]);
+		expect(updated.previous.items).toEqual(["milk", "eggs"]);
 		expect(updated.createdAt).toBe(note.createdAt);
 	});
 
 	it("uses the minimal prompt when the toggle is off", async () => {
 		setSettings({ NOTE_AI_CLEAN: false });
-		notes.add("Groceries: milk", false);
-		await run(noteTools.updateNote, { find: "grocery", change: "add eggs" }, {});
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "make it Wednesday" }, {});
 		expect(calls[0].messages[0].content).toContain("Apply only the requested change");
 	});
 
 	it("leaves the note untouched and posts an error when an update fails", async () => {
-		const note = notes.add("Groceries: milk, eggs", false);
+		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
 		const notified = [];
-		await run(noteTools.updateNote, { find: "grocery", change: "add carrots" }, {
+		await run(noteTools.updateNote, { find: "grocery", change: "make it Wednesday" }, {
 			notify: text => notified.push(text),
 		});
 		fail(0);
-		expect(notes.get(note.id).text).toBe("Groceries: milk, eggs");
+		expect(notes.get(note.id).items).toEqual(["milk", "eggs"]);
 		expect(notes.get(note.id).previous).toBe(null);
 		expect(notified).toEqual([noteTools.UPDATE_FAILED]);
 	});
 
 	it("leaves the note untouched and posts an error when an update is truncated", async () => {
-		const note = notes.add("Groceries: milk, eggs", false);
+		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
 		const notified = [];
-		await run(noteTools.updateNote, { find: "grocery", change: "add carrots" }, {
+		await run(noteTools.updateNote, { find: "grocery", change: "make it Wednesday" }, {
 			notify: text => notified.push(text),
 		});
 		truncate(0);
-		expect(notes.get(note.id).text).toBe("Groceries: milk, eggs");
+		expect(notes.get(note.id).items).toEqual(["milk", "eggs"]);
 		expect(notes.get(note.id).previous).toBe(null);
 		expect(notified).toEqual([noteTools.UPDATE_FAILED]);
 	});
 
 	it("serialises queued updates so they compose", async () => {
-		notes.add("Groceries: milk", false);
-		await run(noteTools.updateNote, { find: "grocery", change: "add carrots" }, {});
-		await run(noteTools.updateNote, { find: "grocery", change: "add bread" }, {});
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "make the first item oat milk" }, {});
+		await run(noteTools.updateNote, { find: "grocery", change: "make the second item bread" }, {});
 		expect(calls).toHaveLength(1);
-		respond(0, "Groceries: milk, carrots");
+		respondNote(0, { title: "Groceries", items: ["oat milk"] });
 		expect(calls).toHaveLength(2);
-		expect(calls[1].messages[1].content).toContain("Groceries: milk, carrots");
-		respond(1, "Groceries: milk, carrots, bread");
-		expect(notes.all()[0].text).toBe("Groceries: milk, carrots, bread");
+		expect(calls[1].messages[1].content).toContain('"items":["oat milk"]');
+		respondNote(1, { title: "Groceries", items: ["oat milk", "bread"] });
+		expect(notes.all()[0].items).toEqual(["oat milk", "bread"]);
 	});
 
 	it("creates a note from the reference when nothing matches", async () => {
 		const result = await run(noteTools.updateNote, {
 			find: "grocery list",
-			change: "carrots",
+			change: "add carrots",
 		}, {});
 		expect(result.text).toBe("Noted");
 		const created = notes.all()[0];
-		expect(created.text).toBe("grocery list\ncarrots");
+		expect(created.title).toBe("Grocery");
+		expect(created.items).toEqual(["carrots"]);
 		expect(calls).toHaveLength(1);
 	});
 
+	it("recovers a list title from the command when the extractor misses it", async () => {
+		setSettings({ NOTE_AI_CLEAN: false });
+		await run(noteTools.saveNote, { content: "milk" }, { prompt: "make a grocery list with milk" });
+		const note = notes.all()[0];
+		expect(note.title).toBe("Grocery list");
+		expect(note.content).toBe("milk");
+	});
+
+	it("does not invent a title from a bare make-a-note command", async () => {
+		setSettings({ NOTE_AI_CLEAN: false });
+		await run(noteTools.saveNote, { content: "milk" }, { prompt: "make a note about milk" });
+		expect(notes.all()[0].title).toBe("");
+	});
+
+	it("recovers a named list when the generated title does not match", async () => {
+		const note = notes.add({ title: "Milk", items: ["milk"] }, false);
+		notes.add({ title: "Car Maintenance", content: "Oil change" }, false);
+		const result = await run(noteTools.updateNote, {
+			find: "grocery list",
+			change: "add eggs",
+		}, {});
+		expect(result.text).toBe("Noted");
+		await idle();
+		expect(calls).toHaveLength(0);
+		expect(notes.all()).toHaveLength(2);
+		expect(notes.get(note.id).items).toEqual(["milk", "eggs"]);
+	});
+
 	it("reads one note or lists recent notes", async () => {
-		notes.add("Groceries: milk, eggs", false);
-		notes.add("Car service Friday", false);
+		notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
+		notes.add({ title: "Car service", content: "Friday" }, false);
 		const one = await run(noteTools.getNotes, { find: "grocery" }, {});
-		expect(one.text).toBe("Groceries: milk, eggs");
+		expect(one.text).toBe("Groceries:\nmilk\neggs");
+		expect(one.data.items).toEqual(["milk", "eggs"]);
 		const list = await run(noteTools.getNotes, {}, {});
-		expect(list.text).toBe("2 notes: Car service Friday; Groceries: milk, eggs.");
+		expect(list.text).toBe("2 notes: Car service; Groceries.");
 		const missing = await run(noteTools.getNotes, { find: "dentist" }, {});
 		expect(missing.text).toContain("couldn't find");
 	});
@@ -232,8 +400,8 @@ describe("note tools", () => {
 	});
 
 	it("deletes the newest match or the newest note", async () => {
-		const first = notes.add("Groceries: milk", false);
-		const second = notes.add("Groceries: bread", false);
+		const first = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		const second = notes.add({ title: "Groceries", items: ["bread"] }, false);
 		const byFind = await run(noteTools.deleteNote, { find: "grocery" }, {});
 		expect(byFind.text).toBe("Deleted");
 		expect(notes.get(second.id)).toBe(null);
@@ -244,15 +412,15 @@ describe("note tools", () => {
 	});
 
 	it("undoes the most recent change", async () => {
-		const note = notes.add("Groceries: milk", false);
-		notes.applyEdit(note.id, "Groceries: milk, eggs", true);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		notes.applyEdit(note.id, { title: "Groceries", items: ["milk", "eggs"] }, true);
 		const result = await run(noteTools.undoNote, {}, {});
 		expect(result.text).toBe("Undone");
-		expect(notes.get(note.id).text).toBe("Groceries: milk");
+		expect(notes.get(note.id).items).toEqual(["milk"]);
 		// The one-step swap makes a second undo a redo.
 		const again = await run(noteTools.undoNote, {}, {});
 		expect(again.text).toBe("Undone");
-		expect(notes.get(note.id).text).toBe("Groceries: milk, eggs");
+		expect(notes.get(note.id).items).toEqual(["milk", "eggs"]);
 	});
 
 	it("validates rewrites without editing them", () => {
@@ -262,5 +430,11 @@ describe("note tools", () => {
 		expect(noteTools.validateRewrite(long, "short", "add carrots")).toBe(null);
 		expect(noteTools.validateRewrite(long, "short", "replace everything")).toBe("short");
 		expect(noteTools.validateRewrite("milk", " Milk \n", "add")).toBe("Milk");
+	});
+
+	it("parses a JSON note wrapped in a code fence", () => {
+		const value = noteTools.parseModelNote('```json\n{"title":"Groceries","items":["milk","eggs"]}\n```');
+		expect(value.title).toBe("Groceries");
+		expect(value.items).toEqual(["milk", "eggs"]);
 	});
 });

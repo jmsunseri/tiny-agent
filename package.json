@@ -18,6 +18,7 @@
     "eval:convert": "node tools/eval/convert-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
     "eval:e2e": "node tools/eval/e2e.mjs",
+    "eval:notes:e2e": "node tools/eval/e2e.mjs --notes",
     "eval:dashboard": "node tools/eval/dashboard.mjs",
     "eval:archive": "node tools/eval/archive-old.mjs",
     "eval:notes": "node tools/eval/notes.mjs",
@@ -58,6 +59,11 @@
         "name": "Internet",
         "reason": "To run the AI model, search the web, read result pages, get weather, and sync reminders",
         "required": true
+      },
+      {
+        "name": "WriteIndexNotes",
+        "reason": "To copy notes you take into the Pebble Index feed when you turn that option on",
+        "required": false
       }
     ],
     "watchapp": {

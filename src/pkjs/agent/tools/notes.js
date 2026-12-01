@@ -1,22 +1,28 @@
 /**
  * Notes tools.
  *
- * New notes are saved immediately and their text is polished in the
- * background. Updates are also optimistic: the reply is "Noted" before the
- * model reflows the note, and a failed reflow leaves the note untouched and
- * posts an error into the conversation later.
+ * A note is structured: a short title, optional prose content, and a list of
+ * items. New notes are saved immediately and polished in the background.
+ * Updates are also optimistic: the reply is "Noted" before the note changes,
+ * and a failed update leaves the note untouched and posts an error later.
  *
- * All model work for one note is serialised, so two quick updates compose
- * instead of overwriting each other.
+ * Simple add/remove instructions are applied deterministically to the item
+ * list. Only instructions that need interpretation go to the model, and all
+ * model work for one note is serialised so two quick updates compose instead
+ * of overwriting each other.
  */
 
 var notes = require('../../lib/notes');
+var noteItems = require('../../lib/note-items');
+var indexFeed = require('../../lib/index-feed');
 var settings = require('../settings');
 var history = require('../history');
 var cloudflare = require('../cloudflare');
 var log = require('../log');
 
 var UPDATE_FAILED = 'I couldn\'t update your note, so it was left unchanged.';
+
+var NOTE_SHAPE = '{"title":"short name for the note","content":"general prose, or empty","items":["one list item","another"]}';
 
 var CLEAN_PROMPT = [
     'You clean up dictated notes for a Pebble smartwatch.',
@@ -26,32 +32,41 @@ var CLEAN_PROMPT = [
     'Remove command lead-ins such as "make a note that" or "remember that".',
     'Keep the speaker\'s meaning, wording, names, numbers, and language.',
     'Do not add facts, opinions, or advice. Do not summarize.',
-    'If the note is a list, keep one item per line; otherwise keep it as prose.',
-    'Reply with the cleaned note text only, with no quotes or commentary.'
+    'Use the title for a short name, 2 to 6 words, that identifies the note.',
+    'Use content for general prose that is not a list.',
+    'Use items for a collection the user will add to or remove from, such as a shopping list or packing list.',
+    'Reply with JSON only, in this shape: ' + NOTE_SHAPE + '.',
+    'Do not wrap the JSON in code fences or add commentary.'
 ].join(' ');
 
 var EDIT_PROMPT = [
     'You update a note for a Pebble smartwatch.',
-    'You are given the current note and a spoken instruction.',
+    'You are given the current note as JSON and a spoken instruction.',
     'Apply the instruction: the speaker may add, remove, reorder, correct, or replace content.',
     'Keep every item and every wording the instruction does not change.',
-    'Preserve list items one per line. Do not add an item that is already present, and do not duplicate items.',
+    'Put list entries in items, one entry per array element. Put general prose in content.',
+    'Do not add an item that is already present, and do not duplicate items.',
+    'Keep the title unless the instruction renames the note.',
     'Do not add facts, opinions, or commentary.',
     'Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections.',
-    'Reply with the complete updated note text only, with no quotes or commentary.'
+    'Reply with the complete updated note as JSON only, in this shape: ' + NOTE_SHAPE + '.',
+    'Do not wrap the JSON in code fences or add commentary.'
 ].join(' ');
 
 var EDIT_MINIMAL_PROMPT = [
     'You update a note for a Pebble smartwatch.',
-    'You are given the current note and a spoken instruction.',
+    'You are given the current note as JSON and a spoken instruction.',
     'Apply only the requested change.',
-    'Preserve all other wording, order, line breaks, and punctuation exactly.',
+    'Preserve all other wording, order, and punctuation exactly.',
+    'Keep list entries in items and general prose in content.',
     'Do not duplicate an item that is already in the note.',
     'Do not fix grammar, remove fillers, or rewrite anything else.',
-    'Reply with the complete updated note text only, with no quotes or commentary.'
+    'Reply with the complete updated note as JSON only, in this shape: ' + NOTE_SHAPE + '.',
+    'Do not wrap the JSON in code fences or add commentary.'
 ].join(' ');
 
 var queues = {};
+var idleWaiters = [];
 
 function tidy(text) {
     return String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
@@ -74,26 +89,97 @@ function replacementRequested(change) {
     return false;
 }
 
+function deriveTitle(value) {
+    if (value.title) {
+        return value.title;
+    }
+    var source = value.content || value.items.join(', ');
+    var flat = String(source || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (!flat) {
+        return '';
+    }
+    var words = flat.split(' ').slice(0, 5).join(' ');
+    var title = words.replace(/[.,;:!?]+$/g, '');
+    if (title.length > notes.MAX_TITLE_CHARS) {
+        title = title.substring(0, notes.MAX_TITLE_CHARS);
+    }
+    if (value.content && title.toLowerCase() === value.content.toLowerCase()) {
+        return '';
+    }
+    return title;
+}
+
 /**
- * A rewrite is accepted only when it is non-empty, within the note cap, and
- * does not gut a long note without the user asking for a replacement. This
- * rejects bad model output; it never edits the text itself.
+ * The model is asked for JSON, but a small model occasionally returns prose or
+ * a fenced block. Fall back to the text parser so a note is never lost.
  */
-function validateRewrite(before, after, change) {
-    var text = tidy(after);
-    if (!text) {
+function parseModelNote(text) {
+    var raw = tidy(text);
+    var start = raw.indexOf('{');
+    var end = raw.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+        try {
+            var parsed = JSON.parse(raw.substring(start, end + 1));
+            if (parsed && parsed.note && typeof parsed.note === 'object') {
+                parsed = parsed.note;
+            }
+            if (parsed && (typeof parsed.title === 'string' ||
+                typeof parsed.content === 'string' ||
+                typeof parsed.items === 'string' ||
+                Object.prototype.toString.call(parsed.items) === '[object Array]')) {
+                var value = notes.normalizeValue(parsed);
+                value.title = deriveTitle(value);
+                return value;
+            }
+        } catch (error) {
+            // Fall through to the plain-text parser.
+        }
+    }
+    var fallback = raw;
+    var fence = raw.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/i);
+    if (fence) {
+        fallback = fence[1];
+    }
+    return notes.parseText(fallback);
+}
+
+/**
+ * A rewrite is accepted only when it has a title, prose, or items, stays
+ * within the note cap, and does not gut a long note without the user asking
+ * for a replacement. This rejects bad model output; it never edits the text.
+ */
+function validateNote(before, after, change) {
+    var value = notes.normalizeValue(after);
+    if (!value.title && !value.content && !value.items.length) {
         return null;
     }
+    var text = notes.format(value);
     if (text.length > notes.MAX_NOTE_CHARS) {
         return null;
     }
-    if (before && wordCount(before) > 20) {
-        var floor = Math.max(3, Math.floor(wordCount(before) * 0.4));
-        if (wordCount(text) < floor && !replacementRequested(change)) {
+    var previous = notes.normalizeValue(before || {});
+    var previousText = notes.format(previous);
+    if (replacementRequested(change)) {
+        return value;
+    }
+    if (previous.items.length) {
+        var floorItems = Math.max(1, Math.ceil(previous.items.length * 0.4));
+        if (value.items.length < floorItems) {
             return null;
         }
     }
-    return text;
+    if (wordCount(previousText) > 20) {
+        var floor = Math.max(3, Math.floor(wordCount(previousText) * 0.4));
+        if (wordCount(text) < floor) {
+            return null;
+        }
+    }
+    return value;
+}
+
+function validateRewrite(before, after, change) {
+    var value = validateNote(before ? notes.parseText(before) : null, notes.parseText(after), change);
+    return value ? notes.format(value) : null;
 }
 
 function ask(system, user, callback) {
@@ -125,13 +211,14 @@ function ask(system, user, callback) {
     });
 }
 
-function cleanText(raw, callback) {
+function cleanNote(raw, callback) {
     ask(CLEAN_PROMPT, raw, function(err, text) {
         if (err) {
             callback(err);
             return;
         }
-        var valid = validateRewrite('', text, '');
+        var value = parseModelNote(text);
+        var valid = validateNote(null, value, '');
         if (!valid) {
             callback({ code: 'invalid', message: 'The cleaned note was not usable.' });
             return;
@@ -140,20 +227,40 @@ function cleanText(raw, callback) {
     });
 }
 
-function editText(before, change, polish, callback) {
+function editNote(before, change, polish, callback) {
     var prompt = polish ? EDIT_PROMPT : EDIT_MINIMAL_PROMPT;
-    var user = 'Note:\n' + before + '\n\nInstruction:\n' + change;
+    var current = notes.normalizeValue(before);
+    var user = 'Note:\n' + JSON.stringify({
+        title: current.title,
+        content: current.content,
+        items: current.items
+    }) + '\n\nInstruction:\n' + change;
     ask(prompt, user, function(err, text) {
         if (err) {
             callback(err);
             return;
         }
-        var valid = validateRewrite(before, text, change);
+        var value = parseModelNote(text);
+        var valid = validateNote(current, value, change);
         if (!valid) {
             callback({ code: 'invalid', message: 'The updated note was not usable.' });
             return;
         }
         callback(null, valid);
+    });
+}
+
+// Older callers and the component eval use the text form. The structured
+// functions above are the real implementation.
+function cleanText(raw, callback) {
+    cleanNote(raw, function(err, value) {
+        callback(err, err ? '' : notes.format(value));
+    });
+}
+
+function editText(before, change, polish, callback) {
+    editNote(before, change, polish, function(err, value) {
+        callback(err, err ? '' : notes.format(value));
     });
 }
 
@@ -171,6 +278,46 @@ function notify(ctx, message) {
     }
 }
 
+/**
+ * Copy the note's current text into the Index feed when the Clay option is
+ * on. The feed has no update action, so each update becomes a new feed note.
+ * Deletion is intentionally not mirrored. Failures are logged by index-feed
+ * and never change the local note.
+ */
+function copyToIndex(id) {
+    if (!settings.getIndexNotes()) {
+        return;
+    }
+    var note = notes.get(id);
+    if (note) {
+        indexFeed.send(note);
+    }
+}
+
+function queueState() {
+    for (var id in queues) {
+        if (queues.hasOwnProperty(id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function releaseIdle() {
+    if (queueState() || !idleWaiters.length) {
+        return;
+    }
+    var waiters = idleWaiters;
+    idleWaiters = [];
+    for (var i = 0; i < waiters.length; i++) {
+        try {
+            waiters[i]();
+        } catch (error) {
+            log.error('notes.idle', error);
+        }
+    }
+}
+
 function pump(id) {
     var queue = queues[id];
     if (!queue || queue.busy) {
@@ -179,6 +326,7 @@ function pump(id) {
     var job = queue.items.shift();
     if (!job) {
         delete queues[id];
+        releaseIdle();
         return;
     }
     queue.busy = true;
@@ -213,20 +361,27 @@ function runCleanup(id, done) {
         done();
         return;
     }
-    var note = notes.get(id);
-    if (!note) {
+    var start = notes.get(id);
+    if (!start) {
         done();
         return;
     }
-    cleanText(note.raw || note.text, function(err, text) {
-        if (err || !text) {
+    cleanNote(start.raw || notes.format(start), function(err, value) {
+        if (err || !value) {
             log.warn('notes.clean.failed', { id: id, error: err && err.message });
             done();
             return;
         }
+        // A title the user dictated (or supplied when starting the note) wins
+        // over the cleanup model's suggestion.
+        if (start.title) {
+            value.title = start.title;
+        }
         var current = notes.get(id);
-        if (current && !current.cleaned) {
-            notes.setText(id, text, true);
+        // Apply only if the note was not changed or edited while the model
+        // was working, so cleanup cannot overwrite a newer update.
+        if (current && !current.cleaned && current.updatedAt === start.updatedAt) {
+            notes.setNote(id, value, true);
         }
         done();
     });
@@ -238,8 +393,17 @@ function runEdit(id, change, ctx, done) {
         done();
         return;
     }
-    editText(note.text, change, cleanupEnabled(), function(err, text) {
-        if (err || !text) {
+    var direct = noteItems.applyChange(note, change);
+    if (direct) {
+        if (notes.format(direct) !== notes.format(note)) {
+            notes.applyEdit(id, direct, note.cleaned);
+            copyToIndex(id);
+        }
+        done();
+        return;
+    }
+    editNote(note, change, cleanupEnabled(), function(err, value) {
+        if (err || !value) {
             log.warn('notes.edit.failed', { id: id, change: change, error: err && err.message });
             done();
             notify(ctx, UPDATE_FAILED);
@@ -250,7 +414,11 @@ function runEdit(id, change, ctx, done) {
             done();
             return;
         }
-        notes.applyEdit(id, text, true);
+        var before = notes.format(note);
+        var updated = notes.applyEdit(id, value, true);
+        if (updated && notes.format(updated) !== before) {
+            copyToIndex(id);
+        }
         done();
     });
 }
@@ -277,6 +445,79 @@ function lastAssistantText() {
     return '';
 }
 
+function referenceTitle(find) {
+    var title = tidy(find)
+        .replace(/^(?:my|our|the|a|an)\s+/i, '')
+        .replace(/\s+(?:note|notes|list|lists)$/i, '')
+        .replace(/[.,;:!?]+$/g, '');
+    if (!title) {
+        return '';
+    }
+    return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
+function displayTitle(title) {
+    var value = tidy(title).replace(/:\s*$/, '');
+    if (!value) {
+        return '';
+    }
+    return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/**
+ * Recover a title the extractor missed from the command itself:
+ * "make a grocery list with milk" -> "Grocery list". A bare "make a note"
+ * has no name, so cleanup supplies one.
+ */
+function titleFromPrompt(prompt) {
+    var match = tidy(prompt).match(
+        /\b(?:make|create|start|new)\s+(?:me\s+)?(?:a|an|my|the)?\s*([a-z0-9'\- ]*?)\s*(list|note)\b/i
+    );
+    if (!match) {
+        return '';
+    }
+    var prefix = tidy(match[1]);
+    if (!prefix || /^(?:a|an|the|my|of|for|to|new)$/i.test(prefix)) {
+        return '';
+    }
+    return displayTitle(prefix + ' ' + match[2].toLowerCase());
+}
+
+/**
+ * Resolve a note for read/update/delete. A named list reference that misses
+ * the generated title still reaches the only list note, which is the common
+ * "add eggs to my grocery list" case after cleanup named the note "Milk".
+ */
+function resolveNote(find, allowListFallback) {
+    if (!find || notes.isGeneric(find)) {
+        return notes.mostRecent();
+    }
+    var note = notes.find(find);
+    if (note) {
+        return note;
+    }
+    if (allowListFallback && /\b(?:list|grocery|shopping)\b/i.test(find)) {
+        var lists = notes.all().filter(function(item) {
+            return item.items && item.items.length;
+        });
+        if (lists.length === 1) {
+            return lists[0];
+        }
+    }
+    return null;
+}
+
+function noteFromChange(find, change) {
+    var title = referenceTitle(find);
+    var parsed = noteItems.parseInstruction(change);
+    if (parsed.direct && parsed.add.length && !parsed.remove.length) {
+        return { title: title, content: '', items: parsed.add };
+    }
+    var value = notes.parseText(change);
+    value.title = title;
+    return value;
+}
+
 function saveNote(args, ctx, callback) {
     var content = tidy(args.content);
     if (!content && ctx && ctx.usePrior) {
@@ -286,19 +527,38 @@ function saveNote(args, ctx, callback) {
         callback({ ok: false, error: 'What should the note say?' });
         return;
     }
+    var value = notes.parseText(content);
+    var title = tidy(args.title);
+    if (title) {
+        value.title = displayTitle(title);
+    } else if (ctx && ctx.prompt) {
+        var derived = titleFromPrompt(ctx.prompt);
+        if (derived) {
+            value.title = derived;
+        }
+    }
     var note;
     try {
-        note = notes.add(content, false);
+        note = notes.add(value, false);
     } catch (error) {
         callback({ ok: false, error: 'I couldn\'t save that note: ' + error.message });
         return;
     }
     if (cleanupEnabled()) {
         enqueue(note.id, function(done) {
-            runCleanup(note.id, done);
+            runCleanup(note.id, function() {
+                copyToIndex(note.id);
+                done();
+            });
         });
+    } else {
+        copyToIndex(note.id);
     }
-    callback({ ok: true, text: 'Noted', data: { id: note.id } });
+    callback({
+        ok: true,
+        text: 'Noted',
+        data: { id: note.id, title: note.title, content: note.content, items: note.items }
+    });
 }
 
 function updateNote(args, ctx, callback) {
@@ -308,11 +568,24 @@ function updateNote(args, ctx, callback) {
         callback({ ok: false, error: 'What should I change?' });
         return;
     }
-    var note = find ? notes.find(find) : null;
+
+    // A generic reference ("that note", "the note", or no reference at all)
+    // means the most recently changed note. Only a named reference that does
+    // not match starts a new note.
+    var note = null;
+    var generic = !find || notes.isGeneric(find);
+    if (generic) {
+        note = notes.mostRecent();
+    } else {
+        note = resolveNote(find, true);
+    }
+
     if (!note) {
-        // No existing note matched. Keep the thought instead of dropping it:
-        // the reference becomes the new note's first line.
-        var seed = find ? find + '\n' + change : change;
+        // No existing note matched. Keep the thought instead of dropping it.
+        var seed = noteFromChange(find, change);
+        if (!seed.title && !seed.content && !seed.items.length) {
+            seed.content = change;
+        }
         try {
             note = notes.add(seed, false);
         } catch (error) {
@@ -321,16 +594,37 @@ function updateNote(args, ctx, callback) {
         }
         if (cleanupEnabled()) {
             enqueue(note.id, function(done) {
-                runCleanup(note.id, done);
+                runCleanup(note.id, function() {
+                    copyToIndex(note.id);
+                    done();
+                });
             });
+        } else {
+            copyToIndex(note.id);
         }
-        callback({ ok: true, text: 'Noted', data: { id: note.id, created: true } });
+        callback({
+            ok: true,
+            text: 'Noted',
+            data: { id: note.id, title: note.title, items: note.items, created: true }
+        });
         return;
     }
+
     enqueue(note.id, function(done) {
         runEdit(note.id, change, ctx, done);
     });
-    callback({ ok: true, text: 'Noted', data: { id: note.id, created: false } });
+    var current = notes.get(note.id) || note;
+    callback({
+        ok: true,
+        text: 'Noted',
+        data: {
+            id: note.id,
+            title: current.title,
+            content: current.content,
+            items: current.items,
+            created: false
+        }
+    });
 }
 
 function preview(text, limit) {
@@ -341,18 +635,32 @@ function preview(text, limit) {
     return flat;
 }
 
+function label(note) {
+    if (note.title) {
+        return note.title;
+    }
+    return preview(notes.format(note), 80);
+}
+
 function getNotes(args, ctx, callback) {
     var find = tidy(args.find);
     if (find) {
-        var note = notes.find(find);
+        var note = resolveNote(find);
         if (!note) {
             callback({ ok: true, text: 'I couldn\'t find a note about that.', data: { notes: [] } });
             return;
         }
         callback({
             ok: true,
-            text: note.text,
-            data: { id: note.id, text: note.text, notes: [note] }
+            text: notes.format(note),
+            data: {
+                id: note.id,
+                title: note.title,
+                content: note.content,
+                items: note.items,
+                text: notes.format(note),
+                notes: [note]
+            }
         });
         return;
     }
@@ -363,7 +671,7 @@ function getNotes(args, ctx, callback) {
     }
     var parts = [];
     for (var i = 0; i < list.length && i < 4; i++) {
-        parts.push(preview(list[i].text, 120));
+        parts.push(label(list[i]));
     }
     callback({
         ok: true,
@@ -374,7 +682,7 @@ function getNotes(args, ctx, callback) {
 
 function deleteNote(args, ctx, callback) {
     var find = tidy(args.find);
-    var note = find ? notes.find(find) : (notes.all()[0] || null);
+    var note = find ? resolveNote(find) : notes.mostRecent();
     if (!note) {
         callback({
             ok: false,
@@ -391,7 +699,7 @@ function deleteNote(args, ctx, callback) {
 
 function undoNote(args, ctx, callback) {
     var find = tidy(args.find);
-    var note = find ? notes.find(find) : notes.lastChanged();
+    var note = (!find || notes.isGeneric(find)) ? notes.lastChanged() : resolveNote(find);
     if (!note) {
         callback({
             ok: true,
@@ -401,7 +709,12 @@ function undoNote(args, ctx, callback) {
         return;
     }
     enqueue(note.id, function(done) {
+        var current = notes.get(note.id);
+        var before = current ? notes.format(current) : '';
         var restored = notes.undo(note.id);
+        if (restored && notes.format(restored) !== before) {
+            copyToIndex(note.id);
+        }
         done();
         if (restored) {
             callback({ ok: true, text: 'Undone', data: { id: note.id } });
@@ -420,6 +733,10 @@ exports.saveNote = {
             type: 'text',
             acceptGrounded: true,
             instructions: 'The note content exactly as the user dictated it, without the command words. When the request refers back to the conversation ("save that to a note", "remember this", "note that down"), use the information in the assistant\'s most recent reply. For example "I want to have pizza for dinner".'
+        },
+        title: {
+            type: 'text',
+            instructions: 'A short name for the note when the user gives one, such as "Groceries" for "make a grocery list". Leave this null when the user does not name the note.'
         }
     },
     required: [],
@@ -434,12 +751,12 @@ exports.saveNote = {
 exports.updateNote = {
     name: 'update_note',
     description: 'Change an existing note.',
-    criteria: 'Change a note the user already has, when they refer to it by name, as "that note", or by a loose description such as "the thing with the milk". Add, remove, reorder, or correct something in it, especially a list such as a grocery list. For example "add carrots to my grocery list" or "remove celery from the grocery note". Do not use this when the user is starting a new note or list.',
+    criteria: 'Change a note the user already has, including adding an item to a list or removing one. Use this when they refer to a note by name, as "that note", or by a loose description such as "the thing with the milk", and also when they simply say "add carrots" or "remove celery" after taking a note. For example "add carrots to my grocery list", "remove celery from the grocery note", or "add bread to that note". Do not use this when the user is starting a new note or list.',
     fields: {
         find: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'Words that identify the existing note to change, such as "grocery list" or "the note about the car". Do not include the change itself.'
+            instructions: 'Words that identify the existing note to change, such as "grocery list" or "the note about the car". Leave this null when the user says "that note", "the note", "it", or does not name a note at all, so the most recent note is used.'
         },
         change: {
             type: 'text',
@@ -447,7 +764,7 @@ exports.updateNote = {
             instructions: 'The change to make, exactly as the user stated it. When the request refers to the previous reply ("add that to my list"), use the information in the assistant\'s most recent reply. For example "add carrots and remove celery". Do not include the note reference.'
         }
     },
-    required: ['find', 'change'],
+    required: ['change'],
     requiresKeys: [],
     noSynthesis: true,
     thought: function() {
@@ -515,9 +832,24 @@ exports.undoNote = {
     run: undoNote
 };
 
+exports.cleanNote = cleanNote;
+exports.editNote = editNote;
 exports.cleanText = cleanText;
 exports.editText = editText;
+exports.parseModelNote = parseModelNote;
+exports.validateNote = validateNote;
 exports.validateRewrite = validateRewrite;
+exports.whenIdle = function(callback) {
+    if (!queueState()) {
+        callback();
+        return;
+    }
+    idleWaiters.push(callback);
+};
+exports.reset = function() {
+    queues = {};
+    idleWaiters = [];
+};
 exports.UPDATE_FAILED = UPDATE_FAILED;
 exports.CLEAN_PROMPT = CLEAN_PROMPT;
 exports.EDIT_PROMPT = EDIT_PROMPT;

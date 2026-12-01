@@ -44,6 +44,7 @@ npm run eval:analyze  # table of saved follow-up pair reports
 npm run eval:router   # where the router sends each follow-up
 npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
+npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, week
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
@@ -114,6 +115,38 @@ There is no Brave cache in this eval: search probes spend real Brave quota.
 `--strict` makes a leak, a duplicate chat context, or a budget overrun exit
 non-zero. Chat wording is not graded; the payload metrics are deterministic.
 
+## Evaluating weather windows
+
+`weather-check.mjs` runs the production resolver, router, extractor and weather
+tool with live Clef and Clairic, then renders the deterministic reply. It
+checks the day-selection path: current conditions must not mention tomorrow,
+an explicit "tomorrow" must use the Tomorrow row, and a named weekday must
+resolve to its row even when that row is labelled "Tomorrow". A `{weekday}`
+placeholder is filled from a day inside the four-day forecast so the probe
+works on any day of the week. Every result must also carry a precipitation
+chance, and a non-zero chance must appear in the reply. A yes/no rain question
+(`expectPolar`) must state the chance even when it is zero.
+
+The harness seeds the same Taipei position as `eval:e2e`, so "here" questions
+work without a phone. Open-Meteo is keyless; the report records the Clef and
+Clairic answers for each stage plus the final template reply.
+
+```bash
+npm run eval:weather -- --dry
+npm run eval:weather -- --only=w-now-outside,w-paris-tomorrow
+npm run eval:weather -- --strict
+```
+
+`--strict` exits non-zero when a case routes somewhere other than `weather`,
+selects the wrong mode/index, loses a named place, or answers a current
+question with "tomorrow". The JSON report is
+`tools/eval/out/weather-report.json`.
+
+The report records the deterministic template reply. When the router sets
+`needsSynthesis` (the umbrella probe), production sends the tool payload to the
+chat model instead; the probe still checks that the tool result is narrowed to
+current conditions, and the report marks the production path as `synthesis`.
+
 ## Evaluating end to end
 
 `e2e.mjs` runs the agent-facing prompts through `engine.runTurn`: all
@@ -183,7 +216,7 @@ kept in the separate **Cloudflare models** tab instead of the eval list.
 
 ## Curating cases
 
-Edit `cases.mjs`. It holds four lists:
+Edit `cases.mjs`. It holds five lists:
 
 - `QUESTIONS` — preflight probes used by `eval:preflight`.
 - `PAIRS` — follow-ups. Turn 1 is searched and answered, then turn 2 is
@@ -196,6 +229,9 @@ Edit `cases.mjs`. It holds four lists:
 - `CONTEXT` — context-disclosure probes for `eval:context`. `prior` is the
   seeded history, `sentinel` is the token the report counts, and
   `expectContext` says whether that history is allowed downstream.
+- `WEATHER` — window probes for `eval:weather`. `expectTool`, `expectMode`
+  and `expectIndex` describe the expected route and forecast row;
+  `weekdayOffset` fills a `{weekday}` placeholder from the forecast.
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.

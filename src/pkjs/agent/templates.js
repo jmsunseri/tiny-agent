@@ -25,31 +25,51 @@ function placeLabel(location) {
     return location;
 }
 
-function weatherText(result) {
+function chanceText(day, showZero) {
+    if (!day || typeof day.rainChance !== 'number' || (!showZero && day.rainChance <= 0)) {
+        return '';
+    }
+    var what = (day.code >= 71 && day.code <= 77) || day.code === 85 || day.code === 86 ?
+        'snow' : 'rain';
+    return day.rainChance + '% chance of ' + what;
+}
+
+function weatherText(result, ctx) {
     var data = result.data;
     var where = placeLabel(data.location);
+    // A plain forecast can stay quiet about a 0% chance. A yes/no weather
+    // question ("Will it rain?", "Should I bring an umbrella?") cannot:
+    // "0% chance" is the answer. The router already answers `polar`, so this
+    // uses that signal instead of matching words in the request.
+    var showZeroChance = !!(ctx && ctx.polar);
     if (data.mode === 'multi') {
         var parts = [];
         for (var i = 0; i < data.days.length && i < 3; i++) {
             var day = data.days[i];
-            parts.push(day.label + ' ' + day.summary + ' ' + day.high + '/' + day.low + data.current.unit);
+            var chance = chanceText(day, showZeroChance);
+            parts.push(day.label + ' ' + day.summary + ' ' + day.high + '/' + day.low + data.current.unit +
+                (chance ? ' ' + chance : ''));
         }
         return where + ': ' + parts.join('; ') + ' (high/low).';
     }
     if (data.mode === 'single') {
         var single = data.days[data.index] || data.days[0];
+        var singleChance = chanceText(single, showZeroChance);
         return single.label + ' in ' + where + ': ' + single.summary + ', high ' +
-            single.high + data.current.unit + ', low ' + single.low + data.current.unit + '.';
+            single.high + data.current.unit + ', low ' + single.low + data.current.unit +
+            (singleChance ? ', ' + singleChance : '') + '.';
     }
     var current = data.current;
+    var todayChance = chanceText(data.days && data.days[0], showZeroChance);
     return 'In ' + where + ' it is ' + current.temperature + current.unit + ' and ' +
         current.summary + ', feels like ' + current.feelsLike + current.unit +
-        '. Wind ' + current.windSpeed + ' ' + current.windUnit + '.';
+        '. Wind ' + current.windSpeed + ' ' + current.windUnit + '.' +
+        (todayChance ? ' ' + todayChance + ' today.' : '');
 }
 
 exports.forTool = function(name, args, result, ctx) {
     if (name === 'weather') {
-        return { text: weatherText(result) };
+        return { text: weatherText(result, ctx) };
     }
     if (name === 'websearch') {
         return { text: result.text || 'I found some results, but could not summarise them.' };

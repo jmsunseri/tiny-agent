@@ -14,6 +14,7 @@
     "eval:router": "node tools/eval/router-check.mjs",
     "eval:multi": "node tools/eval/router-check.mjs --multi",
     "eval:preflight": "node tools/eval/preflight-check.mjs",
+    "eval:weather": "node tools/eval/weather-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
     "eval:e2e": "node tools/eval/e2e.mjs",
     "eval:dashboard": "node tools/eval/dashboard.mjs",

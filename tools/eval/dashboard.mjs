@@ -549,7 +549,87 @@ function routerEntries(file, data) {
     return entries;
 }
 
+function weatherTraceText(traces) {
+    var lines = [];
+    for (var i = 0; i < traces.length; i++) {
+        var trace = traces[i] || {};
+        var parts = [];
+        var answers = trace.answers || {};
+        Object.keys(answers).forEach(function(key) {
+            var answer = answers[key] || {};
+            if (answer.value !== undefined && answer.value !== null) {
+                parts.push(key + '=' + JSON.stringify(answer.value));
+            } else if (answer.choice !== undefined) {
+                parts.push(key + '=' + answer.choice);
+            } else if (answer.noul !== undefined) {
+                parts.push(key + '=' + Number(answer.noul).toFixed(2));
+            }
+        });
+        lines.push(trace.kind + ' ' + trace.stage + ' (' + trace.ms + ' ms)' +
+            (parts.length ? ': ' + parts.join(', ') : ''));
+    }
+    return lines.join('\n');
+}
+
+function weatherEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var metrics = [
+            { label: 'Tool', value: row.tool || '-' },
+            { label: 'Window', value: row.window ? row.window.kind : '-' },
+            { label: 'Polar', value: row.polar ? 'yes' : 'no' },
+            { label: 'When', value: row.when || '-' },
+            { label: 'Mode', value: row.mode || '-' },
+            { label: 'Index', value: row.index == null ? '-' : String(row.index) },
+            { label: 'Selected', value: row.selected || '-' },
+            { label: 'Rain', value: row.rainChance == null ? '-' : row.rainChance + '%' +
+                (row.rainAmount == null ? '' : ' (' + row.rainAmount + ' mm)') },
+            { label: 'Calls', value: row.clef + ' Clef / ' + row.clairic + ' Clairic' },
+            { label: 'Time', value: row.ms + ' ms' },
+        ];
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var traceText = weatherTraceText(row.traces || []);
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'weather',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'weather') + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            result: row.error ? 'error' : (failureText ? 'fail' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                row.synthesisPayload ? {
+                    label: 'Synthesis payload',
+                    text: JSON.stringify(row.synthesisPayload, null, 2),
+                } : null,
+                traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 export function normalizeReport(file, data) {
+    if (data && data.cases && data.cases.length && data.cases[0].when !== undefined) {
+        return {
+            kind: 'weather',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: weatherEntries(file, data),
+        };
+    }
     if (data && data.rows && data.prompts && data.totals) {
         return {
             kind: 'preflight',
@@ -682,7 +762,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report)\.json$/.test(file)) {
             var runData = readJson(full);
             var runNormalized = runData ? normalizeReport(file, runData) : null;
             if (runNormalized) {
@@ -902,6 +982,7 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.preflight { color: #67e8f9; border-color: #155e75; }
 .badge.e2e { color: #86efac; border-color: #166534; }
 .badge.router { color: #f0abfc; border-color: #6b21a8; }
+.badge.weather { color: #fbbf24; border-color: #78350f; }
 .badge.pass { color: var(--good); border-color: #276749; }
 .badge.clarification { color: var(--warn); border-color: #6b5520; }
 .badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }

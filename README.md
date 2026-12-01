@@ -120,6 +120,7 @@ Credentials stay outside the repo; see `tools/eval/README.md`.
 npm run eval:pairs     # follow-up pairs: fast control vs history
 npm run eval:router    # where Clef sends each follow-up
 npm run eval:multi     # mixed-action routing
+npm run eval:weather   # weather day selection against live Clef/Clairic
 npm run eval:context   # context disclosure and payload budgets
 npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models

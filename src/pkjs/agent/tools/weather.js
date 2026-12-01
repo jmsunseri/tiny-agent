@@ -107,6 +107,16 @@ function windUnit(units) {
     return (units === 'imperial' || units === 'uk') ? 'mph' : 'km/h';
 }
 
+function numberOrNull(value) {
+    return typeof value === 'number' && isFinite(value) ? value : null;
+}
+
+function rainChance(value) {
+    var number = numberOrNull(value);
+    return number === null ? null : Math.round(number);
+}
+
+
 function dayLabel(isoDate, index) {
     if (index === 0) {
         return 'Today';
@@ -114,9 +124,77 @@ function dayLabel(isoDate, index) {
     if (index === 1) {
         return 'Tomorrow';
     }
-    var parts = String(isoDate).split('-');
+    return weekdayName(isoDate);
+}
+
+// The weekday of the date the forecast row describes. The first two rows are
+// labelled "Today" and "Tomorrow", so the label alone cannot answer "weather
+// on Wednesday" when tomorrow is Wednesday.
+function weekdayName(isoDate) {
+    var parts = String(isoDate || '').split('-');
+    if (parts.length !== 3) {
+        return '';
+    }
     var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(date.getTime())) {
+        return '';
+    }
     return DAYS[date.getDay()];
+}
+
+// The window comes from the user's words, not from the extractor. A free-text
+// "when" field let Clairic ground "tom" somewhere in the ambient state (it once
+// read the "tom" in "Preferred units: automatic") and turn a plain
+// current-weather question into Tomorrow's forecast. The request itself is the
+// only place a day word can come from.
+var WEEKDAY_TOKENS = {
+    sunday: 'Sunday',
+    sun: 'Sunday',
+    monday: 'Monday',
+    mon: 'Monday',
+    tuesday: 'Tuesday',
+    tue: 'Tuesday',
+    tues: 'Tuesday',
+    wednesday: 'Wednesday',
+    wed: 'Wednesday',
+    thursday: 'Thursday',
+    thu: 'Thursday',
+    thur: 'Thursday',
+    thurs: 'Thursday',
+    friday: 'Friday',
+    fri: 'Friday',
+    saturday: 'Saturday',
+    sat: 'Saturday'
+};
+
+function weekdayFromText(text) {
+    var words = String(text || '').toLowerCase().match(/[a-z]+/g) || [];
+    for (var i = 0; i < words.length; i++) {
+        if (WEEKDAY_TOKENS[words[i]]) {
+            return WEEKDAY_TOKENS[words[i]];
+        }
+    }
+    return '';
+}
+
+function whenFor(ctx, fallback) {
+    var request = String((ctx && (ctx.prompt || ctx.resolvedPrompt)) || '');
+    if (!request) {
+        return fallback || 'now';
+    }
+    var lower = request.toLowerCase();
+    // Order matters: "the forecast for tomorrow" is a tomorrow question even
+    // though it also contains the word forecast.
+    if (/\btomorrow\b/.test(lower)) {
+        return 'tomorrow';
+    }
+    if (/\b(today|tonight|now|currently)\b/.test(lower)) {
+        return 'today';
+    }
+    if (/\b(week|weekend|days|forecast)\b/.test(lower)) {
+        return 'week';
+    }
+    return weekdayFromText(lower) || 'now';
 }
 
 function openMeteoGeocode(query, callback) {
@@ -162,8 +240,9 @@ function resolvePlace(query, ctx, callback) {
 }
 
 function findDay(days, when) {
-    var wanted = String(when || '').toLowerCase();
-    if (!wanted || wanted === 'now' || wanted === 'today' || wanted.indexOf('today') !== -1) {
+    var wanted = String(when || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').toLowerCase();
+    if (!wanted || wanted === 'now' || wanted === 'today' ||
+        wanted.indexOf('today') !== -1 || wanted.indexOf('tonight') !== -1) {
         return { mode: 'current', index: 0 };
     }
     if (wanted.indexOf('tomorrow') !== -1) {
@@ -173,9 +252,17 @@ function findDay(days, when) {
         return { mode: 'multi', index: 0 };
     }
     for (var i = 0; i < days.length; i++) {
-        var label = days[i].label.toLowerCase();
-        if (label === wanted || label.substring(0, 3) === wanted.substring(0, 3) || wanted.indexOf(label) !== -1) {
-            return { mode: 'single', index: i };
+        // The first two rows are labelled "Today" and "Tomorrow", so a named
+        // weekday has to come from the date itself. Matching only labels also
+        // made "tom" (from "automatic") mean Tomorrow.
+        var actual = weekdayName(days[i].date).toLowerCase();
+        var label = String(days[i].label || '').toLowerCase();
+        var actualMatch = actual && (actual === wanted || wanted.indexOf(actual) !== -1 ||
+            (wanted.length >= 3 && actual.substring(0, 3) === wanted.substring(0, 3)));
+        var labelMatch = i >= 2 && (label === wanted || wanted.indexOf(label) !== -1 ||
+            (wanted.length >= 3 && label.substring(0, 3) === wanted.substring(0, 3)));
+        if (actualMatch || labelMatch) {
+            return { mode: i === 0 ? 'current' : 'single', index: i };
         }
     }
     return { mode: 'current', index: 0 };
@@ -187,6 +274,8 @@ function buildResult(place, json, ctx, when) {
     var daily = json.daily || {};
     var days = [];
     var dates = daily.time || [];
+    var probabilities = daily.precipitation_probability_max || [];
+    var amounts = daily.precipitation_sum || [];
     for (var i = 0; i < dates.length && i < 4; i++) {
         var code = (daily.weather_code || [])[i];
         days.push({
@@ -196,7 +285,9 @@ function buildResult(place, json, ctx, when) {
             low: temperature((daily.temperature_2m_min || [])[i], units),
             code: code,
             condition: conditionName(code),
-            summary: summary(code)
+            summary: summary(code),
+            rainChance: rainChance(probabilities[i]),
+            rainAmount: numberOrNull(amounts[i])
         });
     }
     var currentResult = {
@@ -223,7 +314,8 @@ function fetchForecast(place, ctx, when, callback) {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.lat +
         '&longitude=' + place.lon +
         '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
-        '&daily=weather_code,temperature_2m_max,temperature_2m_min' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,' +
+        'precipitation_probability_max,precipitation_sum' +
         '&timezone=auto&forecast_days=4&temperature_unit=celsius&wind_speed_unit=kmh';
     http.getJson(url, null, 20000, function(err, status, text, json) {
         if (err) {
@@ -239,7 +331,8 @@ function fetchForecast(place, ctx, when, callback) {
 }
 
 function run(args, ctx, callback) {
-    var when = args.when || 'now';
+    args = args || {};
+    var when = whenFor(ctx, args.when);
     resolvePlace(args.location, ctx, function(err, place) {
         if (err) {
             callback({ ok: false, error: err.message || 'I couldn\'t find that place.' });
@@ -264,14 +357,35 @@ exports.weather = {
         location: {
             type: 'text',
             instructions: 'The place to get weather for, exactly as the user said it. Leave it out when they do not name a place.'
-        },
-        when: {
-            type: 'text',
-            instructions: 'One of: now, today, tomorrow, week, or a weekday name. Default to now.'
         }
     },
     required: [],
     requiresKeys: [],
+    // A current-weather answer must not volunteer tomorrow. Synthesis gets the
+    // current conditions plus today's high/low, not the whole four-day payload.
+    synthesisData: function(result) {
+        var data = result.data || {};
+        var days = data.days || [];
+        var unit = data.current ? data.current.unit : '';
+        if (data.mode === 'multi') {
+            return { location: data.location, mode: 'multi', unit: unit, days: days.slice(0, 3) };
+        }
+        if (data.mode === 'single') {
+            return {
+                location: data.location,
+                mode: 'single',
+                unit: unit,
+                day: days[data.index] || days[0]
+            };
+        }
+        return {
+            location: data.location,
+            mode: 'current',
+            current: data.current,
+            today: days[0] || null
+        };
+    },
+    synthesisNote: 'Use the precipitation chance in the result whenever the question could depend on it, and say it explicitly. Do not guess a chance that is not there.',
     thought: function() {
         return 'Checking the weather...';
     },
@@ -283,3 +397,6 @@ exports.summary = summary;
 exports.temperature = temperature;
 exports.buildResult = buildResult;
 exports.findDay = findDay;
+exports.whenFor = whenFor;
+exports.weekdayFromText = weekdayFromText;
+exports.weekdayName = weekdayName;

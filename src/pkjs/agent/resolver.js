@@ -84,7 +84,7 @@ function contextState(context, prompt) {
         parts.push('');
     }
     parts.push('Current local time: ' + timeConvert.localNow() + '.');
-    parts.push('Preferred units: ' + (settings.getUnits() || 'automatic'));
+    parts.push('Preferred units: ' + (settings.getUnits() || 'not specified'));
     parts.push('Location available: ' + (location.isReady() ? 'yes' : 'no'));
     parts.push(locationLine());
     parts.push('');

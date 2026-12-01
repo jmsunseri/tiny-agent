@@ -120,19 +120,10 @@ const tools = require('../../src/pkjs/agent/tools/index.js');
 const router = require('../../src/pkjs/agent/router.js');
 const engine = require('../../src/pkjs/agent/engine.js');
 
+// Use the production builder so this probe cannot drift from the state the
+// router actually sees (the units line alone used to differ).
 function buildState(prompt, priorContext) {
-    const parts = [];
-    if (priorContext) {
-        parts.push('Previous conversation:');
-        parts.push(priorContext);
-        parts.push('');
-    }
-    parts.push('Current local time: ' + engine.nowSentence());
-    parts.push('Preferred units: automatic');
-    parts.push('Location available: no');
-    parts.push('');
-    parts.push('User: ' + prompt);
-    return parts.join('\n');
+    return engine.buildState(prompt, priorContext, null);
 }
 
 const criteria = tools.criteria();

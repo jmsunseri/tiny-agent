@@ -110,7 +110,7 @@ function buildState(prompt, priorContext, locationError) {
         parts.push('');
     }
     parts.push('Current local time: ' + nowSentence());
-    parts.push('Preferred units: ' + (settings.getUnits() || 'automatic'));
+    parts.push('Preferred units: ' + (settings.getUnits() || 'not specified'));
     if (location.isReady()) {
         parts.push('Location available: yes');
     } else if (locationError) {
@@ -165,7 +165,7 @@ function systemPrompt(ctx) {
     parts.push('Alarms, timers, and reminders are different things; use the matching tool.');
     parts.push('Current local time: ' + nowSentence() + '.');
     parts.push('Times you gave earlier are already in the user\'s local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user\'s timezone, the time does not change.');
-    parts.push('Preferred units: ' + (ctx.units || 'automatic') + '.');
+    parts.push('Preferred units: ' + (ctx.units || 'not specified') + '.');
     if (ctx.language) {
         parts.push('Respond in the language for the locale ' + ctx.language + '.');
     } else {
@@ -1371,7 +1371,7 @@ exports.runTurn = function(opts) {
             ctx.timeWindow = window || null;
             ctx.searchQueries = queries || [];
             ctx.resolvedFacts = facts || null;
-            ctx.polar = facts ? !!facts.polar : false;
+            ctx.polar = facts ? !!facts.polar : !!(preflight && preflight.polar);
             ctx.targetKind = facts ? facts.targetKind || '' : '';
             var state = buildTurnState(question, routerContext, ctx);
             // The extractor may need the selected exchange for a genuine
@@ -1381,6 +1381,11 @@ exports.runTurn = function(opts) {
             ctx.cleanState = buildTurnState(question, '', ctx);
             function applyDecision(decision) {
                 ctx.usePrior = !!decision.usesPrior;
+                // The resolution signal and the routing decision both answer
+                // `polar`; keep the template's copy if the resolver failed.
+                if (decision.polar) {
+                    ctx.polar = true;
+                }
                 if (decision.kind === 'multi') {
                     warnAndDone(MULTI_REPLY, callback);
                     return;

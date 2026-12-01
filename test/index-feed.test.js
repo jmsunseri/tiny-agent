@@ -39,11 +39,15 @@ function copy(note) {
 beforeEach(() => {
 	localStorage.clear();
 	delete globalThis.Pebble.invokeAction;
+	delete globalThis.Pebble.enumeratePlugins;
+	indexFeed.reset();
 	clefDestination("notes");
 });
 
 afterEach(() => {
 	delete globalThis.Pebble.invokeAction;
+	delete globalThis.Pebble.enumeratePlugins;
+	indexFeed.reset();
 	cloudflare.clef = originalClef;
 	vi.restoreAllMocks();
 });
@@ -88,33 +92,75 @@ describe("Index feed note copy", () => {
 		});
 	});
 
-	it("only adds shopping items that are new since the previous version", async () => {
+	it("uses an enumerated plugin that offers create_list_item", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
 		clefDestination("shopping");
+		globalThis.Pebble.enumeratePlugins = vi.fn(() => [{
+			uuid: "custom-list-plugin",
+			name: "Lists (Index)",
+			actions: [{ name: "create_list_item" }],
+		}]);
 		const invoke = installInvoke();
-		const note = {
-			title: "Groceries",
-			items: ["milk", "eggs"],
-			previous: { items: ["milk"], content: "", title: "Groceries" },
-		};
-		const result = await copy(note);
+		const result = await copy({ title: "Groceries", items: ["milk"] });
 		expect(result).toEqual({ ok: true, count: 1 });
-		expect(invoke).toHaveBeenCalledTimes(1);
-		expect(invoke.mock.calls[0][0].args.message).toBe("eggs");
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: "custom-list-plugin",
+			action: "create_list_item",
+			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+		});
 	});
 
-	it("does not re-add shopping items when nothing was added", async () => {
+	it("does not send shopping items when no list plugin is installed", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		globalThis.Pebble.enumeratePlugins = vi.fn(() => [{
+			uuid: indexFeed.PLUGIN_UUID,
+			name: "Notes (Index)",
+			actions: [{ name: "create_note" }],
+		}]);
+		const invoke = installInvoke();
+		const result = await copy({ title: "Groceries", items: ["milk"] });
+		expect(result).toEqual({ ok: true, count: 0 });
+		expect(invoke).not.toHaveBeenCalled();
+	});
+
+	it("only adds shopping items that were not successfully sent before", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
 		clefDestination("shopping");
 		const invoke = installInvoke();
-		const note = {
-			title: "Groceries",
-			items: ["milk"],
-			previous: { items: ["milk"], content: "", title: "Groceries" },
-		};
-		const result = await copy(note);
+		await copy({ id: "note-1", title: "Groceries", items: ["milk"] });
+		expect(invoke).toHaveBeenCalledTimes(1);
+		const result = await copy({ id: "note-1", title: "Groceries", items: ["milk", "eggs"] });
+		expect(result).toEqual({ ok: true, count: 1 });
+		expect(invoke).toHaveBeenCalledTimes(2);
+		expect(invoke.mock.calls[1][0].args.message).toBe("eggs");
+	});
+
+	it("does not re-add shopping items when nothing new was sent", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		const invoke = installInvoke();
+		await copy({ id: "note-2", title: "Groceries", items: ["milk"] });
+		expect(invoke).toHaveBeenCalledTimes(1);
+		const result = await copy({ id: "note-2", title: "Groceries", items: ["milk"] });
 		expect(result).toEqual({ ok: true, skipped: true });
-		expect(invoke).not.toHaveBeenCalled();
+		expect(invoke).toHaveBeenCalledTimes(1);
+	});
+
+	it("retries shopping items after a refused send", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		globalThis.Pebble.invokeAction = vi.fn(() => Promise.resolve({
+			ok: false,
+			code: "PLUGIN_UNAVAILABLE",
+			message: "no list plugin",
+		}));
+		const note = { id: "note-3", title: "Shopping", items: ["eggs", "salsa"] };
+		await copy(note);
+		const invoke = installInvoke();
+		const result = await copy(note);
+		expect(result).toEqual({ ok: true, count: 2 });
+		expect(invoke).toHaveBeenCalledTimes(2);
 	});
 
 	it("falls back to the shopping title when Clef fails", async () => {

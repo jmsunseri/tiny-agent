@@ -669,12 +669,14 @@ Details:
 - **Index feed copy is opt-in.** With `SEND_INDEX_NOTES` on, `src/pkjs/lib/index-feed.js` asks Clef whether the note belongs in the
   **Notes to Self** list or the **Shopping** list. For Notes to Self it invokes the built-in Notes (Index) plugin
   (`00000000-0000-0000-0002-000000000003`) with `create_note`, passing the note's formatted text and `destination: "Index Notes"`.
-  For Shopping it invokes the built-in Lists (Index) plugin (`00000000-0000-0000-0002-000000000005`) with `create_list_item` once per
-  item, passing `list_name: "shopping"` and `destination: "Index Lists"`. Sending only newly added items on an update, using the
-  note's `previous` snapshot, avoids re-adding unchanged items. Neither plugin exposes an update, replace or delete action, so a Notes
-  to Self copy is always a new item with the full text, shopping removals cannot be mirrored, and deleting a local note leaves every
-  feed copy alone. If Clef fails, a grocery/shopping title falls back to Shopping and everything else to Notes to Self. Failures are
-  logged and never change the local note. The first copy may ask for the `WriteIndexNotes` or `WriteIndexReminders` permission.
+  For Shopping it finds the installed plugin that offers `create_list_item` (normally Lists (Index),
+  `00000000-0000-0000-0002-000000000005`) and invokes it once per item with `list_name: "shopping"` and `destination: "Index Lists"`.
+  A small `ta.indexFeed` state records the items that actually copied, so unchanged items are not re-added and a failed copy is retried
+  on the next update. Notes to Self copies are tracked by text to avoid duplicates. Neither plugin exposes an update, replace or
+  delete action, so a Notes to Self copy is always a new item with the full text, shopping removals cannot be mirrored, and deleting
+  a local note leaves every feed copy alone. If Clef fails, a grocery/shopping title falls back to Shopping and everything else to
+  Notes to Self. Failures are logged and never change the local note. The first copy may ask for the `WriteIndexNotes` or
+  `WriteIndexReminders` permission.
 - **Delete and undo are synchronous and model-free.** `delete_note` matches
   `find` or takes the most recent note, removes it, and replies “Deleted”.
   `undo_note_change` swaps the structured `previous` snapshot (title, prose and

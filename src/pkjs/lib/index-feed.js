@@ -30,6 +30,10 @@ var CREATE_LIST_ITEM = 'create_list_item';
 var LIST_DESTINATION = 'Index Lists';
 var SHOPPING_LIST = 'shopping';
 
+var cachedListPlugin = null;
+var STATE_KEY = 'ta.indexFeed';
+var STATE_LIMIT = 250;
+
 var DESTINATION_QUESTION = {
     destination: {
         type: 'choice',
@@ -43,6 +47,123 @@ var DESTINATION_QUESTION = {
 
 function available() {
     return typeof Pebble !== 'undefined' && typeof Pebble.invokeAction === 'function';
+}
+
+/**
+ * The built-in Lists plugin is normally 00000000-0000-0000-0002-000000000005,
+ * but it is only registered while Index is enabled and some app versions do
+ * not expose it at all. Ask the registry which plugin actually offers
+ * create_list_item so an older or renamed UUID still works.
+ */
+function findListPluginUuid() {
+    if (cachedListPlugin) {
+        return cachedListPlugin;
+    }
+    if (typeof Pebble === 'undefined' || typeof Pebble.enumeratePlugins !== 'function') {
+        cachedListPlugin = LIST_PLUGIN_UUID;
+        return cachedListPlugin;
+    }
+    var plugins = [];
+    try {
+        plugins = Pebble.enumeratePlugins() || [];
+    } catch (error) {
+        log.warn('index-feed.plugins.failed', { error: error && error.message });
+        cachedListPlugin = LIST_PLUGIN_UUID;
+        return cachedListPlugin;
+    }
+    var summary = [];
+    for (var i = 0; i < plugins.length; i++) {
+        var plugin = plugins[i] || {};
+        var actions = plugin.actions || [];
+        var names = [];
+        for (var j = 0; j < actions.length; j++) {
+            names.push(actions[j] && actions[j].name);
+            if (actions[j] && actions[j].name === CREATE_LIST_ITEM) {
+                if (!cachedListPlugin) {
+                    cachedListPlugin = plugin.uuid || LIST_PLUGIN_UUID;
+                }
+            }
+        }
+        summary.push({ uuid: plugin.uuid, name: plugin.name, actions: names });
+    }
+    log.info('index-feed.plugins', { plugins: summary });
+    return cachedListPlugin;
+}
+
+function readState() {
+    try {
+        var raw = localStorage.getItem(STATE_KEY);
+        var data = raw ? JSON.parse(raw) : {};
+        return data && typeof data === 'object' ? data : {};
+    } catch (error) {
+        return {};
+    }
+}
+
+function writeState(state) {
+    var keys = Object.keys(state);
+    if (keys.length > STATE_LIMIT) {
+        keys.sort(function(a, b) {
+            return (state[a].at || 0) - (state[b].at || 0);
+        });
+        while (keys.length > STATE_LIMIT) {
+            delete state[keys.shift()];
+        }
+    }
+    try {
+        localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    } catch (error) {
+        // Keep the copy best-effort; a failed write only risks a duplicate.
+    }
+}
+
+function sentShoppingItems(id) {
+    var entry = readState()[id];
+    return entry && Object.prototype.toString.call(entry.shopping) === '[object Array]' ?
+        entry.shopping : [];
+}
+
+function sentNoteText(id) {
+    var entry = readState()[id];
+    return entry && typeof entry.notes === 'string' ? entry.notes : '';
+}
+
+function markShoppingSent(id, items) {
+    if (!id) {
+        return;
+    }
+    var state = readState();
+    var entry = state[id] || {};
+    var sent = Object.prototype.toString.call(entry.shopping) === '[object Array]' ?
+        entry.shopping.slice() : [];
+    for (var i = 0; i < items.length; i++) {
+        var present = false;
+        for (var j = 0; j < sent.length; j++) {
+            if (sameItem(items[i], sent[j])) {
+                present = true;
+                break;
+            }
+        }
+        if (!present) {
+            sent.push(items[i]);
+        }
+    }
+    entry.shopping = sent;
+    entry.at = Date.now();
+    state[id] = entry;
+    writeState(state);
+}
+
+function markNoteSent(id, text) {
+    if (!id) {
+        return;
+    }
+    var state = readState();
+    var entry = state[id] || {};
+    entry.notes = text;
+    entry.at = Date.now();
+    state[id] = entry;
+    writeState(state);
 }
 
 function report(result, callback) {
@@ -114,7 +235,13 @@ function sendListItem(item, callback) {
         if (callback) callback({ ok: false, skipped: true });
         return;
     }
-    invoke(LIST_PLUGIN_UUID, CREATE_LIST_ITEM, {
+    var plugin = findListPluginUuid();
+    if (!plugin) {
+        log.warn('index-feed.lists.unavailable');
+        if (callback) callback({ ok: false, code: 'PLUGIN_UNAVAILABLE' });
+        return;
+    }
+    invoke(plugin, CREATE_LIST_ITEM, {
         list_name: SHOPPING_LIST,
         message: text,
         destination: LIST_DESTINATION
@@ -166,39 +293,41 @@ function sameItem(a, b) {
     return notes.normalizeItems([a, b]).length === 1;
 }
 
-/** Items that were not in the previous version, so an update does not re-add
- *  every unchanged item to the Index shopping list. */
-function addedItems(note, items) {
-    var previous = note && note.previous &&
-        Object.prototype.toString.call(note.previous.items) === '[object Array]' ?
-        note.previous.items : [];
-    var added = [];
+/** Items that have not been successfully sent to the Index shopping list yet. */
+function missingItems(items, sent) {
+    var missing = [];
     for (var i = 0; i < items.length; i++) {
         var present = false;
-        for (var j = 0; j < previous.length; j++) {
-            if (sameItem(items[i], previous[j])) {
+        for (var j = 0; j < sent.length; j++) {
+            if (sameItem(items[i], sent[j])) {
                 present = true;
                 break;
             }
         }
         if (!present) {
-            added.push(items[i]);
+            missing.push(items[i]);
         }
     }
-    return added;
+    return missing;
 }
 
-function sendListItems(items, callback) {
+function sendListItems(noteId, items, callback) {
     var index = 0;
     var sent = 0;
+    var sentItems = [];
     function next() {
         if (index >= items.length) {
+            if (sentItems.length) {
+                markShoppingSent(noteId, sentItems);
+            }
             callback({ ok: true, count: sent });
             return;
         }
-        sendListItem(items[index++], function(result) {
+        var item = items[index++];
+        sendListItem(item, function(result) {
             if (result && result.ok !== false) {
                 sent++;
+                sentItems.push(item);
             }
             next();
         });
@@ -221,13 +350,24 @@ function copy(note, callback) {
         return;
     }
     var value = notes.normalizeValue(note);
+    var id = note.id || '';
+    var text = typeof note === 'string' ? note : notes.format(note);
     if (!value.items.length) {
+        if (id && sentNoteText(id) === text) {
+            done({ ok: true, skipped: true });
+            return;
+        }
         log.info('index-feed.destination', {
             title: value.title,
             destination: 'notes',
             items: 0
         });
-        sendNote(note, done);
+        sendNote(note, function(result) {
+            if (id && result && result.ok !== false) {
+                markNoteSent(id, text);
+            }
+            done(result);
+        });
         return;
     }
     decideDestination(value, function(destination) {
@@ -237,7 +377,7 @@ function copy(note, callback) {
             items: value.items.length
         });
         if (destination === 'shopping') {
-            var added = addedItems(note, value.items);
+            var added = missingItems(value.items, id ? sentShoppingItems(id) : []);
             log.info('index-feed.shopping', {
                 title: value.title,
                 added: added.length
@@ -246,10 +386,19 @@ function copy(note, callback) {
                 done({ ok: true, skipped: true });
                 return;
             }
-            sendListItems(added, done);
+            sendListItems(id, added, done);
             return;
         }
-        sendNote(note, done);
+        if (id && sentNoteText(id) === text) {
+            done({ ok: true, skipped: true });
+            return;
+        }
+        sendNote(note, function(result) {
+            if (id && result && result.ok !== false) {
+                markNoteSent(id, text);
+            }
+            done(result);
+        });
     });
 }
 
@@ -258,6 +407,10 @@ exports.ACTION = CREATE_NOTE;
 exports.LIST_PLUGIN_UUID = LIST_PLUGIN_UUID;
 exports.LIST_ACTION = CREATE_LIST_ITEM;
 exports.available = available;
+exports.findListPluginUuid = findListPluginUuid;
+exports.reset = function() {
+    cachedListPlugin = null;
+};
 exports.send = function(note, callback) {
     var done = typeof callback === 'function' ? callback : function() {};
     if (!settings.getIndexNotes()) {
@@ -271,4 +424,4 @@ exports.sendListItem = sendListItem;
 exports.copy = copy;
 exports.decideDestination = decideDestination;
 exports.fallbackDestination = fallbackDestination;
-exports.addedItems = addedItems;
+exports.STATE_KEY = STATE_KEY;

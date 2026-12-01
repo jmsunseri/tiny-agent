@@ -139,7 +139,7 @@ includes no archived runs or local paths. Open it directly or link it from
 GitHub Pages. Evals use stable report names and move the previous report to
 `tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one.
 
-[Open the eval dashboard](docs/eval-dashboard.html)
+[Open the eval dashboard](https://jmsunseri.github.io/tiny-agent/eval-dashboard.html)
 
 `npm run eval:e2e` runs the agent-facing prompts through the complete
 `engine.runTurn` loop with real tools and chat. Each result reports wall-clock

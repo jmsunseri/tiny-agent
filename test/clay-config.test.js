@@ -112,10 +112,6 @@ describe("Clay config", () => {
 		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
 		expect(toggle.defaultValue).toBe(false);
 		expect(toggle.group).toBe("notes");
-		expect(config.some(item =>
-			item.group === "notes" &&
-			typeof item.defaultValue === "string" &&
-			item.defaultValue.includes("Index feed"))).toBe(true);
 	});
 
 	it("keeps the Index feed copy on when stored", () => {

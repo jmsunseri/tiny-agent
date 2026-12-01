@@ -238,14 +238,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
 		},
 		{
-			type: "text",
-			defaultValue: "When this is on, each new or updated note is copied to the Pebble Index feed. " +
-				"AI decides whether it belongs in Notes to Self or the Shopping list. Shopping items are added " +
-				"individually and only new items are added on an update; other notes are copied as a new note. " +
-				"Deleting a note here does not delete the Index copy. Only notes taken or changed while this is on are copied. " +
-				"The Pebble app asks for permission the first time, and the Index feed must be enabled there.",
-		},
-		{
 			type: "notes-list",
 			id: "notes-list",
 			messageKey: "DELETED_NOTES",

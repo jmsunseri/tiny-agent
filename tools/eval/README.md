@@ -45,6 +45,7 @@ npm run eval:router   # where the router sends each follow-up
 npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, week
+npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
@@ -147,6 +148,34 @@ The report records the deterministic template reply. When the router sets
 chat model instead; the probe still checks that the tool result is narrowed to
 current conditions, and the report marks the production path as `synthesis`.
 
+## Evaluating unit conversions
+
+`convert-check.mjs` runs the production resolver and router with live Clef,
+extracts the amount and unit names with live Clairic, then executes the
+deterministic `convert` tool and renders the reply a turn would send. Clairic
+owns the language understanding; the tool only maps unit names to canonical
+units and does the arithmetic. A case with a missing required field checks that
+the engine asks a clarifying question instead of guessing.
+
+Cases live in `CONVERT` and check the route, the canonical source and target
+units, the numeric value, and a substring of the reply. They cover explicit
+`to`/`in`, `"how many X in Y"` ordering in both directions, temperature, mass,
+volume, speed, area, time, missing targets, mixed dimensions, and two routing
+controls (weather and the clock). `control: true` cases only check which tool
+Clef chose; `expectClarification` cases check that a missing field asks a
+question instead of guessing.
+
+```bash
+npm run eval:convert -- --dry
+npm run eval:convert -- --only=c-length-miles-km,c-temp-f-c
+npm run eval:convert -- --strict
+```
+
+`--strict` exits non-zero when a case routes somewhere other than `convert`,
+selects the wrong units or value, or returns the wrong reply. The JSON report is
+`tools/eval/out/convert-report.json`. Because the tool has no network call of
+its own, this eval spends Clef and Clairic neurons but no Brave quota.
+
 ## Evaluating end to end
 
 `e2e.mjs` runs the agent-facing prompts through `engine.runTurn`: all
@@ -216,7 +245,7 @@ kept in the separate **Cloudflare models** tab instead of the eval list.
 
 ## Curating cases
 
-Edit `cases.mjs`. It holds five lists:
+Edit `cases.mjs`. It holds six lists:
 
 - `QUESTIONS` — preflight probes used by `eval:preflight`.
 - `PAIRS` — follow-ups. Turn 1 is searched and answered, then turn 2 is
@@ -232,6 +261,10 @@ Edit `cases.mjs`. It holds five lists:
 - `WEATHER` — window probes for `eval:weather`. `expectTool`, `expectMode`
   and `expectIndex` describe the expected route and forecast row;
   `weekdayOffset` fills a `{weekday}` placeholder from the forecast.
+- `CONVERT` — unit-conversion probes for `eval:convert`. `expectFrom` and
+  `expectTo` are canonical unit keys, `expectResult` is checked with a small
+  tolerance, `control` cases only check the chosen tool, and
+  `expectClarification` cases check that a missing field asks a question.
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.

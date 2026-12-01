@@ -17,6 +17,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
 - Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
+- Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
 - Theme colours and a font-size override in Clay, plus a Notes tab with the most recently changed notes first, expandable text, per-note deletion, and an optional AI cleanup toggle.
 
 ## A faster agent loop: resolve, route, extract, act, answer
@@ -27,7 +28,7 @@ Most assistants send every request to a large language model and wait for it to 
 2. **Route with Clef.** The router receives the resolved facts and selected context, plus a schema with one `choice` question listing every tool. Clef returns a probability for each option in a single parallel pass.
 3. **Extract the arguments with Clairic.** For the chosen tool, the phone sends the state and a schema of typed fields. Clairic returns one typed value per field — a text span, a number, a date, a time, a duration — with `confidence` and `p_null`.
 4. **Act and check.** The phone runs the tool. For web results, a second Clef call decides whether the result is sufficient, which result contains the answer, and what to do next: answer, search the next date in the window, use the conversation, or ask for clarification.
-5. **Answer.** Deterministic tool calls — timers, alarms, weather, reminders — reply from a template without invoking the LLM. Open-ended and web-synthesis requests go to the chat model. A yes/no question about an event inside the resolved window is answered directly from the local time fact, without a model call. Requests that need more than one tool are rejected early with “One thing at a time please.” Notes are saved locally first, so the reply is “Noted” before the optional cleanup or update model finishes.
+5. **Answer.** Deterministic tool calls — timers, alarms, weather, reminders, unit conversions — reply from a template without invoking the LLM. Open-ended and web-synthesis requests go to the chat model. A yes/no question about an event inside the resolved window is answered directly from the local time fact, without a model call. Requests that need more than one tool are rejected early with “One thing at a time please.” Notes are saved locally first, so the reply is “Noted” before the optional cleanup or update model finishes.
 
 Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes “set a timer for ten minutes” or “what’s the weather in Paris?” feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
 
@@ -121,6 +122,7 @@ npm run eval:pairs     # follow-up pairs: fast control vs history
 npm run eval:router    # where Clef sends each follow-up
 npm run eval:multi     # mixed-action routing
 npm run eval:weather   # weather day selection against live Clef/Clairic
+npm run eval:convert   # unit conversion extraction, routing and deterministic math
 npm run eval:context   # context disclosure and payload budgets
 npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
@@ -179,6 +181,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/notes.js` | Phone-side note store, search, caps, undo |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, cleanup and update prompts, background reflow |
+| `src/pkjs/agent/tools/convert.js` | Deterministic unit conversion (length, mass, volume, temperature, speed, area, time) |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list |
 | `src/pkjs/actions/timeline.js` | Rebble timeline pin insertion/deletion |

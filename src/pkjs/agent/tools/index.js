@@ -5,6 +5,7 @@
 var settings = require('../settings');
 var log = require('../log');
 var time = require('./time');
+var convert = require('./convert');
 var alarms = require('./alarms');
 var reminders = require('./reminders');
 var notes = require('./notes');
@@ -14,6 +15,7 @@ var websearch = require('./websearch');
 
 var TOOLS = [
     time,
+    convert,
     alarms.setTimer,
     alarms.setAlarm,
     alarms.getTimers,

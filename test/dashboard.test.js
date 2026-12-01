@@ -151,6 +151,39 @@ describe("eval dashboard", () => {
 		expect(report.entries[0].steps[0].label).toContain("tool");
 	});
 
+	it("normalizes a unit-conversion report", () => {
+		const report = normalizeReport("convert-report.json", {
+			generatedAt: "2026-12-01T00:00:00.000Z",
+			family: "convert",
+			cases: [{
+				id: "c-length-miles-km",
+				prompt: "5 miles to km",
+				expect: "length",
+				tool: "convert",
+				from: "mi",
+				to: "km",
+				value: 5,
+				result: 8.04672,
+				reply: "5 mi is 8.047 km.",
+				clef: 1,
+				clairicCalls: 1,
+				ms: 800,
+				failures: [],
+				extracted: {
+					args: { amount: "5", from: "miles", to: "km" },
+					issues: [],
+				},
+				traces: [],
+				error: null,
+			}],
+		});
+		expect(report.kind).toBe("convert");
+		expect(report.entries[0].metrics).toContainEqual({ label: "From", value: "mi" });
+		expect(report.entries[0].responseBlocks[0].text).toBe("5 mi is 8.047 km.");
+		expect(report.entries[0].extraBlocks.map(block => block.label))
+			.toContain("Extracted arguments");
+	});
+
 	it("normalizes a context report and marks the trace verdicts", () => {
 		const item = {
 			id: "ctx-clean",

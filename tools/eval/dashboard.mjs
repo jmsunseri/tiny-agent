@@ -620,7 +620,66 @@ function weatherEntries(file, data) {
     return entries;
 }
 
+function convertEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var extracted = row.extracted || {};
+        var args = extracted.args || {};
+        var metrics = [
+            { label: 'Tool', value: row.tool || '-' },
+            { label: 'From', value: row.from || '-' },
+            { label: 'To', value: row.to || '-' },
+            { label: 'Value', value: row.value == null ? '-' : String(row.value) },
+            { label: 'Result', value: row.result == null ? '-' : String(row.result) },
+            { label: 'Calls', value: row.clef + ' Clef / ' + row.clairicCalls + ' Clairic' },
+            { label: 'Time', value: row.ms + ' ms' },
+        ];
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var traceText = weatherTraceText(row.traces || []);
+        var extractedText = row.extracted ?
+            ('amount=' + (args.amount || '-') + ' from=' + (args.from || '-') +
+                ' to=' + (args.to || '-') +
+                (extracted.issues && extracted.issues.length ?
+                    ' issues=' + extracted.issues.map(function(issue) { return issue.field; }).join(',') : '')) : '';
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'convert',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'convert') + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            result: row.failures && row.failures.length ? 'fail' :
+                (row.error && !row.expectedError ? 'error' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                extractedText ? { label: 'Extracted arguments', text: extractedText } : null,
+                traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 export function normalizeReport(file, data) {
+    if (data && data.family === 'convert' && data.cases && data.cases.length) {
+        return {
+            kind: 'convert',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: convertEntries(file, data),
+        };
+    }
     if (data && data.cases && data.cases.length && data.cases[0].when !== undefined) {
         return {
             kind: 'weather',
@@ -762,7 +821,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report)\.json$/.test(file)) {
             var runData = readJson(full);
             var runNormalized = runData ? normalizeReport(file, runData) : null;
             if (runNormalized) {
@@ -983,6 +1042,7 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.e2e { color: #86efac; border-color: #166534; }
 .badge.router { color: #f0abfc; border-color: #6b21a8; }
 .badge.weather { color: #fbbf24; border-color: #78350f; }
+.badge.convert { color: #a5b4fc; border-color: #3730a3; }
 .badge.pass { color: var(--good); border-color: #276749; }
 .badge.clarification { color: var(--warn); border-color: #6b5520; }
 .badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }

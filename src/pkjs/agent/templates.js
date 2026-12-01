@@ -13,6 +13,8 @@ var QUESTIONS = {
     query: 'What should I search for?',
     name: 'Which one?',
     amount: 'How much?',
+    from: 'Convert from what unit?',
+    to: 'Convert to what unit?',
     content: 'What should the note say?',
     find: 'Which note?',
     change: 'What should I change?'

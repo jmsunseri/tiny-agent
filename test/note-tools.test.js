@@ -217,12 +217,12 @@ describe("note tools", () => {
 		expect(invoke).toHaveBeenNthCalledWith(1, {
 			plugin: "00000000-0000-0000-0002-000000000005",
 			action: "create_list_item",
-			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+			args: { list_name: "shopping", message: "milk", destination: "Built-in" },
 		});
 		expect(invoke).toHaveBeenNthCalledWith(2, {
 			plugin: "00000000-0000-0000-0002-000000000005",
 			action: "create_list_item",
-			args: { list_name: "shopping", message: "eggs", destination: "Index Lists" },
+			args: { list_name: "shopping", message: "eggs", destination: "Built-in" },
 		});
 	});
 

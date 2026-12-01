@@ -670,7 +670,7 @@ Details:
   **Notes to Self** list or the **Shopping** list. For Notes to Self it invokes the built-in Notes (Index) plugin
   (`00000000-0000-0000-0002-000000000003`) with `create_note`, passing the note's formatted text and `destination: "Index Notes"`.
   For Shopping it finds the installed plugin that offers `create_list_item` (normally Lists (Index),
-  `00000000-0000-0000-0002-000000000005`) and invokes it once per item with `list_name: "shopping"` and `destination: "Index Lists"`.
+  `00000000-0000-0000-0002-000000000005`) and invokes it once per item with `list_name: "shopping"` and `destination: "Built-in"`.
   A small `ta.indexFeed` state records the items that actually copied, so unchanged items are not re-added and a failed copy is retried
   on the next update. Notes to Self copies are tracked by text to avoid duplicates. Neither plugin exposes an update, replace or
   delete action, so a Notes to Self copy is always a new item with the full text, shopping removals cannot be mirrored, and deleting

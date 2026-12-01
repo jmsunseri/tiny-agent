@@ -27,7 +27,9 @@ var NOTES_DESTINATION = 'Index Notes';
 
 var LIST_PLUGIN_UUID = '00000000-0000-0000-0002-000000000005';
 var CREATE_LIST_ITEM = 'create_list_item';
-var LIST_DESTINATION = 'Index Lists';
+// The provider's title is "Built-in" on older app versions; current versions
+// also match it, even though their lists label is "Index Lists".
+var LIST_DESTINATION = 'Built-in';
 var SHOPPING_LIST = 'shopping';
 
 var cachedListPlugin = null;

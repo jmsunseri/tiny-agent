@@ -83,12 +83,12 @@ describe("Index feed note copy", () => {
 		expect(invoke).toHaveBeenNthCalledWith(1, {
 			plugin: indexFeed.LIST_PLUGIN_UUID,
 			action: "create_list_item",
-			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+			args: { list_name: "shopping", message: "milk", destination: "Built-in" },
 		});
 		expect(invoke).toHaveBeenNthCalledWith(2, {
 			plugin: indexFeed.LIST_PLUGIN_UUID,
 			action: "create_list_item",
-			args: { list_name: "shopping", message: "eggs", destination: "Index Lists" },
+			args: { list_name: "shopping", message: "eggs", destination: "Built-in" },
 		});
 	});
 
@@ -106,7 +106,7 @@ describe("Index feed note copy", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: "custom-list-plugin",
 			action: "create_list_item",
-			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+			args: { list_name: "shopping", message: "milk", destination: "Built-in" },
 		});
 	});
 
@@ -173,7 +173,7 @@ describe("Index feed note copy", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: indexFeed.LIST_PLUGIN_UUID,
 			action: "create_list_item",
-			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+			args: { list_name: "shopping", message: "milk", destination: "Built-in" },
 		});
 	});
 

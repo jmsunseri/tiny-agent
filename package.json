@@ -64,6 +64,11 @@
         "name": "WriteIndexNotes",
         "reason": "To copy notes you take into the Pebble Index feed when you turn that option on",
         "required": false
+      },
+      {
+        "name": "WriteIndexReminders",
+        "reason": "To add shopping-list items to the Pebble Index feed when you turn that option on",
+        "required": false
       }
     ],
     "watchapp": {

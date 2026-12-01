@@ -290,7 +290,7 @@ function copyToIndex(id) {
     }
     var note = notes.get(id);
     if (note) {
-        indexFeed.send(note);
+        indexFeed.copy(note);
     }
 }
 

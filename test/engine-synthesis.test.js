@@ -51,6 +51,7 @@ afterEach(() => {
 	controller.decide = originals.controllerDecide;
 	controller.extractFacts = originals.controllerExtract;
 	resolver.resolve = originals.resolverResolve;
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
@@ -809,6 +810,10 @@ describe("synthesis", () => {
 		location.isReady = function() {
 			return true;
 		};
+		// Keep the deterministic "next time" answer in the future so the tense
+		// does not depend on the wall clock when this test runs.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-11-30T00:00:00Z"));
 
 		const result = await new Promise(resolve => engine.runTurn({
 			prompt: "When is the next New Orleans Pelicans game?",

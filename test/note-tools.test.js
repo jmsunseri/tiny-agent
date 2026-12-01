@@ -8,6 +8,7 @@ const noteTools = require("../src/pkjs/agent/tools/notes.js");
 
 let calls;
 const originalChat = cloudflare.chat;
+const originalClef = cloudflare.clef;
 
 function setSettings(values) {
 	localStorage.setItem("clay-settings", JSON.stringify(Object.assign({
@@ -21,6 +22,22 @@ function installChat() {
 	calls = [];
 	cloudflare.chat = vi.fn(function(model, messages, tools, options, callback) {
 		calls.push({ model, messages, tools, options, callback });
+	});
+}
+
+function installClef(destination) {
+	const chosen = destination || "notes";
+	cloudflare.clef = vi.fn(function(state, questions, callback) {
+		callback(null, {
+			answers: {
+				destination: {
+					choice: chosen,
+					probabilities: chosen === "shopping" ?
+						{ notes: 0.1, shopping: 0.9 } :
+						{ notes: 0.9, shopping: 0.1 },
+				},
+			},
+		});
 	});
 }
 
@@ -61,12 +78,14 @@ beforeEach(() => {
 	localStorage.clear();
 	setSettings({});
 	installChat();
+	installClef("notes");
 	noteTools.reset();
 	delete globalThis.Pebble.invokeAction;
 });
 
 afterEach(() => {
 	cloudflare.chat = originalChat;
+	cloudflare.clef = originalClef;
 	delete globalThis.Pebble.invokeAction;
 	vi.restoreAllMocks();
 });
@@ -184,6 +203,27 @@ describe("note tools", () => {
 		await idle();
 		expect(invoke).toHaveBeenCalledTimes(1);
 		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk\ncarrots");
+	});
+
+	it("adds shopping-note items to the Index Shopping list when Clef says so", async () => {
+		setSettings({ SEND_INDEX_NOTES: true, NOTE_AI_CLEAN: false });
+		installClef("shopping");
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		await run(noteTools.saveNote, { content: "Groceries: milk and eggs" }, {});
+		await vi.waitFor(() => {
+			expect(invoke).toHaveBeenCalledTimes(2);
+		});
+		expect(invoke).toHaveBeenNthCalledWith(1, {
+			plugin: "00000000-0000-0000-0002-000000000005",
+			action: "create_list_item",
+			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+		});
+		expect(invoke).toHaveBeenNthCalledWith(2, {
+			plugin: "00000000-0000-0000-0002-000000000005",
+			action: "create_list_item",
+			args: { list_name: "shopping", message: "eggs", destination: "Index Lists" },
+		});
 	});
 
 	it("does not copy notes when the Index option is off", async () => {

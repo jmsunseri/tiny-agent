@@ -3,59 +3,169 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const indexFeed = require("../src/pkjs/lib/index-feed.js");
+const cloudflare = require("../src/pkjs/agent/cloudflare.js");
+
+const originalClef = cloudflare.clef;
 
 function setSettings(values) {
 	localStorage.setItem("clay-settings", JSON.stringify(values));
 }
 
+function clefDestination(destination) {
+	cloudflare.clef = vi.fn((state, questions, callback) => {
+		callback(null, {
+			answers: {
+				destination: {
+					choice: destination,
+					probabilities: destination === "shopping" ?
+						{ notes: 0.1, shopping: 0.9 } :
+						{ notes: 0.9, shopping: 0.1 },
+				},
+			},
+		});
+	});
+}
+
+function installInvoke() {
+	const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+	globalThis.Pebble.invokeAction = invoke;
+	return invoke;
+}
+
+function copy(note) {
+	return new Promise(resolve => indexFeed.copy(note, resolve));
+}
+
 beforeEach(() => {
 	localStorage.clear();
 	delete globalThis.Pebble.invokeAction;
+	clefDestination("notes");
 });
 
 afterEach(() => {
 	delete globalThis.Pebble.invokeAction;
+	cloudflare.clef = originalClef;
 	vi.restoreAllMocks();
 });
 
 describe("Index feed note copy", () => {
 	it("does nothing while the Clay option is off", async () => {
-		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
-		globalThis.Pebble.invokeAction = invoke;
-		const result = await new Promise(resolve => indexFeed.send("milk", resolve));
+		const invoke = installInvoke();
+		const result = await copy({ title: "Groceries", items: ["milk"] });
 		expect(result).toEqual({ ok: false, skipped: true });
 		expect(invoke).not.toHaveBeenCalled();
 	});
 
-	it("copies a structured note as create_note", async () => {
+	it("sends the full text to Notes to Self when Clef picks notes", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
-		const invoke = vi.fn(() => Promise.resolve({ ok: true, text: "Saved" }));
-		globalThis.Pebble.invokeAction = invoke;
-		const result = await new Promise(resolve => indexFeed.send({
-			title: "Groceries",
-			content: "",
-			items: ["milk", "eggs"],
-		}, resolve));
+		clefDestination("notes");
+		const invoke = installInvoke();
+		const result = await copy({ title: "Packing list", items: ["passport", "socks"] });
 		expect(result.ok).toBe(true);
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: indexFeed.PLUGIN_UUID,
 			action: "create_note",
-			args: { text: "Groceries:\nmilk\neggs", destination: "Index Notes" },
+			args: { text: "Packing list:\npassport\nsocks", destination: "Index Notes" },
 		});
+	});
+
+	it("adds each shopping item to the Shopping list when Clef picks shopping", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		const invoke = installInvoke();
+		const result = await copy({ title: "Groceries", items: ["milk", "eggs"] });
+		expect(result).toEqual({ ok: true, count: 2 });
+		expect(invoke).toHaveBeenCalledTimes(2);
+		expect(invoke).toHaveBeenNthCalledWith(1, {
+			plugin: indexFeed.LIST_PLUGIN_UUID,
+			action: "create_list_item",
+			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+		});
+		expect(invoke).toHaveBeenNthCalledWith(2, {
+			plugin: indexFeed.LIST_PLUGIN_UUID,
+			action: "create_list_item",
+			args: { list_name: "shopping", message: "eggs", destination: "Index Lists" },
+		});
+	});
+
+	it("only adds shopping items that are new since the previous version", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		const invoke = installInvoke();
+		const note = {
+			title: "Groceries",
+			items: ["milk", "eggs"],
+			previous: { items: ["milk"], content: "", title: "Groceries" },
+		};
+		const result = await copy(note);
+		expect(result).toEqual({ ok: true, count: 1 });
+		expect(invoke).toHaveBeenCalledTimes(1);
+		expect(invoke.mock.calls[0][0].args.message).toBe("eggs");
+	});
+
+	it("does not re-add shopping items when nothing was added", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		const invoke = installInvoke();
+		const note = {
+			title: "Groceries",
+			items: ["milk"],
+			previous: { items: ["milk"], content: "", title: "Groceries" },
+		};
+		const result = await copy(note);
+		expect(result).toEqual({ ok: true, skipped: true });
+		expect(invoke).not.toHaveBeenCalled();
+	});
+
+	it("falls back to the shopping title when Clef fails", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		cloudflare.clef = vi.fn((state, questions, callback) => {
+			callback({ message: "offline" });
+		});
+		const invoke = installInvoke();
+		await copy({ title: "Shopping list", items: ["milk"] });
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: indexFeed.LIST_PLUGIN_UUID,
+			action: "create_list_item",
+			args: { list_name: "shopping", message: "milk", destination: "Index Lists" },
+		});
+	});
+
+	it("falls back to notes for an unrecognised list when Clef fails", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		cloudflare.clef = vi.fn((state, questions, callback) => {
+			callback({ message: "offline" });
+		});
+		const invoke = installInvoke();
+		await copy({ title: "Packing list", items: ["passport"] });
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: indexFeed.PLUGIN_UUID,
+			action: "create_note",
+			args: { text: "Packing list:\npassport", destination: "Index Notes" },
+		});
+	});
+
+	it("sends prose notes to Notes to Self without asking Clef", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		const clef = vi.fn();
+		cloudflare.clef = clef;
+		const invoke = installInvoke();
+		await copy({ title: "Dinner", content: "Pizza", items: [] });
+		expect(clef).not.toHaveBeenCalled();
+		expect(invoke.mock.calls[0][0].args.text).toBe("Dinner:\nPizza");
 	});
 
 	it("skips an empty note", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
-		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
-		globalThis.Pebble.invokeAction = invoke;
-		const result = await new Promise(resolve => indexFeed.send("   ", resolve));
+		const invoke = installInvoke();
+		const result = await copy({ title: "", content: "   ", items: [] });
 		expect(result).toEqual({ ok: false, skipped: true });
 		expect(invoke).not.toHaveBeenCalled();
 	});
 
 	it("does not throw when the plugin bridge is unavailable", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
-		const result = await new Promise(resolve => indexFeed.send("milk", resolve));
+		const result = await new Promise(resolve => indexFeed.sendNote("milk", resolve));
 		expect(result).toEqual({ ok: false, code: "unavailable" });
 	});
 
@@ -66,14 +176,14 @@ describe("Index feed note copy", () => {
 			code: "PERMISSION_DENIED",
 			message: "not allowed",
 		}));
-		const result = await new Promise(resolve => indexFeed.send("milk", resolve));
+		const result = await new Promise(resolve => indexFeed.sendNote("milk", resolve));
 		expect(result).toMatchObject({ ok: false, code: "PERMISSION_DENIED" });
 	});
 
 	it("surfaces a rejected action without throwing", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
 		globalThis.Pebble.invokeAction = vi.fn(() => Promise.reject(new Error("boom")));
-		const result = await new Promise(resolve => indexFeed.send("milk", resolve));
+		const result = await new Promise(resolve => indexFeed.sendNote("milk", resolve));
 		expect(result).toEqual({ ok: false, code: "failed" });
 	});
 });

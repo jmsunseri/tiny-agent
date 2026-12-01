@@ -614,9 +614,9 @@ Details:
   **0.5** wins; ties keep the newer note.
 - **Generic references use the most recent note.** “that note”, “the note”,
   “it”, or no reference at all tokenize to nothing and resolve to the most
-  recently changed note instead of creating a duplicate. On an update, a named
-  reference that misses the title falls back to the only list note, which
-  covers a cleanup title that drifted away from the name the user used.
+  recently changed note instead of creating a duplicate. A named reference
+  must match a note; if it does not, the update creates a new note rather than
+  guessing at an unrelated list.
 - **Saving is optimistic.** `saveNote` parses the dictation into title, prose
   and items, writes immediately, then returns
   `{ ok: true, text: 'Noted', data: { id, title, items } }`. The user hears

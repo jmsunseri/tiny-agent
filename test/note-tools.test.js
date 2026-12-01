@@ -408,18 +408,24 @@ describe("note tools", () => {
 		expect(notes.all()[0].title).toBe("");
 	});
 
-	it("recovers a named list when the generated title does not match", async () => {
-		const note = notes.add({ title: "Milk", items: ["milk"] }, false);
-		notes.add({ title: "Car Maintenance", content: "Oil change" }, false);
+	it("does not append a named change to an unrelated single list note", async () => {
+		setSettings({ NOTE_AI_CLEAN: false });
+		const unrelated = notes.add({
+			title: "Tiny agent development tasks",
+			items: ["fix item lookup"],
+		}, false);
 		const result = await run(noteTools.updateNote, {
-			find: "grocery list",
-			change: "add eggs",
+			find: "shopping list",
+			change: "Add eggs",
 		}, {});
-		expect(result.text).toBe("Noted");
 		await idle();
-		expect(calls).toHaveLength(0);
+		expect(result.text).toBe("Noted");
+		expect(notes.get(unrelated.id).items).toEqual(["fix item lookup"]);
 		expect(notes.all()).toHaveLength(2);
-		expect(notes.get(note.id).items).toEqual(["milk", "eggs"]);
+		const created = notes.all().find(note => note.id !== unrelated.id);
+		expect(created.title).toBe("Shopping");
+		expect(created.items).toEqual(["eggs"]);
+		expect(calls).toHaveLength(0);
 	});
 
 	it("reads one note or lists recent notes", async () => {

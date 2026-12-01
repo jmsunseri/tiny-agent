@@ -222,12 +222,26 @@ function copy(note, callback) {
     }
     var value = notes.normalizeValue(note);
     if (!value.items.length) {
+        log.info('index-feed.destination', {
+            title: value.title,
+            destination: 'notes',
+            items: 0
+        });
         sendNote(note, done);
         return;
     }
     decideDestination(value, function(destination) {
+        log.info('index-feed.destination', {
+            title: value.title,
+            destination: destination,
+            items: value.items.length
+        });
         if (destination === 'shopping') {
             var added = addedItems(note, value.items);
+            log.info('index-feed.shopping', {
+                title: value.title,
+                added: added.length
+            });
             if (!added.length) {
                 done({ ok: true, skipped: true });
                 return;

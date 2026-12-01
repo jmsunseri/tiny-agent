@@ -484,27 +484,18 @@ function titleFromPrompt(prompt) {
 }
 
 /**
- * Resolve a note for read/update/delete. A named list reference that misses
- * the generated title still reaches the only list note, which is the common
- * "add eggs to my grocery list" case after cleanup named the note "Milk".
+ * Resolve a note for read/update/delete. A generic reference means the most
+ * recently changed note; a named reference must match a note, otherwise the
+ * caller creates a new one rather than guessing at an unrelated list.
  */
-function resolveNote(find, allowListFallback) {
+function resolveNote(find) {
     if (!find || notes.isGeneric(find)) {
         return notes.mostRecent();
     }
-    var note = notes.find(find);
-    if (note) {
-        return note;
-    }
-    if (allowListFallback && /\b(?:list|grocery|shopping)\b/i.test(find)) {
-        var lists = notes.all().filter(function(item) {
-            return item.items && item.items.length;
-        });
-        if (lists.length === 1) {
-            return lists[0];
-        }
-    }
-    return null;
+    // A named reference must match the note. Falling back to "the only list
+    // note" would let an unrelated list swallow the change, which is worse
+    // than creating a new note.
+    return notes.find(find);
 }
 
 function noteFromChange(find, change) {
@@ -577,7 +568,7 @@ function updateNote(args, ctx, callback) {
     if (generic) {
         note = notes.mostRecent();
     } else {
-        note = resolveNote(find, true);
+        note = resolveNote(find);
     }
 
     if (!note) {

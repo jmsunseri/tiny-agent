@@ -278,7 +278,7 @@ function buildConfig(settings, allNotes, noteStats) {
 	const about = tagGroup([
 		{
 			type: "text",
-			defaultValue: "<strong>Tiny Agent " + esc(settings.VERSION || "0.2.1") + "</strong><br>" +
+			defaultValue: "<strong>Tiny Agent " + esc(settings.VERSION || "0.2.2") + "</strong><br>" +
 				"A voice-first AI assistant for Pebble, built with Alloy and Poco.",
 		},
 		{

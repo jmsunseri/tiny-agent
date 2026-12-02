@@ -6,18 +6,17 @@ int main(void) {
 
   // Poco, the conversation history, and the phone bridge need more than the
   // default 32 kB engine pool. The slot pool also holds the loaded archive, so
-  // it needs headroom for the cache and pagination code; the chunk pool is
-  // reduced to keep the total close to the previous budget. Cache previews are
-  // truncated so a full ten-message sync still fits. The chunk pool is
-  // reduced to hit the 4 kB comfort margin in the hardware startup model,
-  // where the archive is resident in RAM rather than mapped in place. The
-  // emulator still has the same XS chunk pool, so booting it exercises the
-  // runtime side of this split.
+  // it needs headroom for the calculator, cache, and pagination code. It was
+  // raised by 1 kB so the current archive boots; the chunk pool gives up that
+  // 1 kB, keeping the total and the hardware startup margin unchanged. Cache
+  // previews are truncated so a full ten-message sync still fits. The emulator
+  // uses the same XS chunk pool, so booting it and rendering a ten-message
+  // history exercises the runtime side of this split.
   ModdableCreationRecord cr = {
     .recordSize = sizeof(cr),
     .stack = 6144,
-    .slot = 38400,
-    .chunk = 37632,
+    .slot = 39424,
+    .chunk = 36608,
 #ifdef PBL_DEBUG
     .flags = kModdableCreationFlagDebug | kModdableCreationFlagLogInstrumentation,
 #endif

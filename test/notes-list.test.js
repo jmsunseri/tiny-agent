@@ -12,6 +12,7 @@ function element(tag) {
 		textContent: "",
 		innerHTML: "",
 		attributes: {},
+		listeners: {},
 		appendChild(child) {
 			this.children.push(child);
 			return child;
@@ -19,7 +20,13 @@ function element(tag) {
 		setAttribute(name, value) {
 			this.attributes[name] = value;
 		},
-		addEventListener() {},
+		addEventListener(name, handler) {
+			this.listeners[name] = handler;
+		},
+		dispatch(name) {
+			if (this.listeners[name])
+				this.listeners[name]({ preventDefault() {}, stopPropagation() {} });
+		},
 		querySelector(selector) {
 			const wanted = selector.replace(/^\./, "");
 			if (this.className === wanted)
@@ -86,7 +93,69 @@ describe("Clay notes list", () => {
 		expect(heading.children.map(child => child.textContent)).toContain("For dinner");
 		expect(body.children.map(child => child.className)).toContain("note-text");
 		const list = body.children.find(child => child.className === "note-items");
-		expect(list.children.map(item => item.textContent)).toEqual(["milk", "eggs"]);
+		expect(list.children.map(item => item.children[0].textContent)).toEqual(["milk", "eggs"]);
+	});
+
+	it("queues an individual item for removal", () => {
+		const { root, capacity } = mount([
+			{ id: "a", title: "Groceries", content: "", items: ["milk", "eggs"], createdAt: 1, updatedAt: 1 },
+		]);
+		const list = root.querySelector(".note-items");
+		const milk = list.children[0];
+		const button = milk.children[1];
+		expect(button.className).toBe("note-item-delete");
+		expect(button.textContent).toBe("Delete");
+
+		button.dispatch("click");
+		expect(milk.classList.contains("pending")).toBe(true);
+		expect(button.textContent).toBe("Keep");
+		expect(capacity.innerHTML).toContain("1 item pending removal");
+		expect(JSON.parse(notesListComponent.manipulator.get.call({ $element: [root] }))).toEqual({
+			notes: [],
+			items: [{ id: "a", items: ["milk"] }],
+		});
+
+		button.dispatch("click");
+		expect(milk.classList.contains("pending")).toBe(false);
+		expect(JSON.parse(notesListComponent.manipulator.get.call({ $element: [root] }))).toEqual({
+			notes: [],
+			items: [],
+		});
+	});
+
+	it("keeps note and item removals in one saved value", () => {
+		const { root } = mount([
+			{ id: "a", title: "Groceries", content: "", items: ["milk"], createdAt: 1, updatedAt: 1 },
+			{ id: "b", title: "Car service", content: "Friday", items: [], createdAt: 1, updatedAt: 1 },
+		]);
+		const first = root.querySelector(".note");
+		const noteDelete = first.children[1].children.find(child => child.className === "note-actions").children[0];
+		noteDelete.dispatch("click");
+		const itemDelete = first.querySelector(".note-item-delete");
+		itemDelete.dispatch("click");
+
+		expect(JSON.parse(notesListComponent.manipulator.get.call({ $element: [root] }))).toEqual({
+			notes: ["a"],
+			items: [{ id: "a", items: ["milk"] }],
+		});
+	});
+
+	it("restores pending removals from a saved value", () => {
+		const { root } = mount([
+			{ id: "a", title: "Groceries", content: "", items: ["milk", "eggs"], createdAt: 1, updatedAt: 1 },
+		]);
+		notesListComponent.manipulator.set.call({ $element: [root] }, JSON.stringify({
+			notes: [],
+			items: [{ id: "a", items: ["eggs"] }],
+		}));
+		expect(root.querySelector(".note").classList.contains("pending")).toBe(false);
+		const items = root.querySelector(".note-items");
+		expect(items.children[0].classList.contains("pending")).toBe(false);
+		expect(items.children[1].classList.contains("pending")).toBe(true);
+		expect(JSON.parse(notesListComponent.manipulator.get.call({ $element: [root] }))).toEqual({
+			notes: [],
+			items: [{ id: "a", items: ["eggs"] }],
+		});
 	});
 
 	it("falls back to the item preview when a note has no title", () => {

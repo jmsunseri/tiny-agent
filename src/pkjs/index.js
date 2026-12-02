@@ -14,6 +14,7 @@ const watch = require("./lib/watch");
 const { buildConfig } = require("./lib/clay-config");
 const { tabsComponent, clayTabsCustomFn } = require("./lib/clay-tabs");
 const { notesListComponent } = require("./lib/notes-list");
+const { parse: parseNoteDeletions } = require("./lib/note-deletions");
 
 const SETTINGS_KEY = "clay-settings";
 const VERSION = "0.2.2";
@@ -56,20 +57,6 @@ function flag(value) {
 	if (value === undefined || value === null)
 		return false;
 	return !(value === false || value === 0 || value === "0" || value === "false");
-}
-
-function parseIds(value) {
-	if (Array.isArray(value))
-		return value.filter(id => typeof id === "string");
-	if (typeof value !== "string" || !value)
-		return [];
-	try {
-		const parsed = JSON.parse(value);
-		return Array.isArray(parsed) ? parsed.filter(id => typeof id === "string") : [];
-	}
-	catch (error) {
-		return [];
-	}
 }
 
 function send(payload, callback) {
@@ -230,7 +217,7 @@ Pebble.addEventListener("webviewclosed", function(event) {
 		values[key] = value && typeof value === "object" && "value" in value ? value.value : value;
 	}
 	const clearRequested = flag(values.CLEAR_HISTORY);
-	const deleted = parseIds(values.DELETED_NOTES);
+	const deletions = parseNoteDeletions(values.DELETED_NOTES);
 	delete values.CLEAR_HISTORY;
 	delete values.DELETED_NOTES;
 
@@ -243,8 +230,16 @@ Pebble.addEventListener("webviewclosed", function(event) {
 	delete next.DELETED_NOTES;
 	saveSettings(next);
 
-	for (const id of deleted)
+	for (const id of deletions.notes)
 		notes.remove(id);
+
+	// Item removals come from the expanded note list. Preserve the note's
+	// cleanup state, since removing one item does not make the rest unclean.
+	for (const group of deletions.items) {
+		const note = notes.get(group.id);
+		if (note)
+			notes.removeItems(group.id, group.items, note.cleaned);
+	}
 
 	if (clearRequested) {
 		history.clear();

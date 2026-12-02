@@ -1,10 +1,10 @@
 /*
  * Clay Notes list.
  *
- * A custom Clay component so the list can expand in place and mark rows for
- * deletion without a round trip. Deletions are only queued here: the phone
- * applies them when the user taps Save, because Clay has no other channel
- * back from the config page.
+ * A custom Clay component so the list can expand in place and mark notes or
+ * individual list items for deletion without a round trip. Deletions are only
+ * queued here: the phone applies them when the user taps Save, because Clay
+ * has no other channel back from the config page.
  *
  * The component and its helpers are serialized into the config page, so keep
  * everything self-contained.
@@ -36,9 +36,14 @@ const notesListComponent = {
 		".note-body { border-top: 1px solid #5a5a5a; padding: 0.55rem 0.6rem 0.6rem; }",
 		".note-text { color: #ffffff; font-size: 0.9rem; line-height: 1.35rem; white-space: pre-wrap; word-break: break-word; }",
 		".note-text + .note-items { margin-top: 0.45rem; }",
-		".note-items { color: #ffffff; font-size: 0.9rem; line-height: 1.35rem; list-style: disc; margin: 0; padding-left: 1.15rem; }",
-		".note-item { margin: 0; overflow-wrap: anywhere; }",
+		".note-items { color: #ffffff; font-size: 0.9rem; line-height: 1.35rem; list-style: none; margin: 0; padding-left: 0; }",
+		".note-item { display: flex; align-items: flex-start; margin: 0; overflow-wrap: anywhere; }",
+		".note-item::before { color: #ff4700; content: '\\2022'; flex: 0 0 auto; margin-right: 0.4rem; }",
+		".note-item-text { flex: 1 1 auto; min-width: 0; }",
+		".note-item-delete { background: transparent; border: 1px solid #7a7a7a; border-radius: 0.2rem; color: #d8d8d8; flex: 0 0 auto; font-size: 0.62rem; letter-spacing: 0.03em; margin-left: 0.4rem; min-width: 0; padding: 0.12rem 0.35rem; text-transform: uppercase; }",
 		".note-item + .note-item { margin-top: 0.15rem; }",
+		".note-item.pending .note-item-text { color: #9a9a9a; text-decoration: line-through; }",
+		".note-item.pending .note-item-delete { background: #993d19; border-color: #993d19; color: #ffffff; }",
 		".note-meta { color: #b8b8b8; font-size: 0.72rem; margin-top: 0.4rem; }",
 		".note-actions { margin-top: 0.5rem; }",
 		".note-delete { background: #5a5a5a; border: 0; border-radius: 0.25rem; color: #ffffff; font-size: 0.72rem; letter-spacing: 0.03em; min-width: 0; padding: 0.35rem 0.6rem; text-transform: uppercase; }",
@@ -47,6 +52,7 @@ const notesListComponent = {
 		".note.pending .note-preview { color: #9a9a9a; text-decoration: line-through; }",
 		".note.pending .note-text { color: #9a9a9a; }",
 		".note.pending .note-items { color: #9a9a9a; }",
+		".note.pending .note-item::before { color: #9a9a9a; }",
 		".note.pending .note-delete { background: #993d19; }",
 		".note-pending { color: #ff4700; display: none; font-size: 0.72rem; font-weight: 600; margin-top: 0.4rem; }",
 		".note-pending-badge { background: #993d19; border-radius: 0.2rem; color: #ffffff; display: none; font-size: 0.65rem; letter-spacing: 0.03em; margin-top: 0.3rem; padding: 0.15rem 0.35rem; text-transform: uppercase; }",
@@ -58,30 +64,59 @@ const notesListComponent = {
 		get: function() {
 			var root = this.$element[0];
 			var pending = root.__taPending || {};
-			return JSON.stringify(Object.keys(pending));
+			var itemPending = root.__taItemPending || {};
+			var items = [];
+			for (var id in itemPending) {
+				if (!Object.prototype.hasOwnProperty.call(itemPending, id))
+					continue;
+				if (itemPending[id] && itemPending[id].length)
+					items.push({ id: id, items: itemPending[id].slice() });
+			}
+			return JSON.stringify({ notes: Object.keys(pending), items: items });
 		},
 		set: function(value) {
 			var root = this.$element[0];
 			var pending = {};
-			var ids = [];
-			if (Object.prototype.toString.call(value) === "[object Array]") {
-				ids = value;
-			}
-			else if (typeof value === "string" && value) {
+			var itemPending = {};
+			var data = value;
+			if (typeof value === "string" && value) {
 				try {
-					var parsed = JSON.parse(value);
-					if (Object.prototype.toString.call(parsed) === "[object Array]")
-						ids = parsed;
+					data = JSON.parse(value);
 				}
 				catch (error) {
-					ids = [];
+					data = [];
 				}
 			}
-			for (var i = 0; i < ids.length; i++) {
-				if (typeof ids[i] === "string")
-					pending[ids[i]] = true;
+			if (Object.prototype.toString.call(data) === "[object Array]") {
+				for (var i = 0; i < data.length; i++) {
+					if (typeof data[i] === "string" && data[i])
+						pending[data[i]] = true;
+				}
+			}
+			else if (data && typeof data === "object") {
+				var ids = Object.prototype.toString.call(data.notes) === "[object Array]" ? data.notes : [];
+				for (var n = 0; n < ids.length; n++) {
+					if (typeof ids[n] === "string" && ids[n])
+						pending[ids[n]] = true;
+				}
+				var groups = Object.prototype.toString.call(data.items) === "[object Array]" ? data.items : [];
+				for (var g = 0; g < groups.length; g++) {
+					var group = groups[g];
+					if (!group || typeof group.id !== "string" || !group.id ||
+						Object.prototype.toString.call(group.items) !== "[object Array]")
+						continue;
+					var items = [];
+					for (var j = 0; j < group.items.length; j++) {
+						if (typeof group.items[j] === "string" && group.items[j] &&
+							items.indexOf(group.items[j]) === -1)
+							items.push(group.items[j]);
+					}
+					if (items.length)
+						itemPending[group.id] = items;
+				}
 			}
 			root.__taPending = pending;
+			root.__taItemPending = itemPending;
 			if (root.__taSync)
 				root.__taSync();
 			return this;
@@ -114,6 +149,7 @@ const notesListComponent = {
 		var notes = (this.config && this.config.notes) || [];
 		var stats = (this.config && this.config.stats) || {};
 		root.__taPending = {};
+		root.__taItemPending = {};
 		root.__taRows = {};
 
 		function preview(text, limit) {
@@ -176,15 +212,31 @@ const notesListComponent = {
 			return Object.keys(root.__taPending || {}).length;
 		}
 
+		function pendingItems(id) {
+			return root.__taItemPending[id] || [];
+		}
+
+		function countPendingItems() {
+			var total = 0;
+			for (var id in root.__taItemPending) {
+				if (Object.prototype.hasOwnProperty.call(root.__taItemPending, id))
+					total += root.__taItemPending[id].length;
+			}
+			return total;
+		}
+
 		function renderCapacity() {
 			var target = root.querySelector(".notes-capacity");
 			if (!target)
 				return;
 			var pending = countPending();
+			var items = countPendingItems();
 			var total = Math.max(0, (Number(stats.count) || 0) - pending);
 			var text = "<strong>" + total + "</strong> of " + (stats.maxNotes || 200) + " notes";
 			if (pending)
 				text += " &middot; " + pending + " pending deletion";
+			if (items)
+				text += " &middot; " + items + (items === 1 ? " item" : " items") + " pending removal";
 			target.innerHTML = text;
 		}
 
@@ -196,6 +248,14 @@ const notesListComponent = {
 			row.details.classList[pending ? "add" : "remove"]("pending");
 			row.button.textContent = pending ? "Keep" : "Delete";
 			row.button.setAttribute("aria-label", pending ? "Keep note" : "Delete note");
+			var removed = pendingItems(id);
+			for (var i = 0; row.items && i < row.items.length; i++) {
+				var entry = row.items[i];
+				var itemPending = removed.indexOf(entry.text) !== -1;
+				entry.element.classList[itemPending ? "add" : "remove"]("pending");
+				entry.button.textContent = itemPending ? "Keep" : "Delete";
+				entry.button.setAttribute("aria-label", (itemPending ? "Keep " : "Delete ") + entry.text);
+			}
 		}
 
 		function toggle(id) {
@@ -203,6 +263,21 @@ const notesListComponent = {
 				delete root.__taPending[id];
 			else
 				root.__taPending[id] = true;
+			syncRow(id);
+			renderCapacity();
+		}
+
+		function toggleItem(id, text) {
+			var list = root.__taItemPending[id];
+			if (!list)
+				list = root.__taItemPending[id] = [];
+			var index = list.indexOf(text);
+			if (index === -1)
+				list.push(text);
+			else
+				list.splice(index, 1);
+			if (!list.length)
+				delete root.__taItemPending[id];
 			syncRow(id);
 			renderCapacity();
 		}
@@ -255,14 +330,32 @@ const notesListComponent = {
 					body.appendChild(full);
 				}
 				var items = itemsOf(note);
+				var itemRows = [];
 				if (items.length) {
 					var list = document.createElement("ul");
 					list.className = "note-items";
 					for (var j = 0; j < items.length; j++) {
-						var item = document.createElement("li");
-						item.className = "note-item";
-						item.textContent = String(items[j]);
-						list.appendChild(item);
+						(function(text) {
+							var item = document.createElement("li");
+							item.className = "note-item";
+							var itemText = document.createElement("span");
+							itemText.className = "note-item-text";
+							itemText.textContent = text;
+							item.appendChild(itemText);
+							var remove = document.createElement("button");
+							remove.type = "button";
+							remove.className = "note-item-delete";
+							remove.textContent = "Delete";
+							remove.setAttribute("aria-label", "Delete " + text);
+							remove.addEventListener("click", function(event) {
+								event.preventDefault();
+								event.stopPropagation();
+								toggleItem(note.id, text);
+							});
+							item.appendChild(remove);
+							list.appendChild(item);
+							itemRows.push({ element: item, button: remove, text: text });
+						})(String(items[j]));
 					}
 					body.appendChild(list);
 				}
@@ -301,6 +394,7 @@ const notesListComponent = {
 				root.__taRows[note.id] = {
 					details: details,
 					button: button,
+					items: itemRows,
 				};
 			})(notes[i]);
 		}

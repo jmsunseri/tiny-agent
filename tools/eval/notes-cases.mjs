@@ -441,4 +441,13 @@ export const SCENARIOS = [
         ],
         expect: { noteCount: 1, items: ['milk'], missingItems: ['eggs'] },
     },
+    {
+        id: 'notes-delete-all',
+        turns: [
+            'make a note that I want pizza for dinner',
+            'make a note that the car needs an oil change',
+            'delete all of them',
+        ],
+        expect: { noteCount: 0, lastReply: ['deleted'] },
+    },
 ];

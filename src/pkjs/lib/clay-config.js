@@ -231,6 +231,7 @@ function buildConfig(settings, allNotes, noteStats) {
 		{
 			type: "text",
 			defaultValue: "Notes are stored only on this phone. Each note has a title, optional prose, and a list of items. " +
+				"Expand a note to delete individual items. " +
 				"On the watch, press select and say \"make a note...\" or \"remember that...\".",
 		},
 		{

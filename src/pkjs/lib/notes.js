@@ -622,6 +622,19 @@ function remove(id) {
     return false;
 }
 
+function removeAll() {
+    var data = load();
+    var count = data.notes.length;
+    if (!count) {
+        return 0;
+    }
+    data.notes = [];
+    save(data);
+    // Report success only when the reloaded store is actually empty, so a
+    // failed write cannot masquerade as a successful bulk delete.
+    return load().notes.length === 0 ? count : 0;
+}
+
 function clear() {
     var store = storage();
     if (!store) {
@@ -770,6 +783,7 @@ exports.appendItems = appendItems;
 exports.removeItems = removeItems;
 exports.undo = undo;
 exports.remove = remove;
+exports.removeAll = removeAll;
 exports.clear = clear;
 exports.find = find;
 exports.resolve = resolve;

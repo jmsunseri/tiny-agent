@@ -425,6 +425,10 @@ function runEdit(id, change, ctx, done) {
 
 var ACKS = { Noted: true, Deleted: true, Undone: true };
 
+function isAcknowledgement(text) {
+    return !!ACKS[text] || /^Deleted(?: all \d+ notes?| the note)?\.?$/.test(text);
+}
+
 /**
  * "Save that to a note" refers to the previous turn, not the current sentence.
  * The router already answers uses_prior for the turn, so the extractor and
@@ -438,7 +442,7 @@ function lastAssistantText() {
             continue;
         }
         var text = tidy(recent[i].content);
-        if (text && !ACKS[text]) {
+        if (text && !isAcknowledgement(text)) {
             return text;
         }
     }
@@ -671,8 +675,47 @@ function getNotes(args, ctx, callback) {
     });
 }
 
+var ALL_TARGET = /\b(?:all\s+(?:of\s+)?(?:them|these|those|my\s+notes?|the\s+notes?|notes?)|every\s+(?:single\s+)?(?:note|one\s+of\s+them)|each\s+(?:of\s+)?(?:the\s+|my\s+)?notes?|(?:them|these|those)\s+all)\b/i;
+var ALL_BARE = /^\s*(?:delete|forget|erase)\s+(?:all|everything)\s*[.!]?\s*$/i;
+
+/**
+ * "Delete all of them" after a note list means every note. The extractor often
+ * drops the optional find field for this wording, so the original prompt is
+ * part of the check; without it the tool would delete only the newest note and
+ * still say "Deleted".
+ */
+function allNotesRequested(find, prompt) {
+    var candidates = [tidy(prompt), tidy(find)];
+    for (var i = 0; i < candidates.length; i++) {
+        var text = candidates[i];
+        if (text && (ALL_BARE.test(text) || ALL_TARGET.test(text))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function deleteNote(args, ctx, callback) {
     var find = tidy(args.find);
+    var request = ctx && (ctx.prompt || ctx.resolvedPrompt);
+    if (allNotesRequested(find, request)) {
+        var list = notes.all();
+        if (!list.length) {
+            callback({ ok: false, error: 'You have no notes.' });
+            return;
+        }
+        var count = notes.removeAll();
+        if (!count) {
+            callback({ ok: false, error: 'I couldn\'t delete your notes.' });
+            return;
+        }
+        callback({
+            ok: true,
+            text: count === 1 ? 'Deleted the note.' : 'Deleted all ' + count + ' notes.',
+            data: { deleted: list, count: count }
+        });
+        return;
+    }
     var note = find ? resolveNote(find) : notes.mostRecent();
     if (!note) {
         callback({
@@ -785,13 +828,13 @@ exports.getNotes = {
 
 exports.deleteNote = {
     name: 'delete_note',
-    description: 'Delete a note.',
-    criteria: 'Delete or forget a note, especially "that note" or the most recent one. For example "delete my grocery note".',
+    description: 'Delete one note or every note.',
+    criteria: 'Delete or forget a note, especially "that note" or the most recent one, or delete all notes. For example "delete my grocery note" or "delete all of them".',
     fields: {
         find: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'Words that identify the note to delete. Leave this null for the most recent note.'
+            instructions: 'Words that identify the note to delete. Leave this null for the most recent note, or when the user says "all", "all of them", or "everything".'
         }
     },
     required: [],

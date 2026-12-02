@@ -457,6 +457,34 @@ describe("note tools", () => {
 		expect(notes.get(first.id)).toBe(null);
 	});
 
+	it("deletes every note when the request says all of them", async () => {
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		notes.add({ title: "Car service", content: "Friday" }, false);
+		notes.add({ title: "Ideas", content: "Blue heron" }, false);
+		const result = await run(noteTools.deleteNote, { find: "all of them" },
+			{ prompt: "delete all of them" });
+		expect(result.text).toBe("Deleted all 3 notes.");
+		expect(notes.all()).toEqual([]);
+	});
+
+	it("deletes every note when all is in the prompt but find is missing", async () => {
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		notes.add({ title: "Car service", content: "Friday" }, false);
+		const result = await run(noteTools.deleteNote, {}, { prompt: "delete everything" });
+		expect(result.text).toBe("Deleted all 2 notes.");
+		expect(notes.all()).toEqual([]);
+	});
+
+	it("does not treat a note-specific all instruction as every note", async () => {
+		const groceries = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
+		const car = notes.add({ title: "Car service", content: "Friday" }, false);
+		const result = await run(noteTools.deleteNote,
+			{ find: "grocery" }, { prompt: "delete all the milk from my grocery note" });
+		expect(result.text).toBe("Deleted");
+		expect(notes.get(groceries.id)).toBe(null);
+		expect(notes.get(car.id)).not.toBe(null);
+	});
+
 	it("undoes the most recent change", async () => {
 		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
 		notes.applyEdit(note.id, { title: "Groceries", items: ["milk", "eggs"] }, true);

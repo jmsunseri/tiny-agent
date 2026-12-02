@@ -206,6 +206,14 @@ describe("notes store", () => {
 		expect(notes.all()).toEqual([]);
 	});
 
+	it("removes every note at once", () => {
+		notes.add({ title: "One" }, false);
+		notes.add({ title: "Two" }, false);
+		expect(notes.removeAll()).toBe(2);
+		expect(notes.all()).toEqual([]);
+		expect(notes.removeAll()).toBe(0);
+	});
+
 	it("migrates plain-text notes from the old schema", () => {
 		localStorage.setItem("ta.notes", JSON.stringify({
 			version: 1,

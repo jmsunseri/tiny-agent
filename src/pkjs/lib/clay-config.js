@@ -270,8 +270,7 @@ function buildConfig(settings, allNotes, noteStats) {
 			type: "text",
 			defaultValue: "<strong>How it works</strong><br>" +
 				"Your speech is transcribed by the system dictation UI. The transcript goes to this phone, " +
-				"which calls Cloudflare Workers AI with the account and token you configured. " +
-				"Only the last two exchanges are sent as conversation context.",
+				"which calls Cloudflare Workers AI with the account and token you configured.",
 		},
 		{
 			type: "text",

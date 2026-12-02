@@ -110,7 +110,9 @@ TINY_AGENT_LOG=0 pebble build
 ```
 
 The build writes `src/pkjs/agent/log-config.js` from that variable; it is
-git-ignored, and a checkout without it defaults to logging on.
+git-ignored, and a checkout without it defaults to logging on. CloudPebble
+builds can set the same variable under PebbleKit JS Environment Variables;
+`log.js` reads the inlined `process.env.TINY_AGENT_LOG` value when present.
 
 ### Model evaluation
 

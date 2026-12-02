@@ -48,7 +48,9 @@ def build(ctx):
     ctx.env = cached_env
 
     # Logging is on for normal development. A production build can remove all
-    # log output with: TINY_AGENT_LOG=0 pebble build
+    # log output with: TINY_AGENT_LOG=0 pebble build. CloudPebble can set the
+    # same variable in its PebbleKit JS environment; log.js reads that inlined
+    # process.env value before falling back to this generated module.
     log_enabled = os.environ.get('TINY_AGENT_LOG', '1').strip().lower() not in (
         '0', 'false', 'off', 'no'
     )

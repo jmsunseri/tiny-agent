@@ -7,7 +7,8 @@
  *
  * The build writes log-config.js from TINY_AGENT_LOG. `TINY_AGENT_LOG=0
  * pebble build` makes emit() a no-op for production. A fresh checkout or unit
- * test has no generated file, so logging defaults to on.
+ * test has no generated file, so logging defaults to on. CloudPebble can also
+ * inline TINY_AGENT_LOG into process.env at build time, so check that first.
  */
 
 var config = { enabled: true };
@@ -16,7 +17,26 @@ try {
 } catch (e) {
     // No build-time config yet; keep logging on for development and tests.
 }
-var ENABLED = config.enabled !== false;
+
+// CloudPebble replaces process.env.KEY with the configured string. The local
+// waf build leaves the expression alone, where it throws or is undefined, so
+// the generated log-config above remains the fallback.
+function envFlag(value) {
+    if (typeof value === 'undefined' || value === null || value === '') {
+        return null;
+    }
+    var text = String(value).toLowerCase();
+    return !(value === false || value === 0 || text === '0' ||
+        text === 'false' || text === 'off' || text === 'no');
+}
+
+var envEnabled = null;
+try {
+    envEnabled = envFlag(process.env.TINY_AGENT_LOG);
+} catch (e) {
+}
+
+var ENABLED = envEnabled === null ? (config.enabled !== false) : envEnabled;
 
 var SECRET_KEYS = {
     CF_API_TOKEN: true,

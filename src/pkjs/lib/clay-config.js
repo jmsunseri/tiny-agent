@@ -201,6 +201,30 @@ function buildConfig(settings, allNotes, noteStats) {
 			defaultValue: isOn(settings.CONFIRM_TRANSCRIPT, false),
 		},
 		{
+			type: "toggle",
+			messageKey: "SEND_INDEX_REMINDERS",
+			label: "Also save reminders to my Pebble reminder app",
+			description: "Uses the reminder destination chosen in the Pebble app's Index Agent. " +
+				"Go to Settings → General → Enable Index Feed.",
+			defaultValue: isOn(settings.SEND_INDEX_REMINDERS, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "TIMER_ON_PHONE",
+			label: "Set timers on my phone instead of the watch",
+			description: "Phone timers ring on your phone and are not listed or cancelled by Tiny. " +
+				"Go to Settings → General → Enable Index Feed.",
+			defaultValue: isOn(settings.TIMER_ON_PHONE, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "ALARM_ON_PHONE",
+			label: "Set alarms on my phone instead of the watch",
+			description: "Phone alarms use the next occurrence of that time and are not listed or cancelled by Tiny. " +
+				"Go to Settings → General → Enable Index Feed.",
+			defaultValue: isOn(settings.ALARM_ON_PHONE, false),
+		},
+		{
 			type: "select",
 			messageKey: "AUTO_CLOSE_MINUTES",
 			label: "Close Tiny after inactivity",
@@ -282,6 +306,9 @@ function buildConfig(settings, allNotes, noteStats) {
 				"Cloudflare Workers AI for that request; the original dictation is kept locally as a fallback. " +
 				"If \"Also save a copy to my notes app\" is on, a copy of each new or updated note is passed to the " +
 				"Pebble app, which saves it to the note destination you chose in the Index Agent settings. " +
+				"If \"Also save reminders to my Pebble reminder app\" is on, each new reminder is passed to the " +
+				"Pebble app and saved to the reminder destination you chose there. " +
+				"If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
 				"Location uses the Pebble app's location permission and is used only to answer weather questions.",

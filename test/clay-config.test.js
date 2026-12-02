@@ -133,6 +133,48 @@ describe("Clay config", () => {
 		expect(toggle.defaultValue).toBe(true);
 	});
 
+	it("offers the reminder app copy off by default", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_REMINDERS");
+		expect(toggle.defaultValue).toBe(false);
+		expect(toggle.group).toBe("options");
+	});
+
+	it("explains the reminder destination and where to enable the Index feed", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_REMINDERS");
+		expect(toggle.description).toContain("Index Agent");
+		expect(toggle.description).toContain("Settings → General");
+		expect(toggle.description).toContain("Enable Index Feed");
+	});
+
+	it("keeps the reminder app copy on when stored", () => {
+		const config = clayConfig.buildConfig({ ...settings, SEND_INDEX_REMINDERS: true }, []);
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_REMINDERS");
+		expect(toggle.defaultValue).toBe(true);
+	});
+
+	it("offers independent watch-or-phone choices for timers and alarms", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const timer = config.find(item => item.messageKey === "TIMER_ON_PHONE");
+		const alarm = config.find(item => item.messageKey === "ALARM_ON_PHONE");
+		expect(timer.defaultValue).toBe(false);
+		expect(alarm.defaultValue).toBe(false);
+		expect(timer.group).toBe("options");
+		expect(alarm.group).toBe("options");
+		expect(timer.label).toContain("instead of the watch");
+		expect(alarm.label).toContain("instead of the watch");
+	});
+
+	it("keeps independent timer and alarm phone choices when stored", () => {
+		const config = clayConfig.buildConfig({ ...settings, TIMER_ON_PHONE: true }, []);
+		expect(config.find(item => item.messageKey === "TIMER_ON_PHONE").defaultValue).toBe(true);
+		expect(config.find(item => item.messageKey === "ALARM_ON_PHONE").defaultValue).toBe(false);
+		const second = clayConfig.buildConfig({ ...settings, ALARM_ON_PHONE: true }, []);
+		expect(second.find(item => item.messageKey === "TIMER_ON_PHONE").defaultValue).toBe(false);
+		expect(second.find(item => item.messageKey === "ALARM_ON_PHONE").defaultValue).toBe(true);
+	});
+
 	it("caps the data embedded in the Clay page", () => {
 		const many = [];
 		for (let i = 0; i < 80; i++)

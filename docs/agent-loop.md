@@ -694,6 +694,51 @@ Details:
   improvising note content. The note text does still go to the notes LLM for
   cleanup or complex edits, but only in the background.
 
+## Timer and alarm destinations
+
+- **One destination per kind.** `TIMER_ON_PHONE` and `ALARM_ON_PHONE` are separate, off-by-default
+  Clay toggles. Each `set_timer` or `set_alarm` call takes exactly one path: the watch command or
+  the phone clock plugin. It never writes to both.
+- **Watch path.** With the toggle off, `src/pkjs/agent/tools/alarms.js` calls `watch.setTimer` or
+  `watch.setAlarm`, which keeps the timer/alarm, list, cancellation and completion alert on the
+  watch.
+- **Phone path.** With the toggle on, the tool invokes the built-in Timers & Alarms (Index) plugin
+  (`00000000-0000-0000-0002-000000000001`) instead:
+  - `set_timer` with `{ time_human: "5 minutes" }`
+  - `set_alarm` with `{ time_hours, time_minutes, label }`
+  The phone's clock app creates the timer or alarm, so it does not appear in Tiny's watch list.
+  The timer action has no title field, so a spoken timer name is not carried over.
+  `get_timers`, `get_alarms`, `cancel_timer` and `cancel_alarm` report that phone items are managed
+  by the clock app rather than reading or cancelling watch state.
+- **No fallback.** If the phone clock action fails, the tool reports the failure and does not also
+  set a watch timer/alarm, preserving the one-destination rule.
+- **Changing the mode affects new items.** Existing watch or phone items stay where they were
+  created. In phone mode, Tiny does not read or cancel watch items of that kind.
+- **Alarm date limit.** The phone clock action takes only an hour and minute, so it can only target
+  the next occurrence of that time. Tiny refuses a phone alarm for a later date and asks for the
+  watch instead of silently setting the wrong day.
+- **Permissions.** The phone path uses the `SetIndexAlarms` permission, and the Index plugin is
+  registered only while the Index feed is enabled.
+
+## Reminder copying
+
+- **Timeline first.** `set_reminder` resolves the time, writes the local reminder, and inserts the
+  Rebble timeline pin exactly as before. The reply is not delayed by any external write.
+- **Optional mirror.** With `SEND_INDEX_REMINDERS` on, `src/pkjs/lib/index-feed.js` also invokes the
+  built-in Reminders (Index) plugin (`00000000-0000-0000-0002-000000000004`) with `create_reminder`,
+  passing `message` and `date_time_human` and deliberately omitting `destination`. The Pebble app
+  routes it to the reminder destination selected in its Index Agent settings (Index Reminders,
+  Google Tasks, Apple Reminders, or a plugin).
+- **Human date field.** The Reminders (Index) action parses spoken-style fields, not ISO. Tiny
+  formats the resolved local time as an unambiguous English value such as
+  `December 3, 2026 at 3:00 PM`.
+- **Timeline stays.** Google Tasks stores only a due date and does not notify at the requested time,
+  so the timeline pin remains the reliable alert. With Index Reminders selected, the app may also
+  schedule its own notification, so the user can receive both.
+- **Create-only.** The reminder plugin exposes no update or delete action. Deleting a reminder in
+  Tiny removes the timeline pin and local record but leaves the copied reminder alone. Failures are
+  logged and never change the local reminder.
+
 ## Source map
 
 | Path | Responsibility |
@@ -711,7 +756,10 @@ Details:
 | `src/pkjs/agent/tools/events.js` | Structured next-event lookup from schema.org Event JSON-LD |
 | `src/pkjs/agent/tools/wikipedia.js` | Free Wikipedia search |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and background edits |
+| `src/pkjs/agent/tools/reminders.js` | Reminder tool, relative-time fallback, and optional destination mirror |
+| `src/pkjs/agent/tools/alarms.js` | Timer and alarm tools with independent watch or phone destinations |
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
-| `src/pkjs/lib/index-feed.js` | Opt-in copy of notes to the user's Pebble notes destination |
+| `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
+| `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
 | `src/pkjs/agent/history.js` | Phone-side transcript window |

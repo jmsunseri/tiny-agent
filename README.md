@@ -11,7 +11,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Conversation is the whole UI: no home screen, no menus, no cards.
 - Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits.
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
-- Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
+- Timers and alarms can run on the watch with wakeups or, independently for each kind, in the phone's clock app. Reminders are timeline pins inserted by the phone, with an optional copy to the reminder destination chosen in the Pebble app's Index Agent.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
 - Search snippets and final replies are sanitized: HTML entities such as `&amp;`, tags, and repeated whitespace never reach the watch.
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
@@ -184,12 +184,14 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/clay-config.js` | Setup / Options / Notes / About tabs |
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
-| `src/pkjs/lib/index-feed.js` | Opt-in copy of notes to the user's Pebble notes destination |
+| `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
+| `src/pkjs/agent/tools/reminders.js` | Reminder tool and optional copy to the Index Agent reminder destination |
+| `src/pkjs/agent/tools/alarms.js` | Timer and alarm tools with independent watch or phone destinations |
 | `src/pkjs/agent/tools/convert.js` | Deterministic unit conversion (length, mass, volume, temperature, speed, area, time) |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
-| `src/pkjs/lib/reminders.js` | Phone-side reminder list |
+| `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
 | `src/pkjs/actions/timeline.js` | Rebble timeline pin insertion/deletion |
 
 ## Notes
@@ -213,12 +215,16 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 
 - Up to 8 timers and alarms, with at least a minute between wakeups.
 - Names are optional.
+- **Watch or phone**: the **Set timers on my phone instead of the watch** and **Set alarms on my phone instead of the watch** toggles are independent and off by default. Each kind runs in exactly one place: watch mode uses the watch UI, vibration and wakeup; phone mode opens the phone's clock app through the Pebble Index Agent. Phone timers and alarms are not listed or cancelled by Tiny, and the phone timer action has no title field, so a spoken timer name is not carried over.
+- Phone alarms use the next occurrence of the selected clock time. Tiny refuses a phone alarm for a specific later date and points the user to the watch instead.
+- Changing a toggle affects new items. Existing timers or alarms stay where they were created and are managed there; in phone mode Tiny does not read or cancel watch items of that kind.
 - "Cancel that timer/alarm" cancels the most recent one of that type; reminders can also be deleted by voice.
-- Timer completion shows the alarm alert, vibrates, and can launch the app if it was closed.
+- Timer completion shows the alarm alert, vibrates, and can launch the app if it was closed. Phone timers and alarms ring on the phone instead.
 - Reminders are timeline pins inserted through the Rebble timeline service. The phone also keeps a local list for listing and deleting them. Timeline reminders close to the current time can arrive late, and Tiny warns when that applies.
+- **Reminder app copy**: the **Also save reminders to my Pebble reminder app** toggle (off by default) also sends each new reminder to the destination chosen in the Pebble app's **Index Agent** settings — Index Reminders, Google Tasks, Apple Reminders, or an installed plugin. The timeline pin stays, so the reminder still arrives on time even when the destination does not notify (Google Tasks stores only a due date). The reminder destination has no delete action, so deleting a reminder in Tiny leaves the copied reminder alone. The Index feed must be enabled in the Pebble app.
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. If the notes app copy option is on, a copy of each new or updated note is also passed to the Pebble app, which saves it to the note destination you chose in the Index Agent settings. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. If the notes app copy option is on, a copy of each new or updated note is also passed to the Pebble app, which saves it to the note destination you chose in the Index Agent settings. If the reminder app copy option is on, each new reminder is passed to the Pebble app and saved to the reminder destination chosen there. If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

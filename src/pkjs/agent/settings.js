@@ -21,6 +21,9 @@ var DEFAULTS = {
     CONFIRM_TRANSCRIPT: false,
     NOTE_AI_CLEAN: true,
     SEND_INDEX_NOTES: false,
+    SEND_INDEX_REMINDERS: false,
+    TIMER_ON_PHONE: false,
+    ALARM_ON_PHONE: false,
     AUTO_CLOSE_MINUTES: AUTO_CLOSE_DEFAULT,
     FONT_OVERRIDE: 'system',
     themeBackground: '#FFFFFF',
@@ -105,6 +108,15 @@ exports.getNoteCleanup = function() {
 };
 exports.getIndexNotes = function() {
     return exports.getBoolean('SEND_INDEX_NOTES', DEFAULTS.SEND_INDEX_NOTES);
+};
+exports.getIndexReminders = function() {
+    return exports.getBoolean('SEND_INDEX_REMINDERS', DEFAULTS.SEND_INDEX_REMINDERS);
+};
+exports.getTimerOnPhone = function() {
+    return exports.getBoolean('TIMER_ON_PHONE', DEFAULTS.TIMER_ON_PHONE);
+};
+exports.getAlarmOnPhone = function() {
+    return exports.getBoolean('ALARM_ON_PHONE', DEFAULTS.ALARM_ON_PHONE);
 };
 exports.getUnits = function() {
     var units = exports.getString('UNIT_PREFERENCE', '');

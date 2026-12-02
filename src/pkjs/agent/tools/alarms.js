@@ -1,9 +1,12 @@
 /**
- * Timers and alarms. The watch is the source of truth; this module turns tool
- * calls into watch commands and formats the deterministic replies.
+ * Timers and alarms. Each kind runs on the watch or the phone, chosen by
+ * independent settings; this module routes calls and formats the deterministic
+ * replies. It never writes to both places.
  */
 
 var watch = require('../../lib/watch');
+var indexFeed = require('../../lib/index-feed');
+var settings = require('../settings');
 var timeTool = require('./time');
 
 function plural(value, one, many) {
@@ -38,6 +41,15 @@ function secondsLabel(seconds) {
     return mins + 'm ' + (secs < 10 ? '0' : '') + secs + 's';
 }
 
+function phoneError(kind, result) {
+    if (result && result.code === 'date-not-supported') {
+        return 'Phone alarms can only be set for the next time that clock time occurs. ' +
+            'Use the watch for a specific date.';
+    }
+    var detail = result && (result.message || result.error);
+    return 'The phone could not set that ' + kind + (detail ? ': ' + detail : '.');
+}
+
 function setTimer(args, ctx, callback) {
     var seconds = Math.round(Number(args.duration_seconds));
     if (!isFinite(seconds) || seconds <= 0) {
@@ -45,6 +57,20 @@ function setTimer(args, ctx, callback) {
         return;
     }
     var name = args.name ? String(args.name) : null;
+    if (settings.getTimerOnPhone()) {
+        indexFeed.sendPhoneTimer(seconds, function(result) {
+            if (!result || result.ok === false) {
+                callback({ ok: false, error: phoneError('timer', result) });
+                return;
+            }
+            callback({
+                ok: true,
+                text: 'Timer set for ' + durationLabel(seconds) + ' on your phone.',
+                data: { seconds: seconds, name: name || '', destination: 'phone' }
+            });
+        });
+        return;
+    }
     watch.setTimer(seconds, name, function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'The watch could not set that timer.' });
@@ -72,6 +98,20 @@ function setAlarm(args, ctx, callback) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     }
     var name = args.name ? String(args.name) : null;
+    if (settings.getAlarmOnPhone()) {
+        indexFeed.sendPhoneAlarm(date.toISOString(), name, function(result) {
+            if (!result || result.ok === false) {
+                callback({ ok: false, error: phoneError('alarm', result) });
+                return;
+            }
+            callback({
+                ok: true,
+                text: 'Alarm set for ' + timeTool.formatTime(date) + ' on your phone.',
+                data: { time: date.toISOString(), name: name || '', destination: 'phone' }
+            });
+        });
+        return;
+    }
     watch.setAlarm(date.toISOString(), name, function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'The watch could not set that alarm.' });
@@ -86,6 +126,14 @@ function setAlarm(args, ctx, callback) {
 }
 
 function getTimers(args, ctx, callback) {
+    if (settings.getTimerOnPhone()) {
+        callback({
+            ok: true,
+            text: 'Timers are set on your phone, so Tiny can\'t list them.',
+            data: { timers: [], destination: 'phone' }
+        });
+        return;
+    }
     watch.list('timer', function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'I couldn\'t read the timers.' });
@@ -110,6 +158,14 @@ function getTimers(args, ctx, callback) {
 }
 
 function getAlarms(args, ctx, callback) {
+    if (settings.getAlarmOnPhone()) {
+        callback({
+            ok: true,
+            text: 'Alarms are set on your phone, so Tiny can\'t list them.',
+            data: { alarms: [], destination: 'phone' }
+        });
+        return;
+    }
     watch.list('alarm', function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'I couldn\'t read the alarms.' });
@@ -135,6 +191,10 @@ function getAlarms(args, ctx, callback) {
 }
 
 function cancelTimer(args, ctx, callback) {
+    if (settings.getTimerOnPhone()) {
+        callback({ ok: false, error: 'Phone timers are managed by your phone\'s clock app.' });
+        return;
+    }
     var target = args.name ? String(args.name) : 'last';
     watch.cancel('timer', target, function(result) {
         if (!result || !result.ok) {
@@ -146,6 +206,10 @@ function cancelTimer(args, ctx, callback) {
 }
 
 function cancelAlarm(args, ctx, callback) {
+    if (settings.getAlarmOnPhone()) {
+        callback({ ok: false, error: 'Phone alarms are managed by your phone\'s clock app.' });
+        return;
+    }
     var target = args.name ? String(args.name) : 'last';
     watch.cancel('alarm', target, function(result) {
         if (!result || !result.ok) {

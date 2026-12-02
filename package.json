@@ -69,7 +69,12 @@
       },
       {
         "name": "WriteIndexReminders",
-        "reason": "To add shopping-list items to the Pebble Index feed when you turn that option on",
+        "reason": "To add shopping-list items to the Pebble Index feed and save reminders to your chosen reminder app when those options are on",
+        "required": false
+      },
+      {
+        "name": "SetIndexAlarms",
+        "reason": "To set timers and alarms in your phone's clock app when you choose the phone instead of the watch",
         "required": false
       }
     ],

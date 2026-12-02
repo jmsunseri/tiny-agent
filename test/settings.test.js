@@ -112,4 +112,26 @@ describe("settings", () => {
 		expect(settings.getIndexNotes()).toBe(false);
 	});
 
+	it("defaults reminder app copying off and honours the toggle", () => {
+		expect(settings.getIndexReminders()).toBe(false);
+		setClays({ SEND_INDEX_REMINDERS: true });
+		expect(settings.getIndexReminders()).toBe(true);
+		setClays({ SEND_INDEX_REMINDERS: false });
+		expect(settings.getIndexReminders()).toBe(false);
+	});
+
+	it("defaults timers and alarms to the watch and toggles independently", () => {
+		expect(settings.getTimerOnPhone()).toBe(false);
+		expect(settings.getAlarmOnPhone()).toBe(false);
+		setClays({ TIMER_ON_PHONE: true, ALARM_ON_PHONE: false });
+		expect(settings.getTimerOnPhone()).toBe(true);
+		expect(settings.getAlarmOnPhone()).toBe(false);
+		setClays({ TIMER_ON_PHONE: true, ALARM_ON_PHONE: true });
+		expect(settings.getTimerOnPhone()).toBe(true);
+		expect(settings.getAlarmOnPhone()).toBe(true);
+		setClays({ TIMER_ON_PHONE: false, ALARM_ON_PHONE: true });
+		expect(settings.getTimerOnPhone()).toBe(false);
+		expect(settings.getAlarmOnPhone()).toBe(true);
+	});
+
 });

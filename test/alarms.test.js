@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -6,9 +6,19 @@ const watch = require("../src/pkjs/lib/watch.js");
 const alarms = require("../src/pkjs/agent/tools/alarms.js");
 const original = Object.assign({}, watch);
 
+function setSettings(values) {
+	localStorage.setItem("clay-settings", JSON.stringify(values));
+}
+
 beforeEach(() => {
 	localStorage.clear();
 	Object.assign(watch, original);
+	delete globalThis.Pebble.invokeAction;
+});
+
+afterEach(() => {
+	delete globalThis.Pebble.invokeAction;
+	vi.restoreAllMocks();
 });
 
 describe("timer and alarm tools", () => {
@@ -62,5 +72,99 @@ describe("timer and alarm tools", () => {
 		const result = await new Promise(resolve => alarms.cancelTimer.run({}, {}, resolve));
 		expect(target).toBe("last");
 		expect(result.text).toBe("Timer cancelled.");
+	});
+
+	it("sets a phone timer instead of a watch timer", async () => {
+		setSettings({ TIMER_ON_PHONE: true });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const watchTimer = vi.fn();
+		watch.setTimer = watchTimer;
+		const result = await new Promise(resolve => alarms.setTimer.run(
+			{ duration_seconds: 300, name: "pasta" },
+			{},
+			resolve
+		));
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: "00000000-0000-0000-0002-000000000001",
+			action: "set_timer",
+			args: { time_human: "5 minutes" },
+		});
+		expect(watchTimer).not.toHaveBeenCalled();
+		expect(result.text).toBe("Timer set for 5 minutes on your phone.");
+	});
+
+	it("sets a phone alarm instead of a watch alarm", async () => {
+		setSettings({ ALARM_ON_PHONE: true });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const watchAlarm = vi.fn();
+		watch.setAlarm = watchAlarm;
+		const when = new Date();
+		when.setHours(7, 30, 0, 0);
+		const result = await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when.toISOString(), name: "wake" },
+			{},
+			resolve
+		));
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: "00000000-0000-0000-0002-000000000001",
+			action: "set_alarm",
+			args: { time_hours: 7, time_minutes: 30, label: "wake" },
+		});
+		expect(watchAlarm).not.toHaveBeenCalled();
+		expect(result.text).toContain("on your phone");
+	});
+
+	it("does not fall back to the watch when the phone timer fails", async () => {
+		setSettings({ TIMER_ON_PHONE: true });
+		globalThis.Pebble.invokeAction = vi.fn(() => Promise.resolve({
+			ok: false,
+			code: "unavailable",
+			message: "no clock app",
+		}));
+		const watchTimer = vi.fn();
+		watch.setTimer = watchTimer;
+		const result = await new Promise(resolve => alarms.setTimer.run(
+			{ duration_seconds: 60 },
+			{},
+			resolve
+		));
+		expect(result.ok).toBe(false);
+		expect(watchTimer).not.toHaveBeenCalled();
+	});
+
+	it("refuses a phone alarm for a date it cannot represent", async () => {
+		setSettings({ ALARM_ON_PHONE: true });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const watchAlarm = vi.fn();
+		watch.setAlarm = watchAlarm;
+		const when = new Date();
+		when.setDate(when.getDate() + 2);
+		when.setHours(7, 30, 0, 0);
+		const result = await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when.toISOString() },
+			{},
+			resolve
+		));
+		expect(result.ok).toBe(false);
+		expect(result.error).toContain("next time");
+		expect(invoke).not.toHaveBeenCalled();
+		expect(watchAlarm).not.toHaveBeenCalled();
+	});
+
+	it("does not read or cancel watch timers while timers run on the phone", async () => {
+		setSettings({ TIMER_ON_PHONE: true });
+		const list = vi.fn();
+		const cancel = vi.fn();
+		watch.list = list;
+		watch.cancel = cancel;
+		const listed = await new Promise(resolve => alarms.getTimers.run({}, {}, resolve));
+		const cancelled = await new Promise(resolve => alarms.cancelTimer.run({}, {}, resolve));
+		expect(listed.text).toContain("on your phone");
+		expect(cancelled.ok).toBe(false);
+		expect(list).not.toHaveBeenCalled();
+		expect(cancel).not.toHaveBeenCalled();
 	});
 });

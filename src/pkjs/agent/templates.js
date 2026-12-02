@@ -69,9 +69,29 @@ function weatherText(result, ctx) {
         (todayChance ? ' ' + todayChance + ' today.' : '');
 }
 
+function placesText(result) {
+    var data = result.data || {};
+    var places = data.places || [];
+    var what = data.query || 'places';
+    var where = placeLabel(data.location);
+    if (!places.length) {
+        return 'I couldn\'t find ' + what + ' near ' + where + '.';
+    }
+    var parts = [];
+    for (var i = 0; i < places.length && i < 3; i++) {
+        var place = places[i];
+        var rated = typeof place.rating === 'number' ? ' ' + place.rating + ' stars,' : '';
+        parts.push(place.name + rated + ' ' + (place.distance || 'nearby'));
+    }
+    return 'Closest ' + what + ' near ' + where + ': ' + parts.join('; ') + '.';
+}
+
 exports.forTool = function(name, args, result, ctx) {
     if (name === 'weather') {
         return { text: weatherText(result, ctx) };
+    }
+    if (name === 'nearby') {
+        return { text: placesText(result) };
     }
     if (name === 'websearch') {
         return { text: result.text || 'I found some results, but could not summarise them.' };

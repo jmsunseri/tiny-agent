@@ -7,6 +7,7 @@
  */
 
 var http = require('../http');
+var geocode = require('../geocode');
 var log = require('../log');
 var settings = require('../settings');
 var location = require('../../location');
@@ -197,27 +198,6 @@ function whenFor(ctx, fallback) {
     return weekdayFromText(lower) || 'now';
 }
 
-function openMeteoGeocode(query, callback) {
-    var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' +
-        encodeURIComponent(query) + '&count=1&language=en&format=json';
-    http.getJson(url, null, 15000, function(err, status, text, json) {
-        if (err) {
-            callback(err);
-            return;
-        }
-        if (status !== 200 || !json || !json.results || !json.results.length) {
-            callback({ code: 'no-place', message: 'I couldn\'t find that place.' });
-            return;
-        }
-        var place = json.results[0];
-        callback(null, {
-            lat: place.latitude,
-            lon: place.longitude,
-            label: place.name
-        });
-    });
-}
-
 function resolvePlace(query, ctx, callback) {
     var wanted = String(query || '').replace(/^\s+|\s+$/g, '').replace(/^in\s+/i, '');
     var lower = wanted.toLowerCase();
@@ -236,7 +216,7 @@ function resolvePlace(query, ctx, callback) {
         });
         return;
     }
-    openMeteoGeocode(wanted, callback);
+    geocode.resolve(wanted, callback);
 }
 
 function findDay(days, when) {

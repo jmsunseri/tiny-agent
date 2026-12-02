@@ -351,8 +351,8 @@ function run(args, ctx, callback) {
 
 exports.weather = {
     name: 'weather',
-    description: 'Current weather or a forecast for a place, or for the user\'s location.',
-    criteria: 'Weather now or in the next few days, for a named place or "here", including whether to bring an umbrella or what to wear.',
+    description: 'Current weather conditions or a forecast for a place, when the user asks about the weather or what to wear.',
+    criteria: 'Current weather conditions, temperature, rain, snow, wind, or what to wear. Use only when the user explicitly asks about the weather, for example "do I need an umbrella?", "is it raining?", "what is the temperature?", or "what should I wear?". Do not use this for a bare place name or for a follow-up about a place\'s food, sights, or culture.',
     fields: {
         location: {
             type: 'text',

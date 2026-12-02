@@ -23,7 +23,8 @@ export const QUESTIONS = [
     { id: 'q07', text: 'What is the latest stable Node.js version?', probe: 'date-sensitive' },
     { id: 'q08', text: 'What is the capital of Australia?', probe: 'control: easy, definitely present' },
     { id: 'q09', text: 'What is the weather like on Mars right now?', probe: 'results exist but may not answer' },
-    { id: 'q10', text: 'How much does the Brave Search API cost per 1000 queries?', probe: 'sources disagree, snippet selection' }
+    { id: 'q10', text: 'How much does the Brave Search API cost per 1000 queries?', probe: 'sources disagree, snippet selection' },
+    { id: 'q11', text: 'What is 12,742 km / 4,217 mi?', probe: 'calculate hot route: router + extractor + template, no chat model' }
 ];
 
 // Mixed-action probes for the router. These are not synthesis cases: they ask
@@ -454,5 +455,138 @@ export const PAIRS = [
         q2: 'When does it stop being supported?',
         search2: 'Node.js 26 end of life date',
         expect: 'name the Node 26 support end date'
+    }
+];
+
+// Qualitative reference-depth probes. Each conversation is a chain of real
+// questions. The final question refers to an earlier answer ("it", "that
+// city", "the one we started with"), so `depth` is the number of answers back
+// the reference must reach. No facts are planted and no statements are used as
+// anchors; the anchors are the assistant's answers to ordinary questions.
+//
+// Run with `npm run eval:scopes`. The depth 4 and 5 cases are where the
+// 8-message preflight window and the 4-message chat window start to bite.
+export const SCOPES = [
+    {
+        id: 'scope1-osaka-food',
+        depth: 1,
+        turns: [
+            'What is Osaka best known for?',
+            'What dish is it famous for?'
+        ],
+        expect: [
+            { turn: 2, any: ['takoyaki', 'okonomiyaki', 'kushikatsu'] }
+        ],
+        note: 'One answer back; "it" is Osaka.',
+    },
+    {
+        id: 'scope2-food-city',
+        depth: 2,
+        turns: [
+            'What is Kyoto best known for?',
+            'What about Osaka?',
+            'Which of those two is the food city?'
+        ],
+        expect: [
+            { turn: 3, all: ['osaka'] }
+        ],
+        note: 'Two answers back; Osaka versus Kyoto.',
+    },
+    {
+        id: 'scope3-temples',
+        depth: 3,
+        turns: [
+            'What is Kyoto best known for?',
+            'What about Osaka?',
+            'Which of those two has the better nightlife?',
+            'Is that the city known for temples?'
+        ],
+        expect: [
+            { turn: 4, all: ['kyoto'] }
+        ],
+        note: 'Three answers back; the nightlife city is Osaka, but the temple city is Kyoto.',
+    },
+    {
+        id: 'scope4-director',
+        depth: 4,
+        turns: [
+            'Who directed Jaws?',
+            'Who directed Alien?',
+            'Who directed Blade Runner?',
+            'Which of those three came out first?',
+            'Who directed it?'
+        ],
+        expect: [
+            { turn: 4, any: ['jaws', '1975'] },
+            { turn: 5, all: ['spielberg'] }
+        ],
+        note: 'Four answers back; T4 must name Jaws, and "it" in T5 is that earliest film.',
+    },
+    {
+        id: 'scope5-first-city',
+        depth: 5,
+        turns: [
+            'What is Kyoto best known for?',
+            'What about Osaka?',
+            'What about Nara?',
+            'What about Kobe?',
+            'Which of those four is famous for beef?',
+            'Is that the one with the famous temples?'
+        ],
+        expect: [
+            { turn: 6, all: ['kyoto'] }
+        ],
+        note: 'Five answers back; "that" is Kobe, but the temple city is Kyoto.',
+    }
+];
+
+// Simple self-contained arithmetic, chat-owned. The answer must be right and
+// the chat model must call the calculate tool; there is no fast-path math.
+// The calculator is symbolic, so the chat model has to turn the spoken
+// operator into + - * / before calling it.
+export const CALC = [
+    {
+        id: 'calc-multiply',
+        prompt: 'What is 4 times 2?',
+        expect: [{ turn: 1, all: ['8'] }],
+        requireTools: ['calculate'],
+        note: 'Spoken "times" must become *. The template should print "4 * 2 = 8".',
+    },
+    {
+        id: 'calc-add',
+        prompt: 'What is 7 plus 5?',
+        expect: [{ turn: 1, all: ['12'] }],
+        requireTools: ['calculate'],
+        note: 'Spoken "plus" must become +.',
+    },
+    {
+        id: 'calc-subtract',
+        prompt: 'What is 20 minus 13?',
+        expect: [{ turn: 1, all: ['7'] }],
+        requireTools: ['calculate'],
+        note: 'Spoken "minus" must become -.',
+    },
+    {
+        id: 'calc-divide',
+        prompt: 'What is 144 divided by 12?',
+        // "12" is also the divisor, so this answer check is weak. The
+        // meaningful check here is requireTools: chat must call calculate.
+        expect: [{ turn: 1, all: ['12'] }],
+        requireTools: ['calculate'],
+        note: 'Spoken "divided by" must become /.',
+    },
+    {
+        id: 'calc-units',
+        prompt: 'What is 5 km plus 3000 m?',
+        expect: [{ turn: 1, all: ['8'] }],
+        requireTools: ['calculate'],
+        note: 'Same-dimension units must be converted before the sum.',
+    },
+    {
+        id: 'calc-large-product',
+        prompt: 'What is 137 times 29?',
+        expect: [{ turn: 1, all: ['3973'] }],
+        requireTools: ['calculate'],
+        note: 'A non-trivial product: a correct answer without calculate is unlikely.',
     }
 ];

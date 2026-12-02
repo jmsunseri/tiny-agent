@@ -18,6 +18,8 @@
     "eval:convert": "node tools/eval/convert-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
     "eval:e2e": "node tools/eval/e2e.mjs",
+    "eval:scopes": "node tools/eval/e2e.mjs --scopes",
+    "eval:calc": "node tools/eval/e2e.mjs --calc",
     "eval:notes:e2e": "node tools/eval/e2e.mjs --notes",
     "eval:dashboard": "node tools/eval/dashboard.mjs",
     "eval:archive": "node tools/eval/archive-old.mjs",

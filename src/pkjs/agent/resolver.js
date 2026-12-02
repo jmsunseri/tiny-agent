@@ -48,8 +48,9 @@ var FACTS = {
         instructions: 'For a follow-up that refers to a specific value from the previous answer, copy that exact value here, for example Node.js 26.13.0 or 14.27 million people. Leave empty when the current request does not refer to a specific previous value.'
     },
     relation: {
-        type: 'text',
-        instructions: 'One of: compare, lookup, follow_up, news, time, none. Use compare when the request compares the current reference with an earlier entity or value.'
+        type: 'enum',
+        enum: ['compare', 'lookup', 'follow_up', 'news', 'time', 'none'],
+        instructions: 'The kind of request. Use compare when the request compares the current reference with an earlier entity or value.'
     },
     topic: {
         type: 'text',
@@ -114,16 +115,16 @@ function facts(prompt, context, callback) {
         var answers = result.answers || {};
         var offset = -(new Date()).getTimezoneOffset();
         var date = answers.date && answers.date.value;
-        var kind = answers.window && answers.window.value;
+        var kind = normalizeWindow(answers.window && answers.window.value);
         callback(null, {
             date: date,
-            place: answers.place && answers.place.value,
-            reference: answers.reference && answers.reference.value,
-            attribute: answers.attribute && answers.attribute.value,
-            compareTo: answers.compare_to && answers.compare_to.value,
-            priorValue: answers.prior_value && answers.prior_value.value,
-            relation: answers.relation && answers.relation.value,
-            topic: answers.topic && answers.topic.value,
+            place: usable(answers.place),
+            reference: usable(answers.reference),
+            attribute: usable(answers.attribute),
+            compareTo: usable(answers.compare_to),
+            priorValue: usable(answers.prior_value),
+            relation: normalizeRelation(answers.relation && answers.relation.value),
+            topic: usable(answers.topic),
             window: timeWindow.build(kind, date, Date.now(), offset)
         });
     });
@@ -143,6 +144,84 @@ function overlaps(haystack, needle) {
         return false;
     }
     return outer.indexOf(inner) !== -1 || inner.indexOf(outer) !== -1;
+}
+
+// A resolver field is only usable when its own answer is confident. Clairic
+// reports p_null and confidence for every field, but facts() used to copy the
+// raw value, so a low-confidence guess still steered the search.
+function usable(answer) {
+    if (!answer || answer.value === null || typeof answer.value === 'undefined') {
+        return '';
+    }
+    if (extract.isUncertain({ type: 'text' }, answer)) {
+        return '';
+    }
+    return normalized(answer.value);
+}
+
+var WINDOW_KINDS = {
+    today: 'today',
+    day: 'today',
+    tomorrow: 'tomorrow',
+    yesterday: 'yesterday',
+    tonight: 'tonight',
+    evening: 'tonight',
+    this_week: 'this_week',
+    week: 'this_week',
+    now: 'now',
+    next: 'next',
+    none: 'none'
+};
+
+// The window field is free text, so a decoder can return a fragment such as
+// "y". Anything outside the known set means "no relative time", not a guess.
+function normalizeWindow(value) {
+    var text = normalized(value).toLowerCase().replace(/\s+/g, '_');
+    return WINDOW_KINDS[text] || 'none';
+}
+
+// `relation` is an enum field. Validate the model's value; do not parse
+// English words from the user or from free text.
+var RELATIONS = {
+    compare: true,
+    lookup: true,
+    follow_up: true,
+    news: true,
+    time: true,
+    none: true
+};
+
+function normalizeRelation(value) {
+    var text = normalized(value).toLowerCase();
+    return RELATIONS[text] ? text : '';
+}
+
+function distinctEntities(left, right) {
+    var a = normalized(left);
+    var b = normalized(right);
+    return !!a && !!b && !overlaps(a, b);
+}
+
+// A previous value must be copied from an earlier answer. Grounding alone
+// accepts any matching text, including the clock or the GPS coordinates.
+function fromAssistant(value, messages) {
+    var needle = normalized(value).toLowerCase();
+    if (!needle) {
+        return false;
+    }
+    for (var i = 0; i < (messages || []).length; i++) {
+        if (messages[i].role !== 'assistant') {
+            continue;
+        }
+        if (String(messages[i].content || '').toLowerCase().indexOf(needle) !== -1) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function comparisonRequested(relation) {
+    return normalizeRelation(relation) === 'compare';
 }
 
 function hasWord(value, word) {
@@ -195,42 +274,148 @@ function queryBase(values, prompt, target) {
     return dedupeWords(base);
 }
 
-function selectContext(reference, messages) {
-    var needle = String(reference || '').toLowerCase();
-    if (needle) {
-        for (var i = messages.length - 1; i >= 0; i--) {
-            var text = String(messages[i].content || '').toLowerCase();
-            if (text.indexOf(needle) !== -1) {
-                var start = Math.max(0, i - 1);
-                return transcript(messages.slice(start, i + 1));
+// An exchange whose user turn names the reference is the anchor. An assistant
+// answer that leads with the reference is a strong secondary. A later answer
+// that only mentions the reference in passing is weak; that distinction is
+// what keeps "very close to Kyoto" from beating the turn where Kyoto was the
+// subject.
+function exchangeScore(group, messages, needle) {
+    var user = '';
+    var assistant = '';
+    for (var i = group[0]; i <= group[1]; i++) {
+        if (messages[i].role === 'user') {
+            user += ' ' + String(messages[i].content || '');
+        } else {
+            assistant += ' ' + String(messages[i].content || '');
+        }
+    }
+    var score = 0;
+    if (user.toLowerCase().indexOf(needle) !== -1) {
+        score += 10;
+    }
+    var at = assistant.toLowerCase().indexOf(needle);
+    if (at !== -1) {
+        score += at < 40 ? 6 : 2;
+    }
+    return score;
+}
+
+function selectContext(reference, messages, compareTo) {
+    var needles = [];
+    var candidates = [reference, compareTo];
+    for (var n = 0; n < candidates.length; n++) {
+        var candidate = normalized(candidates[n]).toLowerCase();
+        if (candidate && needles.indexOf(candidate) === -1) {
+            needles.push(candidate);
+        }
+    }
+    if (!needles.length) {
+        return transcript(messages.slice(-2));
+    }
+    // Group the transcript into whole exchanges. Selecting one message from a
+    // pair can return the previous assistant answer without its question.
+    var groups = [];
+    for (var i = 0; i < messages.length; i++) {
+        if (messages[i].role !== 'user') {
+            continue;
+        }
+        var end = i;
+        while (end + 1 < messages.length && messages[end + 1].role !== 'user') {
+            end++;
+        }
+        groups.push([i, end]);
+        i = end;
+    }
+    // Pick the best exchange for each named entity independently. This keeps
+    // both sides of a comparison without letting a newer incidental mention
+    // replace the older anchor.
+    var chosen = [];
+    for (var h = 0; h < needles.length; h++) {
+        var best = -1;
+        var bestScore = 0;
+        for (var g = groups.length - 1; g >= 0; g--) {
+            var score = exchangeScore(groups[g], messages, needles[h]);
+            if (score > bestScore) {
+                bestScore = score;
+                best = g;
+            }
+        }
+        if (best !== -1 && chosen.indexOf(best) === -1) {
+            chosen.push(best);
+        }
+    }
+    if (!chosen.length) {
+        return transcript(messages.slice(-2));
+    }
+    var picked = [];
+    for (var c = 0; c < chosen.length; c++) {
+        var group = groups[chosen[c]];
+        for (var j = group[0]; j <= group[1]; j++) {
+            if (picked.indexOf(j) === -1) {
+                picked.push(j);
             }
         }
     }
-    return transcript(messages.slice(-2));
+    picked.sort(function(a, b) { return a - b; });
+    var lines = [];
+    for (var k = 0; k < picked.length; k++) {
+        lines.push(transcript([messages[picked[k]]]));
+    }
+    return lines.join('\n');
 }
 
 function build(prompt, messages, signal, values) {
     values = values || {};
-    var base = queryBase(values, prompt, signal.target);
-    var selected = signal.needsContext ? selectContext(values.reference, messages) : '';
+    var reference = normalized(values.reference);
+    var attribute = normalized(values.attribute);
+    var compareTo = normalized(values.compareTo || values.compare_to);
+    var priorValue = normalized(values.priorValue || values.prior_value);
+    var relation = normalized(values.relation);
+    var topic = normalized(values.topic);
+    var place = normalized(values.place);
+
+    // A comparison needs two distinct entities. Clairic sometimes returns the
+    // reference again as compare_to, which collapses the query to one subject
+    // and searches for the wrong thing. Treat that as unresolved instead.
+    if (!distinctEntities(reference, compareTo)) {
+        compareTo = '';
+    }
+    // A previous value must be copied from an earlier answer. Grounding alone
+    // accepts any matching text, including a GPS coordinate or the clock.
+    if (priorValue && !fromAssistant(priorValue, messages)) {
+        priorValue = '';
+    }
+    var inconsistent = comparisonRequested(relation) && !compareTo;
+    var clean = {
+        reference: reference,
+        attribute: attribute,
+        compareTo: compareTo,
+        priorValue: priorValue,
+        relation: relation,
+        topic: topic,
+        place: place
+    };
+    var base = inconsistent ? '' : queryBase(clean, prompt, signal.target);
+    var selected = signal.needsContext ? selectContext(reference, messages, compareTo) : '';
     return {
         needed: true,
         needsContext: signal.needsContext,
         needsResolution: signal.needsResolution,
         prompt: prompt,
         queryBase: base,
-        queries: timeWindow.queries(base, values.window),
+        queries: inconsistent ? [] : timeWindow.queries(base, values.window),
         window: values.window || null,
         context: selected,
-        reference: values.reference || '',
-        attribute: values.attribute || '',
-        compareTo: values.compareTo || values.compare_to || '',
-        priorValue: values.priorValue || values.prior_value || '',
-        relation: values.relation || '',
-        topic: values.topic || '',
-        place: values.place || '',
+        reference: reference,
+        attribute: attribute,
+        compareTo: compareTo,
+        priorValue: priorValue,
+        relation: relation,
+        topic: topic,
+        place: place,
         targetKind: signal.target,
-        polar: signal.polar
+        polar: signal.polar,
+        inconsistent: inconsistent
     };
 }
 
@@ -259,6 +444,14 @@ function resolveWithRouter(prompt, recentMessages, callback) {
             callback(null, { needed: false, needsContext: false, decision: decision });
             return;
         }
+        function finish(values) {
+            var result = build(prompt, messages, signal, values);
+            // Keep the preflight decision so the engine can fall back to it
+            // when the resolved facts turn out to be inconsistent.
+            result.decision = decision;
+            log.info('resolver.result', result);
+            callback(null, result);
+        }
         facts(prompt, signal.needsContext ? context : '', function(factErr, values) {
             // A rate limit here means the rest of the turn will hit the same
             // wall. Report it instead of routing into a burst of calls that
@@ -267,9 +460,7 @@ function resolveWithRouter(prompt, recentMessages, callback) {
                 callback(factErr);
                 return;
             }
-            var result = build(prompt, messages, signal, values);
-            log.info('resolver.result', result);
-            callback(null, result);
+            finish(values);
         });
     });
 }

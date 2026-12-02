@@ -464,6 +464,8 @@ module.exports = {
     },
     convert: convert,
     resolveUnit: resolveUnit,
+    findUnits: findUnits,
+    normalize: normalize,
     parseAmount: parseAmount,
     convertValue: convertValue,
     formatNumber: formatNumber,

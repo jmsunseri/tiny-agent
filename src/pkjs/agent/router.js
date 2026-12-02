@@ -108,7 +108,7 @@ function buildQuestions(toolCriteria) {
     var questions = {
         tool: {
             type: 'choice',
-            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task.',
+            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task. Choose save_note only when the current request explicitly asks to save, note, or remember something, not for an ordinary statement of fact. Choose get_notes only when the current request explicitly asks to read a note or list, not for a question about something said earlier in the conversation. Choose weather only when the current request explicitly asks about weather, current conditions, temperature, rain, or what to wear; a bare place name or a follow-up about the food, sights, or culture of a place is not a weather request.',
             criteria: toolCriteria
         },
         needs_synthesis: {

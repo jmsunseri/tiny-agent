@@ -6,6 +6,7 @@ var settings = require('../settings');
 var log = require('../log');
 var time = require('./time');
 var convert = require('./convert');
+var calculate = require('./calculate');
 var alarms = require('./alarms');
 var reminders = require('./reminders');
 var notes = require('./notes');
@@ -16,6 +17,7 @@ var websearch = require('./websearch');
 var TOOLS = [
     time,
     convert,
+    calculate,
     alarms.setTimer,
     alarms.setAlarm,
     alarms.getTimers,
@@ -79,6 +81,11 @@ exports.criteria = function() {
     var available = exports.available();
     var criteria = {};
     for (var i = 0; i < available.length; i++) {
+        // A tool can be chat-only: the router never sees it, but chatTools()
+        // still offers it to the chat model.
+        if (available[i].noRouter) {
+            continue;
+        }
         criteria[available[i].name] = available[i].criteria;
     }
     criteria.chat = CHAT_CRITERIA;

@@ -161,7 +161,8 @@ function systemPrompt(ctx) {
     parts.push('The user\'s text is transcribed from voice input.');
     parts.push('Be extremely brief: at most 60 words, no markdown, no lists.');
     parts.push('Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool.');
-    parts.push('When you save or update a note, reply only "Noted". When you delete a note, reply only "Deleted". Never read a note back unless the user asked to hear it.');
+    parts.push('A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear.');
+    parts.push('When you save or update a note, reply only "Noted"; never say "Noted" unless you actually called save_note or update_note. When you delete a note, reply only "Deleted". Never read a note back unless the user asked to hear it.');
     parts.push('Alarms, timers, and reminders are different things; use the matching tool.');
     parts.push('Current local time: ' + nowSentence() + '.');
     parts.push('Times you gave earlier are already in the user\'s local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user\'s timezone, the time does not change.');
@@ -1362,6 +1363,11 @@ exports.runTurn = function(opts) {
         history.begin(opts.threadId);
         var priorContext = history.recentContext();
         var recent = history.recentMessages(8, history.RESOLVER_CONTEXT_CHARS);
+        // The wider fallback context is the same eight-turn window the
+        // resolver sees, taken before the current prompt is appended. A chat
+        // fallback that only reads the last four messages can lose the first
+        // fact in a four- or five-turn chain.
+        var fallbackContext = resolver.transcript(recent);
         history.append('user', prompt);
         var criteria = tools.criteria();
 
@@ -1472,6 +1478,21 @@ exports.runTurn = function(opts) {
                 context: resolution.context,
                 window: resolution.window
             });
+            if (resolution.inconsistent) {
+                // A comparison with no distinct second entity cannot be
+                // searched safely. Keep the preflight decision (often chat)
+                // and give it the recent history instead of a query built
+                // from a collapsed reference.
+                log.info('resolver.inconsistent', {
+                    prompt: resolution.prompt,
+                    reference: resolution.reference,
+                    compareTo: resolution.compareTo,
+                    relation: resolution.relation
+                });
+                proceed(prompt, fallbackContext, fallbackContext,
+                    null, [], null, resolution.decision);
+                return;
+            }
             var routerContext = resolution.context ||
                 (resolution.needsContext ? priorContext : '');
             var selected = routerContext;

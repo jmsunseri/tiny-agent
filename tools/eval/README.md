@@ -189,15 +189,17 @@ its own, this eval spends Clef and Clairic neurons but no Brave quota.
 ## Evaluating end to end
 
 `e2e.mjs` runs the agent-facing prompts through `engine.runTurn`: all
-`QUESTIONS`, `MULTI`, `CONTEXT` cases, both turns of every `PAIRS` case, and
-every note `SCENARIOS` conversation. It uses real Clef, Clairic, tools, Brave
-and chat, and records wall-clock time from the start of each turn to the final
-reply, plus Clef, Clairic, chat and tool call counts.
+`QUESTIONS`, `MULTI`, `CONTEXT` cases, both turns of every `PAIRS` case, every
+depth-1..5 `SCOPES` conversation, and every note `SCENARIOS` conversation. It
+uses real Clef, Clairic, tools, Brave and chat, and records wall-clock time from
+the start of each turn to the final reply, plus Clef, Clairic, chat and tool
+call counts.
 
 ```bash
 npm run eval:e2e -- --dry
 npm run eval:e2e -- --only=q01,q08,p1
 npm run eval:e2e -- --notes            # only the note scenarios
+npm run eval:e2e -- --scopes           # only the reference-depth scopes
 npm run eval:e2e -- --only=p1 --quiet  # suppress agent decision logs
 npm run eval:e2e -- --only=p1 --out=/tmp/p1.json
 npm run eval:e2e -- --strict
@@ -205,6 +207,38 @@ npm run eval:e2e -- --strict
 
 E2E runs print the structured agent logs by default so a slow or clarified turn
 can be drilled into. The saved report also includes each turn's step trace.
+
+`SCOPES` holds the qualitative reference-depth chains. Each conversation is a
+chain of real questions; the anchor is an earlier answer, and the final
+question refers back to it with "it", "that city", or "the one we started
+with". `depth` is the number of answers back the reference must reach. No facts
+are planted and no statements are dictated. The cases are deliberately
+non-arithmetic: they test whether the resolver selects the right earlier
+answer, not whether the model can compute. Depth 4 and 5 are where the
+8-message preflight window and the 4-message chat window start losing the
+anchor.
+
+The scope run keeps the full tool set and records the tool path per turn, so a
+note detour is visible in the report. The outcome is graded on the answer.
+
+Use a separate report path so a scope run does not replace the full e2e report:
+
+```bash
+npm run eval:scopes -- --dry
+npm run eval:scopes -- --out=tools/eval/out/scopes-report.json
+npm run eval:scopes -- --only=scope3-temples
+```
+
+`CALC` holds simple self-contained arithmetic probes. Math is chat-owned: the
+chat model turns the spoken operation into `+ - * /` and calls the `calculate`
+tool. Each case must return the right answer and must show `calculate` in the
+turn's tool list; the report also shows the chat count.
+
+```bash
+npm run eval:calc -- --dry
+npm run eval:calc -- --out=tools/eval/out/calc-report.json
+npm run eval:calc -- --only=calc-multiply
+```
 
 Catalog remains a component check. Note scenarios run through the same agent
 loop via `eval:notes:e2e`, and appear in the report alongside the other e2e

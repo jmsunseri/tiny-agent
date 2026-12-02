@@ -255,4 +255,143 @@ describe("resolver", () => {
 		expect(context).toContain("The Pelicans play the Trail Blazers today at 7:00 AM.");
 		expect(context).not.toContain("Set an alarm");
 	});
+
+	it("keeps both sides of a comparison in the selected context", () => {
+		const messages = [
+			{ role: "user", content: "How tall is Mount Kilimanjaro?" },
+			{ role: "assistant", content: "Mount Kilimanjaro is 5,895 meters tall." },
+			{ role: "user", content: "How tall is Mount Denali?" },
+			{ role: "assistant", content: "Mount Denali is 6,190 meters high." },
+			{ role: "user", content: "How much taller is the taller peak than the shorter one?" },
+		];
+		const context = resolver.selectContext("Mount Denali", messages, "Mount Kilimanjaro");
+		expect(context).toContain("How tall is Mount Kilimanjaro?");
+		expect(context).toContain("Mount Kilimanjaro is 5,895 meters tall.");
+		expect(context).toContain("How tall is Mount Denali?");
+	});
+
+	it("prefers the exchange where the reference is the subject", () => {
+		const messages = [
+			{ role: "user", content: "For the trip, I want to visit Kyoto first." },
+			{ role: "assistant", content: "Kyoto is a beautiful choice!" },
+			{ role: "user", content: "I also want to see Osaka." },
+			{ role: "assistant", content: "Osaka is great, and it pairs well with Kyoto." },
+			{ role: "user", content: "And Nara." },
+			{ role: "assistant", content: "Nara is close to Kyoto and Osaka." },
+			{ role: "user", content: "Which city did I say I wanted to visit first?" },
+		];
+		const context = resolver.selectContext("Kyoto", messages);
+		expect(context).toContain("For the trip, I want to visit Kyoto first.");
+		expect(context).toContain("Kyoto is a beautiful choice!");
+		expect(context).not.toContain("Nara is close");
+	});
+
+	it("drops a self-comparison and marks the resolution inconsistent", () => {
+		const messages = [
+			{ role: "user", content: "How tall is Mount Kilimanjaro?" },
+			{ role: "assistant", content: "Mount Kilimanjaro is 5,895 meters tall." },
+			{ role: "user", content: "How tall is Mount Denali?" },
+			{ role: "assistant", content: "Mount Denali is 6,190 meters high." },
+			{ role: "user", content: "How much taller is the taller peak than the shorter one?" },
+		];
+		const signal = { target: "value", polar: false, needsContext: true, needsResolution: true };
+		const result = resolver.build(
+			"How much taller is the taller peak than the shorter one, and what is the combined height of both summits?",
+			messages,
+			signal,
+			{
+				reference: "Mount Denali",
+				attribute: "height",
+				compareTo: "Mount Denali",
+				priorValue: "21.565",
+				relation: "compare",
+				topic: "peak",
+				window: null,
+			}
+		);
+		expect(result.compareTo).toBe("");
+		expect(result.priorValue).toBe("");
+		expect(result.inconsistent).toBe(true);
+		expect(result.queries).toEqual([]);
+	});
+
+	it("keeps a distinct comparison target and the query built from it", () => {
+		const messages = [
+			{ role: "user", content: "How tall is Mount Kilimanjaro?" },
+			{ role: "assistant", content: "Mount Kilimanjaro is 5,895 meters tall." },
+			{ role: "user", content: "How tall is Mount Denali?" },
+			{ role: "assistant", content: "Mount Denali is 6,190 meters high." },
+			{ role: "user", content: "How much taller is the taller peak than the shorter one?" },
+		];
+		const signal = { target: "value", polar: false, needsContext: true, needsResolution: true };
+		const result = resolver.build(
+			"How much taller is the taller peak than the shorter one?",
+			messages,
+			signal,
+			{
+				reference: "Mount Denali",
+				attribute: "height",
+				compareTo: "Mount Kilimanjaro",
+				priorValue: "5,895 meters",
+				relation: "compare",
+				topic: "peak",
+				window: null,
+			}
+		);
+		expect(result.inconsistent).toBe(false);
+		expect(result.compareTo).toBe("Mount Kilimanjaro");
+		expect(result.queries[0]).toBe("Mount Denali height vs Mount Kilimanjaro");
+	});
+
+	it("only accepts a prior value that came from an assistant answer", () => {
+		const messages = [
+			{ role: "user", content: "My position is 25.0330, 121.5654." },
+			{ role: "assistant", content: "Mount Kilimanjaro is 5,895 meters tall." },
+		];
+		const signal = { target: "value", polar: false, needsContext: true, needsResolution: true };
+		const scraped = resolver.build("How much taller is it?", messages, signal, {
+			reference: "Mount Kilimanjaro",
+			priorValue: "21.565",
+			relation: "compare",
+			window: null,
+		});
+		expect(scraped.priorValue).toBe("");
+		const copied = resolver.build("How much taller is it?", messages, signal, {
+			reference: "Mount Kilimanjaro",
+			compareTo: "Mount Denali",
+			priorValue: "5,895 meters",
+			relation: "compare",
+			window: null,
+		});
+		expect(copied.priorValue).toBe("5,895 meters");
+	});
+
+	it("rejects low-confidence facts and normalizes the window and relation", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					window: { type: "text", value: "y", p_null: 0.0, confidence: 0.9 },
+					date: { type: "date", value: null },
+					place: { type: "text", value: null },
+					reference: { type: "text", value: "Mount Denali", p_null: 0.06, confidence: 0.69 },
+					attribute: { type: "text", value: "height", p_null: 0.0, confidence: 0.95 },
+					compare_to: { type: "text", value: "Mount Denali", p_null: 0.29, confidence: 0.33 },
+					prior_value: { type: "text", value: "21.565", p_null: 0.05, confidence: 0.10 },
+					relation: { type: "enum", value: "compare", p_null: 0.0, confidence: 0.30 },
+					topic: { type: "text", value: "peak", p_null: 0.0, confidence: 0.31 },
+				},
+			});
+		});
+		const values = await new Promise(resolve => {
+			resolver.facts("How much taller is the taller peak than the shorter one?", "", (err, value) => resolve(value));
+		});
+		expect(values.reference).toBe("Mount Denali");
+		expect(values.attribute).toBe("height");
+		expect(values.compareTo).toBe("");
+		expect(values.priorValue).toBe("");
+		expect(values.relation).toBe("compare");
+		expect(values.topic).toBe("");
+		expect(values.window).toBe(null);
+	});
+
 });

@@ -718,7 +718,7 @@ function undoNote(args, ctx, callback) {
 exports.saveNote = {
     name: 'save_note',
     description: 'Save a new note on the phone.',
-    criteria: 'Make a new note, start a new list, remember something, or jot down a new item to keep. Use this when the user is starting a note or list rather than referring to one they already have. For example "make a note that I want pizza", "remember to call mum", or "make a shopping list".',
+    criteria: 'Save a new note, start a new list, or remember something, but only when the user explicitly asks to save, note, or remember it. Do not use this for an ordinary statement of fact ("the main phrase is blue heron") or a conversational reply. For example "make a note that I want pizza", "remember to call mum", or "make a shopping list".',
     fields: {
         content: {
             type: 'text',
@@ -767,7 +767,7 @@ exports.updateNote = {
 exports.getNotes = {
     name: 'get_notes',
     description: 'Read one note or list the notes.',
-    criteria: 'Read a note back or list the user\'s notes. For example "what\'s on my grocery list?" or "what did I note about the car?"',
+    criteria: 'Read a note back or list the user\'s notes, but only when the user explicitly asks to read a note or list. Do not use this for a question about something said earlier in the conversation. For example "what\'s on my grocery list?" or "what did I note about the car?"',
     fields: {
         find: {
             type: 'text',

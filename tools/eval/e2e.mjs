@@ -4,12 +4,14 @@
  *
  * Runs every agent-facing prompt through engine.runTurn with real Clef,
  * Clairic, tools, Brave and chat, and records wall-clock time from the start of
- * the turn to the final reply. Questions, Multi, Context, both Pairs turns and
- * the note scenarios are included; the catalog remains a focused component
- * check.
+ * the turn to the final reply. Questions, Multi, Context, both Pairs turns, the
+ * qualitative scope conversations, the simple calculation probes and the note
+ * scenarios are included; the catalog remains a focused component check.
  *
  * Usage:
  *   npm run eval:e2e
+ *   npm run eval:scopes          # only the 1-5 questions-back scope suite
+ *   npm run eval:calc            # simple arithmetic hot-path probes
  *   npm run eval:e2e -- --dry
  *   npm run eval:e2e -- --only=q01,q08
  *   npm run eval:e2e -- --config=<path>
@@ -19,7 +21,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
 import { writeJsonReport } from './reports.mjs';
-import { QUESTIONS, PAIRS, MULTI, CONTEXT } from './cases.mjs';
+import { QUESTIONS, PAIRS, MULTI, CONTEXT, SCOPES, CALC } from './cases.mjs';
 import { SCENARIOS } from './notes-cases.mjs';
 
 const require = createRequire(import.meta.url);
@@ -45,6 +47,8 @@ function argValue(name, fallback) {
 const DRY = argv.includes('--dry');
 const STRICT = argv.includes('--strict');
 const NOTES_ONLY = argv.includes('--notes');
+const SCOPES_ONLY = argv.includes('--scopes');
+const CALC_ONLY = argv.includes('--calc');
 const ONLY = argValue('only', null);
 const OUT_ARG = argValue('out', null);
 const { creds, source } = loadCredentials(argValue('config', null));
@@ -272,6 +276,28 @@ function cases() {
             turns: [pair.q1, pair.q2],
         });
     }
+    for (const scope of SCOPES) {
+        out.push({
+            id: scope.id,
+            kind: 'scope',
+            prompt: scope.turns[scope.turns.length - 1],
+            turns: scope.turns,
+            expect: scope.expect,
+            depth: scope.depth,
+            note: scope.note,
+        });
+    }
+    for (const calc of CALC) {
+        out.push({
+            id: calc.id,
+            kind: 'calc',
+            prompt: calc.prompt,
+            turns: [calc.prompt],
+            expect: calc.expect,
+            requireTools: calc.requireTools,
+            note: calc.note,
+        });
+    }
     for (const scenario of SCENARIOS) {
         out.push({
             id: scenario.id,
@@ -335,6 +361,63 @@ function expectNotes(expect, turns) {
     return failures;
 }
 
+// Numbers arrive formatted either way ("12,085" or "12085"), so compare
+// without thousands separators.
+function replyHas(text, token) {
+    const clean = String(text || '').toLowerCase().replace(/,/g, '');
+    const wanted = String(token || '').toLowerCase().replace(/,/g, '');
+    return !!wanted && clean.indexOf(wanted) !== -1;
+}
+
+function expectChain(expect, turns) {
+    const failures = [];
+    for (const check of expect || []) {
+        const turn = turns[check.turn - 1];
+        if (!turn) {
+            failures.push('turn ' + check.turn + ' missing');
+            continue;
+        }
+        const reply = turn.reply || '';
+        for (const word of check.all || []) {
+            if (!replyHas(reply, word)) {
+                failures.push('turn ' + check.turn + ' missing "' + word + '"');
+            }
+        }
+        if (check.any && check.any.length &&
+            !check.any.some(word => replyHas(reply, word))) {
+            failures.push('turn ' + check.turn + ' missing any of ' + check.any.join(', '));
+        }
+        if (check.either && check.either.length &&
+            !check.either.some(group => group.every(word => replyHas(reply, word)))) {
+            failures.push('turn ' + check.turn + ' missing every word in one of ' +
+                check.either.map(group => group.join('+')).join(' or '));
+        }
+        for (const word of check.none || []) {
+            if (replyHas(reply, word)) {
+                failures.push('turn ' + check.turn + ' should not contain "' + word + '"');
+            }
+        }
+    }
+    return failures;
+}
+
+// A calculation case is chat-owned: the turn must actually call calculate.
+function expectTools(item, turns) {
+    const failures = [];
+    if (!item.requireTools || !item.requireTools.length) {
+        return failures;
+    }
+    for (let i = 0; i < turns.length; i++) {
+        const used = (turns[i].calls && turns[i].calls.tools) || [];
+        for (const name of item.requireTools) {
+            if (used.indexOf(name) === -1) {
+                failures.push('turn ' + (i + 1) + ' did not use ' + name);
+            }
+        }
+    }
+    return failures;
+}
+
 function seed(item) {
     const threadId = history.clear();
     for (const turn of item.prior || []) {
@@ -368,9 +451,10 @@ function runTurn(prompt, threadId) {
 }
 
 const allCases = cases();
-const selectedCases = selected(NOTES_ONLY ? allCases.filter(item => item.kind === 'notes') : allCases);
+const KIND_FILTER = NOTES_ONLY ? 'notes' : SCOPES_ONLY ? 'scope' : CALC_ONLY ? 'calc' : null;
+const selectedCases = selected(KIND_FILTER ? allCases.filter(item => item.kind === KIND_FILTER) : allCases);
 if (!selectedCases.length) {
-    die('no matching e2e cases: ' + (ONLY || (NOTES_ONLY ? 'notes' : 'all')));
+    die('no matching e2e cases: ' + (ONLY || KIND_FILTER || 'all'));
 }
 
 if (DRY) {
@@ -384,7 +468,7 @@ if (DRY) {
 
 const results = [];
 for (const item of selectedCases) {
-    if (item.kind === 'notes') {
+    if (item.kind === 'notes' || item.kind === 'scope') {
         notesStore.clear();
     }
     const threadId = seed(item);
@@ -393,16 +477,31 @@ for (const item of selectedCases) {
     const prompts = item.turns || [item.prompt];
     for (const prompt of prompts) {
         const turn = await runTurn(prompt, threadId);
-        if (item.kind === 'notes') {
+        if (item.kind === 'notes' || item.kind === 'scope') {
             // Note cleanup runs after the reply. Wait for it so the next turn
             // and the assertions see the final note, and the trace includes it.
             await idleNotes();
         }
         turns.push(turn);
+        const pathNote = (item.kind === 'scope' || item.kind === 'calc') ?
+            ' tools=[' + turn.calls.tools.join(',') + ']' +
+            (item.kind === 'calc' ? ' chat=' + turn.calls.chat : '') : '';
         process.stdout.write('  ' + item.id + ' ' + (turn.error ? 'ERROR ' : '') +
-            turn.ms + 'ms  ' + turn.reply.slice(0, 80) + '\n');
+            turn.ms + 'ms' + pathNote + '  ' + turn.reply.slice(0, 80) + '\n');
     }
-    const failures = item.kind === 'notes' && item.expect ? expectNotes(item.expect, turns) : [];
+    let failures = [];
+    if (item.kind === 'notes' && item.expect) {
+        failures = expectNotes(item.expect, turns);
+    }
+    if (item.kind === 'scope' && item.expect) {
+        failures = expectChain(item.expect, turns);
+    }
+    if (item.kind === 'calc') {
+        if (item.expect) {
+            failures = expectChain(item.expect, turns);
+        }
+        failures = failures.concat(expectTools(item, turns));
+    }
     results.push({
         id: item.id,
         kind: item.kind,

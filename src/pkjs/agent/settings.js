@@ -10,6 +10,10 @@ var models = require('./models');
 var MODELS = models.MODELS;
 var FREE_DEFAULT = models.FREE_DEFAULT;
 
+// The dropdown choices are the only auto-close values the app supports.
+var AUTO_CLOSE_OPTIONS = [0, 1, 5, 15, 60];
+var AUTO_CLOSE_DEFAULT = 5;
+
 var DEFAULTS = {
     CF_MODEL: FREE_DEFAULT,
     UNIT_PREFERENCE: '',
@@ -17,6 +21,7 @@ var DEFAULTS = {
     CONFIRM_TRANSCRIPT: false,
     NOTE_AI_CLEAN: true,
     SEND_INDEX_NOTES: false,
+    AUTO_CLOSE_MINUTES: AUTO_CLOSE_DEFAULT,
     FONT_OVERRIDE: 'system',
     themeBackground: '#FFFFFF',
     themeAccent: '#FF0000',
@@ -59,6 +64,7 @@ function fontIndex(value) {
 exports.MODELS = MODELS;
 exports.FREE_DEFAULT = FREE_DEFAULT;
 exports.DEFAULTS = DEFAULTS;
+exports.AUTO_CLOSE_OPTIONS = AUTO_CLOSE_OPTIONS;
 exports.getSettings = readSettings;
 exports.getString = function(key, fallback) {
     var found = value(key);
@@ -107,6 +113,33 @@ exports.getUnits = function() {
 exports.getLanguage = function() {
     return exports.getString('LANGUAGE_CODE', '');
 };
+exports.normalizeAutoClose = function(raw) {
+    if (raw === '' || raw === null || typeof raw === 'undefined') {
+        raw = DEFAULTS.AUTO_CLOSE_MINUTES;
+    }
+    var minutes = Number(raw);
+    if (!isFinite(minutes)) {
+        return AUTO_CLOSE_DEFAULT;
+    }
+    if (minutes <= 0) {
+        return 0;
+    }
+    // Snap an old or hand-edited value to the nearest dropdown choice.
+    var best = AUTO_CLOSE_DEFAULT;
+    var bestDistance = Infinity;
+    for (var i = 0; i < AUTO_CLOSE_OPTIONS.length; i++) {
+        var option = AUTO_CLOSE_OPTIONS[i];
+        var distance = Math.abs(option - minutes);
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            best = option;
+        }
+    }
+    return best;
+};
+exports.getAutoCloseMinutes = function() {
+    return exports.normalizeAutoClose(value('AUTO_CLOSE_MINUTES'));
+};
 exports.getWatchSettings = function() {
     return {
         background: normalizeHex(value('themeBackground'), DEFAULTS.themeBackground),
@@ -116,6 +149,7 @@ exports.getWatchSettings = function() {
         font: fontIndex(String(value('FONT_OVERRIDE'))),
         confirm: exports.getBoolean('CONFIRM_TRANSCRIPT', DEFAULTS.CONFIRM_TRANSCRIPT),
         vibration: exports.getBoolean('VIBRATION', DEFAULTS.VIBRATION),
+        autoClose: exports.getAutoCloseMinutes(),
         configured: exports.hasCloudflareCredentials()
     };
 };

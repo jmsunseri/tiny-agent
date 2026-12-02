@@ -29,6 +29,12 @@ function isOn(value, fallback) {
 	return true;
 }
 
+// Keep the dropdown on one of the supported choices, including a stored
+// "Never" (0) or a value from an older build.
+function autoCloseSelectValue(settings) {
+	return String(settingsLib.normalizeAutoClose(settings.AUTO_CLOSE_MINUTES));
+}
+
 function tagGroup(items, group) {
 	for (const item of items) {
 		if (item.type === "section")
@@ -205,6 +211,20 @@ function buildConfig(settings, allNotes, noteStats) {
 			messageKey: "CONFIRM_TRANSCRIPT",
 			label: "Confirm each transcript before sending",
 			defaultValue: isOn(settings.CONFIRM_TRANSCRIPT, false),
+		},
+		{
+			type: "select",
+			messageKey: "AUTO_CLOSE_MINUTES",
+			label: "Close Tiny after inactivity",
+			defaultValue: autoCloseSelectValue(settings),
+			description: "Tiny closes itself when you stop interacting. Never keeps it open until you press back.",
+			options: [
+				{ label: "Never", value: "0" },
+				{ label: "1 min", value: "1" },
+				{ label: "5 min", value: "5" },
+				{ label: "15 min", value: "15" },
+				{ label: "60 min", value: "60" },
+			],
 		},
 	], "options");
 

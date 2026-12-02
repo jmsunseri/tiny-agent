@@ -260,4 +260,27 @@ describe("Clay config", () => {
 		expect(config.some(item => item.messageKey === "CF_REASONING_EFFORT")).toBe(false);
 	});
 
+	it("offers an inactivity dropdown from never to an hour", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const select = config.find(item => item.messageKey === "AUTO_CLOSE_MINUTES");
+		expect(select.group).toBe("options");
+		expect(select.type).toBe("select");
+		expect(select.options.map(option => option.label)).toEqual(["Never", "1 min", "5 min", "15 min", "60 min"]);
+		expect(select.options.map(option => option.value)).toEqual(["0", "1", "5", "15", "60"]);
+		expect(select.defaultValue).toBe("5");
+		expect(select.description).toContain("Never");
+	});
+
+	it("shows the Never choice when auto-close is off", () => {
+		const config = clayConfig.buildConfig({ ...settings, AUTO_CLOSE_MINUTES: 0 }, []);
+		const select = config.find(item => item.messageKey === "AUTO_CLOSE_MINUTES");
+		expect(select.defaultValue).toBe("0");
+	});
+
+	it("keeps a stored auto-close choice selected", () => {
+		const config = clayConfig.buildConfig({ ...settings, AUTO_CLOSE_MINUTES: "15" }, []);
+		const select = config.find(item => item.messageKey === "AUTO_CLOSE_MINUTES");
+		expect(select.defaultValue).toBe("15");
+	});
+
 });

@@ -18,7 +18,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
 - Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
-- Theme colours and a font-size override in Clay, plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note deletion, an optional AI cleanup toggle, and an off-by-default copy to the Pebble Index feed.
+- Theme colours and a font-size override in Clay, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note deletion, an optional AI cleanup toggle, and an off-by-default copy to the Pebble Index feed.
 
 ## A faster agent loop: resolve, route, extract, act, answer
 
@@ -56,7 +56,8 @@ A **free Cloudflare account** includes **10,000 Neurons per day**, Cloudflare's 
 3. On the **Setup** tab, enter your Cloudflare **Account ID** and a **Workers AI API token**. See [Create a Cloudflare Workers AI token](#create-a-cloudflare-workers-ai-token).
 4. The app defaults to **Gemma 4 26B**. The **Language model** dropdown on the **Options** tab lists all six models: the free tier has Gemma 4 26B, Granite 4.0 H Micro, and GLM-4.7 Flash; the three marked **Paid Tier** (DeepSeek V4.1 Flash, Inkling 2 Small, and GLM 5.3) need a Workers Paid account. All six are Cloudflare-hosted with zero data retention.
 5. Optionally add a **Brave Search API key** for better web search. Without one, web search uses free English Wikipedia. See [Set up web search](#set-up-web-search).
-6. Use **Save** at the bottom of the settings page to store the credentials.
+6. Optionally set **Close Tiny after inactivity** on the **Options** tab to **Never**, **1 min**, **5 min**, **15 min**, or **60 min**. It defaults to 5 minutes.
+7. Use **Save** at the bottom of the settings page to store your changes.
 
 ### Create a Cloudflare Workers AI token
 

@@ -20,6 +20,7 @@ describe("settings", () => {
 			font: -1,
 			confirm: false,
 			vibration: true,
+			autoClose: 5,
 			configured: false,
 		});
 	});
@@ -33,6 +34,7 @@ describe("settings", () => {
 			FONT_OVERRIDE: "xlarge",
 			CONFIRM_TRANSCRIPT: true,
 			VIBRATION: false,
+			AUTO_CLOSE_MINUTES: "15",
 			CF_ACCOUNT_ID: "abc",
 			CF_API_TOKEN: "def",
 		});
@@ -44,7 +46,28 @@ describe("settings", () => {
 		expect(watch.font).toBe(3);
 		expect(watch.confirm).toBe(true);
 		expect(watch.vibration).toBe(false);
+		expect(watch.autoClose).toBe(15);
 		expect(watch.configured).toBe(true);
+	});
+
+	it("maps the dropdown's Never choice to 0 minutes", () => {
+		setClays({ AUTO_CLOSE_MINUTES: "0" });
+		expect(settings.getAutoCloseMinutes()).toBe(0);
+		setClays({ AUTO_CLOSE_MINUTES: 0 });
+		expect(settings.getAutoCloseMinutes()).toBe(0);
+	});
+
+	it("snaps auto-close minutes to the dropdown choices", () => {
+		setClays({ AUTO_CLOSE_MINUTES: 1 });
+		expect(settings.getAutoCloseMinutes()).toBe(1);
+		setClays({ AUTO_CLOSE_MINUTES: 61 });
+		expect(settings.getAutoCloseMinutes()).toBe(60);
+		setClays({ AUTO_CLOSE_MINUTES: 12.6 });
+		expect(settings.getAutoCloseMinutes()).toBe(15);
+		setClays({ AUTO_CLOSE_MINUTES: 30 });
+		expect(settings.getAutoCloseMinutes()).toBe(15);
+		setClays({ AUTO_CLOSE_MINUTES: "nonsense" });
+		expect(settings.getAutoCloseMinutes()).toBe(5);
 	});
 
 	it("defaults to Gemma with no stored model", () => {

@@ -37,6 +37,7 @@ const DEFAULTS = {
 	font: -1,
 	confirm: false,
 	vibration: true,
+	autoClose: 5,
 	configured: false,
 };
 
@@ -147,6 +148,7 @@ let alertVibeTimer = null;
 let alertVibeTimeout = null;
 let alertAnimTimer = null;
 let alertAnimFrame = 0;
+let autoCloseTimer = null;
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -944,6 +946,7 @@ function handleReply(text, isError) {
 	pending = false;
 	dictating = false;
 	stopDots();
+	resetAutoClose();
 	appendMessage("assistant", String(text || (isError ? "Something went wrong." : "")));
 	if (!isError && settings.vibration)
 		Vibes.shortPulse();
@@ -987,6 +990,7 @@ function handleHistoryDone() {
 		draw();
 	}
 	incomingHistory = null;
+	resetAutoClose();
 	flushQueuedPrompts();
 }
 
@@ -1007,10 +1011,18 @@ function handleSettings(raw) {
 	settings.agentText = validColor(settings.agentText, DEFAULTS.agentText);
 	if (settings.font < -1 || settings.font > 3)
 		settings.font = -1;
+	const autoClose = Number(settings.autoClose);
+	if (!isFinite(autoClose))
+		settings.autoClose = DEFAULTS.autoClose;
+	else if (autoClose <= 0)
+		settings.autoClose = 0;
+	else
+		settings.autoClose = Math.round(autoClose);
 	saveSettings();
 	if (!settings.configured && !history.length)
 		setupHintShown = true;
 	applyTheme();
+	resetAutoClose();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1296,6 +1308,41 @@ function handleWakeup() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Inactivity auto-close                                               */
+/* ------------------------------------------------------------------ */
+
+function autoCloseMinutes() {
+	const minutes = Number(settings.autoClose);
+	if (!isFinite(minutes) || minutes <= 0)
+		return 0;
+	return Math.max(1, Math.round(minutes));
+}
+
+function stopAutoClose() {
+	if (autoCloseTimer) {
+		clearTimeout(autoCloseTimer);
+		autoCloseTimer = null;
+	}
+}
+
+function resetAutoClose() {
+	stopAutoClose();
+	const minutes = autoCloseMinutes();
+	if (!minutes)
+		return;
+	autoCloseTimer = setTimeout(function() {
+		autoCloseTimer = null;
+		// An alarm must stay up until it is dismissed, and the system dictation
+		// UI owns the foreground while the user is speaking. Check again later.
+		if (alert || dictating || pending) {
+			resetAutoClose();
+			return;
+		}
+		watch.exit();
+	}, minutes * 60 * 1000);
+}
+
+/* ------------------------------------------------------------------ */
 /* Input                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -1304,6 +1351,7 @@ new Button({
 	raw: true,
 	single: { repeat: 180 },
 	onPush(down, type, recognizer) {
+		resetAutoClose();
 		if (alert) {
 			if (recognizer === "raw") {
 				if ((type === "select" && !down) || (type === "back" && down))
@@ -1346,6 +1394,7 @@ watch.addEventListener("didFocus", function(inFocus) {
 	selectDown = false;
 	if (!inFocus)
 		return;
+	resetAutoClose();
 	dictating = false;
 	if (dictationTimer) {
 		clearTimeout(dictationTimer);
@@ -1380,3 +1429,4 @@ if (historyLoading) {
 }
 draw();
 checkDueItems();
+resetAutoClose();

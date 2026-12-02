@@ -186,10 +186,6 @@ function buildConfig(settings, allNotes, noteStats) {
 		{ type: "color", messageKey: "themeUserText", label: "Your text", defaultValue: userText, sunlight: false },
 		{ type: "color", messageKey: "themeAgentText", label: "Tiny's text", defaultValue: agentText, sunlight: false },
 		{
-			type: "text",
-			defaultValue: "Location uses your phone's built-in location permission. Tiny asks for a fresh position when you ask about the weather here. Named cities work without it.",
-		},
-		{
 			type: "select",
 			messageKey: "UNIT_PREFERENCE",
 			label: "Units",

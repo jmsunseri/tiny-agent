@@ -107,16 +107,17 @@ describe("Clay config", () => {
 		expect(toggle.group).toBe("notes");
 	});
 
-	it("offers the Index feed copy off by default", () => {
+	it("offers the notes app copy off by default", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
 		expect(toggle.defaultValue).toBe(false);
 		expect(toggle.group).toBe("notes");
 	});
 
-	it("tells people where to enable the Index feed", () => {
+	it("explains the note destination and where to enable the Index feed", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
+		expect(toggle.description).toContain("Index Agent");
 		expect(toggle.description).toContain("Settings → General");
 		expect(toggle.description).toContain("Enable Index Feed");
 		expect(config.some(item =>
@@ -126,7 +127,7 @@ describe("Clay config", () => {
 			item.defaultValue.includes("Enable Index Feed"))).toBe(false);
 	});
 
-	it("keeps the Index feed copy on when stored", () => {
+	it("keeps the notes app copy on when stored", () => {
 		const config = clayConfig.buildConfig({ ...settings, SEND_INDEX_NOTES: true }, []);
 		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
 		expect(toggle.defaultValue).toBe(true);

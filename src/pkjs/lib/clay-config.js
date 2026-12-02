@@ -243,8 +243,9 @@ function buildConfig(settings, allNotes, noteStats) {
 		{
 			type: "toggle",
 			messageKey: "SEND_INDEX_NOTES",
-			label: "Also send notes to the Index feed",
-			description: "Go to Settings → General → Enable Index Feed.",
+			label: "Also save a copy to my notes app",
+			description: "Uses the note destination chosen in the Pebble app's Index Agent. " +
+				"Go to Settings → General → Enable Index Feed.",
 			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
 		},
 		{
@@ -279,8 +280,8 @@ function buildConfig(settings, allNotes, noteStats) {
 				"Cloudflare credentials and the full transcript stay in this phone's local storage. " +
 				"Notes are stored on this phone. When note cleanup or a note update is enabled, the note text is sent to " +
 				"Cloudflare Workers AI for that request; the original dictation is kept locally as a fallback. " +
-				"If \"Also send notes to the Index feed\" is on, a copy of each new or updated note is passed to the " +
-				"Pebble app's Index feed, which may sync through your Pebble account. " +
+				"If \"Also save a copy to my notes app\" is on, a copy of each new or updated note is passed to the " +
+				"Pebble app, which saves it to the note destination you chose in the Index Agent settings. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
 				"Location uses the Pebble app's location permission and is used only to answer weather questions.",

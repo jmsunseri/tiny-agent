@@ -1,15 +1,18 @@
 /**
- * Copy notes into the Pebble Index feed.
+ * Copy notes into the user's Pebble notes destination.
  *
- * The mobile app has two useful destinations:
- *  - Notes to Self: the built-in "Notes (Index)" plugin's create_note action.
- *  - Shopping: the built-in "Lists (Index)" plugin's create_list_item action.
+ * The built-in "Notes (Index)" plugin's create_note action creates the note.
+ * When no destination is passed, the Pebble app sends it to the notes app the
+ * user selected in the Index Agent settings (Index Notes, Notion, Obsidian,
+ * Apple Notes, a plugin, and so on). Passing "Index Notes" here would force
+ * the built-in feed instead.
  *
- * Clef decides which one a note belongs in. Shopping-list items are sent one
- * at a time, and only items that were added since the previous local version
- * are sent. Notes to Self has no update or delete action, so each copy is a
- * new item containing the note's full text; deleting a local note leaves the
- * Index copy alone.
+ * Shopping lists still use the built-in "Lists (Index)" plugin's
+ * create_list_item action. Clef decides between a note and a shopping list.
+ * Shopping-list items are sent one at a time, and only items that were added
+ * since the previous local version are sent. The note destination has no
+ * update or delete action, so each copy is a new item containing the note's
+ * full text; deleting a local note leaves the copy alone.
  *
  * The copy is best-effort: the local note is always the source of truth, and
  * Index being disabled, Clef failing, or a permission being refused must never
@@ -23,7 +26,6 @@ var log = require('../agent/log');
 
 var NOTE_PLUGIN_UUID = '00000000-0000-0000-0002-000000000003';
 var CREATE_NOTE = 'create_note';
-var NOTES_DESTINATION = 'Index Notes';
 
 var LIST_PLUGIN_UUID = '00000000-0000-0000-0002-000000000005';
 var CREATE_LIST_ITEM = 'create_list_item';
@@ -214,9 +216,13 @@ function noteText(note) {
 }
 
 /**
- * Send the complete note text to Notes to Self. This is the only note write
- * the Index plugin exposes: it creates a new feed item and cannot replace or
- * delete an existing one.
+ * Send the complete note text to the notes destination the user selected in
+ * the Pebble app's Index Agent settings. The plugin is create-only: it cannot
+ * replace or delete an existing note, so each update becomes a new copy.
+ *
+ * No destination is passed on purpose. The built-in Notes (Index) plugin uses
+ * the selected destination when the argument is absent; naming "Index Notes"
+ * would override the user's choice and force the built-in feed.
  */
 function sendNote(note, callback) {
     var text = String(noteText(note) || '').replace(/^\s+|\s+$/g, '');
@@ -225,8 +231,7 @@ function sendNote(note, callback) {
         return;
     }
     invoke(NOTE_PLUGIN_UUID, CREATE_NOTE, {
-        text: text.substring(0, notes.MAX_NOTE_CHARS),
-        destination: NOTES_DESTINATION
+        text: text.substring(0, notes.MAX_NOTE_CHARS)
     }, callback);
 }
 
@@ -252,7 +257,8 @@ function sendListItem(item, callback) {
 
 /**
  * Fallback when Clef cannot decide. The title is the strongest signal; an
- * unrecognised list stays in Notes to Self rather than being sent shopping.
+ * unrecognised list stays in the selected note destination rather than being
+ * sent shopping.
  */
 function fallbackDestination(value) {
     var text = [value.title || '', value.content || ''].join(' ').toLowerCase();
@@ -338,8 +344,9 @@ function sendListItems(noteId, items, callback) {
 }
 
 /**
- * Copy a note to the Index feed when the Clay option is on. Clef chooses
- * Notes to Self or Shopping; shopping notes send only newly added items.
+ * Copy a note to the user's selected notes destination when the Clay option is
+ * on. Clef chooses notes or Shopping; shopping notes send only newly added
+ * items.
  */
 function copy(note, callback) {
     var done = typeof callback === 'function' ? callback : function() {};

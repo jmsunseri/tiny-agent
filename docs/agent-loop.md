@@ -666,17 +666,19 @@ Details:
   left unchanged.” `index.js` appends that to history and sends it to the
   watch as an `Error` message.
 - **Undo**: "undo that last change" restores the previous title, prose and items of the most recently changed note. It is one step deep; saying it twice redoes the change.
-- **Index feed copy is opt-in.** With `SEND_INDEX_NOTES` on, `src/pkjs/lib/index-feed.js` asks Clef whether the note belongs in the
-  **Notes to Self** list or the **Shopping** list. For Notes to Self it invokes the built-in Notes (Index) plugin
-  (`00000000-0000-0000-0002-000000000003`) with `create_note`, passing the note's formatted text and `destination: "Index Notes"`.
-  For Shopping it finds the installed plugin that offers `create_list_item` (normally Lists (Index),
+- **Notes app copy is opt-in.** With `SEND_INDEX_NOTES` on, `src/pkjs/lib/index-feed.js` asks Clef whether the note belongs in the
+  selected notes destination or the **Shopping** list. For notes it invokes the built-in Notes (Index) plugin
+  (`00000000-0000-0000-0002-000000000003`) with `create_note` and the note's formatted text, deliberately omitting `destination`.
+  The Pebble app then routes the note to the notes destination the user selected in its Index Agent settings (Index Notes,
+  Notion, Obsidian, Apple Notes, or a plugin). Passing `destination: "Index Notes"` would override that choice and force the
+  built-in feed. For Shopping it finds the installed plugin that offers `create_list_item` (normally Lists (Index),
   `00000000-0000-0000-0002-000000000005`) and invokes it once per item with `list_name: "shopping"` and `destination: "Built-in"`.
   A small `ta.indexFeed` state records the items that actually copied, so unchanged items are not re-added and a failed copy is retried
-  on the next update. Notes to Self copies are tracked by text to avoid duplicates. Neither plugin exposes an update, replace or
-  delete action, so a Notes to Self copy is always a new item with the full text, shopping removals cannot be mirrored, and deleting
-  a local note leaves every feed copy alone. If Clef fails, a grocery/shopping title falls back to Shopping and everything else to
-  Notes to Self. Failures are logged and never change the local note. The first copy may ask for the `WriteIndexNotes` or
-  `WriteIndexReminders` permission.
+  on the next update. Note copies are tracked by text to avoid duplicates. Neither plugin exposes an update, replace or
+  delete action, so a note copy is always a new item with the full text, shopping removals cannot be mirrored, and deleting
+  a local note leaves every remote copy alone. If Clef fails, a grocery/shopping title falls back to Shopping and everything else to
+  the selected note destination. Failures are logged and never change the local note. The first copy may ask for the
+  `WriteIndexNotes` or `WriteIndexReminders` permission.
 - **Delete and undo are synchronous and model-free.** `delete_note` matches
   `find` or takes the most recent note, removes it, and replies “Deleted”.
   `undo_note_change` swaps the structured `previous` snapshot (title, prose and
@@ -711,5 +713,5 @@ Details:
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and background edits |
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
-| `src/pkjs/lib/index-feed.js` | Opt-in copy of notes into the Pebble Index feed |
+| `src/pkjs/lib/index-feed.js` | Opt-in copy of notes to the user's Pebble notes destination |
 | `src/pkjs/agent/history.js` | Phone-side transcript window |

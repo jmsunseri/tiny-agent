@@ -64,7 +64,7 @@
       },
       {
         "name": "WriteIndexNotes",
-        "reason": "To copy notes you take into the Pebble Index feed when you turn that option on",
+        "reason": "To save a copy of notes you take to your chosen notes app through the Index feed when you turn that option on",
         "required": false
       },
       {

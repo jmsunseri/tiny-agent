@@ -104,7 +104,7 @@ describe("settings", () => {
 		expect(settings.getUnits()).toBe("");
 	});
 
-	it("defaults Index feed copying off and honours the toggle", () => {
+	it("defaults notes app copying off and honours the toggle", () => {
 		expect(settings.getIndexNotes()).toBe(false);
 		setClays({ SEND_INDEX_NOTES: true });
 		expect(settings.getIndexNotes()).toBe(true);

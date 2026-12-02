@@ -116,15 +116,14 @@ describe("Clay config", () => {
 
 	it("tells people where to enable the Index feed", () => {
 		const config = clayConfig.buildConfig(settings, []);
-		const hint = config.find(item =>
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
+		expect(toggle.description).toContain("Settings → General");
+		expect(toggle.description).toContain("Enable Index Feed");
+		expect(config.some(item =>
 			item.group === "notes" &&
+			item.type === "text" &&
 			typeof item.defaultValue === "string" &&
-			item.defaultValue.includes("Enable Index Feed")
-		);
-		expect(hint).toBeDefined();
-		expect(hint.type).toBe("text");
-		expect(hint.defaultValue).toContain("<small>");
-		expect(hint.defaultValue).toContain("Settings → General");
+			item.defaultValue.includes("Enable Index Feed"))).toBe(false);
 	});
 
 	it("keeps the Index feed copy on when stored", () => {
@@ -195,10 +194,19 @@ describe("Clay config", () => {
 		const brave = config.find(item => item.messageKey === "BRAVE_API_KEY");
 		expect(brave.group).toBe("setup");
 		expect(brave.label).toContain("optional");
+		expect(brave.description).toContain("Wikipedia");
 		expect(config.some(item =>
 			item.group === "setup" &&
 			item.type === "text" &&
-			item.defaultValue.includes("Wikipedia"))).toBe(true);
+			typeof item.defaultValue === "string" &&
+			item.defaultValue.includes("Wikipedia"))).toBe(false);
+	});
+
+	it("does not show the Cloudflare setup paragraph", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		expect(config.some(item =>
+			typeof item.defaultValue === "string" &&
+			item.defaultValue.includes("Tiny Agent talks to Cloudflare"))).toBe(false);
 	});
 
 	it("gives the notes component the Clay tab helper's hide and show methods", () => {

@@ -119,11 +119,6 @@ function buildConfig(settings, allNotes, noteStats) {
 
 	const setup = tagGroup([
 		{
-			type: "text",
-			defaultValue: "Tiny Agent talks to Cloudflare Workers AI directly from this phone. " +
-				"Your API token stays in this phone's local storage and is never sent to the watch.",
-		},
-		{
 			type: "input",
 			messageKey: "CF_ACCOUNT_ID",
 			label: "Cloudflare account ID",
@@ -138,14 +133,11 @@ function buildConfig(settings, allNotes, noteStats) {
 			attributes: { type: "password", placeholder: "Workers AI API token", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
 		{
-			type: "text",
-			defaultValue: "Without a Brave key, web search uses free English Wikipedia. " +
-				"Add a Brave Search API key for current news and better results. It is optional and stays on this phone.",
-		},
-		{
 			type: "input",
 			messageKey: "BRAVE_API_KEY",
 			label: "Brave Search API key (optional, better results)",
+			description: "Without a Brave key, web search uses free English Wikipedia. " +
+				"Add a Brave Search API key for current news and better results. It is optional and stays on this phone.",
 			defaultValue: settings.BRAVE_API_KEY || "",
 			attributes: { type: "password", placeholder: "Optional Brave Search key", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
@@ -251,11 +243,8 @@ function buildConfig(settings, allNotes, noteStats) {
 			type: "toggle",
 			messageKey: "SEND_INDEX_NOTES",
 			label: "Also send notes to the Index feed",
+			description: "Go to Settings → General → Enable Index Feed.",
 			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
-		},
-		{
-			type: "text",
-			defaultValue: "<small>Go to Settings → General → Enable Index Feed.</small>",
 		},
 		{
 			type: "notes-list",

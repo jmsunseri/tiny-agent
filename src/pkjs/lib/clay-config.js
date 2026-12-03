@@ -157,45 +157,41 @@ function buildConfig(settings, allNotes, noteStats) {
 			})),
 		},
 		{
-			type: "section",
-			items: [
-				{
-					type: "heading",
-					defaultValue: "Index Integration",
-				},
-				{
-					type: "text",
-					defaultValue: "Go to Settings → General → Enable Index Feed.",
-				},
-				{
-					type: "toggle",
-					messageKey: "SEND_INDEX_NOTES",
-					label: "Also save a copy to my notes app",
-					defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
-				},
-				{
-					type: "toggle",
-					messageKey: "SEND_INDEX_REMINDERS",
-					label: "Also save reminders to my Pebble reminder app",
-					defaultValue: isOn(settings.SEND_INDEX_REMINDERS, false),
-				},
-				{
-					type: "toggle",
-					messageKey: "TIMER_ON_PHONE",
-					label: "Set timers on my phone instead of the watch",
-					defaultValue: isOn(settings.TIMER_ON_PHONE, false),
-				},
-				{
-					type: "toggle",
-					messageKey: "ALARM_ON_PHONE",
-					label: "Set alarms on my phone instead of the watch",
-					defaultValue: isOn(settings.ALARM_ON_PHONE, false),
-				},
-			],
+			type: "text",
+			defaultValue: "<strong>Index Integration</strong>" +
+				"<span class=\"description\" style=\"display:block;padding:0 0.75rem;\">" +
+				"Go to Settings → General → Enable Index Feed. Notes, timers, alarms, and reminders sent " +
+				"to the phone cannot be altered or deleted after being sent.</span>",
+		},
+		{
+			type: "toggle",
+			messageKey: "SEND_INDEX_NOTES",
+			label: "Also save a copy to my notes app",
+			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "SEND_INDEX_REMINDERS",
+			label: "Also save reminders to my Pebble reminder app",
+			defaultValue: isOn(settings.SEND_INDEX_REMINDERS, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "TIMER_ON_PHONE",
+			label: "Set timers on my phone instead of the watch",
+			defaultValue: isOn(settings.TIMER_ON_PHONE, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "ALARM_ON_PHONE",
+			label: "Set alarms on my phone instead of the watch",
+			defaultValue: isOn(settings.ALARM_ON_PHONE, false),
 		},
 		{
 			type: "text",
-			defaultValue: "Theme colours apply to the watch. The bar uses the accent colour; the mic stays white.",
+			defaultValue: "<strong>Theme</strong>" +
+				"<span class=\"description\" style=\"display:block;padding:0 0.75rem;\">" +
+				"Theme colours apply to the watch. The bar uses the accent colour; the mic stays white.</span>",
 		},
 		{
 			type: "select",
@@ -214,6 +210,10 @@ function buildConfig(settings, allNotes, noteStats) {
 		{ type: "color", messageKey: "themeAccent", label: "Bar and accent", defaultValue: accent, sunlight: false },
 		{ type: "color", messageKey: "themeUserText", label: "Your text", defaultValue: userText, sunlight: false },
 		{ type: "color", messageKey: "themeAgentText", label: "Tiny's text", defaultValue: agentText, sunlight: false },
+		{
+			type: "text",
+			defaultValue: "<strong>Misc settings</strong>",
+		},
 		{
 			type: "select",
 			messageKey: "UNIT_PREFERENCE",

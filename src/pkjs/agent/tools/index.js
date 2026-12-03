@@ -13,6 +13,8 @@ var notes = require('./notes');
 var weather = require('./weather');
 var events = require('./events');
 var websearch = require('./websearch');
+var places = require('./places');
+var directions = require('./directions');
 
 var TOOLS = [
     time,
@@ -34,7 +36,9 @@ var TOOLS = [
     notes.undoNote,
     weather.weather,
     events.events,
-    websearch.websearch
+    websearch.websearch,
+    places.nearby,
+    directions.directions
 ];
 
 var CHAT_CRITERIA = 'Open-ended conversation, explanations, advice, translations, or anything that no tool handles.';
@@ -53,6 +57,10 @@ function isAvailable(tool) {
         if (!keyPresent(required[i])) {
             return false;
         }
+    }
+    if (tool.requiresSetting &&
+        !settings.getBoolean(tool.requiresSetting, false)) {
+        return false;
     }
     return true;
 }

@@ -73,8 +73,11 @@ function send(payload, callback) {
 	);
 }
 
-function sendReply(text) {
-	send({ Reply: String(text || "").slice(0, 700) });
+function sendReply(text, attribution) {
+	const payload = { Reply: String(text || "").slice(0, 700) };
+	if (attribution)
+		payload.Attribution = String(attribution).slice(0, 200);
+	send(payload);
 }
 
 /*
@@ -105,12 +108,12 @@ function handlePrompt(text) {
 		engine.runTurn({
 			prompt: prompt,
 			notify: notify,
-			done: function(error, reply) {
+			done: function(error, reply, attribution) {
 				if (error) {
 					sendReply(error.message || "The assistant failed.");
 					return;
 				}
-				sendReply(reply);
+				sendReply(reply, attribution);
 			}
 		});
 	}
@@ -144,6 +147,7 @@ function handleHistoryRequest() {
 				n: turns.length,
 				role: turn.role,
 				text: turn.text,
+				attribution: turn.attribution || "",
 				at: turn.at || 0
 			})
 		}, function(error) {

@@ -3,6 +3,8 @@
  * confirming a timer, alarm, or reminder.
  */
 
+var text = require('./text');
+
 var QUESTIONS = {
     duration_minutes: 'How long should the timer be?',
     duration_seconds: 'How long should the timer be?',
@@ -69,9 +71,59 @@ function weatherText(result, ctx) {
         (todayChance ? ' ' + todayChance + ' today.' : '');
 }
 
+function placesText(result) {
+    var data = result.data || {};
+    var places = data.places || [];
+    var what = text.clean(data.query) || 'places';
+    if (!places.length) {
+        return 'No ' + what + ' nearby.';
+    }
+    var parts = [];
+    for (var i = 0; i < places.length && i < 3; i++) {
+        var place = places[i];
+        var name = text.clean(place.name);
+        if (!name) {
+            continue;
+        }
+        var rated = typeof place.rating === 'number' ? ' ' + place.rating + ',' : '';
+        var street = text.clean(place.street) || text.clean(place.address);
+        var where = street ? ' @ ' + street : '';
+        parts.push(name + rated + ' ' + (place.distance || 'nearby') + where);
+    }
+    if (!parts.length) {
+        return 'No ' + what + ' nearby.';
+    }
+    return parts.join('; ') + '.';
+}
+
+function directionsText(result) {
+    var data = result.data || {};
+    var place = data.place || {};
+    var name = text.clean(place.name) || 'That place';
+    var address = text.clean(place.street) || text.clean(place.address);
+    var where = address ? ' @ ' + address : '';
+    var mode = data.travel_mode === 'driving' ? 'drive' : 'walk';
+    return name + ' is ' + (data.distance_text || '') + ' away' + where + ', ' +
+        (data.duration_text || '') + ' ' + mode + '.';
+}
+
 exports.forTool = function(name, args, result, ctx) {
     if (name === 'weather') {
         return { text: weatherText(result, ctx) };
+    }
+    if (name === 'nearby') {
+        var nearbyData = result.data || {};
+        var hasPlaces = nearbyData.places && nearbyData.places.length;
+        return {
+            text: placesText(result),
+            attribution: hasPlaces ? (nearbyData.attribution || '') : ''
+        };
+    }
+    if (name === 'directions') {
+        return {
+            text: directionsText(result),
+            attribution: (result.data && result.data.attribution) || ''
+        };
     }
     if (name === 'websearch') {
         return { text: result.text || 'I found some results, but could not summarise them.' };

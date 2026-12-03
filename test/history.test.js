@@ -52,4 +52,25 @@ describe("history", () => {
 		history.begin("thread-b");
 		expect(history.getEventFact()).toBe(null);
 	});
+
+	it("keeps an assistant attribution separate from the reply", () => {
+		history.begin();
+		history.append("assistant", "Twin Brothers Coffee 4.6 stars, 240 m.", "courtesy Google Maps");
+		const turn = history.load().turns[history.load().turns.length - 1];
+		expect(turn.text).toBe("Twin Brothers Coffee 4.6 stars, 240 m.");
+		expect(turn.attribution).toBe("courtesy Google Maps");
+	});
+
+	it("remembers the last place for a directions follow-up", () => {
+		history.begin("thread-a");
+		history.setPlaceFact({ name: "Starbucks", address: "123 Main St", lat: 25.03, lng: 121.56 });
+		expect(history.getPlaceFact()).toMatchObject({
+			name: "Starbucks",
+			address: "123 Main St",
+			lat: 25.03,
+			lng: 121.56,
+		});
+		history.begin("thread-b");
+		expect(history.getPlaceFact()).toBe(null);
+	});
 });

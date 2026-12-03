@@ -45,6 +45,8 @@ npm run eval:router   # where the router sends each follow-up
 npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, week
+npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live availability, attribution
+npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer clock times: routing, structured extraction, deterministic seconds
 npm run eval:context  # context disclosure: history leakage and controller payload size
@@ -158,6 +160,52 @@ The report records the deterministic template reply. When the router sets
 `needsSynthesis` (the umbrella probe), production sends the tool payload to the
 chat model instead; the probe still checks that the tool result is narrowed to
 current conditions, and the report marks the production path as `synthesis`.
+
+## Evaluating alpha nearby places
+
+`nearby-check.mjs` runs the production resolver, router, extractor and nearby
+tool with live Clef and Clairic. It switches `NEARBY_ALPHA` and
+`UNIT_PREFERENCE` per case, so it covers the opt-in gate as well as the normal
+path. Cases that reach `nearby` also call the live Google endpoint.
+
+The endpoint is intentionally experimental and may be throttled or changed at
+any time, so `Locations are unavailable right now.` is accepted as a live
+outcome by default. Routing, extraction, named-area exclusion, weather
+precedence, clarification, imperial distances and the Google attribution are
+still checked. Use `--require-live` when you want a live failure to fail the
+run as well.
+
+```bash
+npm run eval:nearby -- --dry
+npm run eval:nearby -- --offline
+npm run eval:nearby -- --only=n-coffee,n-named-area
+npm run eval:nearby -- --strict
+npm run eval:nearby -- --strict --require-live
+```
+
+The JSON report is `tools/eval/out/nearby-report.json`.
+
+## Evaluating alpha directions
+
+`directions-check.mjs` runs the production resolver, router, extractor and
+directions tool with live Clef/Clairic, then asks the public OSRM provider for a
+walking or driving route. It covers explicit walking and driving requests, and
+follow-ups such as "what about driving" with the previous exchange and the
+remembered place supplied as context. The reply must include the place name,
+street address, distance, time and travel mode.
+
+The route provider is keyless and experimental; a live OSRM failure is accepted
+unless `--require-live` is set.
+
+```bash
+npm run eval:directions -- --dry
+npm run eval:directions -- --offline
+npm run eval:directions -- --only=d-starbucks-drive,d-followup-drive
+npm run eval:directions -- --strict
+npm run eval:directions -- --strict --require-live
+```
+
+The JSON report is `tools/eval/out/directions-report.json`.
 
 ## Evaluating unit conversions
 
@@ -333,6 +381,17 @@ Edit `cases.mjs`. It holds seven lists:
 - `WEATHER` — window probes for `eval:weather`. `expectTool`, `expectMode`
   and `expectIndex` describe the expected route and forecast row;
   `weekdayOffset` fills a `{weekday}` placeholder from the forecast.
+- `NEARBY` — alpha nearby probes for `eval:nearby`. `enabled: false` proves
+  the Setup toggle hides the tool; `expectMode` checks Clairic's
+  `nearby`/`named_place`/`opening_hours`/`directions` classification;
+  `expectRefusal` covers unsupported requests; `n-starbucks` proves a brand
+  name is a nearby query rather than a named search area;
+  `expectAttribution` and `expectUnit` cover the reply footer and
+  `UNIT_PREFERENCE`.
+- `DIRECTIONS` — alpha directions probes for `eval:directions`.
+  `expectTravel` checks walking/driving; `seedPlace` and `recent` recreate the
+  place fact and previous exchange for a travel-mode follow-up;
+  `expectAddress` and `expectAttribution` check the deterministic summary.
 - `CONVERT` — unit-conversion probes for `eval:convert`. `expectFrom` and
   `expectTo` are canonical unit keys, `expectResult` is checked with a small
   tolerance, `control` cases only check the chosen tool, and

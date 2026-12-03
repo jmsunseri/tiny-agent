@@ -141,6 +141,17 @@ function buildConfig(settings, allNotes, noteStats) {
 			defaultValue: settings.BRAVE_API_KEY || "",
 			attributes: { type: "password", placeholder: "Optional Brave Search key", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
+		{
+			type: "toggle",
+			messageKey: "NEARBY_ALPHA",
+			label: "Alpha: nearby places and directions",
+			description: "Experimental and off by default. When on, nearby searches send your phone's location " +
+				"and search term to Google, and directions send your location and destination to a public " +
+				"OSRM/OpenStreetMap routing service. It only works for places near you now, not a named city " +
+				"or opening hours. Results may be broken or throttled at any time. Replies include courtesy " +
+				"Google Maps and OpenStreetMap attribution.",
+			defaultValue: isOn(settings.NEARBY_ALPHA, false),
+		},
 	], "setup");
 
 	const options = tagGroup([
@@ -316,7 +327,11 @@ function buildConfig(settings, allNotes, noteStats) {
 				"If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
-				"Location uses the Pebble app's location permission and is used only to answer weather questions.",
+				"Location uses the Pebble app's location permission and is used to answer weather questions. " +
+				"If \"Alpha: nearby places and directions\" is on, your location and search term are sent to " +
+				"Google for a nearby request, and your location and destination are sent to the public " +
+				"OSRM/OpenStreetMap routing service for a directions request; the feature is experimental and " +
+				"may be broken or throttled at any time.",
 		},
 		{
 			type: "text",
@@ -326,6 +341,11 @@ function buildConfig(settings, allNotes, noteStats) {
 				"https://developers.cloudflare.com/workers-ai/platform/terms/.<br>" +
 				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search when a key is configured " +
 				"and by Wikipedia otherwise. Wikipedia content is available under the Creative Commons Attribution-ShareAlike licence. " +
+				"If \"Alpha: nearby places and directions\" is on, nearby results are provided courtesy of Google " +
+				"Maps and walking/driving times are routed by the public FOSSGIS OSRM service using " +
+				"OpenStreetMap data. OpenStreetMap data is © OpenStreetMap contributors and is available " +
+				"under the Open Database License: https://www.openstreetmap.org/copyright. " +
+				"Both services are experimental and may be throttled or changed at any time. " +
 				"Reminders use the Rebble timeline service at timeline-api.rebble.io.<br><br>" +
 				"Tiny Agent includes experimental technology and may sometimes provide inaccurate or offensive content. " +
 				"Do not rely on it for medical, legal, financial, or other professional advice. " +

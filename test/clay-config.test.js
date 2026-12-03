@@ -278,6 +278,21 @@ describe("Clay config", () => {
 			item.defaultValue.includes("Wikipedia"))).toBe(false);
 	});
 
+	it("offers the alpha nearby toggle on Setup, off by default, with the Google disclosure", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const toggle = config.find(item => item.messageKey === "NEARBY_ALPHA");
+		expect(toggle).toMatchObject({ type: "toggle", group: "setup" });
+		expect(toggle.defaultValue).toBe(false);
+		expect(toggle.label).toContain("Alpha");
+		expect(toggle.description).toContain("Google");
+		expect(toggle.description).toContain("throttled");
+		expect(toggle.description).toContain("location");
+		expect(toggle.description).toContain("OSRM");
+
+		const enabled = clayConfig.buildConfig({ ...settings, NEARBY_ALPHA: true }, []);
+		expect(enabled.find(item => item.messageKey === "NEARBY_ALPHA").defaultValue).toBe(true);
+	});
+
 	it("does not show the Cloudflare setup paragraph", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		expect(config.some(item =>

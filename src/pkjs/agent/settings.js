@@ -22,6 +22,7 @@ var DEFAULTS = {
     NOTE_AI_CLEAN: true,
     SEND_INDEX_NOTES: false,
     SEND_INDEX_REMINDERS: false,
+    NEARBY_ALPHA: false,
     TIMER_ON_PHONE: false,
     ALARM_ON_PHONE: false,
     AUTO_CLOSE_MINUTES: AUTO_CLOSE_DEFAULT,

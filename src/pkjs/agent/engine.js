@@ -404,7 +404,7 @@ function runChat(ctx, options, callback) {
                 tools.execute(call.name, args, ctx, function(result) {
                     if (options.allowEarlyFinish && result.ok && tool && !tool.alwaysSynthesis) {
                         var reply = templates.forTool(call.name, args, result, ctx);
-                        finish(reply.text, callback);
+                        finish(reply.text, callback, reply.attribution);
                         return;
                     }
                     var payload = result.ok ?
@@ -877,10 +877,11 @@ function synthesize(ctx, tool, result, callback, options) {
     step(0, true);
 }
 
-function finish(text, callback) {
+function finish(text, callback, attribution) {
     var clean = truncate(text);
-    history.append('assistant', clean);
-    callback(null, clean);
+    var credit = String(attribution || '').replace(/^\s+|\s+$/g, '');
+    history.append('assistant', clean, credit);
+    callback(null, clean, credit);
 }
 
 function warnAndDone(message, callback) {
@@ -951,10 +952,10 @@ function runFastPath(ctx, decision, state, callback) {
                             warnAndDone(rateLimitReply(synthErr), callback);
                             return;
                         }
-                        finish(template.text, callback);
+                        finish(template.text, callback, template.attribution);
                         return;
                     }
-                    finish(text, callback);
+                    finish(text, callback, synthResult && synthResult.data && synthResult.data.attribution);
                 }, { forceTool: forceTool });
             }
 
@@ -1274,7 +1275,7 @@ function runFastPath(ctx, decision, state, callback) {
                 return;
             }
             var reply = templates.forTool(tool.name, args, result, ctx);
-            finish(reply.text, callback);
+            finish(reply.text, callback, reply.attribution);
         });
     }
 

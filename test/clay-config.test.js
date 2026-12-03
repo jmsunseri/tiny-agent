@@ -285,7 +285,7 @@ describe("Clay config", () => {
 		expect(toggle.defaultValue).toBe(false);
 		expect(toggle.label).toContain("Alpha");
 		expect(toggle.description).toContain("Google");
-		expect(toggle.description).toContain("throttled");
+		expect(toggle.description).toContain("unavailable");
 		expect(toggle.description).toContain("location");
 		expect(toggle.description).toContain("OSRM");
 

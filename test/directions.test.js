@@ -131,7 +131,7 @@ describe("directions reply", () => {
 		const reply = templates.forTool("directions", { query: "Starbucks" }, {
 			ok: true,
 			data: {
-				place: { name: "Starbucks", address: "123 Main St" },
+				place: { name: "Starbucks", address: "123 Main St", street: "123 Main St" },
 				travel_mode: "walking",
 				distance_text: "131 m",
 				duration_text: "2 min",

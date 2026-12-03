@@ -102,7 +102,8 @@ function run(args, ctx, callback) {
                     data: {
                         place: {
                             name: text.clean(place.name),
-                            address: text.clean(place.address)
+                            address: text.clean(place.address),
+                            street: text.clean(place.street)
                         },
                         travel_mode: mode,
                         distance: found.distance,

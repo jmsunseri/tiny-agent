@@ -660,6 +660,7 @@ export const NEARBY = [
         expectTool: 'nearby',
         expectQuery: 'coffee',
         expectAttribution: true,
+        expectAddress: true,
         expect: 'current-location search with distance and Google attribution',
     },
     {
@@ -669,6 +670,7 @@ export const NEARBY = [
         expectTool: 'nearby',
         expectQuery: 'pharmacy',
         expectAttribution: true,
+        expectAddress: true,
         expect: 'current-location search',
     },
     {

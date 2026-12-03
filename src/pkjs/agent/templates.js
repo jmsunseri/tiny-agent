@@ -86,7 +86,9 @@ function placesText(result) {
             continue;
         }
         var rated = typeof place.rating === 'number' ? ' ' + place.rating + ' stars,' : '';
-        parts.push(name + rated + ' ' + (place.distance || 'nearby'));
+        var street = text.clean(place.street) || text.clean(place.address);
+        var where = street ? ' @ ' + street : '';
+        parts.push(name + rated + ' ' + (place.distance || 'nearby') + where);
     }
     if (!parts.length) {
         return 'No ' + what + ' nearby.';
@@ -98,7 +100,7 @@ function directionsText(result) {
     var data = result.data || {};
     var place = data.place || {};
     var name = text.clean(place.name) || 'That place';
-    var address = text.clean(place.address);
+    var address = text.clean(place.street) || text.clean(place.address);
     var where = address ? ' @ ' + address : '';
     var mode = data.travel_mode === 'driving' ? 'drive' : 'walk';
     return name + ' is ' + (data.distance_text || '') + ' away' + where + ', ' +

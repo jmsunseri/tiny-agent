@@ -105,12 +105,14 @@ describe("nearby place parsing", () => {
 		place[11] = "Cafe &amp; <b>Bakery</b>";
 		place[13] = ["Cafe"];
 		place[39] = "A &amp; B";
+		place[82] = [null, "123 Main St"];
 		const group = [];
 		group[14] = place;
 		const body = JSON.stringify([[null, [group]]]);
 		const parsed = places.parsePlaces(")]}'\n" + body);
 		expect(parsed[0].name).toBe("Cafe & Bakery");
 		expect(parsed[0].address).toBe("A & B");
+		expect(parsed[0].street).toBe("123 Main St");
 	});
 });
 
@@ -326,14 +328,14 @@ describe("nearby reply", () => {
 				location: "your location",
 				attribution: "courtesy Google Maps",
 				places: [
-					{ name: "Twin Brothers Coffee", rating: 4.6, distance: "240 m" },
-					{ name: "SOALSO.Cafe", rating: 4.8, distance: "237 m" },
-					{ name: "NOTCH Coffee", rating: 4.3, distance: "310 m" },
-					{ name: "Fourth Place", rating: 4.9, distance: "400 m" },
+					{ name: "Twin Brothers Coffee", rating: 4.6, distance: "240 m", street: "No. 77, Huayin St" },
+					{ name: "SOALSO.Cafe", rating: 4.8, distance: "237 m", street: "No. 12, Lane 8" },
+					{ name: "NOTCH Coffee", rating: 4.3, distance: "310 m", street: "No. 35, Section 1" },
+					{ name: "Fourth Place", rating: 4.9, distance: "400 m", street: "4th St" },
 				],
 			},
 		});
-		expect(reply.text).toBe("Twin Brothers Coffee 4.6 stars, 240 m; SOALSO.Cafe 4.8 stars, 237 m; NOTCH Coffee 4.3 stars, 310 m.");
+		expect(reply.text).toBe("Twin Brothers Coffee 4.6 stars, 240 m @ No. 77, Huayin St; SOALSO.Cafe 4.8 stars, 237 m @ No. 12, Lane 8; NOTCH Coffee 4.3 stars, 310 m @ No. 35, Section 1.");
 		expect(reply.attribution).toBe("courtesy Google Maps");
 		expect(reply.text).not.toContain("Fourth Place");
 	});

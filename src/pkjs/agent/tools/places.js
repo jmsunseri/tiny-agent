@@ -155,6 +155,7 @@ function parsePlaces(body) {
             continue;
         }
         var address = cleanOrNull(value(item, 39));
+        var street = cleanOrNull(value(item, 82, 1)) || cleanOrNull(value(item, 82, 2));
         var placeId = cleanOrNull(value(item, 10));
         var identity = placeId || name + '|' + (address || '');
         if (seen[identity]) {
@@ -167,6 +168,7 @@ function parsePlaces(body) {
             reviews: numberOrNull(value(item, 4, 8)),
             categories: cleanList(value(item, 13)),
             address: address,
+            street: street,
             lat: numberOrNull(value(item, 9, 2)),
             lng: numberOrNull(value(item, 9, 3)),
             placeId: placeId
@@ -385,6 +387,7 @@ function rememberPlace(query, places) {
     history.setPlaceFact({
         name: place.name,
         address: place.address,
+        street: place.street,
         lat: place.lat,
         lng: place.lng,
         query: query,
@@ -482,7 +485,8 @@ exports.nearby = {
                 rating: place.rating,
                 distance: place.distance,
                 categories: place.categories,
-                address: place.address
+                address: place.address,
+                street: place.street
             });
         }
         return {

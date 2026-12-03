@@ -257,6 +257,10 @@ function check(item, row) {
         !row.attribution) {
         failures.push('attribution missing');
     }
+    if (item.expectAddress && row.reply && !row.unavailable && !row.clarification &&
+        !row.reply.includes(' @ ')) {
+        failures.push('address missing');
+    }
     if (item.expectUnit === 'imperial' && row.tool === 'nearby' && row.reply &&
         !/\b(?:ft|mi)\b/.test(row.reply)) {
         failures.push('imperial distance missing');

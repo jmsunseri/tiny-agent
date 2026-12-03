@@ -164,7 +164,6 @@ function parsePlaces(body) {
         seen[identity] = true;
         out.push({
             name: name,
-            rating: numberOrNull(value(item, 4, 7)),
             reviews: numberOrNull(value(item, 4, 8)),
             categories: cleanList(value(item, 13)),
             address: address,
@@ -454,7 +453,7 @@ function run(args, ctx, callback) {
 
 exports.nearby = {
     name: 'nearby',
-    description: 'Businesses and services near the user\'s current location, such as coffee, food, a pharmacy, a bank or a shop, with distance and rating. Experimental.',
+    description: 'Businesses and services near the user\'s current location, such as coffee, food, a pharmacy, a bank or a shop, with distance and street address. Experimental.',
     criteria: 'Finding a business or service near the user\'s current location and how far away it is, for example "where can I get coffee", "nearest pharmacy", or "any ramen around here". Use only when the user means where they are now. Never use it when the request names a city, neighbourhood, landmark, or address such as "coffee in Taipei"; this tool cannot search a named place. Do not use it for directions or navigation, for opening hours or whether a place is open now, for facts about a place, or for the weather.',
     fields: {
         query: {
@@ -482,7 +481,6 @@ exports.nearby = {
             var place = source[i] || {};
             places.push({
                 name: place.name,
-                rating: place.rating,
                 distance: place.distance,
                 categories: place.categories,
                 address: place.address,
@@ -496,7 +494,7 @@ exports.nearby = {
             attribution: data.attribution
         };
     },
-    synthesisNote: 'Lead with the closest place and include its distance. Do not mention places that are not in the result, and do not invent ratings. Do not add an attribution; the app adds it separately.',
+    synthesisNote: 'Lead with the closest place and include its distance. Do not mention places that are not in the result. Do not add an attribution; the app adds it separately.',
     thought: function() {
         return 'Looking nearby...';
     },

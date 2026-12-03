@@ -87,7 +87,6 @@ describe("nearby place parsing", () => {
 		const parsed = places.parsePlaces(PREFIXED);
 		expect(parsed).toHaveLength(4);
 		expect(parsed[0].name).toContain("OROMO");
-		expect(parsed[0].rating).toBe(4.3);
 		expect(parsed[0].reviews).toBe(6579);
 		expect(parsed[0].lat).toBe(25.044403);
 		expect(parsed[0].lng).toBe(121.5159776);
@@ -320,7 +319,7 @@ describe("nearby request", () => {
 });
 
 describe("nearby reply", () => {
-	it("names the closest places with rating, distance and attribution", () => {
+	it("names the closest places with distance, street and attribution", () => {
 		const reply = templates.forTool("nearby", { query: "coffee" }, {
 			ok: true,
 			data: {
@@ -328,14 +327,14 @@ describe("nearby reply", () => {
 				location: "your location",
 				attribution: "courtesy Google Maps",
 				places: [
-					{ name: "Twin Brothers Coffee", rating: 4.6, distance: "240 m", street: "No. 77, Huayin St" },
-					{ name: "SOALSO.Cafe", rating: 4.8, distance: "237 m", street: "No. 12, Lane 8" },
-					{ name: "NOTCH Coffee", rating: 4.3, distance: "310 m", street: "No. 35, Section 1" },
-					{ name: "Fourth Place", rating: 4.9, distance: "400 m", street: "4th St" },
+					{ name: "Twin Brothers Coffee", distance: "240 m", street: "No. 77, Huayin St" },
+					{ name: "SOALSO.Cafe", distance: "237 m", street: "No. 12, Lane 8" },
+					{ name: "NOTCH Coffee", distance: "310 m", street: "No. 35, Section 1" },
+					{ name: "Fourth Place", distance: "400 m", street: "4th St" },
 				],
 			},
 		});
-		expect(reply.text).toBe("Twin Brothers Coffee 4.6, 240 m @ No. 77, Huayin St; SOALSO.Cafe 4.8, 237 m @ No. 12, Lane 8; NOTCH Coffee 4.3, 310 m @ No. 35, Section 1.");
+		expect(reply.text).toBe("Twin Brothers Coffee, 240 m @ No. 77, Huayin St; SOALSO.Cafe, 237 m @ No. 12, Lane 8; NOTCH Coffee, 310 m @ No. 35, Section 1.");
 		expect(reply.attribution).toBe("courtesy Google Maps");
 		expect(reply.text).not.toContain("Fourth Place");
 	});
@@ -347,7 +346,7 @@ describe("nearby reply", () => {
 				query: "coffee",
 				location: "your location",
 				attribution: "courtesy Google Maps",
-				places: [{ name: "Cafe &amp; <b>Bakery</b>", rating: 4.2, distance: "20 m" }],
+				places: [{ name: "Cafe &amp; <b>Bakery</b>", distance: "20 m" }],
 			},
 		}).text;
 		expect(reply).toContain("Cafe & Bakery");

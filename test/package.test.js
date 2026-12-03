@@ -20,7 +20,9 @@ describe("app manifest", () => {
 	it("discloses the alpha nearby use of location and internet", () => {
 		const location = pkg.pebble.usesPermissions.find(entry => entry.name === "Location");
 		expect(location.reason).toContain("nearby");
+		expect(location.reason).toContain("directions");
 		const internet = pkg.pebble.usesPermissions.find(entry => entry.name === "Internet");
 		expect(internet.reason).toContain("nearby");
+		expect(internet.reason).toContain("directions");
 	});
 });

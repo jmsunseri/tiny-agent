@@ -52,4 +52,17 @@ describe("history", () => {
 		history.begin("thread-b");
 		expect(history.getEventFact()).toBe(null);
 	});
+
+	it("remembers the last place for a directions follow-up", () => {
+		history.begin("thread-a");
+		history.setPlaceFact({ name: "Starbucks", address: "123 Main St", lat: 25.03, lng: 121.56 });
+		expect(history.getPlaceFact()).toMatchObject({
+			name: "Starbucks",
+			address: "123 Main St",
+			lat: 25.03,
+			lng: 121.56,
+		});
+		history.begin("thread-b");
+		expect(history.getPlaceFact()).toBe(null);
+	});
 });

@@ -8,6 +8,7 @@
 var STORAGE_KEY = 'ta.transcript';
 var TIME_FACT_KEY = 'ta.timefact';
 var EVENT_FACT_KEY = 'ta.eventfact';
+var PLACE_FACT_KEY = 'ta.placefact';
 var SCHEMA_VERSION = 2;
 var MAX_TURNS = 500;
 var MAX_TOTAL_CHARS = 200000;
@@ -97,6 +98,7 @@ function clearFacts() {
     }
     store.removeItem(TIME_FACT_KEY);
     store.removeItem(EVENT_FACT_KEY);
+    store.removeItem(PLACE_FACT_KEY);
 }
 
 function begin(preferredThreadId) {
@@ -238,6 +240,40 @@ function getEventFact() {
     }
 }
 
+// The place the user was just shown. A follow-up such as "what about driving"
+// can route to it without another search, and a new thread clears it with the
+// other facts.
+function setPlaceFact(fact) {
+    var store = storage();
+    if (!store || !fact) {
+        return;
+    }
+    store.setItem(PLACE_FACT_KEY, JSON.stringify(fact));
+}
+
+function getPlaceFact() {
+    var store = storage();
+    if (!store) {
+        return null;
+    }
+    var raw = store.getItem(PLACE_FACT_KEY);
+    if (!raw) {
+        return null;
+    }
+    try {
+        return JSON.parse(raw);
+    } catch (error) {
+        return null;
+    }
+}
+
+function clearPlaceFact() {
+    var store = storage();
+    if (store) {
+        store.removeItem(PLACE_FACT_KEY);
+    }
+}
+
 exports.begin = begin;
 exports.append = append;
 exports.recentContext = recentContext;
@@ -249,6 +285,10 @@ exports.setTimeFact = setTimeFact;
 exports.getTimeFact = getTimeFact;
 exports.setEventFact = setEventFact;
 exports.getEventFact = getEventFact;
+
+exports.setPlaceFact = setPlaceFact;
+exports.getPlaceFact = getPlaceFact;
+exports.clearPlaceFact = clearPlaceFact;
 exports.clearFacts = clearFacts;
 exports.newThreadId = newThreadId;
 exports.STORAGE_KEY = STORAGE_KEY;

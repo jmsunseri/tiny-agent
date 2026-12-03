@@ -8,10 +8,10 @@
  * inventing a result.
  *
  * The request only ever searches around the phone's current location. Named
- * cities, landmarks, addresses and directions are deliberately out of scope.
- * The location and the search term leave the phone and go to Google, so the
- * Clay toggle carries the disclosure and the reply carries a Google Maps
- * attribution.
+ * cities, landmarks and addresses are deliberately out of scope; walking and
+ * driving summaries live in the separate directions tool. The location and the
+ * search term leave the phone and go to Google, so the Clay toggle carries the
+ * disclosure and the reply carries a Google Maps attribution.
  *
  * The response is prefixed with `)]}'` and the places are packed into a nested
  * array with no field names. The offsets below are the contract; if Google
@@ -20,6 +20,7 @@
  */
 
 var http = require('../http');
+var history = require('../history');
 var log = require('../log');
 var text = require('../text');
 var location = require('../../location');
@@ -375,6 +376,23 @@ function resolveOrigin(ctx, callback) {
     });
 }
 
+function rememberPlace(query, places) {
+    var place = places && places[0];
+    if (!place || typeof place.lat !== 'number' || typeof place.lng !== 'number') {
+        history.clearPlaceFact();
+        return;
+    }
+    history.setPlaceFact({
+        name: place.name,
+        address: place.address,
+        lat: place.lat,
+        lng: place.lng,
+        query: query,
+        attribution: ATTRIBUTION,
+        at: Date.now()
+    });
+}
+
 function buildResult(query, origin, places) {
     var top = places.slice(0, MAX_RESULTS);
     return {
@@ -413,6 +431,7 @@ function run(args, ctx, callback) {
         var cached = readCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units);
         if (cached) {
             log.info('places.cache-hit', { query: query, count: cached.length });
+            rememberPlace(query, cached);
             callback({ ok: true, data: buildResult(query, origin, cached), text: null });
             return;
         }
@@ -423,6 +442,7 @@ function run(args, ctx, callback) {
             }
             var measured = measure(places, origin.lat, origin.lon, ctx && ctx.units);
             writeCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units, measured);
+            rememberPlace(query, measured);
             log.info('places.result', { query: query, count: measured.length });
             callback({ ok: true, data: buildResult(query, origin, measured), text: null });
         });

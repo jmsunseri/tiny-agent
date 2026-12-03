@@ -10,6 +10,7 @@ const http = require("../src/pkjs/agent/http.js");
 const location = require("../src/pkjs/location.js");
 const templates = require("../src/pkjs/agent/templates.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
+const history = require("../src/pkjs/agent/history.js");
 const settings = require("../src/pkjs/agent/settings.js");
 
 const HERE = { lat: 25.0478, lon: 121.517 };
@@ -173,6 +174,13 @@ describe("nearby request", () => {
 		expect(url().url).toContain("tbm=map");
 		const distances = result.data.places.map(p => p.meters);
 		expect(distances).toEqual([...distances].sort((a, b) => a - b));
+		expect(history.getPlaceFact()).toMatchObject({
+			query: "coffee",
+			name: result.data.places[0].name,
+			address: result.data.places[0].address,
+			lat: result.data.places[0].lat,
+			lng: result.data.places[0].lng,
+		});
 	});
 
 	it("ignores an old location argument and searches near the user", async () => {

@@ -287,6 +287,7 @@ describe("Clay config", () => {
 		expect(toggle.description).toContain("Google");
 		expect(toggle.description).toContain("throttled");
 		expect(toggle.description).toContain("location");
+		expect(toggle.description).toContain("OSRM");
 
 		const enabled = clayConfig.buildConfig({ ...settings, NEARBY_ALPHA: true }, []);
 		expect(enabled.find(item => item.messageKey === "NEARBY_ALPHA").defaultValue).toBe(true);

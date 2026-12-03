@@ -98,12 +98,27 @@ function placesText(result) {
     return 'Closest ' + what + ' near ' + where + ': ' + parts.join('; ') + '.' + credit;
 }
 
+function directionsText(result) {
+    var data = result.data || {};
+    var place = data.place || {};
+    var name = text.clean(place.name) || 'That place';
+    var address = text.clean(place.address);
+    var where = address ? ' @ ' + address : '';
+    var mode = data.travel_mode === 'driving' ? 'drive' : 'walk';
+    var credit = data.attribution ? ' (' + text.clean(data.attribution) + ')' : '';
+    return name + ' is ' + (data.distance_text || '') + ' away' + where + ', ' +
+        (data.duration_text || '') + ' ' + mode + '.' + credit;
+}
+
 exports.forTool = function(name, args, result, ctx) {
     if (name === 'weather') {
         return { text: weatherText(result, ctx) };
     }
     if (name === 'nearby') {
         return { text: placesText(result) };
+    }
+    if (name === 'directions') {
+        return { text: directionsText(result) };
     }
     if (name === 'websearch') {
         return { text: result.text || 'I found some results, but could not summarise them.' };

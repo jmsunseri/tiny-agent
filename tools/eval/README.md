@@ -46,6 +46,7 @@ npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, week
 npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live availability, attribution
+npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer clock times: routing, structured extraction, deterministic seconds
 npm run eval:context  # context disclosure: history leakage and controller payload size
@@ -183,6 +184,28 @@ npm run eval:nearby -- --strict --require-live
 ```
 
 The JSON report is `tools/eval/out/nearby-report.json`.
+
+## Evaluating alpha directions
+
+`directions-check.mjs` runs the production resolver, router, extractor and
+directions tool with live Clef/Clairic, then asks the public OSRM provider for a
+walking or driving route. It covers explicit walking and driving requests, and
+follow-ups such as "what about driving" with the previous exchange and the
+remembered place supplied as context. The reply must include the place name,
+street address, distance, time and travel mode.
+
+The route provider is keyless and experimental; a live OSRM failure is accepted
+unless `--require-live` is set.
+
+```bash
+npm run eval:directions -- --dry
+npm run eval:directions -- --offline
+npm run eval:directions -- --only=d-starbucks-drive,d-followup-drive
+npm run eval:directions -- --strict
+npm run eval:directions -- --strict --require-live
+```
+
+The JSON report is `tools/eval/out/directions-report.json`.
 
 ## Evaluating unit conversions
 
@@ -365,6 +388,10 @@ Edit `cases.mjs`. It holds seven lists:
   name is a nearby query rather than a named search area;
   `expectAttribution` and `expectUnit` cover the reply footer and
   `UNIT_PREFERENCE`.
+- `DIRECTIONS` — alpha directions probes for `eval:directions`.
+  `expectTravel` checks walking/driving; `seedPlace` and `recent` recreate the
+  place fact and previous exchange for a travel-mode follow-up;
+  `expectAddress` and `expectAttribution` check the deterministic summary.
 - `CONVERT` — unit-conversion probes for `eval:convert`. `expectFrom` and
   `expectTo` are canonical unit keys, `expectResult` is checked with a small
   tolerance, `control` cases only check the chosen tool, and

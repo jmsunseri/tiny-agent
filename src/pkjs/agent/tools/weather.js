@@ -216,7 +216,7 @@ function resolvePlace(query, ctx, callback) {
         });
         return;
     }
-    geocode.resolve(wanted, callback);
+    geocode.resolve(wanted, ctx && ctx.language, callback);
 }
 
 function findDay(days, when) {

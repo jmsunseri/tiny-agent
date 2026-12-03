@@ -761,7 +761,9 @@ Details:
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |
 | `src/pkjs/agent/tools/websearch.js` | Brave/Wikipedia search and synthesis projection |
 | `src/pkjs/agent/tools/events.js` | Structured next-event lookup from schema.org Event JSON-LD |
+| `src/pkjs/agent/tools/places.js` | Alpha nearby search, current location only, with Google Maps attribution |
 | `src/pkjs/agent/tools/wikipedia.js` | Free Wikipedia search |
+| `src/pkjs/agent/geocode.js` | Shared Open-Meteo place lookup for weather |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and background edits |
 | `src/pkjs/agent/tools/reminders.js` | Reminder tool, relative-time fallback, and optional destination mirror |
 | `src/pkjs/agent/tools/alarms.js` | Timer and alarm tools with independent watch or phone destinations |

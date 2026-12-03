@@ -141,6 +141,16 @@ function buildConfig(settings, allNotes, noteStats) {
 			defaultValue: settings.BRAVE_API_KEY || "",
 			attributes: { type: "password", placeholder: "Optional Brave Search key", autocapitalize: "off", autocorrect: "off", spellcheck: "false" },
 		},
+		{
+			type: "toggle",
+			messageKey: "NEARBY_ALPHA",
+			label: "Alpha: find places near me",
+			description: "Experimental and off by default. When on, asking what is nearby sends your phone's " +
+				"location and search term to Google. It only works for where you are now, not a named city, " +
+				"opening hours, or directions. Results may be broken or throttled at any time. " +
+				"Replies include a courtesy Google Maps note.",
+			defaultValue: isOn(settings.NEARBY_ALPHA, false),
+		},
 	], "setup");
 
 	const options = tagGroup([
@@ -316,7 +326,9 @@ function buildConfig(settings, allNotes, noteStats) {
 				"If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
-				"Location uses the Pebble app's location permission and is used only to answer weather questions.",
+				"Location uses the Pebble app's location permission and is used to answer weather questions. " +
+				"If \"Alpha: find places near me\" is on, your location and search term are also sent to Google " +
+				"for that request; the feature is experimental and may be broken or throttled at any time.",
 		},
 		{
 			type: "text",
@@ -326,6 +338,8 @@ function buildConfig(settings, allNotes, noteStats) {
 				"https://developers.cloudflare.com/workers-ai/platform/terms/.<br>" +
 				"Weather data is provided by Open-Meteo. Web results are provided by Brave Search when a key is configured " +
 				"and by Wikipedia otherwise. Wikipedia content is available under the Creative Commons Attribution-ShareAlike licence. " +
+				"If \"Alpha: find places near me\" is on, nearby results are provided courtesy of Google Maps and are " +
+				"experimental; Google may throttle or change that service at any time. " +
 				"Reminders use the Rebble timeline service at timeline-api.rebble.io.<br><br>" +
 				"Tiny Agent includes experimental technology and may sometimes provide inaccurate or offensive content. " +
 				"Do not rely on it for medical, legal, financial, or other professional advice. " +

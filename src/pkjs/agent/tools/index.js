@@ -56,6 +56,10 @@ function isAvailable(tool) {
             return false;
         }
     }
+    if (tool.requiresSetting &&
+        !settings.getBoolean(tool.requiresSetting, false)) {
+        return false;
+    }
     return true;
 }
 

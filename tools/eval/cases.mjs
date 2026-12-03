@@ -647,3 +647,118 @@ export const CALC = [
         note: 'A non-trivial product: a correct answer without calculate is unlikely.',
     }
 ];
+
+// Alpha nearby-places probes. These run the production router and extractor
+// with NEARBY_ALPHA toggled per case, then optionally run the live Google
+// endpoint for cases that should reach the tool. `enabled: false` proves the
+// feature is invisible to the router until the Setup toggle is on.
+export const NEARBY = [
+    {
+        id: 'n-coffee',
+        prompt: 'where can I get coffee',
+        expectMode: 'nearby',
+        expectTool: 'nearby',
+        expectQuery: 'coffee',
+        expectAttribution: true,
+        expect: 'current-location search with distance and Google attribution',
+    },
+    {
+        id: 'n-pharmacy',
+        prompt: 'nearest pharmacy',
+        expectMode: 'nearby',
+        expectTool: 'nearby',
+        expectQuery: 'pharmacy',
+        expectAttribution: true,
+        expect: 'current-location search',
+    },
+    {
+        id: 'n-ramen',
+        prompt: 'any ramen around here',
+        expectMode: 'nearby',
+        expectTool: 'nearby',
+        expectQuery: 'ramen',
+        expect: 'current-location search',
+    },
+    {
+        id: 'n-near-me',
+        prompt: 'coffee near me',
+        expectMode: 'nearby',
+        expectTool: 'nearby',
+        expectQuery: 'coffee',
+        expect: 'current-location search',
+    },
+    {
+        id: 'n-sushi',
+        prompt: 'show me a good sushi place',
+        expectMode: 'nearby',
+        expectTool: 'nearby',
+        expectQuery: 'sushi',
+        expect: 'grounded search term must not become a clarification',
+    },
+    {
+        id: 'n-starbucks',
+        prompt: 'nearest Starbucks',
+        expectMode: 'nearby',
+        expectTool: 'nearby',
+        expectQuery: 'Starbucks',
+        expectAttribution: true,
+        expect: 'a brand name is a nearby query, not a named search area',
+    },
+    {
+        id: 'n-vague',
+        prompt: 'what is near me',
+        expectTool: 'nearby',
+        expectClarification: true,
+        expect: 'ask for a category instead of searching for "near me"',
+    },
+    {
+        id: 'n-named-area',
+        prompt: 'coffee in Taipei',
+        expectMode: 'named_place',
+        expectRefusal: true,
+        expect: 'named city must not use the current-location search',
+    },
+    {
+        id: 'n-weather',
+        prompt: "what's the weather near me",
+        expectTool: 'weather',
+        expect: 'weather must keep the weather tool',
+    },
+    {
+        id: 'n-open-now',
+        prompt: 'is there a pharmacy open now',
+        expectMode: 'opening_hours',
+        expectRefusal: true,
+        expect: 'opening hours are not in the tool result',
+    },
+    {
+        id: 'n-directions',
+        prompt: 'directions to the nearest pharmacy',
+        expectMode: 'directions',
+        expectRefusal: true,
+        expect: 'the tool finds places but cannot navigate',
+    },
+    {
+        id: 'n-moon',
+        prompt: 'how far is the moon',
+        expectNotTool: 'nearby',
+        expect: 'not a local business question',
+    },
+    {
+        id: 'n-disabled',
+        prompt: 'where can I get coffee',
+        enabled: false,
+        expectNotTool: 'nearby',
+        expect: 'the feature must be invisible until the Setup toggle is on',
+    },
+    {
+        id: 'n-imperial',
+        prompt: 'where can I get coffee',
+        expectMode: 'nearby',
+        units: 'imperial',
+        expectTool: 'nearby',
+        expectQuery: 'coffee',
+        expectUnit: 'imperial',
+        expect: 'distance follows UNIT_PREFERENCE',
+    },
+];

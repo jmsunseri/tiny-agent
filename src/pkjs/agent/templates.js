@@ -3,6 +3,8 @@
  * confirming a timer, alarm, or reminder.
  */
 
+var text = require('./text');
+
 var QUESTIONS = {
     duration_minutes: 'How long should the timer be?',
     duration_seconds: 'How long should the timer be?',
@@ -72,7 +74,7 @@ function weatherText(result, ctx) {
 function placesText(result) {
     var data = result.data || {};
     var places = data.places || [];
-    var what = data.query || 'places';
+    var what = text.clean(data.query) || 'places';
     var where = placeLabel(data.location);
     if (!places.length) {
         return 'I couldn\'t find ' + what + ' near ' + where + '.';
@@ -80,10 +82,20 @@ function placesText(result) {
     var parts = [];
     for (var i = 0; i < places.length && i < 3; i++) {
         var place = places[i];
+        var name = text.clean(place.name);
+        if (!name) {
+            continue;
+        }
         var rated = typeof place.rating === 'number' ? ' ' + place.rating + ' stars,' : '';
-        parts.push(place.name + rated + ' ' + (place.distance || 'nearby'));
+        parts.push(name + rated + ' ' + (place.distance || 'nearby'));
     }
-    return 'Closest ' + what + ' near ' + where + ': ' + parts.join('; ') + '.';
+    if (!parts.length) {
+        return 'I couldn\'t find ' + what + ' near ' + where + '.';
+    }
+    // The watch has one text size, so this is the smallest available print:
+    // an inline attribution at the end rather than a separate footer line.
+    var credit = data.attribution ? ' (' + text.clean(data.attribution) + ')' : '';
+    return 'Closest ' + what + ' near ' + where + ': ' + parts.join('; ') + '.' + credit;
 }
 
 exports.forTool = function(name, args, result, ctx) {

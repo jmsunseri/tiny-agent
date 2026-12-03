@@ -15,6 +15,7 @@
     "eval:multi": "node tools/eval/router-check.mjs --multi",
     "eval:preflight": "node tools/eval/preflight-check.mjs",
     "eval:weather": "node tools/eval/weather-check.mjs",
+    "eval:nearby": "node tools/eval/nearby-check.mjs",
     "eval:convert": "node tools/eval/convert-check.mjs",
     "eval:timer": "node tools/eval/timer-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
@@ -50,7 +51,7 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To answer weather questions about where you are",
+        "reason": "To answer weather questions and, if you opt in to the alpha nearby-places feature, find places near you",
         "required": false
       },
       {
@@ -60,7 +61,7 @@
       },
       {
         "name": "Internet",
-        "reason": "To run the AI model, search the web, read result pages, get weather, and sync reminders",
+        "reason": "To run the AI model, search the web, read result pages, get weather, look up nearby places when enabled, and sync reminders",
         "required": true
       },
       {

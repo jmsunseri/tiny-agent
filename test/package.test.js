@@ -16,4 +16,11 @@ describe("app manifest", () => {
 		expect(clockPermission).toMatchObject({ required: false });
 		expect(clockPermission.reason).toContain("phone");
 	});
+
+	it("discloses the alpha nearby use of location and internet", () => {
+		const location = pkg.pebble.usesPermissions.find(entry => entry.name === "Location");
+		expect(location.reason).toContain("nearby");
+		const internet = pkg.pebble.usesPermissions.find(entry => entry.name === "Internet");
+		expect(internet.reason).toContain("nearby");
+	});
 });

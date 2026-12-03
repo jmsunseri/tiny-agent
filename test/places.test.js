@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -7,11 +7,13 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const places = require("../src/pkjs/agent/tools/places.js");
 const http = require("../src/pkjs/agent/http.js");
-const geocode = require("../src/pkjs/agent/geocode.js");
 const location = require("../src/pkjs/location.js");
 const templates = require("../src/pkjs/agent/templates.js");
+const tools = require("../src/pkjs/agent/tools/index.js");
+const settings = require("../src/pkjs/agent/settings.js");
 
 const HERE = { lat: 25.0478, lon: 121.517 };
+const UNAVAILABLE = "Locations are unavailable right now.";
 
 // A real response captured from Google's place search, cut down to four places.
 // The field offsets in it are the ones the parser depends on, so this fixture
@@ -23,29 +25,29 @@ const CAPTURED = readFileSync(
 const PREFIXED = ")]}'\n" + CAPTURED;
 
 const originalGetText = http.getText;
-const originalGeocode = geocode.resolve;
 const originalLocation = location.request;
 
 afterEach(() => {
 	http.getText = originalGetText;
-	geocode.resolve = originalGeocode;
 	location.request = originalLocation;
+	vi.restoreAllMocks();
 });
 
 // test/setup.js gives every test file a shared memory localStorage, so the
-// ten-minute cache would otherwise leak results from one case into the next.
+// ten-minute cache and the Clay settings would otherwise leak between cases.
 beforeEach(() => {
 	localStorage.clear();
 });
 
-// Node has no localStorage, so the cache is inert here: every run fetches.
 function stubResponse(body, status = 200) {
 	let requested = "";
+	let sent = null;
 	http.getText = (url, headers, timeout, callback) => {
 		requested = url;
+		sent = headers;
 		callback(null, status, body);
 	};
-	return () => requested;
+	return () => ({ url: requested, headers: sent });
 }
 
 function runTool(args, ctx) {
@@ -53,6 +55,31 @@ function runTool(args, ctx) {
 		places.nearby.run(args || {}, ctx || {}, resolve);
 	});
 }
+
+describe("nearby availability", () => {
+	it("is off by default and hidden from the router until the alpha toggle is on", () => {
+		expect(settings.DEFAULTS.NEARBY_ALPHA).toBe(false);
+		localStorage.setItem("clay-settings", JSON.stringify({}));
+		expect(tools.get("nearby")).toBeNull();
+		expect(tools.criteria()).not.toHaveProperty("nearby");
+
+		localStorage.setItem("clay-settings", JSON.stringify({ NEARBY_ALPHA: true }));
+		expect(tools.get("nearby").name).toBe("nearby");
+		expect(tools.criteria()).toHaveProperty("nearby");
+	});
+
+	it("searches near me only and classifies the request with an enum", () => {
+		expect(places.nearby.fields.location).toBeUndefined();
+		expect(places.nearby.fields.place).toBeUndefined();
+		expect(places.nearby.fields.query.acceptGrounded).toBe(true);
+		expect(places.nearby.fields.mode).toMatchObject({
+			type: "enum",
+			enum: ["nearby", "named_place", "opening_hours", "directions"],
+		});
+		expect(places.nearby.required).toEqual(["query"]);
+		expect(places.nearby.requiresSetting).toBe("NEARBY_ALPHA");
+	});
+});
 
 describe("nearby place parsing", () => {
 	it("reads the places out of the captured payload", () => {
@@ -71,6 +98,19 @@ describe("nearby place parsing", () => {
 		expect(places.parsePlaces("<html><body>unusual traffic</body></html>")).toBeNull();
 		expect(places.parsePlaces("")).toBeNull();
 	});
+
+	it("cleans HTML entities and strips tags from display text", () => {
+		const place = [];
+		place[11] = "Cafe &amp; <b>Bakery</b>";
+		place[13] = ["Cafe"];
+		place[39] = "A &amp; B";
+		const group = [];
+		group[14] = place;
+		const body = JSON.stringify([[null, [group]]]);
+		const parsed = places.parsePlaces(")]}'\n" + body);
+		expect(parsed[0].name).toBe("Cafe & Bakery");
+		expect(parsed[0].address).toBe("A & B");
+	});
 });
 
 describe("nearby request", () => {
@@ -81,6 +121,14 @@ describe("nearby request", () => {
 		expect(decodeURIComponent(url)).toContain("!2d" + HERE.lon + "!3d" + HERE.lat);
 		expect(url).toContain("hl=en-US");
 		expect(url).toContain("gl=US");
+	});
+
+	it("does not spoof a browser User-Agent", async () => {
+		location.request = callback => callback(null, HERE);
+		const request = stubResponse(PREFIXED);
+		await runTool({ query: "coffee" });
+		expect(request().headers).not.toHaveProperty("User-Agent");
+		expect(request().headers.Accept).toBe("application/json");
 	});
 
 	it("asks for names in the user's language", () => {
@@ -102,8 +150,14 @@ describe("nearby request", () => {
 
 	it("writes metres under a kilometre and kilometres above", () => {
 		expect(places.distanceText(240.4)).toBe("240 m");
+		expect(places.distanceText(999.6)).toBe("1 km");
 		expect(places.distanceText(1234)).toBe("1.2 km");
 		expect(places.distanceText(null)).toBe("");
+	});
+
+	it("uses feet and miles for imperial users", () => {
+		expect(places.distanceText(240.4, "imperial")).toBe("789 ft");
+		expect(places.distanceText(1234, "imperial")).toBe("0.8 mi");
 	});
 
 	it("returns the closest places around the phone's location", async () => {
@@ -114,25 +168,19 @@ describe("nearby request", () => {
 		expect(result.data.query).toBe("coffee");
 		expect(result.data.location).toBe("your location");
 		expect(result.data.count).toBe(4);
+		expect(result.data.attribution).toBe("courtesy Google Maps");
 		expect(result.data.places.length).toBeLessThanOrEqual(5);
-		expect(url()).toContain("tbm=map");
+		expect(url().url).toContain("tbm=map");
 		const distances = result.data.places.map(p => p.meters);
 		expect(distances).toEqual([...distances].sort((a, b) => a - b));
 	});
 
-	it("resolves a named area instead of the phone's location", async () => {
-		let asked = "";
-		geocode.resolve = (query, callback) => {
-			asked = query;
-			callback(null, { lat: 25.0330, lon: 121.5654, label: "Taipei 101" });
-		};
-		location.request = () => {
-			throw new Error("geolocation should not be used for a named area");
-		};
+	it("ignores an old location argument and searches near the user", async () => {
+		location.request = callback => callback(null, HERE);
 		stubResponse(PREFIXED);
 		const result = await runTool({ query: "ramen", location: "Taipei 101" });
-		expect(asked).toBe("Taipei 101");
-		expect(result.data.location).toBe("Taipei 101");
+		expect(result.ok).toBe(true);
+		expect(result.data.location).toBe("your location");
 	});
 
 	it("asks for a search term when none was extracted", async () => {
@@ -141,20 +189,58 @@ describe("nearby request", () => {
 		expect(result.error).toBe("What should I look for nearby?");
 	});
 
-	it("reports an unreadable answer instead of an empty list", async () => {
+	it("refuses a named place instead of silently searching near the user", async () => {
+		let asked = false;
+		location.request = () => {
+			asked = true;
+			throw new Error("location should not be requested for a named place");
+		};
+		const result = await runTool({ query: "coffee", mode: "named_place" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe("I can only look near you right now.");
+		expect(asked).toBe(false);
+	});
+
+	it("refuses opening hours and directions instead of answering the wrong question", async () => {
+		const hours = await runTool({ query: "pharmacy", mode: "opening_hours" });
+		expect(hours.ok).toBe(false);
+		expect(hours.error).toContain("opening hours or directions");
+		const directions = await runTool({ query: "pharmacy", mode: "directions" });
+		expect(directions.ok).toBe(false);
+		expect(directions.error).toContain("opening hours or directions");
+	});
+
+	it("defaults to a nearby search when no mode was extracted", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(PREFIXED);
+		const result = await runTool({ query: "coffee" });
+		expect(result.ok).toBe(true);
+	});
+
+	it("reports unreadable results as unavailable", async () => {
 		location.request = callback => callback(null, HERE);
 		stubResponse("<html>sorry</html>");
 		const result = await runTool({ query: "coffee" });
 		expect(result.ok).toBe(false);
-		expect(result.error).toContain("couldn't read");
+		expect(result.error).toBe(UNAVAILABLE);
 	});
 
-	it("reports a non-200 answer", async () => {
+	it("reports a non-200 answer as unavailable", async () => {
 		location.request = callback => callback(null, HERE);
 		stubResponse("", 429);
 		const result = await runTool({ query: "coffee" });
 		expect(result.ok).toBe(false);
-		expect(result.error).toContain("answered with an error");
+		expect(result.error).toBe(UNAVAILABLE);
+	});
+
+	it("reports a network failure as unavailable", async () => {
+		location.request = callback => callback(null, HERE);
+		http.getText = (url, headers, timeout, callback) => {
+			callback({ code: "network", message: "Network request failed." });
+		};
+		const result = await runTool({ query: "coffee" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe(UNAVAILABLE);
 	});
 
 	it("surfaces a denied location instead of searching somewhere random", async () => {
@@ -177,15 +263,60 @@ describe("nearby request", () => {
 		expect(second.ok).toBe(true);
 		expect(second.data.places).toHaveLength(first.data.places.length);
 	});
+
+	it("expires cached results after ten minutes", async () => {
+		location.request = callback => callback(null, HERE);
+		let now = 1000000;
+		vi.spyOn(Date, "now").mockImplementation(() => now);
+		let calls = 0;
+		http.getText = (url, headers, timeout, callback) => {
+			calls++;
+			callback(null, 200, PREFIXED);
+		};
+		await runTool({ query: "coffee" });
+		now += 9 * 60 * 1000;
+		await runTool({ query: "coffee" });
+		expect(calls).toBe(1);
+		now += 2 * 60 * 1000;
+		await runTool({ query: "coffee" });
+		expect(calls).toBe(2);
+	});
+
+	it("caps the cache at eight queries", async () => {
+		location.request = callback => callback(null, HERE);
+		http.getText = (url, headers, timeout, callback) => callback(null, 200, PREFIXED);
+		for (let i = 0; i < places.MAX_CACHE_ENTRIES + 1; i++) {
+			await runTool({ query: "query " + i });
+		}
+		const cached = JSON.parse(localStorage.getItem("ta.places"));
+		expect(Object.keys(cached)).toHaveLength(places.MAX_CACHE_ENTRIES);
+	});
+
+	it("coalesces identical in-flight requests", async () => {
+		location.request = callback => callback(null, HERE);
+		let calls = 0;
+		http.getText = (url, headers, timeout, callback) => {
+			calls++;
+			setTimeout(() => callback(null, 200, PREFIXED), 0);
+		};
+		const [first, second] = await Promise.all([
+			runTool({ query: "coffee" }),
+			runTool({ query: "coffee" }),
+		]);
+		expect(calls).toBe(1);
+		expect(first.ok).toBe(true);
+		expect(second.ok).toBe(true);
+	});
 });
 
 describe("nearby reply", () => {
-	it("names the closest places with rating and distance", () => {
+	it("names the closest places with rating, distance and attribution", () => {
 		const reply = templates.forTool("nearby", { query: "coffee" }, {
 			ok: true,
 			data: {
 				query: "coffee",
 				location: "your location",
+				attribution: "courtesy Google Maps",
 				places: [
 					{ name: "Twin Brothers Coffee", rating: 4.6, distance: "240 m" },
 					{ name: "SOALSO.Cafe", rating: 4.8, distance: "237 m" },
@@ -194,8 +325,22 @@ describe("nearby reply", () => {
 				],
 			},
 		}).text;
-		expect(reply).toBe("Closest coffee near your location: Twin Brothers Coffee 4.6 stars, 240 m; SOALSO.Cafe 4.8 stars, 237 m; NOTCH Coffee 4.3 stars, 310 m.");
+		expect(reply).toBe("Closest coffee near your location: Twin Brothers Coffee 4.6 stars, 240 m; SOALSO.Cafe 4.8 stars, 237 m; NOTCH Coffee 4.3 stars, 310 m. (courtesy Google Maps)");
 		expect(reply).not.toContain("Fourth Place");
+	});
+
+	it("sanitizes names before they reach the watch", () => {
+		const reply = templates.forTool("nearby", { query: "coffee" }, {
+			ok: true,
+			data: {
+				query: "coffee",
+				location: "your location",
+				attribution: "courtesy Google Maps",
+				places: [{ name: "Cafe &amp; <b>Bakery</b>", rating: 4.2, distance: "20 m" }],
+			},
+		}).text;
+		expect(reply).toContain("Cafe & Bakery");
+		expect(reply).not.toContain("<b>");
 	});
 
 	it("says so when nothing was found", () => {
@@ -206,16 +351,32 @@ describe("nearby reply", () => {
 		expect(reply).toBe("I couldn't find pharmacy near your location.");
 	});
 
-	it("hands the model the query, area and closest places only", () => {
+	it("hands the model only the fields it needs, plus the attribution", () => {
 		const payload = places.nearby.synthesisData({
 			data: {
 				query: "coffee",
-				location: "Taipei 101",
+				location: "your location",
+				attribution: "courtesy Google Maps",
 				count: 20,
-				places: [1, 2, 3, 4, 5].map(n => ({ name: "place " + n })),
+				places: [1, 2, 3, 4, 5].map(n => ({
+					name: "place " + n,
+					rating: 4.5,
+					distance: n * 10 + " m",
+					categories: ["Cafe"],
+					address: "somewhere",
+					lat: 1,
+					lng: 2,
+					placeId: "id",
+					reviews: 99,
+				})),
 			},
 		});
 		expect(payload.query).toBe("coffee");
+		expect(payload.attribution).toBe("courtesy Google Maps");
 		expect(payload.places).toHaveLength(4);
+		expect(payload.places[0]).not.toHaveProperty("lat");
+		expect(payload.places[0]).not.toHaveProperty("lng");
+		expect(payload.places[0]).not.toHaveProperty("placeId");
+		expect(payload.places[0]).not.toHaveProperty("reviews");
 	});
 });

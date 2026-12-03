@@ -16,6 +16,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Search snippets and final replies are sanitized: HTML entities such as `&amp;`, tags, and repeated whitespace never reach the watch.
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
 - Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
+- An experimental **Alpha: find places near me** toggle on Setup can answer “where can I get coffee” with the closest shops, rating and distance. It is off by default because it sends the phone’s location and search term to Google and may be broken or throttled at any time. It only searches around the current location — not a named city or landmark — and does not cover opening hours or directions.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
 - Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
 - Theme colours and a font-size override in Clay, an Index Integration section with the optional notes and reminder copies plus the phone timer/alarm toggles, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, and an optional AI cleanup toggle.
@@ -125,6 +126,7 @@ npm run eval:pairs     # follow-up pairs: fast control vs history
 npm run eval:router    # where Clef sends each follow-up
 npm run eval:multi     # mixed-action routing
 npm run eval:weather   # weather day selection against live Clef/Clairic
+npm run eval:nearby    # alpha nearby routing, extraction, live availability and attribution
 npm run eval:convert   # unit conversion extraction, routing and deterministic math
 npm run eval:timer     # timer clock times, structured extraction and deterministic seconds
 npm run eval:context   # context disclosure and payload budgets
@@ -191,6 +193,8 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/agent/tools/reminders.js` | Reminder tool and optional copy to the Index Agent reminder destination |
 | `src/pkjs/agent/tools/alarms.js` | Timer/alarm tools, clock-time duration calculation, and watch or phone destinations |
 | `src/pkjs/agent/tools/convert.js` | Deterministic unit conversion (length, mass, volume, temperature, speed, area, time) |
+| `src/pkjs/agent/geocode.js` | Shared Open-Meteo place lookup for weather |
+| `src/pkjs/agent/tools/places.js` | Experimental nearby search, current location only, with Google Maps attribution |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
 | `src/pkjs/actions/timeline.js` | Rebble timeline pin insertion/deletion |
@@ -227,6 +231,6 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. If the notes app copy option is on, a copy of each new or updated note is also passed to the Pebble app, which saves it to the note destination you chose in the Index Agent settings. If the reminder app copy option is on, each new reminder is passed to the Pebble app and saved to the reminder destination chosen there. If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. If the notes app copy option is on, a copy of each new or updated note is also passed to the Pebble app, which saves it to the note destination you chose in the Index Agent settings. If the reminder app copy option is on, each new reminder is passed to the Pebble app and saved to the reminder destination chosen there. If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. If the experimental **Alpha: find places near me** option is on, a nearby request sends your phone's location and search term to Google and shows a “courtesy Google Maps” note; that feature may be broken or throttled at any time. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

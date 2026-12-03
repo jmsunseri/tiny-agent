@@ -107,11 +107,6 @@
           "type": "png",
           "name": "MIC_ICON",
           "file": "images/mic.png"
-        },
-        {
-          "type": "png",
-          "name": "ALARM_CLOCK",
-          "file": "images/alarm_clock.png"
         }
       ]
     }

@@ -18,7 +18,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
 - Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
-- Theme colours and a font-size override in Clay, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, an optional AI cleanup toggle, and an off-by-default copy to the user's Pebble notes destination.
+- Theme colours and a font-size override in Clay, an Index Integration section with the optional notes and reminder copies plus the phone timer/alarm toggles, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, and an optional AI cleanup toggle.
 
 ## A faster agent loop: resolve, route, extract, act, answer
 

@@ -157,6 +157,43 @@ function buildConfig(settings, allNotes, noteStats) {
 			})),
 		},
 		{
+			type: "section",
+			items: [
+				{
+					type: "heading",
+					defaultValue: "Index Integration",
+				},
+				{
+					type: "text",
+					defaultValue: "Go to Settings → General → Enable Index Feed.",
+				},
+				{
+					type: "toggle",
+					messageKey: "SEND_INDEX_NOTES",
+					label: "Also save a copy to my notes app",
+					defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
+				},
+				{
+					type: "toggle",
+					messageKey: "SEND_INDEX_REMINDERS",
+					label: "Also save reminders to my Pebble reminder app",
+					defaultValue: isOn(settings.SEND_INDEX_REMINDERS, false),
+				},
+				{
+					type: "toggle",
+					messageKey: "TIMER_ON_PHONE",
+					label: "Set timers on my phone instead of the watch",
+					defaultValue: isOn(settings.TIMER_ON_PHONE, false),
+				},
+				{
+					type: "toggle",
+					messageKey: "ALARM_ON_PHONE",
+					label: "Set alarms on my phone instead of the watch",
+					defaultValue: isOn(settings.ALARM_ON_PHONE, false),
+				},
+			],
+		},
+		{
 			type: "text",
 			defaultValue: "Theme colours apply to the watch. The bar uses the accent colour; the mic stays white.",
 		},
@@ -201,30 +238,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			defaultValue: isOn(settings.CONFIRM_TRANSCRIPT, false),
 		},
 		{
-			type: "toggle",
-			messageKey: "SEND_INDEX_REMINDERS",
-			label: "Also save reminders to my Pebble reminder app",
-			description: "Uses the reminder destination chosen in the Pebble app's Index Agent. " +
-				"Go to Settings → General → Enable Index Feed.",
-			defaultValue: isOn(settings.SEND_INDEX_REMINDERS, false),
-		},
-		{
-			type: "toggle",
-			messageKey: "TIMER_ON_PHONE",
-			label: "Set timers on my phone instead of the watch",
-			description: "Phone timers ring on your phone and are not listed or cancelled by Tiny. " +
-				"Go to Settings → General → Enable Index Feed.",
-			defaultValue: isOn(settings.TIMER_ON_PHONE, false),
-		},
-		{
-			type: "toggle",
-			messageKey: "ALARM_ON_PHONE",
-			label: "Set alarms on my phone instead of the watch",
-			description: "Phone alarms use the next occurrence of that time and are not listed or cancelled by Tiny. " +
-				"Go to Settings → General → Enable Index Feed.",
-			defaultValue: isOn(settings.ALARM_ON_PHONE, false),
-		},
-		{
 			type: "select",
 			messageKey: "AUTO_CLOSE_MINUTES",
 			label: "Close Tiny after inactivity",
@@ -263,14 +276,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			messageKey: "NOTE_AI_CLEAN",
 			label: "Use AI to clean up note text",
 			defaultValue: isOn(settings.NOTE_AI_CLEAN, true),
-		},
-		{
-			type: "toggle",
-			messageKey: "SEND_INDEX_NOTES",
-			label: "Also save a copy to my notes app",
-			description: "Uses the note destination chosen in the Pebble app's Index Agent. " +
-				"Go to Settings → General → Enable Index Feed.",
-			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
 		},
 		{
 			type: "notes-list",

@@ -757,7 +757,74 @@ function convertEntries(file, data) {
     return entries;
 }
 
+function proximityEntries(file, data, kind) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var args = row.args || {};
+        var live = row.live ? (row.unavailable ? 'unavailable' : row.refusal ? 'refused' : row.clarification ? 'clarify' : 'ok') : 'off';
+        var metrics = [
+            { label: 'Tool', value: row.tool || '-' },
+            { label: kind === 'directions' ? 'Travel' : 'Mode', value: kind === 'directions' ? (row.travelMode || '-') : (args.mode || '-') },
+            { label: 'Query', value: args.query || '-' },
+            { label: 'Enabled', value: row.enabled ? 'yes' : 'no' },
+            { label: 'Live', value: live },
+            { label: 'Time', value: row.ms + ' ms' },
+        ];
+        if (row.attribution) {
+            metrics.push({ label: 'Attribution', value: row.attribution });
+        }
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var responseBlocks = [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }];
+        if (row.attribution) {
+            responseBlocks.push({ label: 'Attribution footer', text: row.attribution, meta: {} });
+        }
+        entries.push({
+            key: file + ':' + row.id,
+            kind: kind,
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || kind) + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            result: row.failures && row.failures.length ? 'fail' :
+                (row.error ? 'error' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: responseBlocks,
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                row.args ? { label: 'Extracted arguments', text: JSON.stringify(row.args, null, 2) } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 export function normalizeReport(file, data) {
+    if (data && data.family === 'nearby' && data.cases && data.cases.length) {
+        return {
+            kind: 'nearby',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: proximityEntries(file, data, 'nearby'),
+        };
+    }
+    if (data && data.family === 'directions' && data.cases && data.cases.length) {
+        return {
+            kind: 'directions',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: proximityEntries(file, data, 'directions'),
+        };
+    }
     if (data && data.family === 'timer' && data.cases && data.cases.length) {
         return {
             kind: 'timer',
@@ -774,6 +841,16 @@ export function normalizeReport(file, data) {
             effort: '',
             generatedAt: data.generatedAt || '',
             entries: convertEntries(file, data),
+        };
+    }
+    if (data && data.cases && data.cases.length && data.cases[0].available !== undefined) {
+        var proximityKind = data.cases[0].travelMode !== undefined ? 'directions' : 'nearby';
+        return {
+            kind: proximityKind,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: proximityEntries(file, data, proximityKind),
         };
     }
     if (data && data.cases && data.cases.length && data.cases[0].when !== undefined) {
@@ -917,8 +994,12 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report)\.json$/.test(file)) {
             var runData = readJson(full);
+            if (runData && !runData.family) {
+                if (file === 'nearby-report.json') runData.family = 'nearby';
+                if (file === 'directions-report.json') runData.family = 'directions';
+            }
             var runNormalized = runData ? normalizeReport(file, runData) : null;
             if (runNormalized) {
                 reports.push({ file: file, kind: runNormalized.kind, model: runNormalized.model, effort: runNormalized.effort, generatedAt: runNormalized.generatedAt, count: runNormalized.entries.length });
@@ -1140,6 +1221,8 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.weather { color: #fbbf24; border-color: #78350f; }
 .badge.convert { color: #a5b4fc; border-color: #3730a3; }
 .badge.timer { color: #fda4af; border-color: #7f1d1d; }
+.badge.nearby { color: #fbbf24; border-color: #78350f; }
+.badge.directions { color: #86efac; border-color: #166534; }
 .badge.pass { color: var(--good); border-color: #276749; }
 .badge.clarification { color: var(--warn); border-color: #6b5520; }
 .badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }

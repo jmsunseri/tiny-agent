@@ -411,6 +411,7 @@ ensureOutDir();
 const outputPath = path.join(OUT_DIR, 'directions-report.json');
 writeJsonReport(outputPath, {
     generatedAt: new Date().toISOString(),
+    family: 'directions',
     credentials: source,
     chatModel: creds.model,
     location: { lat: EVAL_LAT, lon: EVAL_LON },

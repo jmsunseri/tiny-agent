@@ -432,6 +432,7 @@ ensureOutDir();
 const outputPath = path.join(OUT_DIR, 'nearby-report.json');
 writeJsonReport(outputPath, {
     generatedAt: new Date().toISOString(),
+    family: 'nearby',
     credentials: source,
     chatModel: creds.model,
     location: { lat: EVAL_LAT, lon: EVAL_LON },

@@ -94,6 +94,13 @@ function setAlarm(args, ctx, callback) {
         callback({ ok: false, error: 'I couldn\'t understand that time.' });
         return;
     }
+    // The extractor reports the minute separately from the date/time. When it
+    // is absent, the user named only an hour, so use the top of the hour.
+    var minute = Number(args.minute);
+    if (!isFinite(minute)) {
+        minute = 0;
+    }
+    date.setMinutes(Math.max(0, Math.min(59, Math.round(minute))), 0, 0);
     if (date.getTime() <= (new Date()).getTime()) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     }
@@ -253,6 +260,11 @@ exports.setAlarm = {
         time: {
             type: 'datetime',
             instructions: 'The local date and time the alarm should fire, in ISO 8601. If the user names a time that has already passed today, use tomorrow.'
+        },
+        minute: {
+            type: 'number',
+            integer: true,
+            instructions: 'The minute component of the alarm time, from 0 to 59, when the user names minutes. Leave this null when the user names only an hour so the alarm lands on the hour.'
         },
         name: nameField
     },

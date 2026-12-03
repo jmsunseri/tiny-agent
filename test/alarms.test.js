@@ -48,10 +48,52 @@ describe("timer and alarm tools", () => {
 			sentTime = time;
 			callback({ ok: true, data: {} });
 		};
-		const when = new Date(Date.now() + 3600000).toISOString();
-		const result = await new Promise(resolve => alarms.setAlarm.run({ time: when, name: "wake" }, {}, resolve));
-		expect(sentTime).toBe(when);
+		const when = new Date();
+		when.setDate(when.getDate() + 1);
+		when.setHours(7, 30, 0, 0);
+		const result = await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when.toISOString(), minute: 30, name: "wake" },
+			{},
+			resolve
+		));
+		expect(sentTime).toBe(when.toISOString());
 		expect(result.text).toContain("Alarm set for");
+	});
+
+	it("uses the structured minute when one is provided", async () => {
+		let sent = null;
+		watch.setAlarm = (time, name, callback) => {
+			sent = new Date(time);
+			callback({ ok: true, data: {} });
+		};
+		const when = new Date();
+		when.setDate(when.getDate() + 1);
+		when.setHours(8, 0, 0, 0);
+		await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when.toISOString(), minute: 9 },
+			{},
+			resolve
+		));
+		expect(sent.getHours()).toBe(8);
+		expect(sent.getMinutes()).toBe(9);
+	});
+
+	it("uses the top of the hour when no minute is provided", async () => {
+		let sent = null;
+		watch.setAlarm = (time, name, callback) => {
+			sent = new Date(time);
+			callback({ ok: true, data: {} });
+		};
+		const when = new Date();
+		when.setDate(when.getDate() + 1);
+		when.setHours(8, 9, 0, 0);
+		await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when.toISOString() },
+			{},
+			resolve
+		));
+		expect(sent.getHours()).toBe(8);
+		expect(sent.getMinutes()).toBe(0);
 	});
 
 	it("lists running timers", async () => {
@@ -103,7 +145,7 @@ describe("timer and alarm tools", () => {
 		const when = new Date();
 		when.setHours(7, 30, 0, 0);
 		const result = await new Promise(resolve => alarms.setAlarm.run(
-			{ time: when.toISOString(), name: "wake" },
+			{ time: when.toISOString(), minute: 30, name: "wake" },
 			{},
 			resolve
 		));
@@ -144,7 +186,7 @@ describe("timer and alarm tools", () => {
 		when.setDate(when.getDate() + 2);
 		when.setHours(7, 30, 0, 0);
 		const result = await new Promise(resolve => alarms.setAlarm.run(
-			{ time: when.toISOString() },
+			{ time: when.toISOString(), minute: 30 },
 			{},
 			resolve
 		));

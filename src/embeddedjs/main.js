@@ -22,6 +22,7 @@ const MESSAGE_KEYS = [
 	"Settings",
 	"Command",
 	"CommandResult",
+	"Attribution",
 ];
 
 const FONT_STEPS = [14, 18, 24, 28];
@@ -105,8 +106,12 @@ function saveCachedHistory() {
 	// keeps the write small when the full history is under memory pressure.
 	const recent = history.slice(-2);
 	const cached = [];
-	for (const entry of recent)
-		cached.push({ role: entry.role, text: String(entry.text || "").slice(0, 160) });
+	for (const entry of recent) {
+		const item = { role: entry.role, text: String(entry.text || "").slice(0, 160) };
+		if (entry.attribution)
+			item.attribution = String(entry.attribution).slice(0, 120);
+		cached.push(item);
+	}
 	saveJson(HISTORY_KEY, cached);
 }
 
@@ -188,9 +193,12 @@ const whiteColor = render.makeColor(255, 255, 255);
 
 let bodyFont = null;
 let boldFont = null;
+let footerFont = null;
 let alertTitleFont = null;
 let alertSubFont = null;
 let lineHeight = 18;
+let footerLineHeight = 14;
+const FOOTER_FONT_SIZE = FONT_STEPS[0];
 let dotsTimer = null;
 let dotsFrame = 0;
 
@@ -203,9 +211,11 @@ function rebuildFont() {
 	const size = fontSize();
 	bodyFont = new render.Font("Gothic-Regular", size);
 	boldFont = new render.Font("Gothic-Bold", size);
+	footerFont = new render.Font("Gothic-Regular", FOOTER_FONT_SIZE);
 	alertTitleFont = new render.Font("Gothic-Bold", 28);
 	alertSubFont = new render.Font("Gothic-Regular", 18);
 	lineHeight = Math.max(size + 2, bodyFont.height);
+	footerLineHeight = Math.max(FOOTER_FONT_SIZE + 1, footerFont.height);
 }
 
 function hintVisible() {
@@ -220,20 +230,29 @@ function buildItems() {
 			text: entry.text,
 			prefix: entry.role === "user" ? "Me: " : "Tiny: ",
 		});
+		if (entry.attribution) {
+			items.push({
+				role: "assistant",
+				text: entry.attribution,
+				prefix: "",
+				small: true,
+			});
+		}
 	}
 	if (hintVisible())
 		items.push({ role: "assistant", text: HINT_TEXT, prefix: "Tiny: " });
 }
 
-function measureLine(text, prefix, atStart) {
+function measureLine(text, prefix, atStart, font) {
+	const useFont = font || bodyFont;
 	if (atStart && prefix && text.startsWith(prefix)) {
 		const rest = text.slice(prefix.length);
-		return render.getTextWidth(prefix, boldFont) + (rest ? render.getTextWidth(rest, bodyFont) : 0);
+		return render.getTextWidth(prefix, boldFont) + (rest ? render.getTextWidth(rest, useFont) : 0);
 	}
-	return render.getTextWidth(text, bodyFont);
+	return render.getTextWidth(text, useFont);
 }
 
-function consumeLine(text, offset, width, prefix) {
+function consumeLine(text, offset, width, prefix, font) {
 	while (offset < text.length && text[offset] === " ")
 		offset++;
 	if (offset >= text.length)
@@ -244,7 +263,7 @@ function consumeLine(text, offset, width, prefix) {
 	let overflow = false;
 	while (end < text.length) {
 		const candidate = text.slice(offset, end + 1);
-		if (measureLine(candidate, prefix, offset === 0) > width) {
+		if (measureLine(candidate, prefix, offset === 0, font) > width) {
 			overflow = true;
 			break;
 		}
@@ -297,6 +316,8 @@ function layoutPage(start, collect) {
 	let offset = start.offset;
 	while (itemIndex < items.length) {
 		const item = items[itemIndex];
+		const itemFont = item.small ? footerFont : bodyFont;
+		const itemLineHeight = item.small ? footerLineHeight : lineHeight;
 		const text = item.prefix + item.text;
 		if (offset >= text.length) {
 			itemIndex++;
@@ -304,10 +325,10 @@ function layoutPage(start, collect) {
 			y += MESSAGE_GAP;
 			continue;
 		}
-		if (y + lineHeight > bottomLimit)
+		if (y + itemLineHeight > bottomLimit)
 			return { lines, next: { item: itemIndex, offset } };
-		const bounds = safeBounds(y, lineHeight);
-		const consumed = consumeLine(text, offset, bounds.width, item.prefix);
+		const bounds = safeBounds(y, itemLineHeight);
+		const consumed = consumeLine(text, offset, bounds.width, item.prefix, itemFont);
 		if (!consumed) {
 			itemIndex++;
 			offset = 0;
@@ -318,10 +339,10 @@ function layoutPage(start, collect) {
 		// continues below it. Otherwise the page shows only that first line,
 		// and the newest page would open there. A message that ends on the line
 		// may stay, and an empty page keeps the line so pagination progresses.
-		const finalLine = y + (lineHeight * 2) > bottomLimit;
+		const finalLine = y + (itemLineHeight * 2) > bottomLimit;
 		if (offset === 0 && lineCount && finalLine && consumed.next < text.length)
 			return { lines, next: { item: itemIndex, offset: 0 } };
-		const width = measureLine(consumed.line, item.prefix, offset === 0);
+		const width = measureLine(consumed.line, item.prefix, offset === 0, itemFont);
 		const x = ROUND
 			? bounds.left + Math.max(0, ((bounds.width - width) >> 1))
 			: bounds.left;
@@ -330,10 +351,11 @@ function layoutPage(start, collect) {
 				text: consumed.line,
 				x,
 				y,
+				font: itemFont,
 				color: item.role === "user" ? userColor : agentColor,
 				prefix: offset === 0 ? item.prefix : "",
 			});
-		y += lineHeight;
+		y += itemLineHeight;
 		lineCount++;
 		offset = consumed.next;
 		if (offset >= text.length) {
@@ -738,10 +760,10 @@ function drawLayout(page, offset) {
 			render.drawText(line.prefix, boldFont, line.color, line.x, line.y + offset);
 			const rest = line.text.slice(line.prefix.length);
 			if (rest)
-				render.drawText(rest, bodyFont, line.color, line.x + render.getTextWidth(line.prefix, boldFont), line.y + offset);
+				render.drawText(rest, line.font || bodyFont, line.color, line.x + render.getTextWidth(line.prefix, boldFont), line.y + offset);
 		}
 		else if (line.text) {
-			render.drawText(line.text, bodyFont, line.color, line.x, line.y + offset);
+			render.drawText(line.text, line.font || bodyFont, line.color, line.x, line.y + offset);
 		}
 	}
 }
@@ -832,12 +854,15 @@ function refreshHistory(goNewest) {
 	draw();
 }
 
-function appendMessage(role, text) {
-	history.push({
+function appendMessage(role, text, attribution) {
+	const entry = {
 		role,
 		text: String(text || "").slice(0, MAX_TEXT),
 		at: Date.now(),
-	});
+	};
+	if (attribution)
+		entry.attribution = String(attribution).slice(0, 200);
+	history.push(entry);
 	trimHistory();
 	saveCachedHistory();
 	refreshHistory(true);
@@ -910,7 +935,7 @@ function setupMessage() {
 			onReadable() {
 				const msg = this.read();
 				if (msg.has("Reply"))
-					handleReply(msg.get("Reply"), false);
+					handleReply(msg.get("Reply"), false, msg.get("Attribution"));
 				if (msg.has("Error"))
 					handleReply(msg.get("Error"), true);
 				if (msg.has("HistoryItem"))
@@ -944,7 +969,7 @@ function setupMessage() {
 	}
 }
 
-function handleReply(text, isError) {
+function handleReply(text, isError, attribution) {
 	// The watch already gave up after COMMAND_TIMEOUT and showed "That took
 	// too long." A late answer must not arrive under that message as a second,
 	// unrelated reply. Async note errors still belong in the conversation.
@@ -965,7 +990,7 @@ function handleReply(text, isError) {
 	dictating = false;
 	stopDots();
 	resetAutoClose();
-	appendMessage("assistant", String(text || (isError ? "Something went wrong." : "")));
+	appendMessage("assistant", String(text || (isError ? "Something went wrong." : "")), attribution);
 	if (!isError && settings.vibration)
 		Vibes.shortPulse();
 	flushQueuedPrompts();
@@ -986,6 +1011,7 @@ function handleHistoryItem(raw) {
 	incomingHistory.items[item.i] = {
 		role: item.role === "user" ? "user" : "assistant",
 		text: String(item.text || ""),
+		attribution: String(item.attribution || ""),
 		at: item.at || 0,
 	};
 }

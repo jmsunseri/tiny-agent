@@ -492,7 +492,7 @@ exports.nearby = {
             attribution: data.attribution
         };
     },
-    synthesisNote: 'Lead with the closest place and include its distance. Do not mention places that are not in the result, and do not invent ratings. End the reply with "(courtesy Google Maps)".',
+    synthesisNote: 'Lead with the closest place and include its distance. Do not mention places that are not in the result, and do not invent ratings. Do not add an attribution; the app adds it separately.',
     thought: function() {
         return 'Looking nearby...';
     },

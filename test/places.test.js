@@ -332,9 +332,10 @@ describe("nearby reply", () => {
 					{ name: "Fourth Place", rating: 4.9, distance: "400 m" },
 				],
 			},
-		}).text;
-		expect(reply).toBe("Closest coffee near your location: Twin Brothers Coffee 4.6 stars, 240 m; SOALSO.Cafe 4.8 stars, 237 m; NOTCH Coffee 4.3 stars, 310 m. (courtesy Google Maps)");
-		expect(reply).not.toContain("Fourth Place");
+		});
+		expect(reply.text).toBe("Twin Brothers Coffee 4.6 stars, 240 m; SOALSO.Cafe 4.8 stars, 237 m; NOTCH Coffee 4.3 stars, 310 m.");
+		expect(reply.attribution).toBe("courtesy Google Maps");
+		expect(reply.text).not.toContain("Fourth Place");
 	});
 
 	it("sanitizes names before they reach the watch", () => {
@@ -356,7 +357,7 @@ describe("nearby reply", () => {
 			ok: true,
 			data: { query: "pharmacy", location: "your location", places: [] },
 		}).text;
-		expect(reply).toBe("I couldn't find pharmacy near your location.");
+		expect(reply).toBe("No pharmacy nearby.");
 	});
 
 	it("hands the model only the fields it needs, plus the attribution", () => {

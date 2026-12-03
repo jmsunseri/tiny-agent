@@ -95,7 +95,8 @@
       "SettingsRequest",
       "Settings",
       "Command",
-      "CommandResult"
+      "CommandResult",
+      "Attribution"
     ],
     "resources": {
       "media": [

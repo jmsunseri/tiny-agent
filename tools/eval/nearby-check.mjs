@@ -254,7 +254,7 @@ function check(item, row) {
         failures.push('nearby answered an unsupported request');
     }
     if (item.expectAttribution && row.reply && !row.unavailable && !row.clarification &&
-        !row.reply.includes('(courtesy Google Maps)')) {
+        !row.attribution) {
         failures.push('attribution missing');
     }
     if (item.expectUnit === 'imperial' && row.tool === 'nearby' && row.reply &&
@@ -330,6 +330,7 @@ for (const item of probes) {
         args: null,
         clarification: false,
         reply: '',
+        attribution: '',
         places: null,
         unavailable: false,
         refusal: false,
@@ -383,7 +384,9 @@ for (const item of probes) {
                             }
                         } else {
                             row.places = (result.data && result.data.places) || [];
-                            row.reply = templates.forTool('nearby', row.args, result, ctx).text;
+                            var rendered = templates.forTool('nearby', row.args, result, ctx);
+                            row.reply = rendered.text;
+                            row.attribution = rendered.attribution || '';
                         }
                     }
                 }
@@ -403,7 +406,8 @@ for (const item of probes) {
     rows.push(row);
 
     const flag = row.failures.length ? 'FAIL' : 'ok  ';
-    const reply = (row.reply || row.error || '').replace(/\s+/g, ' ').slice(0, 88);
+    const reply = ((row.reply || row.error || '') +
+        (row.attribution ? ' (' + row.attribution + ')' : '')).replace(/\s+/g, ' ').slice(0, 88);
     console.log(flag + ' ' + row.id);
     console.log('     prompt: ' + row.prompt);
     console.log('     available=' + (row.available ? 'yes' : 'no') +

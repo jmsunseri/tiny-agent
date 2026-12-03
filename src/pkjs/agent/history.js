@@ -116,16 +116,20 @@ function begin(preferredThreadId) {
     return data.threadId;
 }
 
-function append(role, text) {
+function append(role, text, attribution) {
     var data = load();
     if (!data.threadId) {
         data.threadId = newThreadId();
     }
-    data.turns.push({
+    var turn = {
         role: role,
         text: String(text || ''),
         at: (new Date()).getTime()
-    });
+    };
+    if (attribution) {
+        turn.attribution = String(attribution);
+    }
+    data.turns.push(turn);
     trim(data);
     save(data);
 }

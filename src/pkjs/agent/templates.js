@@ -75,9 +75,8 @@ function placesText(result) {
     var data = result.data || {};
     var places = data.places || [];
     var what = text.clean(data.query) || 'places';
-    var where = placeLabel(data.location);
     if (!places.length) {
-        return 'I couldn\'t find ' + what + ' near ' + where + '.';
+        return 'No ' + what + ' nearby.';
     }
     var parts = [];
     for (var i = 0; i < places.length && i < 3; i++) {
@@ -90,12 +89,9 @@ function placesText(result) {
         parts.push(name + rated + ' ' + (place.distance || 'nearby'));
     }
     if (!parts.length) {
-        return 'I couldn\'t find ' + what + ' near ' + where + '.';
+        return 'No ' + what + ' nearby.';
     }
-    // The watch has one text size, so this is the smallest available print:
-    // an inline attribution at the end rather than a separate footer line.
-    var credit = data.attribution ? ' (' + text.clean(data.attribution) + ')' : '';
-    return 'Closest ' + what + ' near ' + where + ': ' + parts.join('; ') + '.' + credit;
+    return parts.join('; ') + '.';
 }
 
 function directionsText(result) {
@@ -105,9 +101,8 @@ function directionsText(result) {
     var address = text.clean(place.address);
     var where = address ? ' @ ' + address : '';
     var mode = data.travel_mode === 'driving' ? 'drive' : 'walk';
-    var credit = data.attribution ? ' (' + text.clean(data.attribution) + ')' : '';
     return name + ' is ' + (data.distance_text || '') + ' away' + where + ', ' +
-        (data.duration_text || '') + ' ' + mode + '.' + credit;
+        (data.duration_text || '') + ' ' + mode + '.';
 }
 
 exports.forTool = function(name, args, result, ctx) {
@@ -115,10 +110,18 @@ exports.forTool = function(name, args, result, ctx) {
         return { text: weatherText(result, ctx) };
     }
     if (name === 'nearby') {
-        return { text: placesText(result) };
+        var nearbyData = result.data || {};
+        var hasPlaces = nearbyData.places && nearbyData.places.length;
+        return {
+            text: placesText(result),
+            attribution: hasPlaces ? (nearbyData.attribution || '') : ''
+        };
     }
     if (name === 'directions') {
-        return { text: directionsText(result) };
+        return {
+            text: directionsText(result),
+            attribution: (result.data && result.data.attribution) || ''
+        };
     }
     if (name === 'websearch') {
         return { text: result.text || 'I found some results, but could not summarise them.' };

@@ -152,7 +152,7 @@ exports.directions = {
             attribution: data.attribution
         };
     },
-    synthesisNote: 'Use the place name, address, distance and travel time exactly as given. End the reply with "(courtesy Google Maps; © OpenStreetMap contributors)".',
+    synthesisNote: 'Use the place name, address, distance and travel time exactly as given. Do not add an attribution; the app adds it separately.',
     thought: function() {
         return 'Checking directions...';
     },

@@ -137,8 +137,9 @@ describe("directions reply", () => {
 				duration_text: "2 min",
 				attribution: "courtesy Google Maps; © OpenStreetMap contributors",
 			},
-		}).text;
-		expect(reply).toBe("Starbucks is 131 m away @ 123 Main St, 2 min walk. (courtesy Google Maps; © OpenStreetMap contributors)");
+		});
+		expect(reply.text).toBe("Starbucks is 131 m away @ 123 Main St, 2 min walk.");
+		expect(reply.attribution).toBe("courtesy Google Maps; © OpenStreetMap contributors");
 	});
 
 	it("says drive for driving directions", () => {
@@ -151,8 +152,9 @@ describe("directions reply", () => {
 				duration_text: "1 min",
 				attribution: "courtesy Google Maps; © OpenStreetMap contributors",
 			},
-		}).text;
-		expect(reply).toContain(", 1 min drive.");
+		});
+		expect(reply.text).toContain(", 1 min drive.");
+		expect(reply.attribution).toContain("OpenStreetMap contributors");
 	});
 
 	it("omits the @ section when there is no address", () => {

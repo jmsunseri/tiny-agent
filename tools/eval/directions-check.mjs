@@ -248,7 +248,7 @@ function check(item, row) {
         failures.push('address missing');
     }
     if (item.expectAttribution && row.reply && !row.refusal && !row.unavailable &&
-        !row.reply.includes('OpenStreetMap contributors')) {
+        !row.attribution) {
         failures.push('attribution missing');
     }
     if (item.expectTravel === 'walking' && row.reply && !row.refusal && !row.unavailable &&
@@ -319,6 +319,7 @@ for (const item of probes) {
         liveError: null,
         live: false,
         reply: '',
+        attribution: '',
         data: null,
         error: null,
         failures: [],
@@ -365,7 +366,9 @@ for (const item of probes) {
                         } else {
                             row.data = result.data;
                             row.travelMode = result.data.travel_mode;
-                            row.reply = templates.forTool('directions', row.args, result, ctx).text;
+                            var rendered = templates.forTool('directions', row.args, result, ctx);
+                            row.reply = rendered.text;
+                            row.attribution = rendered.attribution || '';
                         }
                     }
                 }
@@ -385,7 +388,8 @@ for (const item of probes) {
     rows.push(row);
 
     const flag = row.failures.length ? 'FAIL' : 'ok  ';
-    const reply = (row.reply || row.error || '').replace(/\s+/g, ' ').slice(0, 96);
+    const reply = ((row.reply || row.error || '') +
+        (row.attribution ? ' (' + row.attribution + ')' : '')).replace(/\s+/g, ' ').slice(0, 96);
     console.log(flag + ' ' + row.id);
     console.log('     prompt: ' + row.prompt);
     console.log('     available=' + (row.available ? 'yes' : 'no') +

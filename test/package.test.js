@@ -17,6 +17,10 @@ describe("app manifest", () => {
 		expect(clockPermission.reason).toContain("phone");
 	});
 
+	it("declares the attribution message key", () => {
+		expect(pkg.pebble.messageKeys).toContain("Attribution");
+	});
+
 	it("discloses the alpha nearby use of location and internet", () => {
 		const location = pkg.pebble.usesPermissions.find(entry => entry.name === "Location");
 		expect(location.reason).toContain("nearby");

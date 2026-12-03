@@ -85,7 +85,7 @@ function placesText(result) {
         if (!name) {
             continue;
         }
-        var rated = typeof place.rating === 'number' ? ' ' + place.rating + ' stars,' : '';
+        var rated = typeof place.rating === 'number' ? ' ' + place.rating + ',' : '';
         var street = text.clean(place.street) || text.clean(place.address);
         var where = street ? ' @ ' + street : '';
         parts.push(name + rated + ' ' + (place.distance || 'nearby') + where);

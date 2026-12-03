@@ -335,7 +335,7 @@ describe("nearby reply", () => {
 				],
 			},
 		});
-		expect(reply.text).toBe("Twin Brothers Coffee 4.6 stars, 240 m @ No. 77, Huayin St; SOALSO.Cafe 4.8 stars, 237 m @ No. 12, Lane 8; NOTCH Coffee 4.3 stars, 310 m @ No. 35, Section 1.");
+		expect(reply.text).toBe("Twin Brothers Coffee 4.6, 240 m @ No. 77, Huayin St; SOALSO.Cafe 4.8, 237 m @ No. 12, Lane 8; NOTCH Coffee 4.3, 310 m @ No. 35, Section 1.");
 		expect(reply.attribution).toBe("courtesy Google Maps");
 		expect(reply.text).not.toContain("Fourth Place");
 	});

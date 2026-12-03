@@ -19,12 +19,12 @@ const PLACE = {
 };
 
 const originalRoute = route.route;
-const originalNearby = places.nearby.run;
+const originalLocationTool = places.location.run;
 const originalLocation = location.request;
 
 afterEach(() => {
 	route.route = originalRoute;
-	places.nearby.run = originalNearby;
+	places.location.run = originalLocationTool;
 	location.request = originalLocation;
 });
 
@@ -35,7 +35,7 @@ beforeEach(() => {
 
 function stubNearby(place = PLACE) {
 	let called = null;
-	places.nearby.run = (args, ctx, callback) => {
+	places.location.run = (args, ctx, callback) => {
 		called = args;
 		callback({ ok: true, data: { places: [place] } });
 	};
@@ -86,7 +86,7 @@ describe("directions request", () => {
 	it("uses the remembered place for a follow-up with no new query", async () => {
 		history.setPlaceFact(PLACE);
 		let nearbyCalled = false;
-		places.nearby.run = () => {
+		places.location.run = () => {
 			nearbyCalled = true;
 		};
 		const routed = stubRoute(131, 120);

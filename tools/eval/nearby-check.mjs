@@ -167,9 +167,17 @@ const places = require('../../src/pkjs/agent/tools/places.js');
 const location = require('../../src/pkjs/location.js');
 const settings = require('../../src/pkjs/agent/settings.js');
 
+let fixture = { lat: EVAL_LAT, lon: EVAL_LON };
 location.request = function(callback) {
-    callback(null, { lat: EVAL_LAT, lon: EVAL_LON });
+    callback(null, fixture);
 };
+
+function setFixture(next) {
+    fixture = next || { lat: EVAL_LAT, lon: EVAL_LON };
+    store.set('oldLat', String(fixture.lat));
+    store.set('oldLon', String(fixture.lon));
+    store.set('oldLocationAt', String(Date.now()));
+}
 
 function selected(list) {
     if (!ONLY)
@@ -250,39 +258,47 @@ function check(item, row) {
     if (item.expectClarification && !row.clarification) {
         failures.push('no clarification');
     }
-    if (item.expectRefusal && !row.refusal && row.tool === 'nearby') {
+    if (item.expectOff && !row.off) {
+        failures.push('off message missing');
+    }
+    if (item.expectCity && row.reply && !/^You're in /i.test(row.reply)) {
+        failures.push('city fallback missing');
+    }
+    if (item.expectRefusal && !row.refusal && row.tool === 'location') {
         failures.push('nearby answered an unsupported request');
     }
     if (item.expectAttribution && row.reply && !row.unavailable && !row.clarification &&
-        !row.attribution) {
+        !row.off && !row.attribution) {
         failures.push('attribution missing');
     }
     if (item.expectAddress && row.reply && !row.unavailable && !row.clarification &&
-        !row.reply.includes(' @ ')) {
+        !row.off && !row.reply.includes(' @ ')) {
         failures.push('address missing');
     }
-    if (item.expectUnit === 'imperial' && row.tool === 'nearby' && row.reply &&
-        !/\b(?:ft|mi)\b/.test(row.reply)) {
+    if (item.expectUnit === 'imperial' && row.tool === 'location' && row.reply &&
+        !row.off && !/\b(?:ft|mi)\b/.test(row.reply)) {
         failures.push('imperial distance missing');
     }
-    if (item.expectUnit === 'imperial' && row.reply && /\b(?:m|km)\b/.test(row.reply)) {
+    if (item.expectUnit === 'imperial' && row.reply && !row.off && /\b(?:m|km)\b/.test(row.reply)) {
         failures.push('metric distance leaked');
     }
-    if (row.tool === 'nearby' && row.live && !row.unavailable && !row.refusal && !row.clarification && row.places) {
+    if (row.tool === 'location' && row.live && !row.unavailable && !row.refusal &&
+        !row.clarification && !row.off && row.places) {
         const distances = row.places.map(place => place.meters).filter(m => typeof m === 'number');
         const sorted = distances.slice().sort((a, b) => a - b);
         if (JSON.stringify(distances) !== JSON.stringify(sorted)) {
             failures.push('places not sorted by distance');
         }
     }
-    if (item.expectTool === 'nearby' && row.live && !row.unavailable &&
-        !row.refusal && !row.clarification) {
+    if (item.expectTool === 'location' && row.live && !row.unavailable &&
+        !row.refusal && !row.clarification && !row.off &&
+        (!row.args || row.args.mode !== 'current')) {
         if (!row.places || row.places.length === 0) {
             failures.push('live result had no places');
         }
     }
-    if (REQUIRE_LIVE && !OFFLINE && item.expectTool === 'nearby' &&
-        !row.unavailable && !row.refusal && !row.clarification) {
+    if (REQUIRE_LIVE && !OFFLINE && item.expectTool === 'location' &&
+        !row.unavailable && !row.refusal && !row.clarification && !row.off) {
         if (!row.live) {
             failures.push('live call missing');
         } else if (row.liveError) {
@@ -319,6 +335,7 @@ let failures = 0;
 
 for (const item of probes) {
     setSettings(item.enabled !== false, item.units);
+    setFixture(item.location);
     const started = performance.now();
     const routed = await route(item.prompt);
     const row = {
@@ -327,7 +344,7 @@ for (const item of probes) {
         expect: item.expect || '',
         enabled: item.enabled !== false,
         units: item.units || null,
-        available: !!tools.get('nearby'),
+        available: !!tools.get('location'),
         tool: null,
         kind: null,
         needsSynthesis: null,
@@ -336,7 +353,9 @@ for (const item of probes) {
         reply: '',
         attribution: '',
         places: null,
+        place: null,
         unavailable: false,
+        off: false,
         refusal: false,
         liveError: null,
         live: false,
@@ -354,10 +373,10 @@ for (const item of probes) {
         row.kind = decision.kind || null;
         row.needsSynthesis = typeof decision.needsSynthesis === 'boolean' ? decision.needsSynthesis : null;
 
-        if (row.tool === 'nearby') {
-            const tool = tools.get('nearby');
+        if (row.tool === 'location') {
+            const tool = tools.get('location');
             if (!tool) {
-                row.error = 'nearby tool unavailable despite enabled case';
+                row.error = 'location tool unavailable despite enabled case';
             } else {
                 const extracted = await run(callback =>
                     extract.run(tool, extractionState(decision, ctx), callback));
@@ -369,18 +388,20 @@ for (const item of probes) {
                     if (value.issues && value.issues.length) {
                         row.clarification = true;
                         row.reply = templates.clarification(tool, value.issues);
-                    } else if (!OFFLINE || item.expectRefusal || item.expectClarification) {
+                    } else if (!OFFLINE || item.expectRefusal || item.expectClarification || item.expectOff) {
                         // Refusals and vague-query clarifications are local
                         // guards, so they are safe to exercise without the
                         // network. A normal search is skipped with --offline.
                         row.live = !OFFLINE;
                         const result = await runTool(callback =>
-                            tools.execute('nearby', row.args, ctx, callback));
+                            tools.execute('location', row.args, ctx, callback));
                         if (!result || !result.ok) {
-                            row.liveError = (result && result.error) || 'nearby tool failed';
+                            row.liveError = (result && result.error) || 'location tool failed';
                             row.reply = row.liveError;
                             if (row.liveError === places.UNAVAILABLE) {
                                 row.unavailable = true;
+                            } else if (row.liveError === places.OFF_MESSAGE) {
+                                row.off = true;
                             } else if (/can only look near you|can only find nearby places/i.test(row.liveError)) {
                                 row.refusal = true;
                             } else if (/look for nearby|search for/i.test(row.liveError)) {
@@ -388,7 +409,8 @@ for (const item of probes) {
                             }
                         } else {
                             row.places = (result.data && result.data.places) || [];
-                            var rendered = templates.forTool('nearby', row.args, result, ctx);
+                            row.place = (result.data && result.data.place) || null;
+                            var rendered = templates.forTool('location', row.args, result, ctx);
                             row.reply = rendered.text;
                             row.attribution = rendered.attribution || '';
                         }
@@ -417,7 +439,7 @@ for (const item of probes) {
     console.log('     available=' + (row.available ? 'yes' : 'no') +
         ' tool=' + (row.tool || '-') +
         ' query=' + ((row.args && row.args.query) || '-') +
-        ' live=' + (row.live ? (row.unavailable ? 'unavailable' : row.refusal ? 'refused' : row.clarification ? 'clarify' : 'ok') : 'off') +
+        ' live=' + (row.live ? (row.off ? 'off' : row.unavailable ? 'unavailable' : row.refusal ? 'refused' : row.clarification ? 'clarify' : 'ok') : 'off') +
         ' ' + row.ms + 'ms');
     console.log('     reply: ' + reply);
     if (row.failures.length) {

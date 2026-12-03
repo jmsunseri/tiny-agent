@@ -52,7 +52,7 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To answer weather questions and, if you opt in to the alpha nearby feature, find places near you and give walking or driving directions",
+        "reason": "To answer weather questions and, if you opt in to the alpha location services feature, describe where you are, find places near you, and give walking or driving directions",
         "required": false
       },
       {

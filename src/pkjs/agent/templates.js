@@ -106,16 +106,51 @@ function directionsText(result) {
         (data.duration_text || '') + ' ' + mode + '.';
 }
 
+function currentLocationText(result) {
+    var data = result.data || {};
+    var place = data.place;
+    var meters = place && typeof place.meters === 'number' ? place.meters : null;
+    var radius = typeof data.radius_meters === 'number' ? data.radius_meters : 100;
+    if (place && meters !== null && meters <= radius) {
+        var name = text.clean(place.name);
+        var address = text.clean(place.address);
+        if (name && address) {
+            return 'You\'re near ' + name + ', ' + address + '.';
+        }
+        if (address) {
+            return 'You\'re near ' + address + '.';
+        }
+    }
+    var city = text.clean(place && (place.city || place.area));
+    if (city) {
+        return 'You\'re in ' + city + '.';
+    }
+    var fallbackAddress = text.clean(place && place.address);
+    if (fallbackAddress) {
+        return 'You\'re near ' + fallbackAddress + '.';
+    }
+    if (data.coords) {
+        return 'You\'re at ' + data.coords + '.';
+    }
+    return 'I couldn\'t find a nearby place to describe your location.';
+}
+
 exports.forTool = function(name, args, result, ctx) {
     if (name === 'weather') {
         return { text: weatherText(result, ctx) };
     }
-    if (name === 'nearby') {
-        var nearbyData = result.data || {};
-        var hasPlaces = nearbyData.places && nearbyData.places.length;
+    if (name === 'location' || name === 'nearby') {
+        var locationData = result.data || {};
+        if (locationData.mode === 'current') {
+            return {
+                text: currentLocationText(result),
+                attribution: locationData.attribution || ''
+            };
+        }
+        var hasPlaces = locationData.places && locationData.places.length;
         return {
             text: placesText(result),
-            attribution: hasPlaces ? (nearbyData.attribution || '') : ''
+            attribution: hasPlaces ? (locationData.attribution || '') : ''
         };
     }
     if (name === 'directions') {
@@ -158,3 +193,4 @@ exports.errorText = function(result) {
 
 exports.placeLabel = placeLabel;
 exports.weatherText = weatherText;
+exports.currentLocationText = currentLocationText;

@@ -33,7 +33,7 @@ function placeError(message) {
 function findPlace(args, ctx, callback) {
     var query = clean(args && args.query);
     if (query) {
-        places.nearby.run({ query: query, mode: 'nearby' }, ctx, function(result) {
+        places.location.run({ query: query, mode: 'nearby' }, ctx, function(result) {
             if (!result || !result.ok || !result.data || !result.data.places ||
                 !result.data.places.length) {
                 callback(placeError((result && result.error) || 'I couldn\'t find that place.'));

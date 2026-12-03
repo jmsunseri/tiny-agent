@@ -31,6 +31,7 @@ const originalLocation = location.request;
 afterEach(() => {
 	http.getText = originalGetText;
 	location.request = originalLocation;
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
@@ -38,6 +39,7 @@ afterEach(() => {
 // ten-minute cache and the Clay settings would otherwise leak between cases.
 beforeEach(() => {
 	localStorage.clear();
+	localStorage.setItem("clay-settings", JSON.stringify({ NEARBY_ALPHA: true }));
 });
 
 function stubResponse(body, status = 200) {
@@ -51,38 +53,62 @@ function stubResponse(body, status = 200) {
 	return () => ({ url: requested, headers: sent });
 }
 
+function businessItem(name, address, lat, lng, city, area) {
+	const item = [];
+	item[10] = name;
+	item[11] = name;
+	item[39] = address;
+	item[9] = [null, null, lat, lng];
+	item[166] = area || city;
+	item[183] = [null, [null, null, null, null, null, city, "TW"]];
+	return item;
+}
+
+function placesBody(items) {
+	const groups = items.map(item => {
+		const group = [];
+		group[14] = item;
+		return group;
+	});
+	return ")]}'\n" + JSON.stringify([[null, groups]]);
+}
+
 function runTool(args, ctx) {
 	return new Promise(resolve => {
-		places.nearby.run(args || {}, ctx || {}, resolve);
+		places.location.run(args || {}, ctx || {}, resolve);
 	});
 }
 
-describe("nearby availability", () => {
-	it("is off by default and hidden from the router until the alpha toggle is on", () => {
+describe("location availability", () => {
+	it("stays visible when the alpha is off and reports the off message", async () => {
 		expect(settings.DEFAULTS.NEARBY_ALPHA).toBe(false);
 		localStorage.setItem("clay-settings", JSON.stringify({}));
-		expect(tools.get("nearby")).toBeNull();
-		expect(tools.criteria()).not.toHaveProperty("nearby");
+		expect(tools.get("location").name).toBe("location");
+		expect(tools.criteria()).toHaveProperty("location");
+
+		const result = await runTool({ query: "coffee" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe("Location services are currently off. Turn on in settings.");
 
 		localStorage.setItem("clay-settings", JSON.stringify({ NEARBY_ALPHA: true }));
-		expect(tools.get("nearby").name).toBe("nearby");
-		expect(tools.criteria()).toHaveProperty("nearby");
+		expect(tools.get("location").name).toBe("location");
+		expect(tools.criteria()).toHaveProperty("location");
 	});
 
 	it("searches near me only and classifies the request with an enum", () => {
-		expect(places.nearby.fields.location).toBeUndefined();
-		expect(places.nearby.fields.place).toBeUndefined();
-		expect(places.nearby.fields.query.acceptGrounded).toBe(true);
-		expect(places.nearby.fields.mode).toMatchObject({
+		expect(places.location.fields.location).toBeUndefined();
+		expect(places.location.fields.place).toBeUndefined();
+		expect(places.location.fields.query.acceptGrounded).toBe(true);
+		expect(places.location.fields.mode).toMatchObject({
 			type: "enum",
-			enum: ["nearby", "named_place", "opening_hours", "directions"],
+			enum: ["current", "nearby", "named_place", "opening_hours", "directions"],
 		});
-		expect(places.nearby.required).toEqual(["query"]);
-		expect(places.nearby.requiresSetting).toBe("NEARBY_ALPHA");
+		expect(places.location.required).toEqual([]);
+		expect(places.location.requiresSetting).toBeUndefined();
 	});
 });
 
-describe("nearby place parsing", () => {
+describe("location place parsing", () => {
 	it("reads the places out of the captured payload", () => {
 		const parsed = places.parsePlaces(PREFIXED);
 		expect(parsed).toHaveLength(4);
@@ -92,6 +118,14 @@ describe("nearby place parsing", () => {
 		expect(parsed[0].lng).toBe(121.5159776);
 		expect(parsed[0].address).toContain("南陽街26號");
 		expect(parsed[0].placeId).toMatch(/^0x/);
+	});
+
+	it("reads the city and area fields used by the current-location reply", () => {
+		const parsed = places.parsePlaces(placesBody([
+			businessItem("Corner Cafe", "100臺北市中正區某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區黎明里"),
+		]));
+		expect(parsed[0].city).toBe("臺北市中正區");
+		expect(parsed[0].area).toBe("臺北市中正區黎明里");
 	});
 
 	it("fails rather than inventing places when the body is a captcha page", () => {
@@ -115,7 +149,7 @@ describe("nearby place parsing", () => {
 	});
 });
 
-describe("nearby request", () => {
+describe("location request", () => {
 	it("sends the centre and window size in the viewport blob", () => {
 		const url = places.searchUrl("coffee", HERE.lat, HERE.lon, { language: "en-US" });
 		expect(url).toContain("tbm=map");
@@ -136,7 +170,35 @@ describe("nearby request", () => {
 	it("asks for names in the user's language", () => {
 		expect(places.localeFor({ language: "zh-TW" })).toEqual({ hl: "zh-TW", gl: "TW" });
 		expect(places.localeFor({ language: "en" })).toEqual({ hl: "en", gl: "" });
-		expect(places.localeFor({})).toBeNull();
+	});
+
+	it("falls back to the phone language when no explicit locale is set", () => {
+		vi.stubGlobal("navigator", { language: "en-US" });
+		expect(places.localeFor({})).toEqual({ hl: "en-US", gl: "US" });
+	});
+
+	it("falls back to the watch language when the phone language is unavailable", () => {
+		vi.stubGlobal("navigator", undefined);
+		const original = globalThis.Pebble.getActiveWatchInfo;
+		globalThis.Pebble.getActiveWatchInfo = () => ({ language: "ja-JP" });
+		try {
+			expect(places.localeFor({})).toEqual({ hl: "ja-JP", gl: "JP" });
+		}
+		finally {
+			globalThis.Pebble.getActiveWatchInfo = original;
+		}
+	});
+
+	it("returns no locale when no language is available", () => {
+		vi.stubGlobal("navigator", undefined);
+		const original = globalThis.Pebble.getActiveWatchInfo;
+		delete globalThis.Pebble.getActiveWatchInfo;
+		try {
+			expect(places.localeFor({})).toBeNull();
+		}
+		finally {
+			globalThis.Pebble.getActiveWatchInfo = original;
+		}
 	});
 
 	it("orders places by distance and labels the distance", () => {
@@ -196,6 +258,42 @@ describe("nearby request", () => {
 		const result = await runTool({}, {});
 		expect(result.ok).toBe(false);
 		expect(result.error).toBe("What should I look for nearby?");
+	});
+
+	it("finds the nearest business for a current-location request", async () => {
+		location.request = callback => callback(null, HERE);
+		const body = placesBody([
+			businessItem("Far Cafe", "106臺北市大安區某路1號", 25.06, 121.53, "臺北市大安區", "臺北市大安區"),
+			businessItem("Corner Cafe", "100臺北市中正區某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區"),
+		]);
+		const request = stubResponse(body);
+		const result = await runTool({ mode: "current" });
+		expect(result.ok).toBe(true);
+		expect(result.data.mode).toBe("current");
+		expect(result.data.place.name).toBe("Corner Cafe");
+		expect(result.data.place.meters).toBeLessThan(100);
+		expect(request().url).toContain("q=places");
+		expect(result.data.coords).toBe("25.0478, 121.5170");
+	});
+
+	it("uses the containing city when the nearest business is more than 100 m away", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("Far Cafe", "106臺北市大安區某路1號", 25.06, 121.53, "臺北市大安區", "臺北市大安區"),
+		]));
+		const result = await runTool({ mode: "current" });
+		expect(result.ok).toBe(true);
+		expect(result.data.place.meters).toBeGreaterThan(100);
+		expect(result.data.place.city).toBe("臺北市大安區");
+	});
+
+	it("falls back to coordinates when no nearby business answers", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([]));
+		const result = await runTool({ mode: "current" });
+		expect(result.ok).toBe(true);
+		expect(result.data.place).toBeNull();
+		expect(result.data.coords).toBe("25.0478, 121.5170");
 	});
 
 	it("refuses a named place instead of silently searching near the user", async () => {
@@ -318,9 +416,51 @@ describe("nearby request", () => {
 	});
 });
 
-describe("nearby reply", () => {
+describe("location reply", () => {
+	it("names the nearest business and address when it is within 100 m", () => {
+		const reply = templates.forTool("location", { mode: "current" }, {
+			ok: true,
+			data: {
+				mode: "current",
+				attribution: "courtesy Google Maps",
+				place: {
+					name: "Corner Cafe",
+					address: "100臺北市中正區某路2號",
+					meters: 42,
+					city: "臺北市中正區",
+				},
+			},
+		});
+		expect(reply.text).toBe("You're near Corner Cafe, 100臺北市中正區某路2號.");
+		expect(reply.attribution).toBe("courtesy Google Maps");
+	});
+
+	it("uses the city when the nearest business is farther than 100 m", () => {
+		const reply = templates.forTool("location", { mode: "current" }, {
+			ok: true,
+			data: {
+				mode: "current",
+				place: {
+					name: "Far Cafe",
+					address: "106臺北市大安區某路1號",
+					meters: 150,
+					city: "臺北市大安區",
+				},
+			},
+		});
+		expect(reply.text).toBe("You're in 臺北市大安區.");
+	});
+
+	it("uses coordinates when Google returned no nearby place", () => {
+		const reply = templates.forTool("location", { mode: "current" }, {
+			ok: true,
+			data: { mode: "current", place: null, coords: "25.0478, 121.5170" },
+		});
+		expect(reply.text).toBe("You're at 25.0478, 121.5170.");
+	});
+
 	it("names the closest places with distance, street and attribution", () => {
-		const reply = templates.forTool("nearby", { query: "coffee" }, {
+		const reply = templates.forTool("location", { query: "coffee" }, {
 			ok: true,
 			data: {
 				query: "coffee",
@@ -340,7 +480,7 @@ describe("nearby reply", () => {
 	});
 
 	it("sanitizes names before they reach the watch", () => {
-		const reply = templates.forTool("nearby", { query: "coffee" }, {
+		const reply = templates.forTool("location", { query: "coffee" }, {
 			ok: true,
 			data: {
 				query: "coffee",
@@ -354,7 +494,7 @@ describe("nearby reply", () => {
 	});
 
 	it("says so when nothing was found", () => {
-		const reply = templates.forTool("nearby", {}, {
+		const reply = templates.forTool("location", {}, {
 			ok: true,
 			data: { query: "pharmacy", location: "your location", places: [] },
 		}).text;
@@ -362,7 +502,7 @@ describe("nearby reply", () => {
 	});
 
 	it("hands the model only the fields it needs, plus the attribution", () => {
-		const payload = places.nearby.synthesisData({
+		const payload = places.location.synthesisData({
 			data: {
 				query: "coffee",
 				location: "your location",

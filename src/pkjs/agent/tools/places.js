@@ -22,6 +22,7 @@
 var http = require('../http');
 var history = require('../history');
 var log = require('../log');
+var settings = require('../settings');
 var text = require('../text');
 var location = require('../../location');
 
@@ -35,8 +36,13 @@ var MAX_CACHE_ENTRIES = 8;
 // Location can take up to 12s, and the watch gives the whole turn 30s. A
 // 15s fetch leaves room for the location fix without adding a second timeout.
 var FETCH_TIMEOUT_MS = 15000;
+// A business this close is a better description than a city name. Further
+// away, its address still gives us the containing city or district.
+var LOCALITY_RADIUS_METERS = 100;
+var CURRENT_QUERY = 'places';
 var ATTRIBUTION = 'courtesy Google Maps';
 var UNAVAILABLE = 'Locations are unavailable right now.';
+var OFF_MESSAGE = 'Location services are currently off. Turn on in settings.';
 
 // No spoofed browser identity: the endpoint answered without one in testing.
 // If Google starts requiring a browser UA, the request fails and the user gets
@@ -101,8 +107,27 @@ function viewportPb(lat, lng, span) {
         '!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!7i20!10b1';
 }
 
+function deviceLanguage() {
+    try {
+        if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+            return navigator.language;
+        }
+    } catch (e) {}
+    try {
+        if (typeof Pebble !== 'undefined' && Pebble &&
+            typeof Pebble.getActiveWatchInfo === 'function') {
+            var info = Pebble.getActiveWatchInfo();
+            if (info && info.language) {
+                return info.language;
+            }
+        }
+    } catch (e) {}
+    return '';
+}
+
 function localeFor(ctx) {
-    var code = String((ctx && ctx.language) || '').replace('_', '-');
+    var explicit = String((ctx && ctx.language) || '').replace(/^\s+|\s+$/g, '');
+    var code = String(explicit || deviceLanguage()).replace('_', '-');
     var match = code.match(/^([A-Za-z]{2,3})(?:-([A-Za-z]{2}))?$/);
     if (!match) {
         return null;
@@ -156,6 +181,8 @@ function parsePlaces(body) {
         }
         var address = cleanOrNull(value(item, 39));
         var street = cleanOrNull(value(item, 82, 1)) || cleanOrNull(value(item, 82, 2));
+        var area = cleanOrNull(value(item, 166));
+        var city = cleanOrNull(value(item, 183, 1, 5));
         var placeId = cleanOrNull(value(item, 10));
         var identity = placeId || name + '|' + (address || '');
         if (seen[identity]) {
@@ -168,6 +195,8 @@ function parsePlaces(body) {
             categories: cleanList(value(item, 13)),
             address: address,
             street: street,
+            area: area,
+            city: city,
             lat: numberOrNull(value(item, 9, 2)),
             lng: numberOrNull(value(item, 9, 3)),
             placeId: placeId
@@ -406,12 +435,65 @@ function buildResult(query, origin, places) {
     };
 }
 
+function coordsText(origin) {
+    return origin.lat.toFixed(4) + ', ' + origin.lon.toFixed(4);
+}
+
+// There is no reverse-geocode endpoint behind the Google Maps search the app
+// already uses. The nearest result still gives us a real street address and
+// its containing city/district, so use that: a close business names the spot,
+// a distant one falls back to its city. No second provider, no chat model.
+function currentLocation(ctx, callback) {
+    resolveOrigin(ctx, function(err, origin) {
+        if (err) {
+            callback({ ok: false, error: err.message || UNAVAILABLE });
+            return;
+        }
+        fetchShared(CURRENT_QUERY, origin, ctx, function(fetchErr, places) {
+            if (fetchErr) {
+                callback({ ok: false, error: fetchErr.message || UNAVAILABLE });
+                return;
+            }
+            var measured = measure(places, origin.lat, origin.lon, ctx && ctx.units);
+            var nearest = measured[0] || null;
+            log.info('location.current', {
+                nearest: nearest && nearest.name,
+                meters: nearest && nearest.meters,
+                city: nearest && nearest.city
+            });
+            callback({
+                ok: true,
+                data: {
+                    mode: 'current',
+                    location: origin.label || 'your location',
+                    place: nearest,
+                    coords: coordsText(origin),
+                    radius_meters: LOCALITY_RADIUS_METERS,
+                    attribution: ATTRIBUTION
+                },
+                text: null
+            });
+        });
+    });
+}
+
 function run(args, ctx, callback) {
     args = args || {};
+    // The tool stays visible to Clef when the alpha is off so both "where am
+    // I" and "nearest coffee" get the same deterministic off message instead
+    // of falling through to chat or web search.
+    if (!settings.getBoolean('NEARBY_ALPHA', false)) {
+        callback({ ok: false, error: OFF_MESSAGE });
+        return;
+    }
     // Clairic classifies the request kind. The tool does not inspect the
     // natural-language prompt for words such as "open" or "directions": those
     // are the extractor's job, and a language regex would only work in English.
     var mode = String(args.mode || 'nearby');
+    if (mode === 'current') {
+        currentLocation(ctx, callback);
+        return;
+    }
     if (mode === 'named_place') {
         callback({ ok: false, error: 'I can only look near you right now.' });
         return;
@@ -451,25 +533,24 @@ function run(args, ctx, callback) {
     });
 }
 
-exports.nearby = {
-    name: 'nearby',
-    description: 'Businesses and services near the user\'s current location, such as coffee, food, a pharmacy, a bank or a shop, with distance and street address. Experimental.',
-    criteria: 'Finding a business or service near the user\'s current location and how far away it is, for example "where can I get coffee", "nearest pharmacy", or "any ramen around here". Use only when the user means where they are now. Never use it when the request names a city, neighbourhood, landmark, or address such as "coffee in Taipei"; this tool cannot search a named place. Do not use it for directions or navigation, for opening hours or whether a place is open now, for facts about a place, or for the weather.',
+exports.location = {
+    name: 'location',
+    description: 'Location services for where the user is now: their current city, neighbourhood, or address, and businesses and services near them with distance and street address. Experimental.',
+    criteria: 'Location services for where the user is now: their current city, neighbourhood, address, or coordinates, and businesses, services, or places near them such as coffee, food, a pharmacy, a bank, or a shop, with distance and street address. Use this when the user asks where they are, what city or area they are in, what is near them, or to find a business or service around their current location. Do not use it for directions or navigation, for opening hours or whether a place is open now, for facts about a place, or for the weather. Never use it when the request names a city, neighbourhood, landmark, or address such as "coffee in Taipei"; this tool cannot search a named place.',
     fields: {
         query: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'The business, brand, or service type to search for, as a short term: "coffee", "pharmacy", "ramen", or "Starbucks". A business or brand name is allowed. Do not put a city, neighbourhood, landmark, or street address here. Leave empty when the user gives no type, as in a bare "what is near me".'
+            instructions: 'The business, brand, or service type to search for, as a short term: "coffee", "pharmacy", "ramen", or "Starbucks". A business or brand name is allowed. Do not put a city, neighbourhood, landmark, or street address here. Leave empty when the user gives no type, as in a bare "what is near me", or when they are asking where they are.'
         },
         mode: {
             type: 'enum',
-            enum: ['nearby', 'named_place', 'opening_hours', 'directions'],
-            instructions: 'Classify the request. Use nearby for a business or service around where the user is now. Use named_place if the user names a city, neighbourhood, landmark, or street address to search around. Use opening_hours if the user asks whether a place is open or when it opens or closes. Use directions if the user asks how to get somewhere or for navigation.'
+            enum: ['current', 'nearby', 'named_place', 'opening_hours', 'directions'],
+            instructions: 'Classify the request. Use current when the user asks where they are, their current city, neighbourhood, or address, or their current location. Use nearby for a business or service around where the user is now. Use named_place if the user names a city, neighbourhood, landmark, or street address to search around. Use opening_hours if the user asks whether a place is open or when it opens or closes. Use directions if the user asks how to get somewhere or for navigation.'
         }
     },
-    required: ['query'],
+    required: [],
     requiresKeys: [],
-    requiresSetting: 'NEARBY_ALPHA',
     // The deterministic template keeps the distance formatting and the Google
     // attribution consistent. The model should not rewrite a list of shops.
     noSynthesis: true,
@@ -503,6 +584,10 @@ exports.nearby = {
 
 exports.ATTRIBUTION = ATTRIBUTION;
 exports.UNAVAILABLE = UNAVAILABLE;
+exports.OFF_MESSAGE = OFF_MESSAGE;
+exports.CURRENT_QUERY = CURRENT_QUERY;
+exports.LOCALITY_RADIUS_METERS = LOCALITY_RADIUS_METERS;
+exports.currentLocation = currentLocation;
 exports.parsePlaces = parsePlaces;
 exports.viewportPb = viewportPb;
 exports.searchUrl = searchUrl;

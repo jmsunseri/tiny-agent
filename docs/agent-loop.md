@@ -761,7 +761,7 @@ Details:
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |
 | `src/pkjs/agent/tools/websearch.js` | Brave/Wikipedia search and synthesis projection |
 | `src/pkjs/agent/tools/events.js` | Structured next-event lookup from schema.org Event JSON-LD |
-| `src/pkjs/agent/tools/places.js` | Alpha nearby search, current location only, with Google Maps attribution |
+| `src/pkjs/agent/tools/places.js` | Alpha current-location and nearby search, with Google Maps attribution |
 | `src/pkjs/agent/tools/directions.js` | Alpha walking/driving summary for a nearby or remembered place |
 | `src/pkjs/agent/route.js` | OSRM walking/driving distance and duration |
 | `src/pkjs/agent/tools/wikipedia.js` | Free Wikipedia search |

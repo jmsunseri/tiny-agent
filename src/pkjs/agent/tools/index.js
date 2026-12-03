@@ -37,7 +37,7 @@ var TOOLS = [
     weather.weather,
     events.events,
     websearch.websearch,
-    places.nearby,
+    places.location,
     directions.directions
 ];
 

@@ -699,6 +699,13 @@ Details:
 - **One destination per kind.** `TIMER_ON_PHONE` and `ALARM_ON_PHONE` are separate, off-by-default
   Clay toggles. Each `set_timer` or `set_alarm` call takes exactly one path: the watch command or
   the phone clock plugin. It never writes to both.
+- **Clock-time timers.** A timer can also be expressed as a target clock time, such as "set a
+  timer for 8 am". The extractor supplies a structured `mode` (`clock` or `duration`), `ends_at`,
+  and an optional `minute`; when the minute is absent it is treated as zero. `alarms.js` computes
+  the next local occurrence of that time, subtracts 2 seconds for the delay before the timer is
+  actually started, and uses the resulting seconds. A time already in the past rolls to the next
+  day. An explicit duration such as "10 minutes" selects `mode=duration`, bypasses this
+  calculation, and is not shortened.
 - **Watch path.** With the toggle off, `src/pkjs/agent/tools/alarms.js` calls `watch.setTimer` or
   `watch.setAlarm`, which keeps the timer/alarm, list, cancellation and completion alert on the
   watch.

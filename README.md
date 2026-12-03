@@ -126,6 +126,7 @@ npm run eval:router    # where Clef sends each follow-up
 npm run eval:multi     # mixed-action routing
 npm run eval:weather   # weather day selection against live Clef/Clairic
 npm run eval:convert   # unit conversion extraction, routing and deterministic math
+npm run eval:timer     # timer clock times, structured extraction and deterministic seconds
 npm run eval:context   # context disclosure and payload budgets
 npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
@@ -188,7 +189,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
 | `src/pkjs/agent/tools/reminders.js` | Reminder tool and optional copy to the Index Agent reminder destination |
-| `src/pkjs/agent/tools/alarms.js` | Timer and alarm tools with independent watch or phone destinations |
+| `src/pkjs/agent/tools/alarms.js` | Timer/alarm tools, clock-time duration calculation, and watch or phone destinations |
 | `src/pkjs/agent/tools/convert.js` | Deterministic unit conversion (length, mass, volume, temperature, speed, area, time) |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
@@ -215,6 +216,7 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 
 - Up to 8 timers and alarms, with at least a minute between wakeups.
 - Names are optional.
+- **Timer until a clock time**: "set a timer for 8 am" uses a structured `mode=clock`, `ends_at`, and optional `minute`. Tiny computes the next occurrence of that local time, subtracts 2 seconds for the delay before the watch or phone starts the timer, and sends the resulting seconds. A duration such as "10 minutes" selects `mode=duration`, is used exactly as stated, and is not shortened.
 - **Watch or phone**: the **Set timers on my phone instead of the watch** and **Set alarms on my phone instead of the watch** toggles are independent and off by default. Each kind runs in exactly one place: watch mode uses the watch UI, vibration and wakeup; phone mode opens the phone's clock app through the Pebble Index Agent. Phone timers and alarms are not listed or cancelled by Tiny, and the phone timer action has no title field, so a spoken timer name is not carried over.
 - Phone alarms use the next occurrence of the selected clock time. Tiny refuses a phone alarm for a specific later date and points the user to the watch instead.
 - Changing a toggle affects new items. Existing timers or alarms stay where they were created and are managed there; in phone mode Tiny does not read or cancel watch items of that kind.

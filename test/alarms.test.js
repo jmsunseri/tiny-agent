@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const watch = require("../src/pkjs/lib/watch.js");
 const alarms = require("../src/pkjs/agent/tools/alarms.js");
+const tools = require("../src/pkjs/agent/tools/index.js");
 const original = Object.assign({}, watch);
 
 function setSettings(values) {
@@ -18,15 +19,121 @@ beforeEach(() => {
 
 afterEach(() => {
 	delete globalThis.Pebble.invokeAction;
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
 describe("timer and alarm tools", () => {
+	it("offers the timer mode enum to the chat model", () => {
+		const schema = tools.chatTools().find(tool => tool.name === "set_timer");
+		expect(schema.parameters.properties.mode.enum).toEqual(["duration", "clock"]);
+	});
+
 	it("sets a named timer", async () => {
 		watch.setTimer = (seconds, name, callback) => callback({ ok: true, data: {} });
 		const result = await new Promise(resolve => alarms.setTimer.run({ duration_seconds: 300, name: "pasta" }, {}, resolve));
 		expect(result.ok).toBe(true);
 		expect(result.text).toBe("Timer set for 5 minutes.");
+	});
+
+	it("computes a timer until a clock time and subtracts the scheduling delay", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds, name: name };
+			callback({ ok: true, data: {} });
+		};
+		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
+		const result = await new Promise(resolve => alarms.setTimer.run({ ends_at: ends }, {}, resolve));
+		expect(sent.seconds).toBe(3598);
+		expect(result.text).toBe("Timer set for 59 minutes 58 seconds.");
+		expect(result.data.ends_at).toBe(ends);
+	});
+
+	it("rolls a past clock time to tomorrow", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0));
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds };
+			callback({ ok: true, data: {} });
+		};
+		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
+		await new Promise(resolve => alarms.setTimer.run({ ends_at: ends }, {}, resolve));
+		expect(sent.seconds).toBe(82798);
+	});
+
+	it("uses the structured minute for a clock timer", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds };
+			callback({ ok: true, data: {} });
+		};
+		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
+		await new Promise(resolve => alarms.setTimer.run(
+			{ ends_at: ends, minute: 9 },
+			{},
+			resolve
+		));
+		expect(sent.seconds).toBe(4138);
+	});
+
+	it("uses the top of the hour when a clock timer has no minute", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds };
+			callback({ ok: true, data: {} });
+		};
+		const ends = new Date(2026, 11, 3, 8, 9, 0).toISOString();
+		await new Promise(resolve => alarms.setTimer.run({ ends_at: ends }, {}, resolve));
+		expect(sent.seconds).toBe(3598);
+	});
+
+	it("does not subtract the scheduling delay from an explicit duration", async () => {
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds };
+			callback({ ok: true, data: {} });
+		};
+		await new Promise(resolve => alarms.setTimer.run({ duration_seconds: 600 }, {}, resolve));
+		expect(sent.seconds).toBe(600);
+	});
+
+	it("uses the clock path when mode=clock even if a duration is also present", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds };
+			callback({ ok: true, data: {} });
+		};
+		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
+		await new Promise(resolve => alarms.setTimer.run(
+			{ mode: "clock", ends_at: ends, duration_seconds: 600 },
+			{},
+			resolve
+		));
+		expect(sent.seconds).toBe(3598);
+	});
+
+	it("uses the duration path when mode=duration even if a clock time is also present", async () => {
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds };
+			callback({ ok: true, data: {} });
+		};
+		const ends = new Date(Date.now() + 3600000).toISOString();
+		await new Promise(resolve => alarms.setTimer.run(
+			{ mode: "duration", ends_at: ends, duration_seconds: 600 },
+			{},
+			resolve
+		));
+		expect(sent.seconds).toBe(600);
 	});
 
 	it("asks for a duration when it is missing", async () => {

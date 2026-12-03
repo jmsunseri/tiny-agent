@@ -107,29 +107,105 @@ describe("Clay config", () => {
 		expect(toggle.group).toBe("notes");
 	});
 
-	it("offers the Index feed copy off by default", () => {
+	it("uses orange headers instead of boxed sections", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const header = name => config.find(item =>
+			item.type === "text" && item.defaultValue.includes("<strong>" + name + "</strong>"));
+		const index = header("Index Integration");
+		expect(index.defaultValue).toContain("Settings → General");
+		expect(index.defaultValue).toContain("Enable Index Feed");
+		expect(index.defaultValue).toContain("Notes, timers, alarms, and reminders sent to the phone");
+		expect(index.defaultValue).toContain("cannot be altered or deleted after being sent");
+		expect(index.defaultValue).toContain('class="description"');
+		expect(header("Theme").defaultValue).toContain('class="description"');
+		expect(header("Misc settings")).toBeTruthy();
+		expect(config.some(item => item.type === "section")).toBe(false);
+	});
+
+	it("lists all four Index options under the Index header", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const index = config.findIndex(item =>
+			item.defaultValue && item.defaultValue.includes("<strong>Index Integration</strong>"));
+		const theme = config.findIndex(item =>
+			item.defaultValue && item.defaultValue.includes("<strong>Theme</strong>"));
+		expect(index).toBeGreaterThan(-1);
+		const toggles = config.slice(index + 1, theme).filter(item => item.type === "toggle");
+		expect(toggles.map(toggle => toggle.messageKey)).toEqual([
+			"SEND_INDEX_NOTES",
+			"SEND_INDEX_REMINDERS",
+			"TIMER_ON_PHONE",
+			"ALARM_ON_PHONE",
+		]);
+		expect(toggles.every(toggle => !toggle.description)).toBe(true);
+		expect(toggles.every(toggle => toggle.group === "options")).toBe(true);
+	});
+
+	it("puts the Index header above the theme header and colour choices", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const index = config.findIndex(item =>
+			item.defaultValue && item.defaultValue.includes("<strong>Index Integration</strong>"));
+		const theme = config.findIndex(item =>
+			item.defaultValue && item.defaultValue.includes("<strong>Theme</strong>"));
+		const colour = config.findIndex(item => item.type === "color");
+		expect(theme).toBeGreaterThan(index);
+		expect(colour).toBeGreaterThan(theme);
+	});
+
+	it("puts the Misc settings header after the theme colours and before Units", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const misc = config.findIndex(item =>
+			item.defaultValue && item.defaultValue.includes("<strong>Misc settings</strong>"));
+		const units = config.findIndex(item => item.messageKey === "UNIT_PREFERENCE");
+		const colour = config.findIndex(item => item.type === "color");
+		expect(misc).toBeGreaterThan(colour);
+		expect(units).toBeGreaterThan(misc);
+	});
+
+	it("offers the notes app copy off by default", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
 		expect(toggle.defaultValue).toBe(false);
-		expect(toggle.group).toBe("notes");
+		expect(toggle.group).toBe("options");
 	});
 
-	it("tells people where to enable the Index feed", () => {
-		const config = clayConfig.buildConfig(settings, []);
-		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
-		expect(toggle.description).toContain("Settings → General");
-		expect(toggle.description).toContain("Enable Index Feed");
-		expect(config.some(item =>
-			item.group === "notes" &&
-			item.type === "text" &&
-			typeof item.defaultValue === "string" &&
-			item.defaultValue.includes("Enable Index Feed"))).toBe(false);
-	});
-
-	it("keeps the Index feed copy on when stored", () => {
+	it("keeps the notes app copy on when stored", () => {
 		const config = clayConfig.buildConfig({ ...settings, SEND_INDEX_NOTES: true }, []);
 		const toggle = config.find(item => item.messageKey === "SEND_INDEX_NOTES");
 		expect(toggle.defaultValue).toBe(true);
+	});
+
+	it("offers the reminder app copy off by default", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_REMINDERS");
+		expect(toggle.defaultValue).toBe(false);
+		expect(toggle.group).toBe("options");
+	});
+
+	it("keeps the reminder app copy on when stored", () => {
+		const config = clayConfig.buildConfig({ ...settings, SEND_INDEX_REMINDERS: true }, []);
+		const toggle = config.find(item => item.messageKey === "SEND_INDEX_REMINDERS");
+		expect(toggle.defaultValue).toBe(true);
+	});
+
+	it("offers independent watch-or-phone choices for timers and alarms", () => {
+		const config = clayConfig.buildConfig(settings, []);
+		const timer = config.find(item => item.messageKey === "TIMER_ON_PHONE");
+		const alarm = config.find(item => item.messageKey === "ALARM_ON_PHONE");
+		expect(timer.defaultValue).toBe(false);
+		expect(alarm.defaultValue).toBe(false);
+		expect(timer.group).toBe("options");
+		expect(alarm.group).toBe("options");
+		expect(timer.label).toContain("instead of the watch");
+		expect(alarm.label).toContain("instead of the watch");
+	});
+
+	it("keeps independent timer and alarm phone choices when stored", () => {
+		const config = clayConfig.buildConfig({ ...settings, TIMER_ON_PHONE: true }, []);
+		expect(config.find(item => item.messageKey === "TIMER_ON_PHONE").defaultValue).toBe(true);
+		expect(config.find(item => item.messageKey === "ALARM_ON_PHONE").defaultValue).toBe(false);
+		const second = clayConfig.buildConfig({ ...settings, ALARM_ON_PHONE: true }, []);
+		expect(second.find(item => item.messageKey === "TIMER_ON_PHONE").defaultValue).toBe(false);
+		expect(second.find(item => item.messageKey === "ALARM_ON_PHONE").defaultValue).toBe(true);
 	});
 
 	it("caps the data embedded in the Clay page", () => {

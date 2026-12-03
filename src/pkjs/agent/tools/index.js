@@ -110,6 +110,11 @@ function propertySchema(spec) {
     } else if (spec.type === 'datetime') {
         out.type = 'string';
         out.format = 'date-time';
+    } else if (spec.type === 'enum') {
+        out.type = 'string';
+        if (spec.enum) {
+            out.enum = spec.enum;
+        }
     } else {
         out.type = 'string';
     }

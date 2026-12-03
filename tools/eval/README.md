@@ -46,6 +46,7 @@ npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, week
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
+npm run eval:timer     # timer clock times: routing, structured extraction, deterministic seconds
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
@@ -186,6 +187,27 @@ selects the wrong units or value, or returns the wrong reply. The JSON report is
 `tools/eval/out/convert-report.json`. Because the tool has no network call of
 its own, this eval spends Clef and Clairic neurons but no Brave quota.
 
+## Evaluating timers
+
+`timer-check.mjs` runs the production resolver and router with live Clef, then
+extracts the `set_timer` fields with live Clairic. Clock-time probes must produce
+a structured `mode=clock`, `ends_at`, and `minute` when spoken; the deterministic
+tool computes the next local occurrence, subtracts 2 seconds for scheduling
+latency, and returns the seconds it would send to the watch. Duration probes
+must produce `mode=duration` and use `duration_seconds` unchanged.
+
+```bash
+npm run eval:timer -- --dry
+npm run eval:timer -- --only=t-clock-8am,t-duration-10m
+npm run eval:timer -- --strict
+```
+
+`--strict` exits non-zero when a case routes elsewhere, misses the structured
+mode or `ends_at`, loses an explicit minute, computes the wrong clock target, or
+uses the wrong duration.
+The JSON report is `tools/eval/out/timer-report.json`. The eval spends Clef and
+Clairic neurons but no Brave quota.
+
 ## Evaluating end to end
 
 `e2e.mjs` runs the agent-facing prompts through `engine.runTurn`: all
@@ -295,7 +317,7 @@ kept in the separate **Cloudflare models** tab instead of the eval list.
 
 ## Curating cases
 
-Edit `cases.mjs`. It holds six lists:
+Edit `cases.mjs`. It holds seven lists:
 
 - `QUESTIONS` — preflight probes used by `eval:preflight`.
 - `PAIRS` — follow-ups. Turn 1 is searched and answered, then turn 2 is
@@ -315,6 +337,10 @@ Edit `cases.mjs`. It holds six lists:
   `expectTo` are canonical unit keys, `expectResult` is checked with a small
   tolerance, `control` cases only check the chosen tool, and
   `expectClarification` cases check that a missing field asks a question.
+- `TIMER` — timer probes for `eval:timer`. `expectMode` selects the structured
+  duration or clock path; `expectClock` and `expectMinute` describe the clock
+  target; `expectDuration` covers explicit durations; `control` cases only check
+  routing.
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.

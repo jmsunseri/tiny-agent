@@ -3,6 +3,7 @@
  */
 
 var lib = require('../../lib/reminders');
+var indexFeed = require('../../lib/index-feed');
 var timeTool = require('./time');
 
 function formatWhen(value) {
@@ -74,6 +75,9 @@ function setReminder(args, ctx, callback) {
         callback({ ok: false, error: 'I couldn\'t add that reminder: ' + error.message });
         return;
     }
+    // Best-effort mirror to the Pebble app's selected reminder destination. The
+    // timeline pin above stays the local source of truth and the reliable alert.
+    indexFeed.sendReminder({ what: args.what, time: when });
     var text = 'Reminder set: ' + args.what + ' on ' + formatWhen(when) + '.';
     if ((new Date(when)).getTime() < (new Date()).getTime() + 3600000) {
         text += ' Timeline reminders close to now can arrive late.';

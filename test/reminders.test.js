@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -6,9 +6,19 @@ const lib = require("../src/pkjs/lib/reminders.js");
 const reminders = require("../src/pkjs/agent/tools/reminders.js");
 const original = Object.assign({}, lib);
 
+function setSettings(values) {
+	localStorage.setItem("clay-settings", JSON.stringify(values));
+}
+
 beforeEach(() => {
 	localStorage.clear();
 	Object.assign(lib, original);
+	delete globalThis.Pebble.invokeAction;
+});
+
+afterEach(() => {
+	delete globalThis.Pebble.invokeAction;
+	vi.restoreAllMocks();
 });
 
 describe("reminder tools", () => {
@@ -23,6 +33,37 @@ describe("reminder tools", () => {
 		expect(added.what).toBe("milk");
 		expect(result.ok).toBe(true);
 		expect(result.text).toContain("Reminder set: milk");
+	});
+
+	it("mirrors a reminder to the configured reminder destination", async () => {
+		setSettings({ SEND_INDEX_REMINDERS: true });
+		lib.add = () => "id";
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const when = new Date(2026, 11, 3, 15, 0).toISOString();
+		const result = await new Promise(resolve => reminders.setReminder.run(
+			{ what: "call mum", when },
+			{},
+			resolve
+		));
+		expect(result.ok).toBe(true);
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: "00000000-0000-0000-0002-000000000004",
+			action: "create_reminder",
+			args: {
+				message: "call mum",
+				date_time_human: "December 3, 2026 at 3:00 PM",
+			},
+		});
+	});
+
+	it("does not mirror a reminder when the option is off", async () => {
+		lib.add = () => "id";
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const when = new Date(Date.now() + 7200000).toISOString();
+		await new Promise(resolve => reminders.setReminder.run({ what: "milk", when }, {}, resolve));
+		expect(invoke).not.toHaveBeenCalled();
 	});
 
 	it("uses a relative duration in seconds", async () => {

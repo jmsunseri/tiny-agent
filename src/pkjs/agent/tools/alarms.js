@@ -1,9 +1,12 @@
 /**
- * Timers and alarms. The watch is the source of truth; this module turns tool
- * calls into watch commands and formats the deterministic replies.
+ * Timers and alarms. Each kind runs on the watch or the phone, chosen by
+ * independent settings; this module routes calls and formats the deterministic
+ * replies. It never writes to both places.
  */
 
 var watch = require('../../lib/watch');
+var indexFeed = require('../../lib/index-feed');
+var settings = require('../settings');
 var timeTool = require('./time');
 
 function plural(value, one, many) {
@@ -38,13 +41,90 @@ function secondsLabel(seconds) {
     return mins + 'm ' + (secs < 10 ? '0' : '') + secs + 's';
 }
 
+function phoneError(kind, result) {
+    if (result && result.code === 'date-not-supported') {
+        return 'Phone alarms can only be set for the next time that clock time occurs. ' +
+            'Use the watch for a specific date.';
+    }
+    var detail = result && (result.message || result.error);
+    return 'The phone could not set that ' + kind + (detail ? ': ' + detail : '.');
+}
+
+function applyMinute(date, value) {
+    var minute = Number(value);
+    if (!isFinite(minute)) {
+        minute = 0;
+    }
+    date.setMinutes(Math.max(0, Math.min(59, Math.round(minute))), 0, 0);
+    return date;
+}
+
+function nextOccurrence(date, now) {
+    var target = new Date(date.getTime());
+    if (target.getTime() <= now.getTime()) {
+        target.setDate(target.getDate() + 1);
+    }
+    return target;
+}
+
+function clockTimerSeconds(date, now) {
+    var target = nextOccurrence(date, now);
+    var seconds = Math.ceil((target.getTime() - now.getTime()) / 1000) - 2;
+    return {
+        seconds: Math.max(1, seconds),
+        target: target
+    };
+}
+
 function setTimer(args, ctx, callback) {
-    var seconds = Math.round(Number(args.duration_seconds));
-    if (!isFinite(seconds) || seconds <= 0) {
-        callback({ ok: false, error: 'How long should the timer be?' });
-        return;
+    var mode = String(args.mode || '').toLowerCase();
+    var hasClock = !!args.ends_at;
+    var hasDuration = args.duration_seconds != null && args.duration_seconds !== '' &&
+        isFinite(Number(args.duration_seconds));
+    var useClock = mode === 'clock' || (mode !== 'duration' && hasClock && !hasDuration);
+    var seconds;
+    var target = null;
+    if (useClock) {
+        if (!hasClock) {
+            callback({ ok: false, error: 'What time should the timer end?' });
+            return;
+        }
+        var date = new Date(args.ends_at);
+        if (isNaN(date.getTime())) {
+            callback({ ok: false, error: 'I couldn\'t understand that time.' });
+            return;
+        }
+        applyMinute(date, args.minute);
+        var computed = clockTimerSeconds(date, new Date());
+        seconds = computed.seconds;
+        target = computed.target.toISOString();
+    }
+    else {
+        seconds = Math.round(Number(args.duration_seconds));
+        if (!isFinite(seconds) || seconds <= 0) {
+            callback({ ok: false, error: 'How long should the timer be?' });
+            return;
+        }
     }
     var name = args.name ? String(args.name) : null;
+    var data = { seconds: seconds, name: name || '' };
+    if (target) {
+        data.ends_at = target;
+    }
+    if (settings.getTimerOnPhone()) {
+        indexFeed.sendPhoneTimer(seconds, function(result) {
+            if (!result || result.ok === false) {
+                callback({ ok: false, error: phoneError('timer', result) });
+                return;
+            }
+            callback({
+                ok: true,
+                text: 'Timer set for ' + durationLabel(seconds) + ' on your phone.',
+                data: Object.assign({ destination: 'phone' }, data)
+            });
+        });
+        return;
+    }
     watch.setTimer(seconds, name, function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'The watch could not set that timer.' });
@@ -53,7 +133,7 @@ function setTimer(args, ctx, callback) {
         callback({
             ok: true,
             text: 'Timer set for ' + durationLabel(seconds) + '.',
-            data: { seconds: seconds, name: name || '' }
+            data: data
         });
     });
 }
@@ -68,10 +148,27 @@ function setAlarm(args, ctx, callback) {
         callback({ ok: false, error: 'I couldn\'t understand that time.' });
         return;
     }
+    // The extractor reports the minute separately from the date/time. When it
+    // is absent, the user named only an hour, so use the top of the hour.
+    applyMinute(date, args.minute);
     if (date.getTime() <= (new Date()).getTime()) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     }
     var name = args.name ? String(args.name) : null;
+    if (settings.getAlarmOnPhone()) {
+        indexFeed.sendPhoneAlarm(date.toISOString(), name, function(result) {
+            if (!result || result.ok === false) {
+                callback({ ok: false, error: phoneError('alarm', result) });
+                return;
+            }
+            callback({
+                ok: true,
+                text: 'Alarm set for ' + timeTool.formatTime(date) + ' on your phone.',
+                data: { time: date.toISOString(), name: name || '', destination: 'phone' }
+            });
+        });
+        return;
+    }
     watch.setAlarm(date.toISOString(), name, function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'The watch could not set that alarm.' });
@@ -86,6 +183,14 @@ function setAlarm(args, ctx, callback) {
 }
 
 function getTimers(args, ctx, callback) {
+    if (settings.getTimerOnPhone()) {
+        callback({
+            ok: true,
+            text: 'Timers are set on your phone, so Tiny can\'t list them.',
+            data: { timers: [], destination: 'phone' }
+        });
+        return;
+    }
     watch.list('timer', function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'I couldn\'t read the timers.' });
@@ -110,6 +215,14 @@ function getTimers(args, ctx, callback) {
 }
 
 function getAlarms(args, ctx, callback) {
+    if (settings.getAlarmOnPhone()) {
+        callback({
+            ok: true,
+            text: 'Alarms are set on your phone, so Tiny can\'t list them.',
+            data: { alarms: [], destination: 'phone' }
+        });
+        return;
+    }
     watch.list('alarm', function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'I couldn\'t read the alarms.' });
@@ -135,6 +248,10 @@ function getAlarms(args, ctx, callback) {
 }
 
 function cancelTimer(args, ctx, callback) {
+    if (settings.getTimerOnPhone()) {
+        callback({ ok: false, error: 'Phone timers are managed by your phone\'s clock app.' });
+        return;
+    }
     var target = args.name ? String(args.name) : 'last';
     watch.cancel('timer', target, function(result) {
         if (!result || !result.ok) {
@@ -146,6 +263,10 @@ function cancelTimer(args, ctx, callback) {
 }
 
 function cancelAlarm(args, ctx, callback) {
+    if (settings.getAlarmOnPhone()) {
+        callback({ ok: false, error: 'Phone alarms are managed by your phone\'s clock app.' });
+        return;
+    }
     var target = args.name ? String(args.name) : 'last';
     watch.cancel('alarm', target, function(result) {
         if (!result || !result.ok) {
@@ -163,17 +284,31 @@ var nameField = {
 
 exports.setTimer = {
     name: 'set_timer',
-    description: 'Start a countdown timer.',
-    criteria: 'Start a timer that counts down for a number of minutes or hours.',
+    description: 'Start a countdown timer for a duration or until a clock time.',
+    criteria: 'Start a timer that counts down for a number of minutes or hours, or until a named clock time such as 8 am or 3:30 pm.',
     fields: {
+        mode: {
+            type: 'enum',
+            enum: ['duration', 'clock'],
+            instructions: 'Use duration when the user gives a length of time such as "ten minutes" or "two hours". Use clock when the user gives a target clock time such as "8 am", "8:30 pm", or "until 3pm".'
+        },
         duration_seconds: {
             type: 'number',
             integer: true,
-            instructions: 'How many seconds from now until the timer should fire. Convert minutes and hours to seconds.'
+            instructions: 'How many seconds from now until the timer should fire, when the user gives a duration such as "ten minutes" or "two hours". Convert to seconds. Leave this null when the user gives a clock time instead.'
+        },
+        ends_at: {
+            type: 'datetime',
+            instructions: 'The local date and time the timer should end, in ISO 8601, when the user gives a clock time such as "8 am", "8:30 pm", or "until 3pm". Leave this null when the user gives a duration.'
+        },
+        minute: {
+            type: 'number',
+            integer: true,
+            instructions: 'The minute component of ends_at, from 0 to 59, when the user names minutes. Leave this null when the user names only an hour so the timer ends on the hour.'
         },
         name: nameField
     },
-    required: ['duration_seconds'],
+    required: [],
     requiresKeys: [],
     thought: function() {
         return 'Setting a timer...';
@@ -189,6 +324,11 @@ exports.setAlarm = {
         time: {
             type: 'datetime',
             instructions: 'The local date and time the alarm should fire, in ISO 8601. If the user names a time that has already passed today, use tomorrow.'
+        },
+        minute: {
+            type: 'number',
+            integer: true,
+            instructions: 'The minute component of the alarm time, from 0 to 59, when the user names minutes. Leave this null when the user names only an hour so the alarm lands on the hour.'
         },
         name: nameField
     },

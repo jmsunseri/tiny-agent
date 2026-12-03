@@ -158,7 +158,40 @@ function buildConfig(settings, allNotes, noteStats) {
 		},
 		{
 			type: "text",
-			defaultValue: "Theme colours apply to the watch. The bar uses the accent colour; the mic stays white.",
+			defaultValue: "<strong>Index Integration</strong>" +
+				"<span class=\"description\" style=\"display:block;padding:0 0.75rem;\">" +
+				"Go to Settings → General → Enable Index Feed. Notes, timers, alarms, and reminders sent " +
+				"to the phone cannot be altered or deleted after being sent.</span>",
+		},
+		{
+			type: "toggle",
+			messageKey: "SEND_INDEX_NOTES",
+			label: "Also save a copy to my notes app",
+			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "SEND_INDEX_REMINDERS",
+			label: "Also save reminders to my Pebble reminder app",
+			defaultValue: isOn(settings.SEND_INDEX_REMINDERS, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "TIMER_ON_PHONE",
+			label: "Set timers on my phone instead of the watch",
+			defaultValue: isOn(settings.TIMER_ON_PHONE, false),
+		},
+		{
+			type: "toggle",
+			messageKey: "ALARM_ON_PHONE",
+			label: "Set alarms on my phone instead of the watch",
+			defaultValue: isOn(settings.ALARM_ON_PHONE, false),
+		},
+		{
+			type: "text",
+			defaultValue: "<strong>Theme</strong>" +
+				"<span class=\"description\" style=\"display:block;padding:0 0.75rem;\">" +
+				"Theme colours apply to the watch. The bar uses the accent colour; the mic stays white.</span>",
 		},
 		{
 			type: "select",
@@ -177,6 +210,10 @@ function buildConfig(settings, allNotes, noteStats) {
 		{ type: "color", messageKey: "themeAccent", label: "Bar and accent", defaultValue: accent, sunlight: false },
 		{ type: "color", messageKey: "themeUserText", label: "Your text", defaultValue: userText, sunlight: false },
 		{ type: "color", messageKey: "themeAgentText", label: "Tiny's text", defaultValue: agentText, sunlight: false },
+		{
+			type: "text",
+			defaultValue: "<strong>Misc settings</strong>",
+		},
 		{
 			type: "select",
 			messageKey: "UNIT_PREFERENCE",
@@ -241,13 +278,6 @@ function buildConfig(settings, allNotes, noteStats) {
 			defaultValue: isOn(settings.NOTE_AI_CLEAN, true),
 		},
 		{
-			type: "toggle",
-			messageKey: "SEND_INDEX_NOTES",
-			label: "Also send notes to the Index feed",
-			description: "Go to Settings → General → Enable Index Feed.",
-			defaultValue: isOn(settings.SEND_INDEX_NOTES, false),
-		},
-		{
 			type: "notes-list",
 			id: "notes-list",
 			messageKey: "DELETED_NOTES",
@@ -279,8 +309,11 @@ function buildConfig(settings, allNotes, noteStats) {
 				"Cloudflare credentials and the full transcript stay in this phone's local storage. " +
 				"Notes are stored on this phone. When note cleanup or a note update is enabled, the note text is sent to " +
 				"Cloudflare Workers AI for that request; the original dictation is kept locally as a fallback. " +
-				"If \"Also send notes to the Index feed\" is on, a copy of each new or updated note is passed to the " +
-				"Pebble app's Index feed, which may sync through your Pebble account. " +
+				"If \"Also save a copy to my notes app\" is on, a copy of each new or updated note is passed to the " +
+				"Pebble app, which saves it to the note destination you chose in the Index Agent settings. " +
+				"If \"Also save reminders to my Pebble reminder app\" is on, each new reminder is passed to the " +
+				"Pebble app and saved to the reminder destination you chose there. " +
+				"If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
 				"Location uses the Pebble app's location permission and is used only to answer weather questions.",

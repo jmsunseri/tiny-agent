@@ -11,14 +11,14 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Conversation is the whole UI: no home screen, no menus, no cards.
 - Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits.
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
-- Timers and alarms run on the watch with wakeups. Reminders are timeline pins inserted by the phone.
+- Timers and alarms can run on the watch with wakeups or, independently for each kind, in the phone's clock app. Reminders are timeline pins inserted by the phone, with an optional copy to the reminder destination chosen in the Pebble app's Index Agent.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
 - Search snippets and final replies are sanitized: HTML entities such as `&amp;`, tags, and repeated whitespace never reach the watch.
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
 - Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
 - Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
-- Theme colours and a font-size override in Clay, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, an optional AI cleanup toggle, and an off-by-default copy to the Pebble Index feed.
+- Theme colours and a font-size override in Clay, an Index Integration section with the optional notes and reminder copies plus the phone timer/alarm toggles, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, and an optional AI cleanup toggle.
 
 ## A faster agent loop: resolve, route, extract, act, answer
 
@@ -126,6 +126,7 @@ npm run eval:router    # where Clef sends each follow-up
 npm run eval:multi     # mixed-action routing
 npm run eval:weather   # weather day selection against live Clef/Clairic
 npm run eval:convert   # unit conversion extraction, routing and deterministic math
+npm run eval:timer     # timer clock times, structured extraction and deterministic seconds
 npm run eval:context   # context disclosure and payload budgets
 npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
@@ -184,12 +185,14 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/clay-config.js` | Setup / Options / Notes / About tabs |
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
-| `src/pkjs/lib/index-feed.js` | Opt-in copy of notes into the Pebble Index feed |
+| `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
+| `src/pkjs/agent/tools/reminders.js` | Reminder tool and optional copy to the Index Agent reminder destination |
+| `src/pkjs/agent/tools/alarms.js` | Timer/alarm tools, clock-time duration calculation, and watch or phone destinations |
 | `src/pkjs/agent/tools/convert.js` | Deterministic unit conversion (length, mass, volume, temperature, speed, area, time) |
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
-| `src/pkjs/lib/reminders.js` | Phone-side reminder list |
+| `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
 | `src/pkjs/actions/timeline.js` | Rebble timeline pin insertion/deletion |
 
 ## Notes
@@ -204,7 +207,7 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 - **Cleanup**: the **Use AI to clean up note text** toggle (on by default) removes fillers and false starts and resolves corrections such as "never mind, burgers instead". With it off, the extracted text is stored exactly as dictated. There is no regex-based text surgery either way.
 - **Speed**: both creating and updating reply "Noted" immediately. Cleanup and complex updates run in the background. Simple item edits land at once. A failed update leaves the note unchanged and posts "I couldn't update your note, so it was left unchanged." into the conversation. Creating a note whose cleanup fails simply keeps the raw text.
 - **Undo**: "undo that last change" restores the previous title, prose and items of the most recently changed note. It is one step deep; saying it twice redoes the change.
-- **Index feed copy**: the **Also send notes to the Index feed** toggle (off by default) copies each new or updated note into the Pebble Index feed. Clef decides whether the note belongs in **Notes to Self** or the **Shopping** list. Shopping items are added individually through the installed Lists plugin, and an update sends only items that have not already copied successfully, so a failed copy is retried on the next update. Other notes are sent as one new Notes to Self item containing the complete note text; the feed has no replace or delete action, so an older copy stays. Deleting a note here does not delete the Index copy. Only notes taken or changed while the option is on are copied. The first copy may ask for the **WriteIndexNotes** or **WriteIndexReminders** permission, and the Index feed must be enabled in the Pebble app.
+- **Notes app copy**: the **Also save a copy to my notes app** toggle (off by default) copies each new or updated note to the destination chosen in the Pebble app's **Index Agent** settings — Index Notes, Notion, Obsidian, Apple Notes, or an installed plugin. Clef still decides whether the note belongs in a notes app or the **Shopping** list. Shopping items are added individually through the installed Lists plugin, and an update sends only items that have not already copied successfully, so a failed copy is retried on the next update. Other notes are sent through the built-in Notes (Index) plugin without a destination, so the Pebble app routes them to the selected destination. That destination has no replace or delete action, so a copy is always a new note containing the complete text and deleting a local note leaves the remote copy alone. Only notes taken or changed while the option is on are copied. The first copy may ask for the **WriteIndexNotes** or **WriteIndexReminders** permission, and the Index feed must be enabled in the Pebble app.
 - **Existing notes**: notes saved by the earlier plain-text version are converted on first load. A heading line such as "Groceries:" becomes the title and the following lines become items; a headingless list stays a list.
 - **Capacity**: up to 200 notes, 2,000 characters per note across the title, prose and items. The least recently changed notes are pruned automatically when the 200-note limit is reached, and the Notes tab shows the current count. The tab renders the 50 most recently changed notes, stopping earlier if the page payload would grow too large for Clay's data URI; older notes stay on the phone and can be read by asking.
 - **Offline**: notes are stored locally, but routing still goes through Cloudflare, so capturing a note needs the configured credentials and a network connection.
@@ -213,12 +216,17 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 
 - Up to 8 timers and alarms, with at least a minute between wakeups.
 - Names are optional.
+- **Timer until a clock time**: "set a timer for 8 am" uses a structured `mode=clock`, `ends_at`, and optional `minute`. Tiny computes the next occurrence of that local time, subtracts 2 seconds for the delay before the watch or phone starts the timer, and sends the resulting seconds. A duration such as "10 minutes" selects `mode=duration`, is used exactly as stated, and is not shortened.
+- **Watch or phone**: the **Set timers on my phone instead of the watch** and **Set alarms on my phone instead of the watch** toggles are independent and off by default. Each kind runs in exactly one place: watch mode uses the watch UI, vibration and wakeup; phone mode opens the phone's clock app through the Pebble Index Agent. Phone timers and alarms are not listed or cancelled by Tiny, and the phone timer action has no title field, so a spoken timer name is not carried over.
+- Phone alarms use the next occurrence of the selected clock time. Tiny refuses a phone alarm for a specific later date and points the user to the watch instead.
+- Changing a toggle affects new items. Existing timers or alarms stay where they were created and are managed there; in phone mode Tiny does not read or cancel watch items of that kind.
 - "Cancel that timer/alarm" cancels the most recent one of that type; reminders can also be deleted by voice.
-- Timer completion shows the alarm alert, vibrates, and can launch the app if it was closed.
+- Timer completion shows the alarm alert, vibrates, and can launch the app if it was closed. Phone timers and alarms ring on the phone instead.
 - Reminders are timeline pins inserted through the Rebble timeline service. The phone also keeps a local list for listing and deleting them. Timeline reminders close to the current time can arrive late, and Tiny warns when that applies.
+- **Reminder app copy**: the **Also save reminders to my Pebble reminder app** toggle (off by default) also sends each new reminder to the destination chosen in the Pebble app's **Index Agent** settings — Index Reminders, Google Tasks, Apple Reminders, or an installed plugin. The timeline pin stays, so the reminder still arrives on time even when the destination does not notify (Google Tasks stores only a due date). The reminder destination has no delete action, so deleting a reminder in Tiny leaves the copied reminder alone. The Index feed must be enabled in the Pebble app.
 
 ## Privacy and legal
 
-AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. If the Index feed copy option is on, a copy of each new or updated note is also passed to the Pebble app's Index feed. See the **About** tab in Clay for the full legal text.
+AI processing is provided by Cloudflare Workers AI using the account and token you configure. Weather comes from Open-Meteo, web search from Brave Search when configured or Wikipedia otherwise, and reminders use the Rebble timeline service. Notes stay on the phone; when cleanup or an update runs, the note text is sent to Cloudflare for that request and the original dictation is kept locally as a fallback. If the notes app copy option is on, a copy of each new or updated note is also passed to the Pebble app, which saves it to the note destination you chose in the Index Agent settings. If the reminder app copy option is on, each new reminder is passed to the Pebble app and saved to the reminder destination chosen there. If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. See the **About** tab in Clay for the full legal text.
 
 The agent engine is adapted from [Bobby, the Rebble AI Assistant](https://github.com/jmsunseri/bobby-assistant), Copyright 2025 Google LLC, under the Apache License 2.0. See `LICENSE` and `NOTICE`.

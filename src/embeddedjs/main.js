@@ -168,8 +168,8 @@ const HINT_TEXT = "Add your Cloudflare details in the Pebble app settings.";
 const CHEVRON_TOP = ROUND ? 88 : 14;
 const CHEVRON_BOTTOM = H - (ROUND ? 88 : 14);
 const mic = new Poco.PebbleBitmap(2);
-const alertClock = new Poco.PebbleBitmap(3);
-const alertBgColor = render.makeColor(0x55, 0xAA, 0xFF);
+const ALERT_ICON_SIZE = 50;
+const ALERT_ICON_TOP = ((H - ALERT_ICON_SIZE) >> 1) + 14;
 
 function colorFromHex(value, fallback) {
 	const hex = validColor(value, fallback);
@@ -190,7 +190,6 @@ let bodyFont = null;
 let boldFont = null;
 let alertTitleFont = null;
 let alertSubFont = null;
-let alertHintFont = null;
 let lineHeight = 18;
 let dotsTimer = null;
 let dotsFrame = 0;
@@ -206,7 +205,6 @@ function rebuildFont() {
 	boldFont = new render.Font("Gothic-Bold", size);
 	alertTitleFont = new render.Font("Gothic-Bold", 28);
 	alertSubFont = new render.Font("Gothic-Regular", 18);
-	alertHintFont = new render.Font("Gothic-Regular", 14);
 	lineHeight = Math.max(size + 2, bodyFont.height);
 }
 
@@ -489,22 +487,42 @@ function drawAlertText(text, font, y, color) {
 
 const SHAKE = [0, -2, 0, 2];
 
-function alertClockY() {
-	return ((H - alertClock.height) >> 1) + 14;
+function alertHintY() {
+	const height = bodyFont.height;
+	const step = height + 2;
+	if (!ROUND)
+		return H - 4 - step - height;
+	const radius = (W >> 1) - PAD;
+	// "UP: snooze 5 min" is the wider of the two hint lines.
+	const half = render.getTextWidth("UP: snooze 5 min", bodyFont) / 2;
+	const bottom = (H / 2) + Math.sqrt(Math.max(0, (radius * radius) - (half * half)));
+	return bottom - step - height;
 }
 
-function drawAlertClock(offset) {
-	const x = (W - alertClock.width) >> 1;
-	const y = alertClockY();
-	render.drawBitmap(alertClock, x + (offset || 0), y, 0, 0, alertClock.width, alertClock.height);
+function drawAlertIcon(cx, cy) {
+	const radius = 18;
+	const color = barColor;
+	// Bells, feet, and the top button make the clock read as an alarm clock.
+	render.drawCircle(color, cx - 14, cy - radius, 5, 0, 360);
+	render.drawCircle(color, cx + 14, cy - radius, 5, 0, 360);
+	render.drawLine(cx - 11, cy + radius - 3, cx - 15, cy + radius + 3, color, 2);
+	render.drawLine(cx + 11, cy + radius - 3, cx + 15, cy + radius + 3, color, 2);
+	render.fillRectangle(color, cx - 3, cy - radius - 7, 6, 4);
+	// Punch the face out of the ring so the icon works on any background.
+	render.drawCircle(color, cx, cy, radius, 0, 360);
+	render.drawCircle(bgColor, cx, cy, radius - 3, 0, 360);
+	render.drawLine(cx, cy, cx, cy - 10, color, 2);
+	render.drawLine(cx, cy, cx + 8, cy + 6, color, 2);
+	render.drawCircle(color, cx, cy, 2, 0, 360);
 }
 
-function drawAlertClockFrame() {
-	const x = (W - alertClock.width) >> 1;
-	const y = alertClockY();
-	render.begin(x - 6, y - 6, alertClock.width + 12, alertClock.height + 12);
-	render.fillRectangle(alertBgColor, x - 6, y - 6, alertClock.width + 12, alertClock.height + 12);
-	drawAlertClock(SHAKE[alertAnimFrame % SHAKE.length]);
+function drawAlertIconFrame() {
+	const x = (W - ALERT_ICON_SIZE) >> 1;
+	const centerY = ALERT_ICON_TOP + (ALERT_ICON_SIZE >> 1);
+	const y = centerY - (ALERT_ICON_SIZE >> 1);
+	render.begin(x - 6, y - 6, ALERT_ICON_SIZE + 12, ALERT_ICON_SIZE + 12);
+	render.fillRectangle(bgColor, x - 6, y - 6, ALERT_ICON_SIZE + 12, ALERT_ICON_SIZE + 12);
+	drawAlertIcon((W >> 1) + SHAKE[alertAnimFrame % SHAKE.length], centerY);
 	render.end();
 }
 
@@ -522,22 +540,22 @@ function startAlertAnimation() {
 		if (!alert)
 			return;
 		alertAnimFrame = (alertAnimFrame + 1) % SHAKE.length;
-		drawAlertClockFrame();
+		drawAlertIconFrame();
 	}, 100);
 }
 
 function drawAlert() {
 	render.begin();
-	render.fillRectangle(alertBgColor, 0, 0, W, H);
+	render.fillRectangle(bgColor, 0, 0, W, H);
 	const title = alert.name || (alert.kind === "alarm" ? "Alarm!" : "Time's up!");
 	const titleY = ROUND ? 34 : 14;
-	drawAlertText(title, alertTitleFont, titleY, whiteColor);
+	drawAlertText(title, alertTitleFont, titleY, agentColor);
 	const subtitle = alert.kind === "alarm" ? timeLabel(alert.target) : durationLabel(alert);
-	drawAlertText(subtitle, alertSubFont, titleY + alertTitleFont.height + 6, whiteColor);
-	drawAlertClock(SHAKE[alertAnimFrame % SHAKE.length]);
-	const hintY = H - (ROUND ? 48 : 34);
-	drawAlertText("SELECT: dismiss", alertHintFont, hintY, whiteColor);
-	drawAlertText("UP: snooze 5 min", alertHintFont, hintY + 16, whiteColor);
+	drawAlertText(subtitle, alertSubFont, titleY + alertTitleFont.height + 6, agentColor);
+	drawAlertIcon((W >> 1) + SHAKE[alertAnimFrame % SHAKE.length], ALERT_ICON_TOP + (ALERT_ICON_SIZE >> 1));
+	const hintY = alertHintY();
+	drawAlertText("SELECT: dismiss", bodyFont, hintY, agentColor);
+	drawAlertText("UP: snooze 5 min", bodyFont, hintY + bodyFont.height + 2, agentColor);
 	render.end();
 }
 
@@ -635,9 +653,9 @@ function drawHistoryError() {
 	const line1 = "Connect your phone";
 	const line2 = "to load your conversation";
 	const x1 = (contentW - render.getTextWidth(line1, alertSubFont)) >> 1;
-	const x2 = (contentW - render.getTextWidth(line2, alertHintFont)) >> 1;
+	const x2 = (contentW - render.getTextWidth(line2, alertSubFont)) >> 1;
 	render.drawText(line1, alertSubFont, agentColor, x1, (H >> 1) - 18);
-	render.drawText(line2, alertHintFont, agentColor, x2, (H >> 1) + 8);
+	render.drawText(line2, alertSubFont, agentColor, x2, (H >> 1) + 8);
 	render.end();
 }
 

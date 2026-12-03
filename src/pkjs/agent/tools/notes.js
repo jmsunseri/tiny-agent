@@ -279,10 +279,10 @@ function notify(ctx, message) {
 }
 
 /**
- * Copy the note's current text into the Index feed when the Clay option is
- * on. The feed has no update action, so each update becomes a new feed note.
- * Deletion is intentionally not mirrored. Failures are logged by index-feed
- * and never change the local note.
+ * Copy the note's current text into the user's selected notes destination
+ * when the Clay option is on. The destination has no update action, so each
+ * update becomes a new note. Deletion is intentionally not mirrored. Failures
+ * are logged by index-feed and never change the local note.
  */
 function copyToIndex(id) {
     if (!settings.getIndexNotes()) {

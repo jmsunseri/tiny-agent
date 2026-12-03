@@ -1,19 +1,23 @@
 /**
- * Copy notes into the Pebble Index feed.
+ * Bridge local items to the Pebble app's Index plugin actions.
  *
- * The mobile app has two useful destinations:
- *  - Notes to Self: the built-in "Notes (Index)" plugin's create_note action.
- *  - Shopping: the built-in "Lists (Index)" plugin's create_list_item action.
+ * Notes use the built-in "Notes (Index)" plugin's create_note action. When no
+ * destination is passed, the Pebble app sends the note to the notes app the
+ * user selected in the Index Agent settings (Index Notes, Notion, Obsidian,
+ * Apple Notes, a plugin, and so on). Passing "Index Notes" here would force
+ * the built-in feed instead.
  *
- * Clef decides which one a note belongs in. Shopping-list items are sent one
- * at a time, and only items that were added since the previous local version
- * are sent. Notes to Self has no update or delete action, so each copy is a
- * new item containing the note's full text; deleting a local note leaves the
- * Index copy alone.
+ * Shopping lists use the built-in "Lists (Index)" plugin's create_list_item
+ * action. Clef decides between a note and a shopping list. Shopping-list items
+ * are sent one at a time, and only items that were added since the previous
+ * local version are sent. The note destination has no update or delete action,
+ * so each copy is a new item containing the note's full text; deleting a local
+ * note leaves the copy alone.
  *
- * The copy is best-effort: the local note is always the source of truth, and
- * Index being disabled, Clef failing, or a permission being refused must never
- * fail a note turn.
+ * Reminders and the phone timer/alarm modes use their built-in plugin actions.
+ * Those writes are best-effort: the local note, reminder, watch timer or watch
+ * alarm always remains the source of truth, and Index being disabled, Clef
+ * failing, or a permission being refused must never break the local action.
  */
 
 var notes = require('./notes');
@@ -23,7 +27,13 @@ var log = require('../agent/log');
 
 var NOTE_PLUGIN_UUID = '00000000-0000-0000-0002-000000000003';
 var CREATE_NOTE = 'create_note';
-var NOTES_DESTINATION = 'Index Notes';
+
+var REMINDER_PLUGIN_UUID = '00000000-0000-0000-0002-000000000004';
+var CREATE_REMINDER = 'create_reminder';
+
+var CLOCK_PLUGIN_UUID = '00000000-0000-0000-0002-000000000001';
+var SET_PHONE_TIMER = 'set_timer';
+var SET_PHONE_ALARM = 'set_alarm';
 
 var LIST_PLUGIN_UUID = '00000000-0000-0000-0002-000000000005';
 var CREATE_LIST_ITEM = 'create_list_item';
@@ -213,10 +223,43 @@ function noteText(note) {
     return typeof note === 'string' ? note : (note ? notes.format(note) : '');
 }
 
+var REMINDER_MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+function pad2(value) {
+    return value < 10 ? '0' + value : '' + value;
+}
+
 /**
- * Send the complete note text to Notes to Self. This is the only note write
- * the Index plugin exposes: it creates a new feed item and cannot replace or
- * delete an existing one.
+ * The Reminders (Index) plugin parses the spoken-style date/time fields the
+ * Index agent uses, not an ISO string. Build an unambiguous English value such
+ * as "December 3, 2026 at 3:00 PM" from the local time.
+ */
+function formatReminderWhen(value) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) {
+        return '';
+    }
+    var hours = date.getHours();
+    var suffix = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    if (hours === 0) {
+        hours = 12;
+    }
+    return REMINDER_MONTHS[date.getMonth()] + ' ' + date.getDate() + ', ' +
+        date.getFullYear() + ' at ' + hours + ':' + pad2(date.getMinutes()) + ' ' + suffix;
+}
+
+/**
+ * Send the complete note text to the notes destination the user selected in
+ * the Pebble app's Index Agent settings. The plugin is create-only: it cannot
+ * replace or delete an existing note, so each update becomes a new copy.
+ *
+ * No destination is passed on purpose. The built-in Notes (Index) plugin uses
+ * the selected destination when the argument is absent; naming "Index Notes"
+ * would override the user's choice and force the built-in feed.
  */
 function sendNote(note, callback) {
     var text = String(noteText(note) || '').replace(/^\s+|\s+$/g, '');
@@ -225,9 +268,107 @@ function sendNote(note, callback) {
         return;
     }
     invoke(NOTE_PLUGIN_UUID, CREATE_NOTE, {
-        text: text.substring(0, notes.MAX_NOTE_CHARS),
-        destination: NOTES_DESTINATION
+        text: text.substring(0, notes.MAX_NOTE_CHARS)
     }, callback);
+}
+
+/**
+ * Mirror a reminder to the reminder destination the user selected in the
+ * Pebble app's Index Agent settings. The timeline pin remains Tiny's own copy,
+ * so this is best-effort and never changes the local reminder.
+ *
+ * No destination is passed on purpose: the built-in Reminders (Index) plugin
+ * uses the selected destination when the argument is absent (Index Reminders,
+ * Google Tasks, Apple Reminders, a plugin, and so on).
+ */
+function sendReminder(reminder, callback) {
+    var done = typeof callback === 'function' ? callback : function() {};
+    if (!settings.getIndexReminders()) {
+        done({ ok: false, skipped: true });
+        return;
+    }
+    var text = String(reminder && reminder.what ? reminder.what : '').replace(/^\s+|\s+$/g, '');
+    var when = formatReminderWhen(reminder && reminder.time);
+    if (!text || !when) {
+        done({ ok: false, skipped: true });
+        return;
+    }
+    invoke(REMINDER_PLUGIN_UUID, CREATE_REMINDER, {
+        message: text,
+        date_time_human: when
+    }, done);
+}
+
+function durationPhrase(seconds) {
+    var value = Math.max(0, Math.round(Number(seconds)));
+    var hours = Math.floor(value / 3600);
+    var minutes = Math.floor((value % 3600) / 60);
+    var secs = value % 60;
+    var parts = [];
+    if (hours) {
+        parts.push(hours + ' ' + (hours === 1 ? 'hour' : 'hours'));
+    }
+    if (minutes) {
+        parts.push(minutes + ' ' + (minutes === 1 ? 'minute' : 'minutes'));
+    }
+    if (secs || !parts.length) {
+        parts.push(secs + ' ' + (secs === 1 ? 'second' : 'seconds'));
+    }
+    return parts.join(' ');
+}
+
+function sameLocalDate(a, b) {
+    return a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate();
+}
+
+/**
+ * Set a timer on the phone's clock app. The Index clock action takes the same
+ * spoken-style duration Tiny shows to the user, not a count of seconds.
+ */
+function sendPhoneTimer(seconds, callback) {
+    var done = typeof callback === 'function' ? callback : function() {};
+    var value = Math.round(Number(seconds));
+    if (!isFinite(value) || value <= 0) {
+        done({ ok: false, code: 'invalid' });
+        return;
+    }
+    invoke(CLOCK_PLUGIN_UUID, SET_PHONE_TIMER, {
+        time_human: durationPhrase(value)
+    }, done);
+}
+
+/**
+ * Set an alarm on the phone's clock app. The Index clock action only takes an
+ * hour and minute, so it can only target the next occurrence of that time.
+ * Refuse a date it cannot represent instead of silently setting the wrong day.
+ */
+function sendPhoneAlarm(time, label, callback) {
+    var done = typeof callback === 'function' ? callback : function() {};
+    var date = new Date(time);
+    if (isNaN(date.getTime())) {
+        done({ ok: false, code: 'invalid' });
+        return;
+    }
+    var now = new Date();
+    var next = new Date(now);
+    next.setHours(date.getHours(), date.getMinutes(), 0, 0);
+    if (next.getTime() <= now.getTime()) {
+        next.setDate(next.getDate() + 1);
+    }
+    if (!sameLocalDate(next, date)) {
+        done({ ok: false, code: 'date-not-supported' });
+        return;
+    }
+    var args = {
+        time_hours: date.getHours(),
+        time_minutes: date.getMinutes()
+    };
+    if (label) {
+        args.label = String(label);
+    }
+    invoke(CLOCK_PLUGIN_UUID, SET_PHONE_ALARM, args, done);
 }
 
 /** Add one item to the built-in Index Shopping list. */
@@ -252,7 +393,8 @@ function sendListItem(item, callback) {
 
 /**
  * Fallback when Clef cannot decide. The title is the strongest signal; an
- * unrecognised list stays in Notes to Self rather than being sent shopping.
+ * unrecognised list stays in the selected note destination rather than being
+ * sent shopping.
  */
 function fallbackDestination(value) {
     var text = [value.title || '', value.content || ''].join(' ').toLowerCase();
@@ -338,8 +480,9 @@ function sendListItems(noteId, items, callback) {
 }
 
 /**
- * Copy a note to the Index feed when the Clay option is on. Clef chooses
- * Notes to Self or Shopping; shopping notes send only newly added items.
+ * Copy a note to the user's selected notes destination when the Clay option is
+ * on. Clef chooses notes or Shopping; shopping notes send only newly added
+ * items.
  */
 function copy(note, callback) {
     var done = typeof callback === 'function' ? callback : function() {};
@@ -406,6 +549,11 @@ function copy(note, callback) {
 
 exports.PLUGIN_UUID = NOTE_PLUGIN_UUID;
 exports.ACTION = CREATE_NOTE;
+exports.REMINDER_PLUGIN_UUID = REMINDER_PLUGIN_UUID;
+exports.REMINDER_ACTION = CREATE_REMINDER;
+exports.CLOCK_PLUGIN_UUID = CLOCK_PLUGIN_UUID;
+exports.PHONE_TIMER_ACTION = SET_PHONE_TIMER;
+exports.PHONE_ALARM_ACTION = SET_PHONE_ALARM;
 exports.LIST_PLUGIN_UUID = LIST_PLUGIN_UUID;
 exports.LIST_ACTION = CREATE_LIST_ITEM;
 exports.available = available;
@@ -422,6 +570,10 @@ exports.send = function(note, callback) {
     sendNote(note, done);
 };
 exports.sendNote = sendNote;
+exports.sendReminder = sendReminder;
+exports.formatReminderWhen = formatReminderWhen;
+exports.sendPhoneTimer = sendPhoneTimer;
+exports.sendPhoneAlarm = sendPhoneAlarm;
 exports.sendListItem = sendListItem;
 exports.copy = copy;
 exports.decideDestination = decideDestination;

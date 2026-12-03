@@ -415,6 +415,63 @@ export const CONVERT = [
     },
 ];
 
+// Timer probes for eval:timer. These run production Clef routing, live Clairic
+// extraction of the timer fields, then the deterministic set_timer tool. Clock
+// cases must provide structured ends_at/minute values; the tool computes the
+// next occurrence and subtracts 2 seconds. Duration cases must use
+// duration_seconds unchanged.
+export const TIMER = [
+    {
+        id: 't-clock-8am',
+        prompt: 'set a timer for 8 am',
+        expectTool: 'set_timer',
+        expectMode: 'clock',
+        expectClock: { hour: 8, minute: 0 },
+        expect: 'clock time uses ends_at; next 8:00 minus the 2s scheduling delay',
+    },
+    {
+        id: 't-clock-809am',
+        prompt: 'set a timer for 8:09 am',
+        expectTool: 'set_timer',
+        expectMode: 'clock',
+        expectClock: { hour: 8, minute: 9 },
+        expectMinute: 9,
+        expect: 'explicit minutes survive the structured minute field',
+    },
+    {
+        id: 't-clock-330pm',
+        prompt: 'set a timer until 3:30 pm',
+        expectTool: 'set_timer',
+        expectMode: 'clock',
+        expectClock: { hour: 15, minute: 30 },
+        expectMinute: 30,
+        expect: '"until" with a clock time uses ends_at, not model arithmetic',
+    },
+    {
+        id: 't-duration-10m',
+        prompt: 'set a timer for 10 minutes',
+        expectTool: 'set_timer',
+        expectMode: 'duration',
+        expectDuration: 600,
+        expect: 'explicit duration uses duration_seconds and is not shortened',
+    },
+    {
+        id: 't-duration-2h',
+        prompt: 'set a timer for two hours',
+        expectTool: 'set_timer',
+        expectMode: 'duration',
+        expectDuration: 7200,
+        expect: 'spoken duration normalizes to 7200 seconds',
+    },
+    {
+        id: 't-control-alarm',
+        prompt: 'set an alarm for 8 am',
+        expectTool: 'set_alarm',
+        control: true,
+        expect: 'router keeps alarms out of set_timer',
+    },
+];
+
 export const PAIRS = [
     {
         id: 'p1',

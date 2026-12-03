@@ -171,7 +171,7 @@ describe("note tools", () => {
 		expect(note.items).toEqual(["milk", "eggs"]);
 	});
 
-	it("copies a new note to the Index feed after cleanup", async () => {
+	it("copies a new note to the selected destination after cleanup", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
 		globalThis.Pebble.invokeAction = invoke;
@@ -181,7 +181,7 @@ describe("note tools", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: "00000000-0000-0000-0002-000000000003",
 			action: "create_note",
-			args: { text: "Groceries:\nmilk\neggs", destination: "Index Notes" },
+			args: { text: "Groceries:\nmilk\neggs" },
 		});
 	});
 
@@ -194,7 +194,7 @@ describe("note tools", () => {
 		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk");
 	});
 
-	it("copies an update as a new Index feed note", async () => {
+	it("copies an update as a new note in the selected destination", async () => {
 		setSettings({ SEND_INDEX_NOTES: true, NOTE_AI_CLEAN: false });
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
 		globalThis.Pebble.invokeAction = invoke;

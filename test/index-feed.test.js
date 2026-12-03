@@ -52,7 +52,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe("Index feed note copy", () => {
+describe("notes destination copy", () => {
 	it("does nothing while the Clay option is off", async () => {
 		const invoke = installInvoke();
 		const result = await copy({ title: "Groceries", items: ["milk"] });
@@ -60,7 +60,7 @@ describe("Index feed note copy", () => {
 		expect(invoke).not.toHaveBeenCalled();
 	});
 
-	it("sends the full text to Notes to Self when Clef picks notes", async () => {
+	it("sends the full text to the app's selected note destination when Clef picks notes", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
 		clefDestination("notes");
 		const invoke = installInvoke();
@@ -69,7 +69,7 @@ describe("Index feed note copy", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: indexFeed.PLUGIN_UUID,
 			action: "create_note",
-			args: { text: "Packing list:\npassport\nsocks", destination: "Index Notes" },
+			args: { text: "Packing list:\npassport\nsocks" },
 		});
 	});
 
@@ -187,11 +187,11 @@ describe("Index feed note copy", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: indexFeed.PLUGIN_UUID,
 			action: "create_note",
-			args: { text: "Packing list:\npassport", destination: "Index Notes" },
+			args: { text: "Packing list:\npassport" },
 		});
 	});
 
-	it("sends prose notes to Notes to Self without asking Clef", async () => {
+	it("sends prose notes to the selected destination without asking Clef", async () => {
 		setSettings({ SEND_INDEX_NOTES: true });
 		const clef = vi.fn();
 		cloudflare.clef = clef;

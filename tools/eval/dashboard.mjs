@@ -1626,7 +1626,16 @@ details.block[open] summary::after { content: "close"; }
       byId[score.model].score = score;
     });
 
-    var allEntries = Object.keys(byId).map(function(id) { return byId[id]; });
+    // Clef and Clairic are the app's own router and classifier family, not
+    // text generation models. They can be made to answer a prompt, but putting
+    // them on a model-comparison board is meaningless, so they stay off it.
+    function isRouterFamily(id) {
+      var text = String(id || "");
+      return text.indexOf("@cf/cloudflare/clef") === 0 || text.indexOf("@cf/cloudflare/clairic") === 0;
+    }
+
+    var allEntries = Object.keys(byId).map(function(id) { return byId[id]; })
+      .filter(function(entry) { return !isRouterFamily(entry.row.id); });
     // The card compares models that are in play: scored, new candidates and the
     // registry. Everything else in the 41-row catalog is noise here and stays
     // one catalog --all run away.
@@ -1660,6 +1669,12 @@ details.block[open] summary::after { content: "close"; }
     }
 
     entries.sort(function(a, b) {
+      // The board answers "which model is best", so index leads; unscored rows
+      // sink to the bottom and keep their own order.
+      var aIndex = indexOf(a), bIndex = indexOf(b);
+      if (aIndex == null) aIndex = -1;
+      if (bIndex == null) bIndex = -1;
+      if (aIndex !== bIndex) return bIndex - aIndex;
       var byRank = rankOf(a) - rankOf(b);
       if (byRank) return byRank;
       var byRate = rate(b) - rate(a);
@@ -1717,7 +1732,7 @@ details.block[open] summary::after { content: "close"; }
 
     var html = '<div class="model-grid">' +
       '<div class="model-card"><h3>Scored</h3><div class="big">' + scored.length + '</div>' +
-        '<div class="muted">of ' + (rows.length || entries.length) + ' models in the catalog</div></div>' +
+        '<div class="muted">of ' + (allEntries.length || entries.length) + ' text models in the catalog</div></div>' +
       '<div class="model-card"><h3>Best index</h3><div class="big">' +
         (best ? indexOf(best) : '—') + '</div>' +
         '<div class="muted">' + (best ? esc(best.row.id) : 'no scored model yet') + '</div></div>' +

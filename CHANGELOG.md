@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.3.0 — 2026-12-04
+
+- **Location services (Alpha, off by default):** current-location answers,
+  nearby business search, and walking/driving directions, with a fixed
+  source-attribution footer.
+- **Alarm and timer alert theming:** alert screens follow the watch theme
+  (background, text colour, accent icon) and scale their hints with the font
+  size.
+- **Phone timers and alarms:** optionally set timers and alarms on the phone
+  instead of the watch. Phone timers and alarms ring on the phone and are not
+  listed or cancelled by Tiny.
+- **Notes and reminder forwarding:** optionally mirror notes and reminders to
+  the notes and reminder destinations chosen in the Pebble app's Index Agent.
+  Requires the Index Feed to be enabled in Pebble settings.
+- **Settings screen improvements:** grouped Options sections, orange section
+  headers, cleaner setup and help text, and per-item note deletion.
+- Fix watch startup "memory full" error.
+
+## 0.2.2
+
+- Previous release.

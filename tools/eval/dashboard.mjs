@@ -1626,16 +1626,25 @@ details.block[open] summary::after { content: "close"; }
       byId[score.model].score = score;
     });
 
-    // Clef and Clairic are the app's own router and classifier family, not
-    // text generation models. They can be made to answer a prompt, but putting
-    // them on a model-comparison board is meaningless, so they stay off it.
+    // The bench grades candidate chat models only. Kept out of the roster:
+    // Clef and Clairic (the app's router and classifier family, not text
+    // generation models at all), deprecated catalog entries, the -lora
+    // adapters (they need a base model and adapter args), and Llama Guard
+    // (a safety classifier). All of them will answer a chat request, which is
+    // exactly why they must be excluded by rule rather than by eye.
     function isRouterFamily(id) {
       var text = String(id || "");
       return text.indexOf("@cf/cloudflare/clef") === 0 || text.indexOf("@cf/cloudflare/clairic") === 0;
     }
+    function isBenched(id) {
+      var text = String(id || "");
+      return !isRouterFamily(text) &&
+        text.indexOf("-lora") === -1 &&
+        text.indexOf("llama-guard") === -1;
+    }
 
     var allEntries = Object.keys(byId).map(function(id) { return byId[id]; })
-      .filter(function(entry) { return !isRouterFamily(entry.row.id); });
+      .filter(function(entry) { return isBenched(entry.row.id) && !entry.row.deprecated; });
     // The card compares models that are in play: scored, new candidates and the
     // registry. Everything else in the 41-row catalog is noise here and stays
     // one catalog --all run away.

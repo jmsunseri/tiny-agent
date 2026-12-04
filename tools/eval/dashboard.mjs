@@ -665,6 +665,7 @@ function timerEntries(file, data) {
         var args = extracted.args || {};
         var metrics = [
             { label: 'Tool', value: row.tool || '-' },
+            { label: 'Destination', value: row.destination || '-' },
             { label: 'Mode', value: args.mode || '-' },
             { label: 'Seconds', value: row.seconds == null ? '-' : String(row.seconds) },
             { label: 'Ends at', value: row.endsAt || '-' },
@@ -677,7 +678,9 @@ function timerEntries(file, data) {
             ('mode=' + (args.mode || '-') +
                 ' duration=' + (args.duration_seconds == null ? '-' : args.duration_seconds) +
                 ' ends_at=' + (args.ends_at || '-') +
+                ' time=' + (args.time || '-') +
                 ' minute=' + (args.minute == null ? '-' : args.minute) +
+                ' destination=' + (args.destination || '-') +
                 (extracted.issues && extracted.issues.length ?
                     ' issues=' + extracted.issues.map(function(issue) { return issue.field; }).join(',') : '')) : '';
         entries.push({

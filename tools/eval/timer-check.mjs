@@ -3,10 +3,12 @@
  * Timer evaluation.
  *
  * Runs the production resolver and router with live Clef, extracts the timer
- * fields with live Clairic, then executes the deterministic set_timer tool.
- * Clock-time cases must produce structured ends_at/minute values and the tool
- * must compute the next occurrence minus the 2-second scheduling delay.
- * Duration cases must use duration_seconds unchanged.
+ * or alarm fields with live Clairic, then executes the deterministic tool.
+ * Clock-time cases must produce structured ends_at/minute values and the timer
+ * tool must compute the next occurrence minus the 2-second scheduling delay.
+ * Duration cases must use duration_seconds unchanged. Every case may set the
+ * Clay defaults and assert that a spoken watch/phone destination, or the
+ * default when none is spoken, reaches the matching watch or phone path.
  *
  * Usage:
  *   npm run eval:timer
@@ -55,6 +57,8 @@ const clay = {
     CF_PAID_PLAN: creds.paid,
     CF_MODEL: creds.model,
     BRAVE_API_KEY: creds.braveKey,
+    TIMER_ON_PHONE: false,
+    ALARM_ON_PHONE: false,
 };
 
 const store = new Map([['clay-settings', JSON.stringify(clay)]]);
@@ -118,12 +122,17 @@ globalThis.XMLHttpRequest = class {
     }
 };
 
+let phoneCapture = [];
 globalThis.Pebble = {
     listeners: {},
     sent: [],
     addEventListener() {},
     sendAppMessage() {},
     showSimpleNotificationOnPebble() {},
+    invokeAction(request) {
+        phoneCapture.push(request);
+        return Promise.resolve({ ok: true });
+    },
     getActiveWatchInfo() {
         return { platform: 'emery', model: 'emery', language: 'en-US' };
     },
@@ -135,15 +144,27 @@ const router = require('../../src/pkjs/agent/router.js');
 const engine = require('../../src/pkjs/agent/engine.js');
 const tools = require('../../src/pkjs/agent/tools/index.js');
 const extract = require('../../src/pkjs/agent/extract.js');
-const setTimerTool = require('../../src/pkjs/agent/tools/alarms.js').setTimer;
+const alarmTools = require('../../src/pkjs/agent/tools/alarms.js');
+const setTimerTool = alarmTools.setTimer;
+const setAlarmTool = alarmTools.setAlarm;
 const settings = require('../../src/pkjs/agent/settings.js');
 const watch = require('../../src/pkjs/lib/watch.js');
 
 let timerCapture = null;
+let alarmCapture = null;
 watch.setTimer = function(seconds, name, callback) {
     timerCapture = { seconds: seconds, name: name || '' };
     callback({ ok: true, data: { id: 'eval-timer' } });
 };
+watch.setAlarm = function(time, name, callback) {
+    alarmCapture = { time: time, name: name || '' };
+    callback({ ok: true, data: { id: 'eval-alarm' } });
+};
+
+function setCaseSettings(item) {
+    const next = Object.assign({}, clay, item.settings || {});
+    store.set('clay-settings', JSON.stringify(next));
+}
 
 function selected(list) {
     if (!ONLY)
@@ -214,7 +235,7 @@ function clairicStage(fields) {
     if (fields && fields.window) {
         return 'resolver';
     }
-    if (fields && (fields.ends_at || fields.duration_seconds || fields.minute)) {
+    if (fields && (fields.ends_at || fields.duration_seconds || fields.minute || fields.time)) {
         return 'timer-extract';
     }
     return 'extract';
@@ -309,21 +330,31 @@ function expectedClock(item) {
     };
 }
 
-function check(item, row) {
-    const failures = [];
-    if (item.expectTool && row.tool !== item.expectTool) {
-        failures.push('tool=' + (row.tool || '-'));
+function checkDestination(item, row, failures) {
+    if (!item.expectDestination) {
+        return;
     }
-    if (item.control) {
-        return failures;
+    if (row.destination !== item.expectDestination) {
+        failures.push('destination=' + (row.destination || '-'));
     }
-    if (row.error) {
-        failures.push('error=' + row.error);
-        return failures;
+    if (item.expectDestination === 'phone') {
+        if (row.wroteWatch) {
+            failures.push('used watch path');
+        }
+        if (!row.phoneCall) {
+            failures.push('phone path missing');
+        }
+    } else {
+        if (row.phoneCall) {
+            failures.push('used phone path');
+        }
+        if (!row.wroteWatch) {
+            failures.push('watch path missing');
+        }
     }
-    if (row.tool !== 'set_timer') {
-        return failures;
-    }
+}
+
+function checkTimer(item, row, failures) {
     const args = row.extracted && row.extracted.args ? row.extracted.args : {};
 
     if (item.expectMode) {
@@ -340,50 +371,106 @@ function check(item, row) {
         if (row.seconds !== item.expectDuration) {
             failures.push('seconds=' + (row.seconds == null ? '-' : row.seconds));
         }
-        return failures;
+        return;
     }
 
-    if (item.expectClock) {
-        const expected = expectedClock(item);
-        if (!args.ends_at) {
-            failures.push('missing ends_at');
-        } else {
-            const extracted = localClock(args.ends_at);
-            if (!extracted) {
-                failures.push('bad ends_at');
-            } else if (extracted.hour !== expected.hour) {
-                failures.push('ends_at hour=' + extracted.hour);
-            }
+    if (!item.expectClock) {
+        return;
+    }
+    const expected = expectedClock(item);
+    if (!args.ends_at) {
+        failures.push('missing ends_at');
+    } else {
+        const extracted = localClock(args.ends_at);
+        if (!extracted) {
+            failures.push('bad ends_at');
+        } else if (extracted.hour !== expected.hour) {
+            failures.push('ends_at hour=' + extracted.hour);
         }
-        if (typeof item.expectMinute === 'number') {
-            if (Number(args.minute) !== item.expectMinute) {
-                failures.push('minute=' + (args.minute == null ? '-' : args.minute));
-            }
-        } else if (args.minute != null && Number(args.minute) !== 0) {
-            failures.push('minute=' + args.minute);
+    }
+    if (typeof item.expectMinute === 'number') {
+        if (Number(args.minute) !== item.expectMinute) {
+            failures.push('minute=' + (args.minute == null ? '-' : args.minute));
         }
-        if (!row.endsAt) {
-            failures.push('missing result ends_at');
-        } else {
-            const target = new Date(row.endsAt);
-            const targetClock = localClock(row.endsAt);
-            if (!targetClock) {
-                failures.push('bad result ends_at');
-            } else if (targetClock.hour !== expected.hour || targetClock.minute !== expected.minute) {
-                failures.push('result clock=' + targetClock.hour + ':' + targetClock.minute);
-            }
-            if (row.now && !isNaN(target.getTime())) {
-                const expectedSeconds = Math.max(
-                    1,
-                    Math.ceil((target.getTime() - new Date(row.now).getTime()) / 1000) - 2
-                );
-                if (typeof row.seconds !== 'number' || Math.abs(row.seconds - expectedSeconds) > 2) {
-                    failures.push('seconds=' + (row.seconds == null ? '-' : row.seconds) +
-                        ' expected~' + expectedSeconds);
-                }
+    } else if (args.minute != null && Number(args.minute) !== 0) {
+        failures.push('minute=' + args.minute);
+    }
+    if (!row.endsAt) {
+        failures.push('missing result ends_at');
+    } else {
+        const target = new Date(row.endsAt);
+        const targetClock = localClock(row.endsAt);
+        if (!targetClock) {
+            failures.push('bad result ends_at');
+        } else if (targetClock.hour !== expected.hour || targetClock.minute !== expected.minute) {
+            failures.push('result clock=' + targetClock.hour + ':' + targetClock.minute);
+        }
+        if (row.now && !isNaN(target.getTime())) {
+            const expectedSeconds = Math.max(
+                1,
+                Math.ceil((target.getTime() - new Date(row.now).getTime()) / 1000) - 2
+            );
+            if (typeof row.seconds !== 'number' || Math.abs(row.seconds - expectedSeconds) > 2) {
+                failures.push('seconds=' + (row.seconds == null ? '-' : row.seconds) +
+                    ' expected~' + expectedSeconds);
             }
         }
     }
+}
+
+function checkAlarm(item, row, failures) {
+    const args = row.extracted && row.extracted.args ? row.extracted.args : {};
+    if (!item.expectClock) {
+        return;
+    }
+    const expected = expectedClock(item);
+    if (!args.time) {
+        failures.push('missing time');
+    } else {
+        const extracted = localClock(args.time);
+        if (!extracted) {
+            failures.push('bad time');
+        } else if (extracted.hour !== expected.hour) {
+            failures.push('time hour=' + extracted.hour);
+        }
+    }
+    if (typeof item.expectMinute === 'number') {
+        if (Number(args.minute) !== item.expectMinute) {
+            failures.push('minute=' + (args.minute == null ? '-' : args.minute));
+        }
+    } else if (args.minute != null && Number(args.minute) !== 0) {
+        failures.push('minute=' + args.minute);
+    }
+    if (!row.endsAt) {
+        failures.push('missing result time');
+    } else {
+        const targetClock = localClock(row.endsAt);
+        if (!targetClock) {
+            failures.push('bad result time');
+        } else if (targetClock.hour !== expected.hour || targetClock.minute !== expected.minute) {
+            failures.push('result clock=' + targetClock.hour + ':' + targetClock.minute);
+        }
+    }
+}
+
+function check(item, row) {
+    const failures = [];
+    if (item.expectTool && row.tool !== item.expectTool) {
+        failures.push('tool=' + (row.tool || '-'));
+    }
+    if (item.control) {
+        return failures;
+    }
+    if (row.error) {
+        failures.push('error=' + row.error);
+        return failures;
+    }
+    if (row.tool === 'set_timer') {
+        checkTimer(item, row, failures);
+    } else if (row.tool === 'set_alarm') {
+        checkAlarm(item, row, failures);
+    }
+    checkDestination(item, row, failures);
     return failures;
 }
 
@@ -395,13 +482,16 @@ if (!probes.length) {
 console.log('credentials: ' + source);
 console.log('chat model (not called by this probe): ' + creds.model);
 console.log('clef: production routing');
-console.log('clairic: production timer extraction');
+console.log('clairic: production timer/alarm extraction');
 console.log('cases: ' + probes.map(item => item.id).join(', '));
 console.log('');
 
 if (DRY) {
     for (const item of probes) {
         console.log(item.id + '  "' + item.prompt + '"');
+        if (item.settings) {
+            console.log('    settings: ' + JSON.stringify(item.settings));
+        }
         if (item.expect) {
             console.log('    expect: ' + item.expect);
         }
@@ -414,20 +504,27 @@ let failures = 0;
 
 for (const item of probes) {
     const prompt = item.prompt;
+    setCaseSettings(item);
     resetStats();
     timerCapture = null;
+    alarmCapture = null;
+    phoneCapture = [];
     const started = performance.now();
     const routed = await route(prompt);
     const row = {
         id: item.id,
         prompt: prompt,
         expect: item.expect || '',
+        settings: item.settings || {},
         tool: null,
         kind: null,
         resolvedPrompt: prompt,
         extracted: null,
         seconds: null,
         endsAt: null,
+        destination: null,
+        phoneCall: null,
+        wroteWatch: false,
         now: null,
         reply: '',
         clef: 0,
@@ -449,9 +546,10 @@ for (const item of probes) {
 
         if (item.control) {
             // Route-only control; no tool execution.
-        } else if (row.tool === 'set_timer') {
+        } else if (row.tool === 'set_timer' || row.tool === 'set_alarm') {
+            const tool = row.tool === 'set_timer' ? setTimerTool : setAlarmTool;
             const extracted = await run(callback =>
-                extract.run(setTimerTool, extractStateFor(decision, ctx), callback));
+                extract.run(tool, extractStateFor(decision, ctx), callback));
             if (extracted.err) {
                 row.error = extracted.err.message || String(extracted.err);
             } else {
@@ -462,16 +560,26 @@ for (const item of probes) {
                     issues: extraction.issues || [],
                     truncated: !!extraction.truncated,
                 };
-                row.now = new Date().toISOString();
+                if (row.tool === 'set_timer') {
+                    row.now = new Date().toISOString();
+                }
                 const result = await runTool(callback =>
-                    tools.execute('set_timer', args, ctx, callback));
+                    tools.execute(row.tool, args, ctx, callback));
                 if (!result || !result.ok) {
-                    row.error = (result && result.error) || 'set_timer tool failed';
+                    row.error = (result && result.error) || (row.tool + ' tool failed');
                     row.reply = row.error;
                 } else {
                     const data = result.data || {};
-                    row.seconds = typeof data.seconds === 'number' ? data.seconds : null;
-                    row.endsAt = data.ends_at || null;
+                    row.destination = data.destination || null;
+                    if (row.tool === 'set_timer') {
+                        row.seconds = typeof data.seconds === 'number' ? data.seconds : null;
+                        row.endsAt = data.ends_at || null;
+                    } else {
+                        row.endsAt = data.time || null;
+                    }
+                    row.phoneCall = phoneCapture.length ? phoneCapture[0] : null;
+                    row.wroteWatch = row.tool === 'set_timer' ?
+                        !!timerCapture : !!alarmCapture;
                     row.reply = result.text || '';
                 }
             }
@@ -495,6 +603,7 @@ for (const item of probes) {
     console.log(flag + ' ' + row.id);
     console.log('     prompt: ' + row.prompt);
     console.log('     tool=' + (row.tool || '-') +
+        ' destination=' + (row.destination || '-') +
         ' seconds=' + (row.seconds == null ? '-' : row.seconds) +
         ' ends_at=' + (row.endsAt || '-') +
         ' calls=' + row.clef + 'c/' + row.clairicCalls + 'r' +
@@ -504,7 +613,9 @@ for (const item of probes) {
         console.log('     extracted: mode=' + (row.extracted.args.mode || '-') +
             ' duration=' + (row.extracted.args.duration_seconds || '-') +
             ' ends_at=' + (row.extracted.args.ends_at || '-') +
-            ' minute=' + (row.extracted.args.minute == null ? '-' : row.extracted.args.minute));
+            ' time=' + (row.extracted.args.time || '-') +
+            ' minute=' + (row.extracted.args.minute == null ? '-' : row.extracted.args.minute) +
+            ' destination=' + (row.extracted.args.destination || '-'));
     }
     if (row.failures.length) {
         console.log('     FAIL: ' + row.failures.join(', '));
@@ -520,7 +631,7 @@ writeJsonReport(reportPath, {
     family: 'timer',
     credentials: source,
     chatModel: creds.model,
-    extractor: 'Clairic (production timer fields)',
+    extractor: 'Clairic (production timer and alarm fields)',
     cases: rows,
     failures: failures,
 });

@@ -48,7 +48,7 @@ npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, w
 npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live availability, attribution
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
-npm run eval:timer     # timer clock times: routing, structured extraction, deterministic seconds
+npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:score    # one model across the chat-dependent families (score card)
@@ -236,24 +236,34 @@ selects the wrong units or value, or returns the wrong reply. The JSON report is
 `tools/eval/out/convert-report.json`. Because the tool has no network call of
 its own, this eval spends Clef and Clairic neurons but no Brave quota.
 
-## Evaluating timers
+## Evaluating timers and alarms
 
 `timer-check.mjs` runs the production resolver and router with live Clef, then
-extracts the `set_timer` fields with live Clairic. Clock-time probes must produce
-a structured `mode=clock`, `ends_at`, and `minute` when spoken; the deterministic
-tool computes the next local occurrence, subtracts 2 seconds for scheduling
-latency, and returns the seconds it would send to the watch. Duration probes
-must produce `mode=duration` and use `duration_seconds` unchanged.
+extracts the `set_timer` or `set_alarm` fields with live Clairic. Clock-time
+probes must produce a structured `mode=clock`, `ends_at`, and `minute` when
+spoken; the deterministic tool computes the next local occurrence, subtracts 2
+seconds for scheduling latency, and returns the seconds it would send to the
+watch. Duration probes must produce `mode=duration` and use `duration_seconds`
+unchanged.
+
+The same suite checks the destination. An explicit "on my phone" or "on my
+watch" must override the Clay default, and a request that does not name a
+device must use it. Each case can set `TIMER_ON_PHONE` or `ALARM_ON_PHONE`, so
+both defaults are covered for timers and alarms. The probe records the Clairic
+`destination` field and the tool's chosen path, then fails if the watch and
+phone paths are mixed. English, French, and Spanish prompts cover the same
+routing and extraction.
 
 ```bash
 npm run eval:timer -- --dry
 npm run eval:timer -- --only=t-clock-8am,t-duration-10m
+npm run eval:timer -- --only=t-fr-timer-watch,t-es-alarm-watch
 npm run eval:timer -- --strict
 ```
 
 `--strict` exits non-zero when a case routes elsewhere, misses the structured
-mode or `ends_at`, loses an explicit minute, computes the wrong clock target, or
-uses the wrong duration.
+mode or `ends_at`, loses an explicit minute, computes the wrong clock target,
+uses the wrong duration, or sends the item to the wrong destination.
 The JSON report is `tools/eval/out/timer-report.json`. The eval spends Clef and
 Clairic neurons but no Brave quota.
 
@@ -418,10 +428,11 @@ Edit `cases.mjs`. It holds seven lists:
   `expectTo` are canonical unit keys, `expectResult` is checked with a small
   tolerance, `control` cases only check the chosen tool, and
   `expectClarification` cases check that a missing field asks a question.
-- `TIMER` — timer probes for `eval:timer`. `expectMode` selects the structured
-  duration or clock path; `expectClock` and `expectMinute` describe the clock
-  target; `expectDuration` covers explicit durations; `control` cases only check
-  routing.
+- `TIMER` — timer and alarm probes for `eval:timer`. `expectMode` selects the
+  structured duration or clock path; `expectClock` and `expectMinute` describe
+  the clock target; `expectDuration` covers explicit durations; `settings` sets
+  the per-case Clay defaults; `expectDestination` checks the spoken watch/phone
+  override and the configured default; `control` cases only check routing.
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.

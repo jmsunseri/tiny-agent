@@ -697,8 +697,14 @@ Details:
 ## Timer and alarm destinations
 
 - **One destination per kind.** `TIMER_ON_PHONE` and `ALARM_ON_PHONE` are separate, off-by-default
-  Clay toggles. Each `set_timer` or `set_alarm` call takes exactly one path: the watch command or
-  the phone clock plugin. It never writes to both.
+  Clay toggles. They set the default destination when the request does not name a device. Each
+  `set_timer` or `set_alarm` call takes exactly one path: the watch command or the phone clock
+  plugin. It never writes to both.
+- **Spoken override.** Both set tools expose an optional `destination` enum (`watch` or `phone`).
+  Clairic fills it only when the user says a device, such as "on my watch", "on my phone",
+  "sur ma montre", or "en mi teléfono". The tool uses that value for the call and otherwise falls
+  back to the Clay default for its kind. The reply names the destination that was used. The list
+  and cancel tools still follow the Clay default for their kind.
 - **Clock-time timers.** A timer can also be expressed as a target clock time, such as "set a
   timer for 8 am". The extractor supplies a structured `mode` (`clock` or `duration`), `ends_at`,
   and an optional `minute`; when the minute is absent it is treated as zero. `alarms.js` computes
@@ -706,10 +712,11 @@ Details:
   actually started, and uses the resulting seconds. A time already in the past rolls to the next
   day. An explicit duration such as "10 minutes" selects `mode=duration`, bypasses this
   calculation, and is not shortened.
-- **Watch path.** With the toggle off, `src/pkjs/agent/tools/alarms.js` calls `watch.setTimer` or
-  `watch.setAlarm`, which keeps the timer/alarm, list, cancellation and completion alert on the
-  watch.
-- **Phone path.** With the toggle on, the tool invokes the built-in Timers & Alarms (Index) plugin
+- **Watch path.** When the call's destination is the watch, including a spoken override,
+  `src/pkjs/agent/tools/alarms.js` calls `watch.setTimer` or `watch.setAlarm`, which keeps the
+  timer/alarm, list, cancellation and completion alert on the watch.
+- **Phone path.** When the call's destination is the phone, including a spoken override, the tool
+  invokes the built-in Timers & Alarms (Index) plugin
   (`00000000-0000-0000-0002-000000000001`) instead:
   - `set_timer` with `{ time_human: "5 minutes" }`
   - `set_alarm` with `{ time_hours, time_minutes, label }`
@@ -719,8 +726,9 @@ Details:
   by the clock app rather than reading or cancelling watch state.
 - **No fallback.** If the phone clock action fails, the tool reports the failure and does not also
   set a watch timer/alarm, preserving the one-destination rule.
-- **Changing the mode affects new items.** Existing watch or phone items stay where they were
-  created. In phone mode, Tiny does not read or cancel watch items of that kind.
+- **Changing the default affects new items.** Existing watch or phone items stay where they were
+  created. When the configured default is phone, Tiny does not read or cancel watch items of that
+  kind.
 - **Alarm date limit.** The phone clock action takes only an hour and minute, so it can only target
   the next occurrence of that time. Tiny refuses a phone alarm for a later date and asks for the
   watch instead of silently setting the wrong day.

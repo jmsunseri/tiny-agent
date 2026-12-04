@@ -29,11 +29,20 @@ describe("timer and alarm tools", () => {
 		expect(schema.parameters.properties.mode.enum).toEqual(["duration", "clock"]);
 	});
 
+	it("offers a watch-or-phone destination on timers and alarms", () => {
+		const timer = tools.chatTools().find(tool => tool.name === "set_timer");
+		const alarm = tools.chatTools().find(tool => tool.name === "set_alarm");
+		expect(timer.parameters.properties.destination.enum).toEqual(["watch", "phone"]);
+		expect(alarm.parameters.properties.destination.enum).toEqual(["watch", "phone"]);
+		expect(timer.parameters.required).not.toContain("destination");
+		expect(alarm.parameters.required).not.toContain("destination");
+	});
+
 	it("sets a named timer", async () => {
 		watch.setTimer = (seconds, name, callback) => callback({ ok: true, data: {} });
 		const result = await new Promise(resolve => alarms.setTimer.run({ duration_seconds: 300, name: "pasta" }, {}, resolve));
 		expect(result.ok).toBe(true);
-		expect(result.text).toBe("Timer set for 5 minutes.");
+		expect(result.text).toBe("Timer set for 5 minutes on your watch.");
 	});
 
 	it("computes a timer until a clock time and subtracts the scheduling delay", async () => {
@@ -47,7 +56,7 @@ describe("timer and alarm tools", () => {
 		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
 		const result = await new Promise(resolve => alarms.setTimer.run({ ends_at: ends }, {}, resolve));
 		expect(sent.seconds).toBe(3598);
-		expect(result.text).toBe("Timer set for 59 minutes 58 seconds.");
+		expect(result.text).toBe("Timer set for 59 minutes 58 seconds on your watch.");
 		expect(result.data.ends_at).toBe(ends);
 	});
 
@@ -243,6 +252,47 @@ describe("timer and alarm tools", () => {
 		expect(result.text).toBe("Timer set for 5 minutes on your phone.");
 	});
 
+	it("uses an explicit watch destination even when timers default to the phone", async () => {
+		setSettings({ TIMER_ON_PHONE: true });
+		const invoke = vi.fn();
+		globalThis.Pebble.invokeAction = invoke;
+		let sent = null;
+		watch.setTimer = (seconds, name, callback) => {
+			sent = { seconds: seconds, name: name };
+			callback({ ok: true, data: {} });
+		};
+		const result = await new Promise(resolve => alarms.setTimer.run(
+			{ duration_seconds: 300, name: "pasta", destination: "watch" },
+			{},
+			resolve
+		));
+		expect(sent.seconds).toBe(300);
+		expect(invoke).not.toHaveBeenCalled();
+		expect(result.text).toBe("Timer set for 5 minutes on your watch.");
+		expect(result.data.destination).toBe("watch");
+	});
+
+	it("uses an explicit phone destination even when timers default to the watch", async () => {
+		setSettings({ TIMER_ON_PHONE: false });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const watchTimer = vi.fn();
+		watch.setTimer = watchTimer;
+		const result = await new Promise(resolve => alarms.setTimer.run(
+			{ duration_seconds: 300, name: "pasta", destination: "phone" },
+			{},
+			resolve
+		));
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: "00000000-0000-0000-0002-000000000001",
+			action: "set_timer",
+			args: { time_human: "5 minutes" },
+		});
+		expect(watchTimer).not.toHaveBeenCalled();
+		expect(result.text).toBe("Timer set for 5 minutes on your phone.");
+		expect(result.data.destination).toBe("phone");
+	});
+
 	it("sets a phone alarm instead of a watch alarm", async () => {
 		setSettings({ ALARM_ON_PHONE: true });
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
@@ -263,6 +313,51 @@ describe("timer and alarm tools", () => {
 		});
 		expect(watchAlarm).not.toHaveBeenCalled();
 		expect(result.text).toContain("on your phone");
+	});
+
+	it("uses an explicit watch destination even when alarms default to the phone", async () => {
+		setSettings({ ALARM_ON_PHONE: true });
+		const invoke = vi.fn();
+		globalThis.Pebble.invokeAction = invoke;
+		let sent = null;
+		watch.setAlarm = (time, name, callback) => {
+			sent = { time: time, name: name };
+			callback({ ok: true, data: {} });
+		};
+		const when = new Date();
+		when.setHours(7, 30, 0, 0);
+		const result = await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when.toISOString(), minute: 30, name: "wake", destination: "watch" },
+			{},
+			resolve
+		));
+		expect(sent.time).toBe(when.toISOString());
+		expect(invoke).not.toHaveBeenCalled();
+		expect(result.text).toContain("on your watch");
+		expect(result.data.destination).toBe("watch");
+	});
+
+	it("uses an explicit phone destination even when alarms default to the watch", async () => {
+		setSettings({ ALARM_ON_PHONE: false });
+		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
+		globalThis.Pebble.invokeAction = invoke;
+		const watchAlarm = vi.fn();
+		watch.setAlarm = watchAlarm;
+		const when = new Date();
+		when.setHours(7, 30, 0, 0);
+		const result = await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when.toISOString(), minute: 30, name: "wake", destination: "phone" },
+			{},
+			resolve
+		));
+		expect(invoke).toHaveBeenCalledWith({
+			plugin: "00000000-0000-0000-0002-000000000001",
+			action: "set_alarm",
+			args: { time_hours: 7, time_minutes: 30, label: "wake" },
+		});
+		expect(watchAlarm).not.toHaveBeenCalled();
+		expect(result.text).toContain("on your phone");
+		expect(result.data.destination).toBe("phone");
 	});
 
 	it("does not fall back to the watch when the phone timer fails", async () => {

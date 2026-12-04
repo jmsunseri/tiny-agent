@@ -186,13 +186,17 @@ function buildConfig(settings, allNotes, noteStats) {
 		{
 			type: "toggle",
 			messageKey: "TIMER_ON_PHONE",
-			label: "Set timers on my phone instead of the watch",
+			label: "Default: set timers on my phone instead of the watch",
+			description: "This is the default when you do not say watch or phone. " +
+				"Say \"on my watch\" or \"on my phone\" to choose for one timer.",
 			defaultValue: isOn(settings.TIMER_ON_PHONE, false),
 		},
 		{
 			type: "toggle",
 			messageKey: "ALARM_ON_PHONE",
-			label: "Set alarms on my phone instead of the watch",
+			label: "Default: set alarms on my phone instead of the watch",
+			description: "This is the default when you do not say watch or phone. " +
+				"Say \"on my watch\" or \"on my phone\" to choose for one alarm.",
 			defaultValue: isOn(settings.ALARM_ON_PHONE, false),
 		},
 		{

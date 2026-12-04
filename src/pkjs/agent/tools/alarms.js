@@ -50,6 +50,29 @@ function phoneError(kind, result) {
     return 'The phone could not set that ' + kind + (detail ? ': ' + detail : '.');
 }
 
+// A spoken destination overrides the Clay default for one call. Accept a few
+// natural variants so a value such as "smartwatch" still lands on the watch
+// instead of silently using the setting.
+function requestedDestination(args) {
+    var raw = args && args.destination != null ? args.destination : '';
+    var value = String(raw).toLowerCase();
+    if (value.indexOf('watch') !== -1 || value.indexOf('wrist') !== -1) {
+        return 'watch';
+    }
+    if (value.indexOf('phone') !== -1 || value.indexOf('mobile') !== -1) {
+        return 'phone';
+    }
+    return null;
+}
+
+function destinationFor(args, onPhone) {
+    return requestedDestination(args) || (onPhone ? 'phone' : 'watch');
+}
+
+function destinationLabel(destination) {
+    return destination === 'phone' ? 'your phone' : 'your watch';
+}
+
 function applyMinute(date, value) {
     var minute = Number(value);
     if (!isFinite(minute)) {
@@ -107,11 +130,12 @@ function setTimer(args, ctx, callback) {
         }
     }
     var name = args.name ? String(args.name) : null;
-    var data = { seconds: seconds, name: name || '' };
+    var destination = destinationFor(args, settings.getTimerOnPhone());
+    var data = { seconds: seconds, name: name || '', destination: destination };
     if (target) {
         data.ends_at = target;
     }
-    if (settings.getTimerOnPhone()) {
+    if (destination === 'phone') {
         indexFeed.sendPhoneTimer(seconds, function(result) {
             if (!result || result.ok === false) {
                 callback({ ok: false, error: phoneError('timer', result) });
@@ -119,8 +143,8 @@ function setTimer(args, ctx, callback) {
             }
             callback({
                 ok: true,
-                text: 'Timer set for ' + durationLabel(seconds) + ' on your phone.',
-                data: Object.assign({ destination: 'phone' }, data)
+                text: 'Timer set for ' + durationLabel(seconds) + ' on ' + destinationLabel(destination) + '.',
+                data: data
             });
         });
         return;
@@ -132,7 +156,7 @@ function setTimer(args, ctx, callback) {
         }
         callback({
             ok: true,
-            text: 'Timer set for ' + durationLabel(seconds) + '.',
+            text: 'Timer set for ' + durationLabel(seconds) + ' on ' + destinationLabel(destination) + '.',
             data: data
         });
     });
@@ -155,7 +179,8 @@ function setAlarm(args, ctx, callback) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     }
     var name = args.name ? String(args.name) : null;
-    if (settings.getAlarmOnPhone()) {
+    var destination = destinationFor(args, settings.getAlarmOnPhone());
+    if (destination === 'phone') {
         indexFeed.sendPhoneAlarm(date.toISOString(), name, function(result) {
             if (!result || result.ok === false) {
                 callback({ ok: false, error: phoneError('alarm', result) });
@@ -163,8 +188,8 @@ function setAlarm(args, ctx, callback) {
             }
             callback({
                 ok: true,
-                text: 'Alarm set for ' + timeTool.formatTime(date) + ' on your phone.',
-                data: { time: date.toISOString(), name: name || '', destination: 'phone' }
+                text: 'Alarm set for ' + timeTool.formatTime(date) + ' on ' + destinationLabel(destination) + '.',
+                data: { time: date.toISOString(), name: name || '', destination: destination }
             });
         });
         return;
@@ -176,8 +201,8 @@ function setAlarm(args, ctx, callback) {
         }
         callback({
             ok: true,
-            text: 'Alarm set for ' + timeTool.formatTime(date) + '.',
-            data: { time: date.toISOString(), name: name || '' }
+            text: 'Alarm set for ' + timeTool.formatTime(date) + ' on ' + destinationLabel(destination) + '.',
+            data: { time: date.toISOString(), name: name || '', destination: destination }
         });
     });
 }
@@ -282,6 +307,12 @@ var nameField = {
     instructions: 'Optional short name for this item. Leave it out unless the user gave one.'
 };
 
+var destinationField = {
+    type: 'enum',
+    enum: ['watch', 'phone'],
+    instructions: 'Where to set this item. Use watch only when the user explicitly says watch or wrist. Use phone only when the user explicitly says phone or mobile. Leave this null when the user does not name a device, so the default chosen in settings is used.'
+};
+
 exports.setTimer = {
     name: 'set_timer',
     description: 'Start a countdown timer for a duration or until a clock time.',
@@ -306,7 +337,8 @@ exports.setTimer = {
             integer: true,
             instructions: 'The minute component of ends_at, from 0 to 59, when the user names minutes. Leave this null when the user names only an hour so the timer ends on the hour.'
         },
-        name: nameField
+        name: nameField,
+        destination: destinationField
     },
     required: [],
     requiresKeys: [],
@@ -330,7 +362,8 @@ exports.setAlarm = {
             integer: true,
             instructions: 'The minute component of the alarm time, from 0 to 59, when the user names minutes. Leave this null when the user names only an hour so the alarm lands on the hour.'
         },
-        name: nameField
+        name: nameField,
+        destination: destinationField
     },
     required: ['time'],
     requiresKeys: [],

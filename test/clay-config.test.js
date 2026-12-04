@@ -136,7 +136,8 @@ describe("Clay config", () => {
 			"TIMER_ON_PHONE",
 			"ALARM_ON_PHONE",
 		]);
-		expect(toggles.every(toggle => !toggle.description)).toBe(true);
+		expect(toggles.filter(toggle => !toggle.description).map(toggle => toggle.messageKey))
+			.toEqual(["SEND_INDEX_NOTES", "SEND_INDEX_REMINDERS"]);
 		expect(toggles.every(toggle => toggle.group === "options")).toBe(true);
 	});
 
@@ -195,8 +196,14 @@ describe("Clay config", () => {
 		expect(alarm.defaultValue).toBe(false);
 		expect(timer.group).toBe("options");
 		expect(alarm.group).toBe("options");
+		expect(timer.label).toContain("Default");
+		expect(alarm.label).toContain("Default");
 		expect(timer.label).toContain("instead of the watch");
 		expect(alarm.label).toContain("instead of the watch");
+		expect(timer.description).toContain("default");
+		expect(alarm.description).toContain("default");
+		expect(timer.description).toContain("on my watch");
+		expect(alarm.description).toContain("on my phone");
 	});
 
 	it("keeps independent timer and alarm phone choices when stored", () => {

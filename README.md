@@ -11,7 +11,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Conversation is the whole UI: no home screen, no menus, no cards.
 - Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits.
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
-- Timers and alarms can run on the watch with wakeups or, independently for each kind, in the phone's clock app. Reminders are timeline pins inserted by the phone, with an optional copy to the reminder destination chosen in the Pebble app's Index Agent.
+- Timers and alarms can run on the watch with wakeups or, independently for each kind, in the phone's clock app. The Clay toggles choose the default for each kind, and saying "on my watch" or "on my phone" overrides that default for one timer or alarm. Reminders are timeline pins inserted by the phone, with an optional copy to the reminder destination chosen in the Pebble app's Index Agent.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
 - Search snippets and final replies are sanitized: HTML entities such as `&amp;`, tags, and repeated whitespace never reach the watch.
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
@@ -129,7 +129,7 @@ npm run eval:weather   # weather day selection against live Clef/Clairic
 npm run eval:nearby    # alpha nearby routing, extraction, live availability and attribution
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion extraction, routing and deterministic math
-npm run eval:timer     # timer clock times, structured extraction and deterministic seconds
+npm run eval:timer     # timer/alarm destinations, clock times, extraction and deterministic seconds
 npm run eval:context   # context disclosure and payload budgets
 npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
@@ -224,7 +224,7 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 - Up to 8 timers and alarms, with at least a minute between wakeups.
 - Names are optional.
 - **Timer until a clock time**: "set a timer for 8 am" uses a structured `mode=clock`, `ends_at`, and optional `minute`. Tiny computes the next occurrence of that local time, subtracts 2 seconds for the delay before the watch or phone starts the timer, and sends the resulting seconds. A duration such as "10 minutes" selects `mode=duration`, is used exactly as stated, and is not shortened.
-- **Watch or phone**: the **Set timers on my phone instead of the watch** and **Set alarms on my phone instead of the watch** toggles are independent and off by default. Each kind runs in exactly one place: watch mode uses the watch UI, vibration and wakeup; phone mode opens the phone's clock app through the Pebble Index Agent. Phone timers and alarms are not listed or cancelled by Tiny, and the phone timer action has no title field, so a spoken timer name is not carried over.
+- **Watch or phone**: the **Default: set timers on my phone instead of the watch** and **Default: set alarms on my phone instead of the watch** toggles are independent and off by default. They choose where an item goes when the request does not name a device. Saying "on my phone" or "on my watch" overrides the default for that one timer or alarm. Each item runs in exactly one place: watch mode uses the watch UI, vibration and wakeup; phone mode opens the phone's clock app through the Pebble Index Agent. Phone timers and alarms are not listed or cancelled by Tiny, and the phone timer action has no title field, so a spoken timer name is not carried over.
 - Phone alarms use the next occurrence of the selected clock time. Tiny refuses a phone alarm for a specific later date and points the user to the watch instead.
 - Changing a toggle affects new items. Existing timers or alarms stay where they were created and are managed there; in phone mode Tiny does not read or cancel watch items of that kind.
 - "Cancel that timer/alarm" cancels the most recent one of that type; reminders can also be deleted by voice.

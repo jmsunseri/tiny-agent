@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	delete globalThis.Pebble.invokeAction;
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
@@ -36,6 +37,8 @@ describe("reminder tools", () => {
 	});
 
 	it("mirrors a reminder to the configured reminder destination", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 3, 10, 0));
 		setSettings({ SEND_INDEX_REMINDERS: true });
 		lib.add = () => "id";
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));

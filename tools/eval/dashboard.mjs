@@ -1705,8 +1705,9 @@ details.block[open] summary::after { content: "close"; }
         return family && family.total ? 100 * family.pass / family.total : null;
       };
       var searchLabel = families.search
-        ? families.search.pass + '/' + families.search.total +
-          (families.search.review ? ' · ' + families.search.review + ' review' : '')
+        ? (judgedSearch != null ? Math.round(judgedSearch) + ' · ' : '') +
+          families.search.pass + '/' + families.search.total +
+          (families.search.review ? ' · ' + families.search.review + ' rev' : '')
         : null;
       var sub = (row.author ? esc(row.author) : '') + (row.inRegistry ? ' registry' : '');
       if (score) {

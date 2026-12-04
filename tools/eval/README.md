@@ -409,18 +409,19 @@ the model, effort, question count and repeat count.
 
 `model-score.mjs` runs the chat-dependent slice of the suite against a single
 model at one effort level and writes `tools/eval/out/model-scores/<model>.json`.
-The dashboard renders those records as the **Cloudflare models** score card, so
-two models are compared on the same cases, the same commit and the same effort.
+The dashboard renders those records as the **Tiny Agent Bench** tab, so two
+models are compared on the same cases, the same commit and the same effort.
 
 ```bash
 npm run eval:score -- --model=@cf/google/gemma-4-26b-a4b-it
 node tools/eval/model-score.mjs --model=... --effort=low --dry
+npm run eval:judge -- --report=tools/eval/out/raw/<slug>-e2e.json   # judge only
 ```
 
 Families:
 
-- `search` — QUESTIONS and PAIRS. These probes carry no keyword assertions, so
-  the number counts turns that completed without a transport error.
+- `search` — QUESTIONS and PAIRS, graded by Clef against the rubric in
+  `cases.mjs` (see below).
 - `reference` — SCOPES, graded: the multi-turn web-search chains.
 - `math` — CALC, graded: the chat model must call `calculate`.
 - `notes` — CLEAN and EDIT, graded tidy-up.
@@ -428,6 +429,26 @@ Families:
 Everything else (`router`, `preflight`, `weather`, `nearby`, `directions`,
 `convert`, `timer`) runs on Clef/Clairic and never reaches the model under test,
 so it cannot discriminate between models and is not part of the score.
+
+### The index
+
+Each graded case scores between 0 and 1, and the bench index is their mean,
+times 100:
+
+- asserted cases (reference, math, notes) score 1 or 0;
+- judged cases score `0.5 + (p(correct) - 0.5) * confidence`, where `p(correct)`
+  and `confidence` come from Clef's choice answer. A confident verdict keeps its
+  full weight; a coin-flip verdict lands near 0.5 instead of being counted as a
+  pass. Cases under 0.85 confidence are counted as `review` in the family, so a
+  person can look at the ones the judge was unsure about.
+
+### Rubrics
+
+Every rubric the judge grades must state the expected fact, number or date,
+plus the `source` and the date it was `verified` in `cases.mjs`. A procedural
+rubric ("compare X with the figure from turn 1") cannot be checked by a
+classifier and will pass anything that gestures at the topic. Live values
+(exchange rate, latest version) are pinned as ranges on purpose.
 
 The record carries the commit, catalog price and context window, p50 turn
 latency, prompt/completion tokens and dollars per 1,000 turns. Search results

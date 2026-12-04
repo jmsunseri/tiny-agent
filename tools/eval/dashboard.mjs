@@ -1091,7 +1091,8 @@ var HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tiny Agent eval dashboard</title>
+<title>Tiny Agent Bench</title>
+<link rel="icon" type="image/svg+xml" href="__ICON__">
 <style>
 :root {
   color-scheme: dark;
@@ -1155,6 +1156,7 @@ h1 span { color: var(--accent); }
 .model-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .score-table td { vertical-align: middle; }
 .score-table td:first-child code { white-space: nowrap; }
+.score-table .idx { font-weight: 700; font-size: 13px; color: var(--text); }
 .meter { display: inline-block; width: 56px; height: 5px; border-radius: 3px; background: #1f2937; overflow: hidden; vertical-align: middle; }
 .meter span { display: block; height: 100%; }
 .meter.good span { background: var(--good); }
@@ -1340,7 +1342,7 @@ details.block[open] summary::after { content: "close"; }
       </svg>
     </span>
     <div>
-      <h1>Tiny Agent <span>eval dashboard</span></h1>
+      <h1>Tiny Agent <span>Bench</span></h1>
       <div class="sub" id="generated"></div>
     </div>
   </div>
@@ -1348,7 +1350,7 @@ details.block[open] summary::after { content: "close"; }
 </header>
 <nav class="view-tabs" aria-label="Dashboard views">
   <button class="view-tab active" id="tab-evals" type="button">Evals</button>
-  <button class="view-tab" id="tab-models" type="button">Cloudflare models</button>
+  <button class="view-tab" id="tab-models" type="button">Tiny Agent Bench</button>
 </nav>
 <div class="view" id="evals-view">
 <div class="layout">
@@ -1370,8 +1372,8 @@ details.block[open] summary::after { content: "close"; }
 </div>
 <section class="view models-view" id="models-view" hidden>
   <div class="models-head">
-    <h2>Cloudflare models</h2>
-    <p>Score card: price, free-tier status, pass rate per eval family and turn latency for the same cases. Scores are written by <code>tools/eval/model-score.mjs</code>.</p>
+    <h2>Tiny Agent Bench</h2>
+    <p>One index per model: rubric-graded answers, confidence-shrunk, next to price, free-tier status and turn latency. Scores come from <code>tools/eval/model-score.mjs</code>; free-form answers are judged by Clef against rubrics verified in <code>cases.mjs</code>.</p>
   </div>
   <div id="models-content"><div class="empty">No catalog report. Run <code>npm run catalog</code>.</div></div>
 </section>
@@ -1637,28 +1639,35 @@ details.block[open] summary::after { content: "close"; }
       return String(a.row.id).localeCompare(String(b.row.id));
     });
 
+    function indexOf(entry) {
+      if (!entry.score) return null;
+      if (entry.score.index != null) return entry.score.index;
+      var value = overall(entry);
+      return value && value.total ? Math.round(100 * value.pass / value.total) : null;
+    }
+
     var scored = entries.filter(function(entry) { return !!entry.score; });
-    var best = scored.slice().sort(function(a, b) { return rate(b) - rate(a); })[0] || null;
+    var best = scored.slice().sort(function(a, b) { return (indexOf(b) || 0) - (indexOf(a) || 0); })[0] || null;
     var fastest = scored.filter(function(entry) { return entry.score.latency && entry.score.latency.p50Ms; })
       .sort(function(a, b) { return a.score.latency.p50Ms - b.score.latency.p50Ms; })[0] || null;
     var cheapest = scored.filter(function(entry) { return entry.score.costPer1kTurns != null; })
       .sort(function(a, b) { return a.score.costPer1kTurns - b.score.costPer1kTurns; })[0] || null;
 
-    var meter = function(pass, total) {
-      if (!total) return '<span class="muted">—</span>';
-      var pct = Math.round(100 * pass / total);
+    var meter = function(value, label) {
+      if (value == null) return '<span class="muted">—</span>';
+      var pct = Math.max(0, Math.min(100, Math.round(value)));
       var cls = pct >= 90 ? "good" : pct >= 70 ? "ok" : "bad";
       return '<span class="meter ' + cls + '"><span style="width:' + pct + '%"></span></span>' +
-        '<span class="score-num">' + pass + "/" + total + '</span>';
+        '<span class="score-num">' + (label == null ? pct : label) + '</span>';
     };
     var money = function(value) { return value == null ? "—" : "$" + Number(value).toFixed(2); };
 
     var html = '<div class="model-grid">' +
       '<div class="model-card"><h3>Scored</h3><div class="big">' + scored.length + '</div>' +
         '<div class="muted">of ' + (rows.length || entries.length) + ' models in the catalog</div></div>' +
-      '<div class="model-card"><h3>Best score</h3><div class="big">' +
-        (best ? Math.round(100 * rate(best)) + '%' : '—') + '</div>' +
-        '<div class="muted">' + (best ? esc(best.row.id) + ' ' + overall(best).pass + '/' + overall(best).total : 'no scored model yet') + '</div></div>' +
+      '<div class="model-card"><h3>Best index</h3><div class="big">' +
+        (best ? indexOf(best) : '—') + '</div>' +
+        '<div class="muted">' + (best ? esc(best.row.id) : 'no scored model yet') + '</div></div>' +
       '<div class="model-card"><h3>Fastest p50</h3><div class="big">' +
         (fastest ? Math.round(fastest.score.latency.p50Ms) + ' ms' : '—') + '</div>' +
         '<div class="muted">' + (fastest ? esc(fastest.row.id) : 'no timing yet') + '</div></div>' +
@@ -1668,7 +1677,7 @@ details.block[open] summary::after { content: "close"; }
       '</div>';
 
     html += '<div class="model-table-wrap"><table class="model-table score-table"><thead><tr>' +
-      '<th>Model</th><th>Tier</th><th class="num">$/M in</th><th class="num">$/M out</th><th class="num">Ctx</th>' +
+      '<th>Model</th><th>Tier</th><th class="num">Index</th><th class="num">$/M in</th><th class="num">$/M out</th><th class="num">Ctx</th>' +
       '<th>Search</th><th>Reference</th><th>Math</th><th>Notes</th><th class="num">p50</th><th class="num">$/1k turns</th>' +
       '</tr></thead><tbody>';
     entries.forEach(function(entry) {
@@ -1690,6 +1699,15 @@ details.block[open] summary::after { content: "close"; }
         pill = '<span class="model-pill free">free</span>';
       }
       var families = (score && score.families) || {};
+      var judgedSearch = families.search && families.search.judged && families.search.score != null
+        ? 100 * families.search.score : null;
+      var hardPct = function(family) {
+        return family && family.total ? 100 * family.pass / family.total : null;
+      };
+      var searchLabel = families.search
+        ? families.search.pass + '/' + families.search.total +
+          (families.search.review ? ' · ' + families.search.review + ' review' : '')
+        : null;
       var sub = (row.author ? esc(row.author) : '') + (row.inRegistry ? ' registry' : '');
       if (score) {
         sub = (sub ? sub + ' · ' : '') + 'effort ' + esc(score.effort) +
@@ -1698,21 +1716,27 @@ details.block[open] summary::after { content: "close"; }
       html += '<tr>' +
         '<td><code>' + esc(row.id) + '</code><div class="muted">' + sub + '</div></td>' +
         '<td>' + pill + '</td>' +
+        '<td class="num idx">' + (indexOf(entry) == null ? '—' : indexOf(entry)) + '</td>' +
         '<td class="num">' + (row.priceIn == null ? '—' : Number(row.priceIn).toFixed(2)) + '</td>' +
         '<td class="num">' + (row.priceOut == null ? '—' : Number(row.priceOut).toFixed(2)) + '</td>' +
         '<td class="num">' + (row.contextTokens ? Number(row.contextTokens).toLocaleString('en-US') : '—') + '</td>' +
-        '<td>' + meter(families.search && families.search.pass, families.search && families.search.total) + '</td>' +
-        '<td>' + meter(families.reference && families.reference.pass, families.reference && families.reference.total) + '</td>' +
-        '<td>' + meter(families.math && families.math.pass, families.math && families.math.total) + '</td>' +
-        '<td>' + meter(families.notes && families.notes.pass, families.notes && families.notes.total) + '</td>' +
+        '<td>' + meter(judgedSearch != null ? judgedSearch : hardPct(families.search), searchLabel) + '</td>' +
+        '<td>' + meter(hardPct(families.reference),
+          families.reference ? families.reference.pass + '/' + families.reference.total : null) + '</td>' +
+        '<td>' + meter(hardPct(families.math),
+          families.math ? families.math.pass + '/' + families.math.total : null) + '</td>' +
+        '<td>' + meter(hardPct(families.notes),
+          families.notes ? families.notes.pass + '/' + families.notes.total : null) + '</td>' +
         '<td class="num">' + (score && score.latency && score.latency.p50Ms != null ? Math.round(score.latency.p50Ms) + ' ms' : '—') + '</td>' +
         '<td class="num">' + (score ? money(score.costPer1kTurns) : '—') + '</td>' +
         '</tr>';
     });
     html += '</tbody></table></div>';
-    html += '<p class="muted score-note">Search = single-turn questions and follow-up pairs; these probes have no keyword assertions, so the number counts turns that completed without a transport error. ' +
+    html += '<p class="muted score-note">Index is the mean case score over every graded case, 0-100. Asserted cases score 1 or 0. ' +
+      'Search is graded by Clef against the rubric in <code>cases.mjs</code>; each case becomes 0.5 + (p(correct) - 0.5) * confidence, ' +
+      'so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
       'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
-      'Headline score counts the graded families only. Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark.' +
+      'Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark.' +
       (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +
       '</p>';
 
@@ -1782,9 +1806,20 @@ details.block[open] summary::after { content: "close"; }
 
 export function renderDashboard(data) {
     var json = JSON.stringify(data).replace(/</g, '\\u003c');
-    return HTML.replace('__DATA__', function() {
-        return json;
-    });
+    return HTML
+        .replace('__ICON__', function() { return iconDataUri(); })
+        .replace('__DATA__', function() {
+            return json;
+        });
+}
+
+function iconDataUri() {
+    try {
+        var svg = fs.readFileSync(path.join(REPO_ROOT, 'design', 'icon.svg'), 'utf8');
+        return 'data:image/svg+xml,' + encodeURIComponent(svg);
+    } catch (error) {
+        return '';
+    }
 }
 
 export function main() {

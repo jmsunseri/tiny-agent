@@ -31,6 +31,7 @@ import { OUT_DIR, REPO_ROOT, HERE, loadCredentials, ensureOutDir } from './confi
 import { writeJsonReport } from './reports.mjs';
 import * as cases from './cases.mjs';
 import * as notesCases from './notes-cases.mjs';
+import { casesFromReport, judgeCases } from './clef-judge.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -181,15 +182,20 @@ try {
             // real result, so score it as a failure instead of a pass.
             if (/Network request (timed out|failed)\./.test(turn.reply || '')) ok = false;
         }
-        if (ok) family.pass++;
-        summary.push({
-            id: item.id,
-            kind: item.kind,
-            family: familyOf(item.kind),
-            ok: ok,
-            ms: item.turns && item.turns.length ? item.turns[item.turns.length - 1].ms : null,
-            failures: item.failures || [],
-        });
+        // Questions and pairs have no keyword assertions; Clef grades them
+        // against the rubric further down, so the loop only collects their
+        // turns, tokens and timing.
+        if (familyOf(item.kind) !== 'search') {
+            if (ok) family.pass++;
+            summary.push({
+                id: item.id,
+                kind: item.kind,
+                family: familyOf(item.kind),
+                ok: ok,
+                ms: item.turns && item.turns.length ? item.turns[item.turns.length - 1].ms : null,
+                failures: item.failures || [],
+            });
+        }
     }
 
     for (const item of notesRaw.cases || []) {
@@ -207,6 +213,41 @@ try {
             failures: item.failures || [],
         });
     }
+
+    // Free-form answers are graded by Clef against the value-bearing rubric, then
+    // shrunk toward neutral by the judge's confidence:
+    //   case score = 0.5 + (p(pass) - 0.5) * confidence
+    // A confident verdict keeps its full weight; a coin-flip verdict lands at 0.5
+    // instead of counting as a pass or a fail.
+    const judged = await judgeCases(casesFromReport(e2e), creds);
+    const judgedScores = judged.map(item => {
+        const c = item.confidence == null ? 1 : Math.max(0, Math.min(1, item.confidence));
+        return 0.5 + (item.pPass - 0.5) * c;
+    });
+    const judgedSum = judgedScores.reduce((total, value) => total + value, 0);
+    families.search.pass = judged.filter(item => item.pPass >= 0.5).length;
+    families.search.total = judged.length;
+    families.search.score = judgedScores.length ? judgedSum / judgedScores.length : null;
+    families.search.review = judged.filter(item => item.confidence != null && item.confidence < 0.85).length;
+    for (const item of judged) {
+        const c = item.confidence == null ? 1 : Math.max(0, Math.min(1, item.confidence));
+        summary.push({
+            id: item.id,
+            kind: item.kind,
+            family: 'search',
+            ok: item.pPass >= 0.5,
+            ms: null,
+            failures: [],
+            pPass: item.pPass,
+            confidence: item.confidence,
+            score: 0.5 + (item.pPass - 0.5) * c,
+        });
+    }
+
+    const hardTotal = families.reference.total + families.math.total + families.notes.total;
+    const hardPass = families.reference.pass + families.math.pass + families.notes.pass;
+    const denominator = hardTotal + judgedScores.length;
+    const index = denominator ? Math.round(100 * (hardPass + judgedSum) / denominator) : null;
 
     const timing = families.search.times.concat(families.reference.times, families.math.times);
     const turns = families.search.turns + families.reference.turns + families.math.turns + families.notes.turns;
@@ -239,11 +280,15 @@ try {
             deprecatedOn: row.deprecatedOn || null,
             inRegistry: !!row.inRegistry,
         } : null,
+        index: index,
         families: {
             search: {
                 pass: families.search.pass, total: families.search.total, turns: families.search.turns,
                 promptTokens: families.search.promptTokens, completionTokens: families.search.completionTokens,
-                graded: false,
+                graded: true,
+                judged: true,
+                score: families.search.score,
+                review: families.search.review,
             },
             reference: {
                 pass: families.reference.pass, total: families.reference.total, turns: families.reference.turns,
@@ -276,6 +321,17 @@ try {
             },
         },
         costPer1kTurns: costPer1kTurns,
+        judge: {
+            model: '@cf/cloudflare/clef',
+            cases: judged.map(item => ({
+                id: item.id,
+                kind: item.kind,
+                choice: item.choice,
+                pPass: item.pPass,
+                confidence: item.confidence,
+                rubric: item.rubric,
+            })),
+        },
         cases: summary,
         raw: {
             e2e: path.relative(OUT_DIR, E2E_OUT),
@@ -289,10 +345,13 @@ try {
     const pct = (value, total) => total ? Math.round(100 * value / total) + '%' : '—';
     console.log('');
     console.log('score card: ' + modelId + ' @ ' + EFFORT);
-    console.log('search ' + families.search.pass + '/' + families.search.total + ' ' + pct(families.search.pass, families.search.total) +
-        '   reference ' + families.reference.pass + '/' + families.reference.total + ' ' + pct(families.reference.pass, families.reference.total) +
-        '   math ' + families.math.pass + '/' + families.math.total + ' ' + pct(families.math.pass, families.math.total) +
-        '   notes ' + families.notes.pass + '/' + families.notes.total + ' ' + pct(families.notes.pass, families.notes.total));
+    console.log('index ' + (index == null ? '—' : index) + '/100   ' +
+        'search ' + families.search.pass + '/' + families.search.total +
+        ' (score ' + (families.search.score == null ? '—' : Math.round(100 * families.search.score)) +
+        ', ' + families.search.review + ' review)' +
+        '   reference ' + families.reference.pass + '/' + families.reference.total +
+        '   math ' + families.math.pass + '/' + families.math.total +
+        '   notes ' + families.notes.pass + '/' + families.notes.total);
     console.log('p50 ' + (median(timing) == null ? '—' : median(timing) + 'ms') + ' over ' + timing.length + ' turns' +
         '   cost/1k turns ' + (costPer1kTurns == null ? 'price missing' : '$' + costPer1kTurns.toFixed(2)));
     console.log('score: ' + outFile);

@@ -362,7 +362,10 @@ node tools/eval/dashboard.mjs --out=/tmp/tiny-eval.html
 Dashboard input is the same `tools/eval/out` directory as `eval:analyze`.
 `eval:preflight`, `eval:router` and `eval:multi` write JSON artifacts alongside
 their console output, so the dashboard includes them too. The catalog report is
-kept in the separate **Cloudflare models** tab instead of the eval list.
+kept in the separate **Tiny Agent Bench** tab instead of the eval list, and
+clicking a model row there opens the per-case drill-down: rubric, question,
+answer, judge verdict with p(correct), confidence and case score. Asserted
+cases show every turn, with transport failures highlighted.
 
 ## Curating cases
 

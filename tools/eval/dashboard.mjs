@@ -1773,7 +1773,9 @@ details.block[open] summary::after { content: "close"; }
         '<td>' + pill + '</td>' +
         '<td class="num idx">' + (indexOf(entry) == null ? '—' : indexOf(entry)) + '</td>' +
         '<td class="num">' + (score && score.latency && score.latency.p50Ms != null ? Math.round(score.latency.p50Ms) + ' ms' : '—') + '</td>' +
-        '<td class="num">' + (score ? money(score.costPer1kTurns) : '—') + '</td>' +
+        '<td class="num">' + (score && score.costPer1kTurns != null
+          ? money(score.costPer1kTurns)
+          : (row.free ? '$0.00' : '—')) + '</td>' +
         '<td>' + meter(judgedSearch != null ? judgedSearch : hardPct(families.search), searchLabel) + '</td>' +
         '<td>' + meter(hardPct(families.reference),
           families.reference ? families.reference.pass + '/' + families.reference.total : null) + '</td>' +

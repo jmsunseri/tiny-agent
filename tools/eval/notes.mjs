@@ -55,7 +55,11 @@ if (['none', 'low', 'high'].indexOf(EFFORT) === -1) {
 const { creds, source } = loadCredentials(argValue('config', null));
 const models = require('../../src/pkjs/agent/models.js');
 const requested = argValue('model', null);
-const model = models.find(requested || creds.model) || models.defaultFor(!!creds.paid);
+// Bench runs cover models the app does not register, so an unknown id gets a
+// minimal descriptor. models.defaultFor() never existed; resolve() would have
+// silently swapped in the free default and scored the wrong model.
+const wanted = requested || creds.model || models.FREE_DEFAULT;
+const model = models.find(wanted) || { id: wanted, paid: false };
 // A paid model needs the paid plan switch on in settings or the app would
 // silently fall back to the free model. Let the API reject it instead.
 const paid = !!(creds.paid || model.paid);

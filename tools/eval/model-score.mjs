@@ -152,6 +152,33 @@ function emptyFamily() {
     return { pass: 0, total: 0, turns: 0, promptTokens: 0, completionTokens: 0, times: [] };
 }
 
+// Human-readable expectation for an asserted case, so the dashboard can show
+// what the case wanted next to what the model said. Returns null when the case
+// has no definition (an old report, or a kind we no longer run).
+function expectationText(item) {
+    let def = null;
+    if (item.kind === 'scope') def = cases.SCOPES.find(entry => entry.id === item.id);
+    else if (item.kind === 'calc') def = cases.CALC.find(entry => entry.id === item.id);
+    else if (item.kind === 'clean') def = notesCases.CLEAN.find(entry => entry.id === item.id);
+    else if (item.kind === 'edit') def = notesCases.EDIT.find(entry => entry.id === item.id);
+    if (!def || !def.expect) return null;
+    const parts = [];
+    if (Array.isArray(def.expect)) {
+        for (const check of def.expect) {
+            const bits = [];
+            if (check.all) bits.push('all of ' + check.all.join(' / '));
+            if (check.any) bits.push('any of ' + check.any.join(' / '));
+            if (check.none) bits.push('none of ' + check.none.join(' / '));
+            parts.push('turn ' + check.turn + ': ' + bits.join('; '));
+        }
+        if (def.requireTools) parts.push('must call ' + def.requireTools.join(', '));
+    } else {
+        if (def.expect.contains) parts.push('must contain: ' + def.expect.contains.join(', '));
+        if (def.expect.excludes) parts.push('must not contain: ' + def.expect.excludes.join(', '));
+    }
+    return parts.join(' · ');
+}
+
 try {
     run(e2eArgs, 'search + math: ' + modelId + ' @ ' + EFFORT);
     run(notesArgs, 'notes: ' + modelId + ' @ ' + EFFORT);
@@ -165,6 +192,9 @@ try {
 
     const families = { search: emptyFamily(), reference: emptyFamily(), math: emptyFamily(), notes: emptyFamily() };
     const summary = [];
+
+    const e2eById = {};
+    for (const item of e2e.cases || []) e2eById[item.id] = item;
 
     for (const item of e2e.cases || []) {
         const family = families[familyOf(item.kind)];
@@ -194,6 +224,13 @@ try {
                 ok: ok,
                 ms: item.turns && item.turns.length ? item.turns[item.turns.length - 1].ms : null,
                 failures: item.failures || [],
+                expect: expectationText(item),
+                turns: (item.turns || []).map(turn => ({
+                    prompt: turn.prompt,
+                    reply: turn.reply,
+                    ms: turn.ms,
+                    tools: (turn.calls && turn.calls.tools) || [],
+                })),
             });
         }
     }
@@ -211,6 +248,8 @@ try {
             ok: !!item.ok,
             ms: null,
             failures: item.failures || [],
+            expect: expectationText(item),
+            turns: [],
         });
     }
 
@@ -231,6 +270,7 @@ try {
     families.search.review = judged.filter(item => item.confidence != null && item.confidence < 0.85).length;
     for (const item of judged) {
         const c = item.confidence == null ? 1 : Math.max(0, Math.min(1, item.confidence));
+        const source = e2eById[item.id];
         summary.push({
             id: item.id,
             kind: item.kind,
@@ -238,6 +278,15 @@ try {
             ok: item.pPass >= 0.5,
             ms: null,
             failures: [],
+            question: item.question,
+            rubric: item.rubric,
+            answer: item.answer,
+            turns: ((source && source.turns) || []).map(turn => ({
+                prompt: turn.prompt,
+                reply: turn.reply,
+                ms: turn.ms,
+                tools: (turn.calls && turn.calls.tools) || [],
+            })),
             pPass: item.pPass,
             confidence: item.confidence,
             score: 0.5 + (item.pPass - 0.5) * c,
@@ -329,7 +378,9 @@ try {
                 choice: item.choice,
                 pPass: item.pPass,
                 confidence: item.confidence,
+                question: item.question,
                 rubric: item.rubric,
+                answer: item.answer,
             })),
         },
         cases: summary,

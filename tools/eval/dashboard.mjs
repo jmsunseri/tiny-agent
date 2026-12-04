@@ -1157,6 +1157,30 @@ h1 span { color: var(--accent); }
 .score-table td { vertical-align: middle; }
 .score-table td:first-child code { white-space: nowrap; }
 .score-table .idx { font-weight: 700; font-size: 13px; color: var(--text); }
+.score-table tbody tr { cursor: pointer; }
+.score-table tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+.model-detail { margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: var(--panel); }
+.detail-head { display: flex; align-items: flex-start; gap: 14px; justify-content: space-between; }
+.detail-head h3 { margin: 0 0 2px; font-size: 15px; }
+.detail-index .big { font-size: 28px; font-weight: 700; }
+.detail-close { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+.detail-close:hover { color: var(--text); border-color: var(--muted); }
+.detail-math { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+.case-group { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.case-group .muted { text-transform: none; letter-spacing: 0; font-size: 11px; }
+.case-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: rgba(255, 255, 255, 0.015); }
+.case-card.fail { border-color: rgba(248, 113, 113, 0.45); }
+.case-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid var(--line); }
+.chip.ok { color: var(--good); border-color: rgba(52, 211, 153, 0.4); }
+.chip.bad { color: #f87171; border-color: rgba(248, 113, 113, 0.4); }
+.block-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 10px; }
+.block-text { font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
+.block-text.bad-text { color: #f87171; }
+.index-explainer { margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); }
+.index-explainer summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.index-explainer .explainer-body { font-size: 13px; line-height: 1.6; }
+.index-explainer ul { margin: 8px 0; padding-left: 18px; }
 .meter { display: inline-block; width: 56px; height: 5px; border-radius: 3px; background: #1f2937; overflow: hidden; vertical-align: middle; }
 .meter span { display: block; height: 100%; }
 .meter.good span { background: var(--good); }
@@ -1653,6 +1677,28 @@ details.block[open] summary::after { content: "close"; }
     var cheapest = scored.filter(function(entry) { return entry.score.costPer1kTurns != null; })
       .sort(function(a, b) { return a.score.costPer1kTurns - b.score.costPer1kTurns; })[0] || null;
 
+    var explainerExample = null;
+    var exampleEntry = scored.length ? scored[0] : null;
+    if (exampleEntry && exampleEntry.score && exampleEntry.score.cases && exampleEntry.score.cases.length) {
+      var examplePasses = 0, exampleJudged = 0, exampleJudgedCount = 0, exampleAsserted = 0;
+      exampleEntry.score.cases.forEach(function(item) {
+        if (item.family === "search") {
+          exampleJudgedCount++;
+          exampleJudged += item.score == null ? 0 : item.score;
+        } else {
+          exampleAsserted++;
+          if (item.ok) examplePasses++;
+        }
+      });
+      explainerExample = {
+        id: exampleEntry.row.id,
+        passes: examplePasses,
+        judged: exampleJudged,
+        total: exampleAsserted + exampleJudgedCount,
+        index: indexOf(exampleEntry)
+      };
+    }
+
     var meter = function(value, label) {
       if (value == null) return '<span class="muted">—</span>';
       var pct = Math.max(0, Math.min(100, Math.round(value)));
@@ -1714,7 +1760,7 @@ details.block[open] summary::after { content: "close"; }
         sub = (sub ? sub + ' · ' : '') + 'effort ' + esc(score.effort) +
           (score.commit ? ' · ' + esc(String(score.commit).slice(0, 7)) : '');
       }
-      html += '<tr>' +
+      html += '<tr data-model="' + esc(row.id) + '">' +
         '<td><code>' + esc(row.id) + '</code><div class="muted">' + sub + '</div></td>' +
         '<td>' + pill + '</td>' +
         '<td class="num idx">' + (indexOf(entry) == null ? '—' : indexOf(entry)) + '</td>' +
@@ -1733,13 +1779,24 @@ details.block[open] summary::after { content: "close"; }
         '</tr>';
     });
     html += '</tbody></table></div>';
-    html += '<p class="muted score-note">Index is the mean case score over every graded case, 0-100. Asserted cases score 1 or 0. ' +
-      'Search is graded by Clef against the rubric in <code>cases.mjs</code>; each case becomes 0.5 + (p(correct) - 0.5) * confidence, ' +
-      'so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
+    html += '<p class="muted score-note">Click a model row to see every case: the rubric, the answer, the judge verdict and its probability. ' +
+      'Index is the mean case score over every graded case, 0-100. Asserted cases score 1 or 0. ' +
+      'Judged cases score 0.5 + (p(correct) - 0.5) * confidence, so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
       'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
       'Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark.' +
       (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +
       '</p>';
+    html += '<details class="index-explainer"><summary>How the index is computed</summary><div class="explainer-body">' +
+      '<p>Every graded case scores between 0 and 1, and the index is their mean times 100.</p>' +
+      '<ul>' +
+      '<li><strong>Asserted cases</strong> (reference, math, notes) score 1 or 0 from the harness assertions in the repo.</li>' +
+      '<li><strong>Judged cases</strong> (search) score <code>0.5 + (p(correct) - 0.5) x confidence</code>, where p(correct) is the probability Clef assigns to the answer satisfying the rubric and confidence is how sure Clef is of that choice.</li>' +
+      '</ul>' +
+      '<p>So a confident pass stays near 1, a confident fail near 0, and an unclear verdict lands around 0.5 instead of being rounded into a pass or a fail. ' +
+      'Cases below 0.85 confidence are labelled <code>rev</code> on the card: the score still counts them, but a person should look.</p>' +
+      (explainerExample ? '<p class="muted">Worked example for ' + esc(explainerExample.id) + ': (' + explainerExample.passes + ' asserted passes + ' + explainerExample.judged.toFixed(1) + ' judged score) / ' + explainerExample.total + ' cases x 100 = ' + explainerExample.index + '.</p>' : '') +
+      '</div></details>';
+    html += '<div id="model-detail" class="model-detail" hidden></div>';
 
     if (rejected.length) {
       html += '<div class="model-card" style="margin-top:12px"><h3>Tested and rejected</h3><pre>' +
@@ -1747,7 +1804,115 @@ details.block[open] summary::after { content: "close"; }
           return entry.id + (entry.reason ? '\\n  ' + entry.reason : '');
         }).join('\\n')) + '</pre></div>';
     }
-    $("models-content").innerHTML = html;
+    var content = $("models-content");
+    content.innerHTML = html;
+    var tbody = content.querySelector(".score-table tbody");
+    if (tbody) {
+      tbody.addEventListener("click", function(event) {
+        var row = event.target.closest("tr[data-model]");
+        if (!row) return;
+        var id = row.getAttribute("data-model");
+        var match = null;
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].row && entries[i].row.id === id) { match = entries[i]; break; }
+        }
+        showModelDetail(match);
+      });
+    }
+  }
+
+  function showModelDetail(entry) {
+    var host = $("model-detail");
+    if (!host) return;
+    if (!entry || !entry.score) {
+      host.hidden = true;
+      host.innerHTML = "";
+      return;
+    }
+    var score = entry.score;
+    var cases = score.cases || [];
+    var passes = 0, judgedCount = 0, judgedSum = 0, assertedTotal = 0;
+    cases.forEach(function(item) {
+      if (item.family === "search") {
+        judgedCount++;
+        judgedSum += item.score == null ? 0 : item.score;
+      } else {
+        assertedTotal++;
+        if (item.ok) passes++;
+      }
+    });
+    var denominator = assertedTotal + judgedCount;
+
+    var html = '<div class="detail-head"><div><h3>' + esc(entry.row.id) + '</h3>' +
+      '<div class="muted">effort ' + esc(score.effort || "") +
+      (score.commit ? ' · commit ' + esc(String(score.commit).slice(0, 7)) : "") +
+      (score.judge && score.judge.model ? ' · judge ' + esc(score.judge.model) : "") +
+      '</div></div>' +
+      '<div class="detail-index"><span class="big">' + (score.index == null ? "—" : score.index) + '</span><span class="muted">/100</span></div>' +
+      '<button type="button" class="detail-close" id="detail-close">Close</button></div>';
+    html += '<p class="detail-math">' + passes + ' asserted passes + ' + judgedSum.toFixed(1) +
+      ' judged score, over ' + denominator + ' cases, giving ' +
+      (denominator ? Math.round(100 * (passes + judgedSum) / denominator) : "—") + '.</p>';
+
+    var groups = [["search", "Search · judged by Clef"], ["reference", "Reference"], ["math", "Math"], ["notes", "Notes"]];
+    groups.forEach(function(group) {
+      var list = cases.filter(function(item) { return item.family === group[0]; });
+      if (!list.length) return;
+      var fails = list.filter(function(item) { return !item.ok; }).length;
+      html += '<h4 class="case-group">' + group[1] + ' <span class="muted">' +
+        (list.length - fails) + ' pass · ' + fails + ' fail</span></h4>';
+      list.forEach(function(item) { html += caseCard(item); });
+    });
+
+    host.innerHTML = html;
+    host.hidden = false;
+    var close = $("detail-close");
+    if (close) {
+      close.addEventListener("click", function() {
+        host.hidden = true;
+        host.innerHTML = "";
+      });
+    }
+    host.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function caseCard(item) {
+    var judged = item.pPass != null;
+    var facts = [];
+    if (judged) {
+      facts.push("p(correct) " + Number(item.pPass).toFixed(3));
+      if (item.confidence != null) facts.push("confidence " + Number(item.confidence).toFixed(3));
+      if (item.score != null) facts.push("case score " + Number(item.score).toFixed(2));
+    } else if (item.ms != null) {
+      facts.push(item.ms + " ms");
+    }
+    var body = '<div class="case-head"><span class="chip ' + (item.ok ? "ok" : "bad") + '">' +
+      (item.ok ? "pass" : "fail") + '</span><code>' + esc(item.id) + '</code>' +
+      '<span class="muted">' + esc(facts.join(" · ")) + '</span></div>';
+
+    if (item.rubric || item.expect) {
+      body += '<div class="block-label">' + (judged ? "rubric" : "expectation") + '</div>' +
+        '<div class="block-text">' + esc(item.rubric || item.expect) + '</div>';
+    }
+    if (item.question) {
+      body += '<div class="block-label">question</div><div class="block-text">' + esc(item.question) + '</div>';
+    }
+    if (judged) {
+      body += '<div class="block-label">answer</div><div class="block-text">' + esc(item.answer || "") + '</div>';
+    } else if (item.turns && item.turns.length) {
+      item.turns.forEach(function(turn, index) {
+        var reply = turn.reply || "";
+        var broken = reply.indexOf("Network request timed out") === 0 || reply.indexOf("Network request failed") === 0;
+        body += '<div class="block-label">turn ' + (index + 1) +
+          (turn.prompt ? " · " + esc(turn.prompt) : "") +
+          (turn.tools && turn.tools.length ? " · " + esc(turn.tools.join(", ")) : "") + '</div>' +
+          '<div class="block-text' + (broken ? " bad-text" : "") + '">' + esc(reply) + '</div>';
+      });
+    }
+    if (item.failures && item.failures.length) {
+      body += '<div class="block-label">failures</div><div class="block-text">' + esc(item.failures.join(" · ")) + '</div>';
+    }
+    return '<div class="case-card' + (item.ok ? "" : " fail") + '">' + body + '</div>';
   }
 
   function setView(name) {

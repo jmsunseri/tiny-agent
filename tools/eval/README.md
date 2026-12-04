@@ -365,7 +365,9 @@ their console output, so the dashboard includes them too. The catalog report is
 kept in the separate **Tiny Agent Bench** tab instead of the eval list, and
 clicking a model row there opens the per-case drill-down: rubric, question,
 answer, judge verdict with p(correct), confidence and case score. Asserted
-cases show every turn, with transport failures highlighted.
+cases show every turn, with transport failures highlighted, and every case
+that calls the chat model exposes the exact messages it was sent, so a bad
+answer can be separated from a bad payload.
 
 ## Curating cases
 

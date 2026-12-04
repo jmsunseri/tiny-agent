@@ -152,6 +152,29 @@ function emptyFamily() {
     return { pass: 0, total: 0, turns: 0, promptTokens: 0, completionTokens: 0, times: [] };
 }
 
+// Every chat call the case made, with the exact messages sent. The URL-free
+// search payload that production builds is visible here, which is the only way
+// to tell "the model got it wrong" from "the model was never told".
+function llmCalls(item) {
+    const calls = [];
+    for (const turn of item.turns || []) {
+        for (const step of turn.trace || []) {
+            if (step.step !== 'chat') continue;
+            calls.push({
+                turn: turn.prompt,
+                model: step.model || null,
+                effort: (step.options && step.options.effort) || null,
+                messages: (step.messages || []).map(message => ({
+                    role: message.role,
+                    content: message.content,
+                })),
+                reply: step.text || null,
+            });
+        }
+    }
+    return calls;
+}
+
 // Human-readable expectation for an asserted case, so the dashboard can show
 // what the case wanted next to what the model said. Returns null when the case
 // has no definition (an old report, or a kind we no longer run).
@@ -225,6 +248,7 @@ try {
                 ms: item.turns && item.turns.length ? item.turns[item.turns.length - 1].ms : null,
                 failures: item.failures || [],
                 expect: expectationText(item),
+                calls: llmCalls(item),
                 turns: (item.turns || []).map(turn => ({
                     prompt: turn.prompt,
                     reply: turn.reply,
@@ -281,6 +305,7 @@ try {
             question: item.question,
             rubric: item.rubric,
             answer: item.answer,
+            calls: source ? llmCalls(source) : [],
             turns: ((source && source.turns) || []).map(turn => ({
                 prompt: turn.prompt,
                 reply: turn.reply,

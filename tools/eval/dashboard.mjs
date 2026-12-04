@@ -1177,6 +1177,12 @@ h1 span { color: var(--accent); }
 .block-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 10px; }
 .block-text { font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
 .block-text.bad-text { color: #f87171; }
+details.inputs { margin-top: 10px; }
+details.inputs > summary { cursor: pointer; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+details.inputs > summary:hover { color: var(--text); }
+.msg-role { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 8px; }
+.msg-text { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.45; background: #0a1120; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 4px 0 0; max-height: 260px; overflow: auto; }
+.msg-text.reply { border-color: rgba(52, 211, 153, 0.35); }
 .index-explainer { margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); }
 .index-explainer summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .index-explainer .explainer-body { font-size: 13px; line-height: 1.6; }
@@ -1908,6 +1914,23 @@ details.block[open] summary::after { content: "close"; }
           (turn.tools && turn.tools.length ? " · " + esc(turn.tools.join(", ")) : "") + '</div>' +
           '<div class="block-text' + (broken ? " bad-text" : "") + '">' + esc(reply) + '</div>';
       });
+    }
+    if (item.calls && item.calls.length) {
+      body += '<details class="inputs"><summary>LLM input · ' + item.calls.length +
+        (item.calls.length === 1 ? ' call' : ' calls') + '</summary>';
+      item.calls.forEach(function(call, index) {
+        body += '<div class="block-label">call ' + (index + 1) +
+          (call.model ? ' · ' + esc(call.model) : '') +
+          (call.effort ? ' · effort ' + esc(call.effort) : '') + '</div>';
+        (call.messages || []).forEach(function(message) {
+          body += '<div class="msg-role">' + esc(message.role) + '</div>' +
+            '<pre class="msg-text">' + esc(message.content) + '</pre>';
+        });
+        if (call.reply) {
+          body += '<div class="msg-role">reply</div><pre class="msg-text reply">' + esc(call.reply) + '</pre>';
+        }
+      });
+      body += '</details>';
     }
     if (item.failures && item.failures.length) {
       body += '<div class="block-label">failures</div><div class="block-text">' + esc(item.failures.join(" · ")) + '</div>';

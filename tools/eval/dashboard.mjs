@@ -1877,10 +1877,18 @@ details.block[open] summary::after { content: "close"; }
     var text = String(raw || "").replace(/^#/, "");
     if (text !== "bench" && text.indexOf("bench/") !== 0) return null;
     var parts = text.split("/").slice(1);
-    return {
-      model: parts[0] ? decodeURIComponent(parts[0]) : null,
-      caseKey: parts[1] ? decodeURIComponent(parts[1]) : null
-    };
+    var caseKey = null;
+    if (parts.length > 1) {
+      // Accept both the encoded form the copy button writes (p3%2F2) and a
+      // hand-typed one with a raw slash (p3/2).
+      try { caseKey = decodeURIComponent(parts.slice(1).join("/")); }
+      catch (error) { caseKey = parts.slice(1).join("/"); }
+    }
+    var model = null;
+    if (parts[0]) {
+      try { model = decodeURIComponent(parts[0]); } catch (error) { model = parts[0]; }
+    }
+    return { model: model, caseKey: caseKey };
   }
 
   function showModelDetail(entry, focusCase) {
@@ -2075,7 +2083,13 @@ details.block[open] summary::after { content: "close"; }
       if (host) { host.hidden = true; host.innerHTML = ""; }
       return;
     }
-    if (!entry) return;
+    if (!entry) {
+      // Unknown or half-typed link: show the board rather than whatever
+      // drill-down happened to be open.
+      var stale = $("model-detail");
+      if (stale) { stale.hidden = true; stale.innerHTML = ""; }
+      return;
+    }
     showModelDetail(entry, caseKey || null);
     if (viaClick) location.hash = benchHash(modelId, caseKey || null);
   }

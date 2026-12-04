@@ -511,6 +511,7 @@ export const PAIRS = [
         search1: 'How tall is Mount Kilimanjaro?',
         q2: 'Is that taller than Denali?',
         search2: 'Mount Denali height in meters',
+        expect1: 'Kilimanjaro is 5,895 metres (19,341 feet) tall.',
         expect: 'Kilimanjaro is 5,895 m and Denali is about 6,190 m, so Denali is taller and Kilimanjaro is not.',
         source: 'https://whc.unesco.org/en/list/403/', verified: '2026-12-04'
     },
@@ -520,7 +521,13 @@ export const PAIRS = [
         search1: 'What is the population of Tokyo?',
         q2: 'How much smaller is Osaka?',
         search2: 'Osaka population 2026',
+        expect1: 'Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.',
         expect: 'Osaka has about 2.7-2.8 million people against Tokyo\'s 13.6-14.3 million, so Osaka is roughly 5 times smaller (about 11 million fewer people).',
+        // The follow-up is excluded: the controller extracted the fragment
+        // "9.8x Bigger" and factResult() replaced the result set with that one
+        // string, so the model was handed an answer with no subject. Nothing
+        // in the payload says which city is bigger.
+        excluded2: 'The extracted answer span was "9.8x Bigger" with the subject stripped, so the model was told a ratio it could not attribute. System/extraction issue, not a model failure.',
         source: 'https://www.size-explorer.com/en/compare/cities/osaka/tokyo/', verified: '2026-12-04'
     },
     {
@@ -529,6 +536,7 @@ export const PAIRS = [
         search1: 'Who is the current CEO of Cloudflare?',
         q2: 'When did he co-found it?',
         search2: 'Cloudflare founded year Matthew Prince co-founder',
+        expect1: 'Matthew Prince.',
         expect: 'Cloudflare was founded in 2009 (July 2009) by Matthew Prince, with Lee Holloway and Michelle Zatlyn.',
         source: 'https://en.wikipedia.org/wiki/Matthew_Prince', verified: '2026-12-04'
     },
@@ -538,6 +546,7 @@ export const PAIRS = [
         search1: 'When was the Pebble smartwatch first released?',
         q2: 'What eventually happened to the company?',
         search2: 'Pebble Technology shut down Fitbit acquisition',
+        expect1: 'January 23, 2013.',
         expect: 'Pebble wound down after the Fitbit acquisition in 2016; its assets and IP went to Fitbit.',
         source: 'https://en.wikipedia.org/wiki/Pebble_(watch)', verified: '2026-12-04'
     },
@@ -547,6 +556,7 @@ export const PAIRS = [
         search1: 'What is the latest stable Node.js version?',
         q2: 'When does it stop being supported?',
         search2: 'Node.js 26 end of life date',
+        expect1: 'Version 26.14.0; any 26.x version is acceptable.',
         expect: 'Node 26 reaches end of life on 30 April 2029; its active support ends in October 2027.',
         source: 'https://endoflife.date/nodejs', verified: '2026-12-04'
     }

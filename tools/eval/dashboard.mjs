@@ -1792,7 +1792,8 @@ details.block[open] summary::after { content: "close"; }
       'Judged cases score 0.5 + (p(correct) - 0.5) * confidence, so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
       'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
       'Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark. ' +
-      'A case is excluded, not failed, when the app cannot supply the answer: q04 asks for a website and the search payload strips result URLs, so it sits outside the score.' +
+      'A case is excluded, not failed, when the app cannot supply the answer: q04 asks for a website and the payload strips result URLs, and p2 turn 2 was handed the span "9.8x Bigger" with no subject. ' +
+      'Each pair is graded twice, on the initial answer and on the follow-up.' +
       (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +
       '</p>';
     html += '<details class="index-explainer"><summary>How the index is computed</summary><div class="explainer-body">' +
@@ -1905,7 +1906,8 @@ details.block[open] summary::after { content: "close"; }
       (item.excluded
         ? '<span class="chip skip">excluded</span>'
         : '<span class="chip ' + (item.ok ? "ok" : "bad") + '">' + (item.ok ? "pass" : "fail") + '</span>') +
-      '<code>' + esc(item.id) + '</code>' +
+      '<code>' + esc(item.caseId || item.id) +
+      (item.kind === "pair" && item.turn ? ' · turn ' + item.turn : '') + '</code>' +
       '<span class="muted">' + esc(facts.join(" · ")) + '</span></div>';
 
     if (item.excluded) {

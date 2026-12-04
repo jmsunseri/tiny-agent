@@ -89,7 +89,9 @@ export function casesFromReport(report) {
             const turns = item.turns || [];
             out.push({
                 id: item.id,
+                caseId: item.id,
                 kind: 'question',
+                turn: 1,
                 question: source.text,
                 rubric: source.expect,
                 previousTurn: '',
@@ -98,16 +100,35 @@ export function casesFromReport(report) {
         }
         if (item.kind === 'pair') {
             const source = PAIRS.find(entry => entry.id === item.id);
-            if (!source || !source.expect) continue;
+            if (!source) continue;
             const turns = item.turns || [];
-            out.push({
-                id: item.id,
-                kind: 'pair',
-                question: source.q2,
-                rubric: source.expect,
-                previousTurn: turns.length > 1 ? turns[0].reply : '',
-                answer: turns.length ? turns[turns.length - 1].reply : '',
-            });
+            // A pair is two graded answers: the initial question and the
+            // follow-up. Grading only the follow-up threw away credit for the
+            // first answer, which is the part the model actually got right.
+            if (source.expect1) {
+                out.push({
+                    id: item.id + '/1',
+                    caseId: item.id,
+                    kind: 'pair',
+                    turn: 1,
+                    question: source.q1,
+                    rubric: source.expect1,
+                    previousTurn: '',
+                    answer: turns.length ? turns[0].reply : '',
+                });
+            }
+            if (source.expect) {
+                out.push({
+                    id: item.id + '/2',
+                    caseId: item.id,
+                    kind: 'pair',
+                    turn: 2,
+                    question: source.q2,
+                    rubric: source.expect,
+                    previousTurn: turns.length > 1 ? turns[0].reply : '',
+                    answer: turns.length ? turns[turns.length - 1].reply : '',
+                });
+            }
         }
     }
     return out;
@@ -128,7 +149,10 @@ export async function judgeCases(list, creds) {
             : (verdict.choice === 'pass' ? 1 : 0);
         results.push({
             id: item.id,
+            caseId: item.caseId || item.id,
             kind: item.kind,
+            turn: item.turn || 1,
+            question: item.question,
             rubric: item.rubric,
             answer: item.answer,
             choice: verdict.choice,

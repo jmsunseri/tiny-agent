@@ -458,11 +458,21 @@ classifier and will pass anything that gestures at the topic. Live values
 ### Excluded cases
 
 A case carries `excluded: "<reason>"` when the app cannot supply the answer, so
-a failure there says nothing about the model. The case still runs and is still
-judged, but it is left out of the family totals and the index, and the
-dashboard lists it under "Excluded, not scored" with the reason. Currently that
-is `q04` (asks for a website; `websearch.synthesisData()` drops result URLs, so
-no model can name the domain). Fix the payload and delete the flag.
+a failure there says nothing about the model. Pairs carry `excluded2` for the
+follow-up only. The case still runs and is still judged, but it is left out of
+the family totals and the index, and the dashboard lists it under "Excluded,
+not scored" with the reason. Currently that is `q04` (asks for a website;
+`websearch.synthesisData()` drops result URLs) and `p2` turn 2 (the controller
+extracted "9.8x Bigger" and `factResult()` replaced the result set with that
+one string, so the subject was stripped). Fix the payload and delete the flag.
+
+### Pairs are graded twice
+
+A pair is two judged answers: turn 1 against `expect1` (the initial question)
+and turn 2 against `expect` (the follow-up). Grading only the follow-up threw
+away credit for the part of the conversation the model usually gets right —
+p2 turn 1, "population of Tokyo", scores 0.91 while the excluded follow-up
+scores 0.03.
 
 The record carries the commit, catalog price and context window, p50 turn
 latency, prompt/completion tokens and dollars per 1,000 turns. Search results

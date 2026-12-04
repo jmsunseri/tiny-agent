@@ -180,10 +180,16 @@ function llmCalls(item) {
 // app has no path to the value. The reason is stored per case so the exclusion
 // is auditable instead of a silently dropped row.
 function exclusionFor(id) {
-    const question = cases.QUESTIONS.find(entry => entry.id === id);
+    const slash = String(id).indexOf('/');
+    const baseId = slash === -1 ? String(id) : String(id).slice(0, slash);
+    const turn = slash === -1 ? 1 : Number(String(id).slice(slash + 1));
+    const question = cases.QUESTIONS.find(entry => entry.id === baseId);
     if (question && question.excluded) return question.excluded;
-    const pair = cases.PAIRS.find(entry => entry.id === id);
-    if (pair && pair.excluded) return pair.excluded;
+    const pair = cases.PAIRS.find(entry => entry.id === baseId);
+    if (pair) {
+        if (turn === 2 && pair.excluded2) return pair.excluded2;
+        if (turn === 1 && pair.excluded1) return pair.excluded1;
+    }
     return null;
 }
 
@@ -308,9 +314,11 @@ try {
     families.search.excluded = judged.length - scored.length;
     for (const item of judged) {
         const c = item.confidence == null ? 1 : Math.max(0, Math.min(1, item.confidence));
-        const source = e2eById[item.id];
+        const source = e2eById[item.caseId || item.id];
         summary.push({
             id: item.id,
+            caseId: item.caseId || item.id,
+            turn: item.turn || 1,
             kind: item.kind,
             family: 'search',
             ok: item.pPass >= 0.5,
@@ -415,6 +423,8 @@ try {
             model: '@cf/cloudflare/clef',
             cases: judged.map(item => ({
                 id: item.id,
+                caseId: item.caseId || item.id,
+                turn: item.turn || 1,
                 kind: item.kind,
                 choice: item.choice,
                 pPass: item.pPass,

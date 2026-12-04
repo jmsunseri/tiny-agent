@@ -49,6 +49,7 @@ npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live av
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
+npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:score    # one model across the chat-dependent families (score card)
@@ -266,6 +267,24 @@ mode or `ends_at`, loses an explicit minute, computes the wrong clock target,
 uses the wrong duration, or sends the item to the wrong destination.
 The JSON report is `tools/eval/out/timer-report.json`. The eval spends Clef and
 Clairic neurons but no Brave quota.
+
+## Evaluating Find My Phone
+
+`find-phone-check.mjs` runs the production resolver and router with live Clef,
+extracts the ring or stop action with live Clairic, then executes the
+deterministic `find_phone` tool against a stubbed phone bridge. Ring phrasings
+must route to `find_phone`, subscribe to the `phone` source, and call the ring
+action. The stop phrasing must call the stop action, and a timer control proves
+the router keeps scheduled alarms away from the tool.
+
+```bash
+npm run eval:find-phone -- --dry
+npm run eval:find-phone -- --only=fp-find,fp-stop
+npm run eval:find-phone -- --strict
+```
+
+The JSON report is `tools/eval/out/find-phone-report.json`. The eval spends
+Clef and Clairic neurons but no Brave quota.
 
 ## Evaluating end to end
 

@@ -17,6 +17,12 @@ describe("app manifest", () => {
 		expect(clockPermission.reason).toContain("phone");
 	});
 
+	it("declares the Find My Phone permission", () => {
+		const permission = pkg.pebble.usesPermissions.find(entry => entry.name === "FindMyPhone");
+		expect(permission).toMatchObject({ required: false });
+		expect(permission.reason).toContain("phone");
+	});
+
 	it("declares the attribution message key", () => {
 		expect(pkg.pebble.messageKeys).toContain("Attribution");
 	});

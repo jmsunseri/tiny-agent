@@ -19,6 +19,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - The **Location services (Alpha)** option on Setup tells you where you are and finds businesses near you, with walk or drive times, such as “Starbucks is 131 m away @ 123 Main St, 2 min walk.” A current-location answer uses the nearest Google Maps business address within 100 m, then falls back to that address’s city. It uses your current location only; places and addresses use Google and routes use OSRM/OpenStreetMap. It may break or become unavailable at any time.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
 - Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
+- “Find my phone” rings the phone through the Pebble app’s built-in Find My Phone source. The phone stops by itself after about a minute, or say “stop ringing my phone”.
 - Theme colours and a font-size override in Clay, an Index Integration section with the optional notes and reminder copies plus the phone timer/alarm toggles, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, and an optional AI cleanup toggle.
 
 ## A faster agent loop: resolve, route, extract, act, answer
@@ -130,6 +131,7 @@ npm run eval:nearby    # alpha nearby routing, extraction, live availability and
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion extraction, routing and deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and deterministic seconds
+npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
 npm run eval:context   # context disclosure and payload budgets
 npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
@@ -189,6 +191,8 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
 | `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
+| `src/pkjs/lib/find-phone.js` | Find My Phone source subscription and ring/stop plugin actions |
+| `src/pkjs/agent/tools/find-phone.js` | Ring/stop tool routed from “find my phone” requests |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
 | `src/pkjs/agent/tools/reminders.js` | Reminder tool and optional copy to the Index Agent reminder destination |
@@ -231,6 +235,16 @@ Say "make a note that...", "remember that...", or "jot this down" and Tiny saves
 - Timer completion shows the alarm alert, vibrates, and can launch the app if it was closed. Phone timers and alarms ring on the phone instead.
 - Reminders are timeline pins inserted through the Rebble timeline service. The phone also keeps a local list for listing and deleting them. Timeline reminders close to the current time can arrive late, and Tiny warns when that applies.
 - **Reminder app copy**: the **Also save reminders to my Pebble reminder app** toggle (off by default) also sends each new reminder to the destination chosen in the Pebble app's **Index Agent** settings — Index Reminders, Google Tasks, Apple Reminders, or an installed plugin. The timeline pin stays, so the reminder still arrives on time even when the destination does not notify (Google Tasks stores only a due date). The reminder destination has no delete action, so deleting a reminder in Tiny leaves the copied reminder alone. The Index feed must be enabled in the Pebble app.
+
+## Find my phone
+
+“Find my phone”, “ring my phone”, and “where’s my phone” ring the phone through
+the Pebble app’s built-in Find My Phone source. The first request subscribes to
+the source, which starts the ring; the plugin’s `ring` and `stop` actions
+control it. “Stop ringing my phone” stops it, and the phone stops by itself after
+about a minute. The app declares the optional `FindMyPhone` permission. If the
+permission is refused or the installed Pebble app does not expose the source,
+Tiny says the phone cannot be rung instead of failing the turn.
 
 ## Privacy and legal
 

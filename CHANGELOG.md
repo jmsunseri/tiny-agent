@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Find my phone:** ask Tiny to ring the phone through the Pebble app's
+  built-in Find My Phone source, or say "stop ringing my phone". Adds the
+  optional `FindMyPhone` permission, a deterministic tool, unit tests, and the
+  `eval:find-phone` routing suite.
+
 ## 0.3.0 — 2026-12-04
 
 - **Location services (Alpha, off by default):** current-location answers,

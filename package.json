@@ -19,6 +19,7 @@
     "eval:directions": "node tools/eval/directions-check.mjs",
     "eval:convert": "node tools/eval/convert-check.mjs",
     "eval:timer": "node tools/eval/timer-check.mjs",
+    "eval:find-phone": "node tools/eval/find-phone-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
     "eval:e2e": "node tools/eval/e2e.mjs",
     "eval:scopes": "node tools/eval/e2e.mjs --scopes",
@@ -66,6 +67,11 @@
         "name": "Internet",
         "reason": "To run the AI model, search the web, read result pages, get weather, look up nearby places and directions when enabled, and sync reminders",
         "required": true
+      },
+      {
+        "name": "FindMyPhone",
+        "reason": "To ring your phone when you ask Tiny to find it",
+        "required": false
       },
       {
         "name": "WriteIndexNotes",

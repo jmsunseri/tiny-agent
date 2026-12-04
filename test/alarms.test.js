@@ -325,6 +325,7 @@ describe("timer and alarm tools", () => {
 			callback({ ok: true, data: {} });
 		};
 		const when = new Date();
+		when.setDate(when.getDate() + 1);
 		when.setHours(7, 30, 0, 0);
 		const result = await new Promise(resolve => alarms.setAlarm.run(
 			{ time: when.toISOString(), minute: 30, name: "wake", destination: "watch" },

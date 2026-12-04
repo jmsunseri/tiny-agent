@@ -1062,11 +1062,26 @@ export function collectDashboard(outDir) {
         catalog = readJson(catalogFile);
     }
 
+    // One record per evaluated model, written by tools/eval/model-score.mjs.
+    var scores = [];
+    var scoreDir = path.join(outDir, 'model-scores');
+    if (fs.existsSync(scoreDir)) {
+        for (var scoreFile of fs.readdirSync(scoreDir)) {
+            if (!/\.json$/.test(scoreFile)) continue;
+            try {
+                scores.push(readJson(path.join(scoreDir, scoreFile)));
+            } catch (error) {
+                skipped.push('model-scores/' + scoreFile);
+            }
+        }
+    }
+
     return {
         generatedAt: new Date().toISOString(),
         reports: reports,
         entries: entries,
         catalog: catalog,
+        scores: scores,
         skipped: skipped,
     };
 }
@@ -1137,7 +1152,17 @@ h1 span { color: var(--accent); }
 .model-table th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
 .model-table tr:last-child td { border-bottom: 0; }
 .model-table code { color: #c7d2fe; }
-.model-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+.model-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score-table td { vertical-align: middle; }
+.score-table td:first-child code { white-space: nowrap; }
+.meter { display: inline-block; width: 56px; height: 5px; border-radius: 3px; background: #1f2937; overflow: hidden; vertical-align: middle; }
+.meter span { display: block; height: 100%; }
+.meter.good span { background: var(--good); }
+.meter.ok span { background: var(--warn); }
+.meter.bad span { background: var(--bad); }
+.score-num { margin-left: 7px; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--muted); }
+.score-note { margin: 10px 0 0; font-size: 11px; line-height: 1.5; }
+.model-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
 .model-pill.free { color: var(--good); border-color: #276749; }
 .model-pill.paid { color: var(--warn); border-color: #6b5520; }
 .model-pill.new { color: var(--accent); border-color: #155e75; }
@@ -1346,7 +1371,7 @@ details.block[open] summary::after { content: "close"; }
 <section class="view models-view" id="models-view" hidden>
   <div class="models-head">
     <h2>Cloudflare models</h2>
-    <p>Model catalog and free-tier status. This is maintenance information, separate from agent eval results.</p>
+    <p>Score card: price, free-tier status, pass rate per eval family and turn latency for the same cases. Scores are written by <code>tools/eval/model-score.mjs</code>.</p>
   </div>
   <div id="models-content"><div class="empty">No catalog report. Run <code>npm run catalog</code>.</div></div>
 </section>
@@ -1545,58 +1570,152 @@ details.block[open] summary::after { content: "close"; }
 
   function renderModels() {
     var catalog = DATA.catalog;
-    if (!catalog) {
+    var scores = DATA.scores || [];
+    if (!catalog && !scores.length) {
       $("models-content").innerHTML = '<div class="empty">No catalog report. Run <code>npm run catalog</code>.</div>';
       return;
     }
-    var rows = catalog.rows || [];
-    var newCandidates = catalog.newCandidates || [];
-    var attention = catalog.attention || [];
-    var rejected = catalog.rejected || [];
+    var rows = (catalog && catalog.rows) || [];
+    var newCandidates = (catalog && catalog.newCandidates) || [];
+    var attention = (catalog && catalog.attention) || [];
+    var rejected = (catalog && catalog.rejected) || [];
     var newSet = {};
     newCandidates.forEach(function(row) { newSet[row.id] = true; });
     var attentionSet = {};
     attention.forEach(function(row) { attentionSet[row.id] = true; });
-    var order = function(row) {
-      if (newSet[row.id]) return 0;
-      if (row.inRegistry) return 1;
-      if (attentionSet[row.id]) return 2;
-      return 3;
-    };
-    var sorted = rows.slice().sort(function(a, b) {
-      var byOrder = order(a) - order(b);
-      if (byOrder) return byOrder;
-      return String(a.id).localeCompare(String(b.id));
+    var scoreById = {};
+    scores.forEach(function(score) { scoreById[score.model] = score; });
+
+    var byId = {};
+    rows.forEach(function(row) { byId[row.id] = { row: row }; });
+    scores.forEach(function(score) {
+      if (!byId[score.model]) byId[score.model] = { row: { id: score.model, missing: true } };
+      byId[score.model].score = score;
     });
+
+    var allEntries = Object.keys(byId).map(function(id) { return byId[id]; });
+    // The card compares models that are in play: scored, new candidates and the
+    // registry. Everything else in the 41-row catalog is noise here and stays
+    // one catalog --all run away.
+    var entries = allEntries.filter(function(entry) {
+      return !!entry.score || newSet[entry.row.id] || entry.row.inRegistry;
+    });
+    var hiddenRows = allEntries.length - entries.length;
+
+    function rankOf(entry) {
+      if (entry.score) return 0;
+      if (newSet[entry.row.id]) return 1;
+      if (entry.row.inRegistry) return 2;
+      if (attentionSet[entry.row.id]) return 3;
+      if (entry.row.missing) return 6;
+      return 4;
+    }
+    function overall(entry) {
+      if (!entry.score) return null;
+      var f = entry.score.families || {};
+      var pass = 0, total = 0;
+      // Search probes carry no keyword assertions (they are preflight fixtures),
+      // so only graded families count toward the headline score.
+      ["reference", "math", "notes"].forEach(function(name) {
+        if (f[name]) { pass += f[name].pass; total += f[name].total; }
+      });
+      return total ? { pass: pass, total: total } : null;
+    }
+    function rate(entry) {
+      var value = overall(entry);
+      return value && value.total ? value.pass / value.total : -1;
+    }
+
+    entries.sort(function(a, b) {
+      var byRank = rankOf(a) - rankOf(b);
+      if (byRank) return byRank;
+      var byRate = rate(b) - rate(a);
+      if (byRate) return byRate;
+      var aPrice = a.score && a.score.costPer1kTurns != null ? a.score.costPer1kTurns : 1e9;
+      var bPrice = b.score && b.score.costPer1kTurns != null ? b.score.costPer1kTurns : 1e9;
+      if (aPrice !== bPrice) return aPrice - bPrice;
+      return String(a.row.id).localeCompare(String(b.row.id));
+    });
+
+    var scored = entries.filter(function(entry) { return !!entry.score; });
+    var best = scored.slice().sort(function(a, b) { return rate(b) - rate(a); })[0] || null;
+    var fastest = scored.filter(function(entry) { return entry.score.latency && entry.score.latency.p50Ms; })
+      .sort(function(a, b) { return a.score.latency.p50Ms - b.score.latency.p50Ms; })[0] || null;
+    var cheapest = scored.filter(function(entry) { return entry.score.costPer1kTurns != null; })
+      .sort(function(a, b) { return a.score.costPer1kTurns - b.score.costPer1kTurns; })[0] || null;
+
+    var meter = function(pass, total) {
+      if (!total) return '<span class="muted">—</span>';
+      var pct = Math.round(100 * pass / total);
+      var cls = pct >= 90 ? "good" : pct >= 70 ? "ok" : "bad";
+      return '<span class="meter ' + cls + '"><span style="width:' + pct + '%"></span></span>' +
+        '<span class="score-num">' + pass + "/" + total + '</span>';
+    };
+    var money = function(value) { return value == null ? "—" : "$" + Number(value).toFixed(2); };
+
     var html = '<div class="model-grid">' +
-      '<div class="model-card"><h3>Catalog rows</h3><div class="big">' + rows.length + '</div><div class="muted">Cloudflare-hosted, zero-retention text models</div></div>' +
-      '<div class="model-card"><h3>New candidates</h3><div class="big">' + newCandidates.length + '</div><div class="muted">Free and not yet in the registry</div></div>' +
-      '<div class="model-card"><h3>Needs attention</h3><div class="big">' + attention.length + '</div><div class="muted">Deprecated or no longer free-tier</div></div>' +
+      '<div class="model-card"><h3>Scored</h3><div class="big">' + scored.length + '</div>' +
+        '<div class="muted">of ' + (rows.length || entries.length) + ' models in the catalog</div></div>' +
+      '<div class="model-card"><h3>Best score</h3><div class="big">' +
+        (best ? Math.round(100 * rate(best)) + '%' : '—') + '</div>' +
+        '<div class="muted">' + (best ? esc(best.row.id) + ' ' + overall(best).pass + '/' + overall(best).total : 'no scored model yet') + '</div></div>' +
+      '<div class="model-card"><h3>Fastest p50</h3><div class="big">' +
+        (fastest ? Math.round(fastest.score.latency.p50Ms) + ' ms' : '—') + '</div>' +
+        '<div class="muted">' + (fastest ? esc(fastest.row.id) : 'no timing yet') + '</div></div>' +
+      '<div class="model-card"><h3>Cheapest run</h3><div class="big">' +
+        (cheapest ? "$" + Number(cheapest.score.costPer1kTurns).toFixed(2) : '—') + '</div>' +
+        '<div class="muted">' + (cheapest ? 'per 1k turns · ' + esc(cheapest.row.id) : 'price missing') + '</div></div>' +
       '</div>';
-    html += '<div class="model-table-wrap"><table class="model-table"><thead><tr>' +
-      '<th>Model</th><th>Status</th><th>Price</th><th>Context</th><th>Capabilities</th>' +
+
+    html += '<div class="model-table-wrap"><table class="model-table score-table"><thead><tr>' +
+      '<th>Model</th><th>Tier</th><th class="num">$/M in</th><th class="num">$/M out</th><th class="num">Ctx</th>' +
+      '<th>Search</th><th>Reference</th><th>Math</th><th>Notes</th><th class="num">p50</th><th class="num">$/1k turns</th>' +
       '</tr></thead><tbody>';
-    sorted.forEach(function(row) {
-      var status = '';
-      if (row.deprecated) {
-        status = '<span class="model-pill bad">deprecated' + (row.deprecatedOn ? ' ' + esc(row.deprecatedOn) : '') + '</span>';
-      } else if (row.inRegistry) {
-        status = '<span class="model-pill ' + (row.registryPaid ? 'paid' : 'free') + '">' +
-          (row.registryPaid ? 'paid' : 'free') + ' registry</span>';
+    entries.forEach(function(entry) {
+      var row = entry.row;
+      var score = entry.score;
+      var pill;
+      if (row.missing) {
+        pill = '<span class="model-pill">not in catalog</span>';
+      } else if (row.deprecated) {
+        pill = '<span class="model-pill bad">deprecated' + (row.deprecatedOn ? ' ' + esc(row.deprecatedOn) : '') + '</span>';
       } else if (newSet[row.id]) {
-        status = '<span class="model-pill new">new</span>';
+        pill = '<span class="model-pill new">new</span>';
+      } else if (row.inRegistry) {
+        pill = '<span class="model-pill ' + (row.registryPaid ? 'paid' : 'free') + '">' +
+          (row.registryPaid ? 'paid' : 'free') + '</span>';
       } else if (!row.free) {
-        status = '<span class="model-pill bad">not free</span>';
+        pill = '<span class="model-pill bad">not free</span>';
       } else {
-        status = '<span class="model-pill free">free</span>';
+        pill = '<span class="model-pill free">free</span>';
       }
-      html += '<tr><td><code>' + esc(row.id) + '</code><div class="muted">' + esc(row.author || '') + '</div></td>' +
-        '<td>' + status + '</td>' +
-        '<td>' + esc(row.pricing || '—') + '</td>' +
-        '<td>' + esc(row.context || '—') + '</td>' +
-        '<td>' + esc(String(row.capabilities || '').split('|').join(', ')) + '</td></tr>';
+      var families = (score && score.families) || {};
+      var sub = (row.author ? esc(row.author) : '') + (row.inRegistry ? ' registry' : '');
+      if (score) {
+        sub = (sub ? sub + ' · ' : '') + 'effort ' + esc(score.effort) +
+          (score.commit ? ' · ' + esc(String(score.commit).slice(0, 7)) : '');
+      }
+      html += '<tr>' +
+        '<td><code>' + esc(row.id) + '</code><div class="muted">' + sub + '</div></td>' +
+        '<td>' + pill + '</td>' +
+        '<td class="num">' + (row.priceIn == null ? '—' : Number(row.priceIn).toFixed(2)) + '</td>' +
+        '<td class="num">' + (row.priceOut == null ? '—' : Number(row.priceOut).toFixed(2)) + '</td>' +
+        '<td class="num">' + (row.contextTokens ? Number(row.contextTokens).toLocaleString('en-US') : '—') + '</td>' +
+        '<td>' + meter(families.search && families.search.pass, families.search && families.search.total) + '</td>' +
+        '<td>' + meter(families.reference && families.reference.pass, families.reference && families.reference.total) + '</td>' +
+        '<td>' + meter(families.math && families.math.pass, families.math && families.math.total) + '</td>' +
+        '<td>' + meter(families.notes && families.notes.pass, families.notes && families.notes.total) + '</td>' +
+        '<td class="num">' + (score && score.latency && score.latency.p50Ms != null ? Math.round(score.latency.p50Ms) + ' ms' : '—') + '</td>' +
+        '<td class="num">' + (score ? money(score.costPer1kTurns) : '—') + '</td>' +
+        '</tr>';
     });
     html += '</tbody></table></div>';
+    html += '<p class="muted score-note">Search = single-turn questions and follow-up pairs; these probes have no keyword assertions, so the number counts turns that completed without a transport error. ' +
+      'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
+      'Headline score counts the graded families only. Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark.' +
+      (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +
+      '</p>';
+
     if (rejected.length) {
       html += '<div class="model-card" style="margin-top:12px"><h3>Tested and rejected</h3><pre>' +
         esc(rejected.map(function(entry) {

@@ -51,6 +51,7 @@ npm run eval:convert   # unit conversion: Clairic extraction, routing, determini
 npm run eval:timer     # timer clock times: routing, structured extraction, deterministic seconds
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
+npm run eval:score    # one model across the chat-dependent families (score card)
 npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
 npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes    # note cleanup, note updates, and note routing
@@ -403,6 +404,35 @@ Edit `cases.mjs`. It holds seven lists:
 
 Adding a case needs no other change. Reports and blind packets are named after
 the model, effort, question count and repeat count.
+
+## Scoring one model
+
+`model-score.mjs` runs the chat-dependent slice of the suite against a single
+model at one effort level and writes `tools/eval/out/model-scores/<model>.json`.
+The dashboard renders those records as the **Cloudflare models** score card, so
+two models are compared on the same cases, the same commit and the same effort.
+
+```bash
+npm run eval:score -- --model=@cf/google/gemma-4-26b-a4b-it
+node tools/eval/model-score.mjs --model=... --effort=low --dry
+```
+
+Families:
+
+- `search` — QUESTIONS and PAIRS. These probes carry no keyword assertions, so
+  the number counts turns that completed without a transport error.
+- `reference` — SCOPES, graded: the multi-turn web-search chains.
+- `math` — CALC, graded: the chat model must call `calculate`.
+- `notes` — CLEAN and EDIT, graded tidy-up.
+
+Everything else (`router`, `preflight`, `weather`, `nearby`, `directions`,
+`convert`, `timer`) runs on Clef/Clairic and never reaches the model under test,
+so it cannot discriminate between models and is not part of the score.
+
+The record carries the commit, catalog price and context window, p50 turn
+latency, prompt/completion tokens and dollars per 1,000 turns. Search results
+are live Brave calls, so compare runs made in the same sitting; the dashboard
+shows the commit so a stale row is visible.
 
 ## Monitoring the catalog
 

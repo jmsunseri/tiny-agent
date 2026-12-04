@@ -231,7 +231,12 @@ cloudflare.chat = function(model, messages, toolSchemas, options, callback) {
     return originalChat(model, messages, toolSchemas, options, function(err, response) {
         record.text = response ? response.text : '';
         record.toolCalls = response ? response.toolCalls : [];
+        record.usage = response && response.usage ? response.usage : null;
         record.error = errorInfo(err);
+        if (activeStats && record.usage) {
+            activeStats.promptTokens += Number(record.usage.prompt_tokens) || 0;
+            activeStats.completionTokens += Number(record.usage.completion_tokens) || 0;
+        }
         if (activeTrace) activeTrace.push(record);
         callback(err, response);
     });
@@ -431,7 +436,7 @@ function seed(item) {
 }
 
 function runTurn(prompt, threadId) {
-    const stats = { clef: 0, clairic: 0, chat: 0, tools: [] };
+    const stats = { clef: 0, clairic: 0, chat: 0, tools: [], promptTokens: 0, completionTokens: 0 };
     const trace = [];
     activeStats = stats;
     activeTrace = trace;

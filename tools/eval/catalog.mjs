@@ -84,17 +84,41 @@ function parseCatalog(html) {
     return models;
 }
 
+function numberFrom(text) {
+    const match = String(text).match(/([\d,]+(?:\.\d+)?)\s*(k|m)?/i);
+    if (!match) return null;
+    const base = Number(match[1].replace(/,/g, ''));
+    if (isNaN(base)) return null;
+    const suffix = (match[2] || '').toLowerCase();
+    return suffix === 'k' ? base * 1000 : suffix === 'm' ? base * 1000000 : base;
+}
+
+function priceFor(pricing, kind) {
+    const match = String(pricing).match(new RegExp('([\\d.]+) per M ' + kind + ' tokens'));
+    return match ? Number(match[1]) : null;
+}
+
 function inspectPage(html) {
     const deprecated = html.indexOf('bg-danger-muted text-danger') !== -1;
     const dateMatch = html.match(/<td>Deprecated<\/td><td>([^<]*)<\/td>/);
     const priceMatch = html.match(/<td>Unit Pricing<\/td><td>([\s\S]*?)<\/td>/);
-    const contextMatch = html.match(/<td>Context Window<\/td><td>([\s\S]*?)<\/td>/);
+    // The label carries an external-link anchor, so the row cannot be matched
+    // as a bare <td>Context Window</td>.
+    const contextMatch = html.match(/<td>Context Window[\s\S]*?<\/td><td>([\s\S]*?)<\/td>/);
+    const pricing = priceMatch ? decode(priceMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '';
+    const context = contextMatch ? decode(contextMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '';
     return {
         paidOnly: html.indexOf(PAID_NOTICE) !== -1,
         deprecated,
         deprecatedOn: dateMatch ? dateMatch[1].trim() : null,
-        pricing: priceMatch ? decode(priceMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '',
-        context: contextMatch ? decode(contextMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : ''
+        pricing: pricing,
+        context: context,
+        // Numeric forms so the console table and the dashboard score card never
+        // re-parse the docs sentence.
+        priceIn: priceFor(pricing, 'input'),
+        priceOut: priceFor(pricing, 'output'),
+        priceCached: priceFor(pricing, 'cached input'),
+        contextTokens: context ? numberFrom(context) : null
     };
 }
 
@@ -163,53 +187,59 @@ async function main() {
         })),
     });
 
-    console.log('Cloudflare-hosted, zero-data-retention text models: ' + rows.length);
-    console.log('free and current: ' + candidates.length +
-        '   in registry: ' + rows.filter(row => row.inRegistry).length +
-        '   new candidates: ' + newCandidates.length);
+    const rankOf = state => ({ new: 0, registry: 1, 'registry paid': 1, deprecated: 2, 'paid-only': 2, rejected: 3, free: 4 })[state];
+    const stateOf = row => {
+        if (row.deprecated) return 'deprecated';
+        if (row.inRegistry) return 'registry';
+        if (!row.free) return 'paid-only';
+        if (newCandidates.some(item => item.id === row.id)) return 'new';
+        if (rejected.has(row.id)) return 'rejected';
+        return 'free';
+    };
+    const stateLabel = row => stateOf(row);
+    const shown = ALL ? rows.slice() : rows.filter(row => stateOf(row) !== 'free');
+    const hidden = ALL ? 0 : rows.length - shown.length;
+    const display = shown.sort((a, b) => {
+        const byRank = rankOf(stateOf(a)) - rankOf(stateOf(b));
+        if (byRank) return byRank;
+        const byPrice = (a.priceOut == null ? Number.MAX_SAFE_INTEGER : a.priceOut) -
+            (b.priceOut == null ? Number.MAX_SAFE_INTEGER : b.priceOut);
+        if (byPrice) return byPrice;
+        return String(a.id).localeCompare(String(b.id));
+    });
+
+    const money = value => value == null ? '—' : value.toFixed(2);
+    const tokens = value => value == null ? '—' : String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const columns = ['STATE', 'MODEL', 'TIER', '$/M IN', '$/M OUT', 'CTX'];
+    const body = display.map(row => [
+        stateLabel(row),
+        row.id,
+        row.free ? 'free' : 'paid',
+        money(row.priceIn),
+        money(row.priceOut),
+        tokens(row.contextTokens)
+    ]);
+    const widths = columns.map((head, index) =>
+        Math.max(head.length, ...body.map(cells => cells[index].length)));
+    const line = cells => cells
+        .map((value, index) => index >= 3 ? value.padStart(widths[index]) : value.padEnd(widths[index]))
+        .join('  ')
+        .trimEnd();
+
+    console.log(rows.length + ' models   ' + candidates.length + ' free and current   ' +
+        rows.filter(row => row.inRegistry).length + ' in registry   ' +
+        newCandidates.length + ' new   ' + attention.length + ' attention');
     console.log('');
-
-    console.log('=== New free candidates (not in models.js) ===');
-    if (!newCandidates.length) {
-        console.log('  none');
-    }
-    for (const row of newCandidates) {
-        console.log('  ' + row.id + '  [' + row.author + ']' +
-            (row.context ? '  ctx=' + row.context : ''));
-        if (row.pricing) console.log('      ' + row.pricing);
-    }
-
-    console.log('');
-    console.log('=== Registry ===');
-    for (const model of registry.MODELS) {
-        const row = rows.find(item => item.id === model.id);
-        if (!row) {
-            console.log('  ' + model.id + '  (not in catalog under these filters)');
-            continue;
-        }
-        let status = 'ok';
-        if (row.deprecated) {
-            status = 'DEPRECATED ' + (row.deprecatedOn || '');
-        } else if (!row.free) {
-            status = model.paid ? 'ok (paid plan)' : 'NO LONGER FREE';
-        }
-        console.log('  ' + model.id.padEnd(48) + (model.paid ? 'paid' : 'free') +
-            '  ' + status);
-    }
-
-    if (rejected.size) {
-        console.log('');
-        console.log('=== Tested and rejected (not suggested again) ===');
-        for (const entry of rejected.values()) {
-            const row = rows.find(item => item.id === entry.id);
-            console.log('  ' + entry.id + (row ? '' : '  (no longer in the catalog)'));
-            if (entry.reason) console.log('      ' + entry.reason);
-        }
+    console.log(line(columns));
+    console.log(widths.reduce((total, value) => total + value + 2, -2) > 0
+        ? '-'.repeat(widths.reduce((total, value) => total + value + 2, -2)) : '');
+    for (const cells of body) {
+        console.log(line(cells));
     }
 
     if (attention.length) {
         console.log('');
-        console.log('=== Needs attention ===');
+        console.log('needs attention');
         for (const row of attention) {
             console.log('  ' + row.id +
                 (row.deprecated ? '  deprecated ' + (row.deprecatedOn || '') : '') +
@@ -217,10 +247,23 @@ async function main() {
         }
     }
 
+    if (rejected.size) {
+        console.log('');
+        console.log('tested and rejected');
+        for (const entry of rejected.values()) {
+            console.log('  ' + entry.id + (rows.some(item => item.id === entry.id) ? '' : '  (left the catalog)'));
+            if (entry.reason) console.log('    ' + entry.reason);
+        }
+    }
+    if (!ALL) {
+        console.log('');
+        console.log('hidden: ' + hidden + ' other free model(s). Use --all to show every row.');
+    }
+
     console.log('');
     console.log('report: ' + catalogReportPath);
-    console.log('Prices are per million tokens and come from each model page. ' +
-        'Re-run with --refresh after a catalog change.');
+    console.log('Prices are per million tokens from each model page; free means the standard ' +
+        'Workers Free tier, paid means the paid-plan notice is on the page.');
 }
 
 main().catch(error => {

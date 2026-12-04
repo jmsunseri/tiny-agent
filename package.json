@@ -25,6 +25,7 @@
     "eval:calc": "node tools/eval/e2e.mjs --calc",
     "eval:notes:e2e": "node tools/eval/e2e.mjs --notes",
     "eval:dashboard": "node tools/eval/dashboard.mjs",
+    "eval:score": "node tools/eval/model-score.mjs",
     "eval:archive": "node tools/eval/archive-old.mjs",
     "eval:notes": "node tools/eval/notes.mjs",
     "catalog": "node tools/eval/catalog.mjs"

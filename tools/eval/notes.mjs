@@ -16,11 +16,12 @@
  *   npm run eval:notes -- --strict
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CLEAN, EDIT, ROUTER } from './notes-cases.mjs';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
-import { writeTextReport } from './reports.mjs';
+import { writeJsonReport, writeTextReport } from './reports.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
@@ -440,6 +441,27 @@ async function main() {
     }
 
     const failed = results.filter(item => item.failures.length);
+    const cases = results.map(item => ({
+        id: item.id,
+        kind: item.kind,
+        ok: !item.failures.length && !item.error,
+        failures: item.failures || [],
+        error: item.error || null,
+    }));
+    // Machine-readable twin of the markdown report. It lives under raw/ so the
+    // dashboard does not list these cases twice (once from the md, once from
+    // the json); model-score.mjs reads it for the score card.
+    const safe = model.id.replace(/[^a-zA-Z0-9._-]+/g, '_');
+    const jsonFile = path.join(OUT_DIR, 'raw', 'notes-' + safe + '-' + EFFORT + '.json');
+    fs.mkdirSync(path.dirname(jsonFile), { recursive: true });
+    writeJsonReport(jsonFile, {
+        generatedAt: new Date().toISOString(),
+        credentials: source,
+        model: model.id,
+        effort: EFFORT,
+        repeats: REPEATS,
+        cases: cases,
+    });
     const lines = [];
     lines.push('# Notes evaluation: ' + model.id);
     lines.push('');

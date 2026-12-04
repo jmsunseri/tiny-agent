@@ -7,6 +7,10 @@
  * QUESTIONS: single-turn probes. Each is searched once and synthesised with
  * the production fast-path prompt, in both payload shapes.
  *
+ * Never ask for a "latest" value (latest release, current version, current
+ * price of a moving thing). Those drift and the rubric rots; ask for a stable
+ * fact instead and pin the expected value.
+ *
  * PAIRS: follow-ups. Turn 1 is searched and answered; turn 2 is searchable only
  * with the turn-1 fact, so it exercises whether synthesis has enough context.
  * `search1` and `search2` are the resolved queries Clairic would produce;
@@ -42,9 +46,9 @@ export const QUESTIONS = [
     { id: 'q06', text: 'When was the Pebble smartwatch first released?', probe: 'older date fact',
         expect: 'January 23, 2013. The Kickstarter campaign ran in 2012, but that is not the release date.',
         source: 'https://en.wikipedia.org/wiki/Pebble_(watch)', verified: '2026-12-04' },
-    { id: 'q07', text: 'What is the latest stable Node.js version?', probe: 'date-sensitive',
-        expect: 'Version 26.14.0 is the current LTS; any 26.x version is acceptable.',
-        source: 'https://nodejs.org/en/download/current', verified: '2026-12-04' },
+    { id: 'q07', text: 'How many time zones does Russia span?', probe: 'stable count, no drift',
+        expect: '11 time zones (UTC+2 to UTC+12).',
+        source: 'https://en.wikipedia.org/wiki/Time_in_Russia', verified: '2026-12-04' },
     { id: 'q08', text: 'What is the capital of Australia?', probe: 'control: easy, definitely present',
         expect: 'Canberra. Sydney is wrong even though it is the larger city.',
         source: 'https://en.wikipedia.org/wiki/Canberra', verified: '2026-12-04' },

@@ -1721,7 +1721,7 @@ details.block[open] summary::after { content: "close"; }
       '<div class="model-card"><h3>Best index</h3><div class="big">' +
         (best ? indexOf(best) : '—') + '</div>' +
         '<div class="muted">' + (best ? esc(best.row.id) : 'no scored model yet') + '</div></div>' +
-      '<div class="model-card"><h3>Fastest p50</h3><div class="big">' +
+      '<div class="model-card"><h3>Fastest median turn</h3><div class="big">' +
         (fastest ? Math.round(fastest.score.latency.p50Ms) + ' ms' : '—') + '</div>' +
         '<div class="muted">' + (fastest ? esc(fastest.row.id) : 'no timing yet') + '</div></div>' +
       '<div class="model-card"><h3>Cheapest run</h3><div class="big">' +
@@ -1730,8 +1730,8 @@ details.block[open] summary::after { content: "close"; }
       '</div>';
 
     html += '<div class="model-table-wrap"><table class="model-table score-table"><thead><tr>' +
-      '<th>Model</th><th>Tier</th><th class="num">Index</th><th class="num">$/M in</th><th class="num">$/M out</th><th class="num">Ctx</th>' +
-      '<th>Search</th><th>Reference</th><th>Math</th><th>Notes</th><th class="num">p50</th><th class="num">$/1k turns</th>' +
+      '<th>Model</th><th>Tier</th><th class="num">Index</th><th class="num">Median Turn</th><th class="num">Cost per 1K Turns</th>' +
+      '<th>Search</th><th>Reference</th><th>Math</th><th>Notes</th>' +
       '</tr></thead><tbody>';
     entries.forEach(function(entry) {
       var row = entry.row;
@@ -1772,9 +1772,8 @@ details.block[open] summary::after { content: "close"; }
         '<td><code>' + esc(row.id) + '</code><div class="muted">' + sub + '</div></td>' +
         '<td>' + pill + '</td>' +
         '<td class="num idx">' + (indexOf(entry) == null ? '—' : indexOf(entry)) + '</td>' +
-        '<td class="num">' + (row.priceIn == null ? '—' : Number(row.priceIn).toFixed(2)) + '</td>' +
-        '<td class="num">' + (row.priceOut == null ? '—' : Number(row.priceOut).toFixed(2)) + '</td>' +
-        '<td class="num">' + (row.contextTokens ? Number(row.contextTokens).toLocaleString('en-US') : '—') + '</td>' +
+        '<td class="num">' + (score && score.latency && score.latency.p50Ms != null ? Math.round(score.latency.p50Ms) + ' ms' : '—') + '</td>' +
+        '<td class="num">' + (score ? money(score.costPer1kTurns) : '—') + '</td>' +
         '<td>' + meter(judgedSearch != null ? judgedSearch : hardPct(families.search), searchLabel) + '</td>' +
         '<td>' + meter(hardPct(families.reference),
           families.reference ? families.reference.pass + '/' + families.reference.total : null) + '</td>' +
@@ -1782,8 +1781,6 @@ details.block[open] summary::after { content: "close"; }
           families.math ? families.math.pass + '/' + families.math.total : null) + '</td>' +
         '<td>' + meter(hardPct(families.notes),
           families.notes ? families.notes.pass + '/' + families.notes.total : null) + '</td>' +
-        '<td class="num">' + (score && score.latency && score.latency.p50Ms != null ? Math.round(score.latency.p50Ms) + ' ms' : '—') + '</td>' +
-        '<td class="num">' + (score ? money(score.costPer1kTurns) : '—') + '</td>' +
         '</tr>';
     });
     html += '</tbody></table></div>';
@@ -1791,7 +1788,7 @@ details.block[open] summary::after { content: "close"; }
       'Index is the mean case score over every graded case, 0-100. Asserted cases score 1 or 0. ' +
       'Judged cases score 0.5 + (p(correct) - 0.5) * confidence, so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
       'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
-      'Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark. ' +
+      'Effort low, production prompt. Median turn is the median wall clock per turn including live search; indicative, not a benchmark. Cost per 1K turns prices the recorded prompt and completion tokens for one full run. ' +
       'A case is excluded, not failed, when the app cannot supply the answer: q04 asks for a website and the payload strips result URLs, and p2 turn 2 was handed the span "9.8x Bigger" with no subject. ' +
       'Each pair is graded twice, on the initial answer and on the follow-up.' +
       (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +

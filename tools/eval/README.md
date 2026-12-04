@@ -474,7 +474,7 @@ away credit for the part of the conversation the model usually gets right —
 p2 turn 1, "population of Tokyo", scores 0.91 while the excluded follow-up
 scores 0.03.
 
-The record carries the commit, catalog price and context window, p50 turn
+The record carries the commit, catalog price and context window, median turn
 latency, prompt/completion tokens and dollars per 1,000 turns. Search results
 are live Brave calls, so compare runs made in the same sitting; the dashboard
 shows the commit so a stale row is visible.
@@ -517,7 +517,7 @@ Override the directory with `TINY_AGENT_EVAL_OUT`.
   later call fail in milliseconds and silently shrinks the sample. Check the
   `err` column in `analyze.mjs` before trusting a row.
 - Prompt-token counts come from `usage.prompt_tokens` and are exact. Latency is
-  a p50 over few samples and should be treated as indicative, not a benchmark.
+  a median over few samples and should be treated as indicative, not a benchmark.
 - The `fast` shape in `eval:pairs` is a control that reproduces the old
   history-less synthesis, so a difference between the shapes is attributable to
   the previous exchange and nothing else.

@@ -369,6 +369,22 @@ cases show every turn, with transport failures highlighted, and every case
 that calls the chat model exposes the exact messages it was sent, so a bad
 answer can be separated from a bad payload.
 
+### Linking to the bench
+
+The bench is linkable by hash, so a score or a single case can be dropped in a
+chat instead of described:
+
+- `eval-dashboard.html#bench` — the board.
+- `eval-dashboard.html#bench/<model>` — one model's drill-down.
+- `eval-dashboard.html#bench/<model>/<case>` — that case, scrolled to and
+  outlined, with the rest of the model's cases still on screen.
+
+Each segment is URI-encoded, because model ids contain slashes
+(`%40cf%2Fgoogle%2Fgemma-4-26b-a4b-it`). Clicking a row or the link button on a
+case writes the same URL, so a link can always be copied from the address bar.
+The eval list keeps its own hash space (`#<entry key>`); anything that is not
+`#bench` is treated as an eval selection.
+
 ## Curating cases
 
 Edit `cases.mjs`. It holds seven lists:

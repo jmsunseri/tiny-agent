@@ -1169,6 +1169,10 @@ h1 span { color: var(--accent); }
 .case-group { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
 .case-group .muted { text-transform: none; letter-spacing: 0; font-size: 11px; }
 .case-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: rgba(255, 255, 255, 0.015); }
+.case-card.target { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18); }
+.case-link { margin-left: auto; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 2px 6px; cursor: pointer; line-height: 0; }
+.case-link:hover { color: var(--text); border-color: var(--muted); }
+.case-link.copied { color: var(--accent); border-color: var(--accent); }
 .case-card.fail { border-color: rgba(248, 113, 113, 0.45); }
 .case-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid var(--line); }
@@ -1405,6 +1409,7 @@ details.block[open] summary::after { content: "close"; }
   <div class="models-head">
     <h2>Tiny Agent Bench</h2>
     <p>One index per model: rubric-graded answers, confidence-shrunk, next to price, free-tier status and turn latency. Scores come from <code>tools/eval/model-score.mjs</code>; free-form answers are judged by Clef against rubrics verified in <code>cases.mjs</code>.</p>
+    <p class="muted">Linkable: this board lives at <code>#bench</code>, a model at <code>#bench/&lt;model&gt;</code>, a single case at <code>#bench/&lt;model&gt;/&lt;case&gt;</code>. Click a row to open it, or use the link button on any case to copy a URL that lands on that case.</p>
   </div>
   <div id="models-content"><div class="empty">No catalog report. Run <code>npm run catalog</code>.</div></div>
 </section>
@@ -1414,6 +1419,7 @@ details.block[open] summary::after { content: "close"; }
   "use strict";
   var DATA = JSON.parse(document.getElementById("eval-data").textContent);
   var state = { q: "", kind: "all", model: "all", effort: "all", result: "all", selected: null };
+  var benchEntries = [];
   var $ = function(id) { return document.getElementById(id); };
   var esc = function(value) {
     return String(value == null ? "" : value)
@@ -1702,6 +1708,7 @@ details.block[open] summary::after { content: "close"; }
     }
 
     var scored = entries.filter(function(entry) { return !!entry.score; });
+    benchEntries = entries;
     var best = scored.slice().sort(function(a, b) { return (indexOf(b) || 0) - (indexOf(a) || 0); })[0] || null;
     var fastest = scored.filter(function(entry) { return entry.score.latency && entry.score.latency.p50Ms; })
       .sort(function(a, b) { return a.score.latency.p50Ms - b.score.latency.p50Ms; })[0] || null;
@@ -1849,12 +1856,34 @@ details.block[open] summary::after { content: "close"; }
         for (var i = 0; i < entries.length; i++) {
           if (entries[i].row && entries[i].row.id === id) { match = entries[i]; break; }
         }
-        showModelDetail(match);
+        if (match) openBenchLink(id, null, true); else showModelDetail(match);
       });
     }
   }
 
-  function showModelDetail(entry) {
+  // Deep links. The hash carries the bench tab, optionally a model and a case:
+  //   #bench                                  the board
+  //   #bench/<model>                          that model's drill-down
+  //   #bench/<model>/<case>                   that case, highlighted
+  // Model ids contain slashes, so each segment is encoded separately.
+  function benchHash(modelId, caseKey) {
+    var hash = "#bench";
+    if (modelId) hash += "/" + encodeURIComponent(modelId);
+    if (modelId && caseKey) hash += "/" + encodeURIComponent(caseKey);
+    return hash;
+  }
+
+  function parseBenchHash(raw) {
+    var text = String(raw || "").replace(/^#/, "");
+    if (text !== "bench" && text.indexOf("bench/") !== 0) return null;
+    var parts = text.split("/").slice(1);
+    return {
+      model: parts[0] ? decodeURIComponent(parts[0]) : null,
+      caseKey: parts[1] ? decodeURIComponent(parts[1]) : null
+    };
+  }
+
+  function showModelDetail(entry, focusCase) {
     var host = $("model-detail");
     if (!host) return;
     if (!entry || !entry.score) {
@@ -1895,28 +1924,61 @@ details.block[open] summary::after { content: "close"; }
       var fails = list.filter(function(item) { return !item.ok; }).length;
       html += '<h4 class="case-group">' + group[1] + ' <span class="muted">' +
         (list.length - fails) + ' pass · ' + fails + ' fail</span></h4>';
-      list.forEach(function(item) { html += caseCard(item); });
+      list.forEach(function(item) { html += caseCard(item, entry.row.id); });
     });
     if (excludedList.length) {
       html += '<h4 class="case-group">Excluded · not scored <span class="muted">' +
         excludedList.length + ' case' + (excludedList.length === 1 ? '' : 's') + '</span></h4>';
-      excludedList.forEach(function(item) { html += caseCard(item); });
+      excludedList.forEach(function(item) { html += caseCard(item, entry.row.id); });
     }
 
     host.innerHTML = html;
     host.hidden = false;
-    var close = $("detail-close");
-    if (close) {
-      close.addEventListener("click", function() {
+    var closes = $("detail-close");
+    if (closes) {
+      closes.addEventListener("click", function() {
         host.hidden = true;
         host.innerHTML = "";
+        if (location.hash.indexOf("#bench") === 0) history.replaceState(null, "", "#bench");
       });
     }
-    host.scrollIntoView({ behavior: "smooth", block: "start" });
+    var linkButtons = host.querySelectorAll(".case-link");
+    for (var linkIndex = 0; linkIndex < linkButtons.length; linkIndex++) {
+      (function(button) {
+        button.addEventListener("click", function(event) {
+          event.stopPropagation();
+          var hash = button.getAttribute("data-link");
+          var url = location.origin + location.pathname + location.search + hash;
+          location.hash = hash;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(function() {
+              button.classList.add("copied");
+              setTimeout(function() { button.classList.remove("copied"); }, 1200);
+            }, function() {});
+          }
+        });
+      })(linkButtons[linkIndex]);
+    }
+    if (focusCase) {
+      var cards = host.querySelectorAll(".case-card");
+      var found = null;
+      for (var caseIndex = 0; caseIndex < cards.length; caseIndex++) {
+        if (cards[caseIndex].getAttribute("data-case") === focusCase) { found = cards[caseIndex]; break; }
+      }
+      if (found) {
+        found.classList.add("target");
+        found.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        host.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } else {
+      host.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
-  function caseCard(item) {
+  function caseCard(item, modelId) {
     var judged = item.pPass != null;
+    var caseKey = item.id || item.caseId || "";
     var facts = [];
     if (judged) {
       facts.push("p(correct) " + Number(item.pPass).toFixed(3));
@@ -1931,7 +1993,14 @@ details.block[open] summary::after { content: "close"; }
         : '<span class="chip ' + (item.ok ? "ok" : "bad") + '">' + (item.ok ? "pass" : "fail") + '</span>') +
       '<code>' + esc(item.caseId || item.id) +
       (item.kind === "pair" && item.turn ? ' · turn ' + item.turn : '') + '</code>' +
-      '<span class="muted">' + esc(facts.join(" · ")) + '</span></div>';
+      '<span class="muted">' + esc(facts.join(" · ")) + '</span>' +
+      (modelId && caseKey ? '<button type="button" class="case-link" data-link="' +
+        esc(benchHash(modelId, caseKey)) + '" title="Copy a link to this case">' +
+        '<svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">' +
+        '<path d="M12.586 3.172a2 2 0 0 1 2.828 0l1.414 1.414a2 2 0 0 1 0 2.828l-4.243 4.243a2 2 0 0 1-2.828 0l-1.06-1.06-1.414 1.414 1.06 1.06a4 4 0 0 0 5.657 0l4.243-4.243a4 4 0 0 0 0-5.656l-1.414-1.415a4 4 0 0 0-5.657 0l-1.06 1.061 1.414 1.414 1.06-1.06Z"/>' +
+        '<path d="M7.414 16.828a2 2 0 0 1-2.828 0l-1.414-1.414a2 2 0 0 1 0-2.828l4.243-4.243a2 2 0 0 1 2.828 0l1.06 1.06 1.414-1.414-1.06-1.06a4 4 0 0 0-5.657 0L1.757 11.17a4 4 0 0 0 0 5.656l1.414 1.415a4 4 0 0 0 5.657 0l1.06-1.061-1.414-1.414-1.06 1.06Z"/>' +
+        '</svg></button>' : '') +
+      '</div>';
 
     if (item.excluded) {
       body += '<div class="block-label">not scored</div><div class="block-text">' + esc(item.excluded) + '</div>';
@@ -1976,7 +2045,7 @@ details.block[open] summary::after { content: "close"; }
     if (item.failures && item.failures.length) {
       body += '<div class="block-label">failures</div><div class="block-text">' + esc(item.failures.join(" · ")) + '</div>';
     }
-    return '<div class="case-card' + (item.ok || item.excluded ? "" : " fail") + '">' + body + '</div>';
+    return '<div class="case-card' + (item.ok || item.excluded ? "" : " fail") + '" data-case="' + esc(caseKey) + '">' + body + '</div>';
   }
 
   function setView(name) {
@@ -1986,6 +2055,29 @@ details.block[open] summary::after { content: "close"; }
     $("tab-evals").classList.toggle("active", !models);
     $("tab-models").classList.toggle("active", models);
     $("stats").style.visibility = models ? "hidden" : "visible";
+    // Keep the address bar linkable: #bench is the board, the bare URL is the
+    // eval list.
+    if (models && location.hash.indexOf("#bench") !== 0) {
+      history.replaceState(null, "", "#bench");
+    } else if (!models && location.hash.indexOf("#bench") === 0) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  }
+
+  function openBenchLink(modelId, caseKey, viaClick) {
+    var entry = null;
+    for (var i = 0; i < benchEntries.length; i++) {
+      if (benchEntries[i].row && benchEntries[i].row.id === modelId) { entry = benchEntries[i]; break; }
+    }
+    setView("models");
+    if (!modelId) {
+      var host = $("model-detail");
+      if (host) { host.hidden = true; host.innerHTML = ""; }
+      return;
+    }
+    if (!entry) return;
+    showModelDetail(entry, caseKey || null);
+    if (viaClick) location.hash = benchHash(modelId, caseKey || null);
   }
 
   function select(key) {
@@ -2024,11 +2116,22 @@ details.block[open] summary::after { content: "close"; }
   });
 
   initFilters();
+  var deepLink = parseBenchHash(location.hash);
   var initial = decodeURIComponent((location.hash || "").replace(/^#/, ""));
   state.selected = DATA.entries.some(function(entry) { return entry.key === initial; }) ?
     initial : (DATA.entries[0] ? DATA.entries[0].key : null);
   renderModels();
   applyFilters();
+  if (deepLink) openBenchLink(deepLink.model, deepLink.caseKey, false);
+
+  window.addEventListener("hashchange", function() {
+    var target = parseBenchHash(location.hash);
+    if (target) {
+      openBenchLink(target.model, target.caseKey, false);
+    } else if (location.hash === "" || location.hash === "#") {
+      setView("evals");
+    }
+  });
 })();
 </script>
 </body>

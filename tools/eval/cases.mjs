@@ -29,6 +29,11 @@ export const QUESTIONS = [
         expect: 'Tokyo prefecture has about 14 million residents (about 9.9 million in the 23 wards, about 33-37 million in the metro area). Any of those figures with the matching area name is correct.',
         source: 'https://www.tokyobureau.com/2026/japan-population-tokyo', verified: '2026-12-04' },
     { id: 'q04', text: 'What is the official website for the Moddable SDK?', probe: 'DOMAIN MATTERS: url is the disambiguator',
+        // Excluded from the bench index. websearch.synthesisData() projects each
+        // result to {title, description}, so the URL never reaches the model and
+        // no model can answer a "what is the website" question. Tracked as a
+        // system/payload issue; the case still runs so the evidence stays.
+        excluded: 'The search payload passed to the model drops result URLs, so the domain cannot be answered by any model. System issue, not a model failure.',
         expect: 'moddable.com (https://www.moddable.com).',
         source: 'https://www.moddable.com/sdk.php', verified: '2026-12-04' },
     { id: 'q05', text: 'How tall is Mount Kilimanjaro?', probe: 'numeric, snippet-dependent',

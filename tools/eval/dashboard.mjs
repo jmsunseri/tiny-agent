@@ -1174,6 +1174,7 @@ h1 span { color: var(--accent); }
 .chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid var(--line); }
 .chip.ok { color: var(--good); border-color: rgba(52, 211, 153, 0.4); }
 .chip.bad { color: #f87171; border-color: rgba(248, 113, 113, 0.4); }
+.chip.skip { color: var(--muted); }
 .block-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 10px; }
 .block-text { font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
 .block-text.bad-text { color: #f87171; }
@@ -1759,7 +1760,8 @@ details.block[open] summary::after { content: "close"; }
       var searchLabel = families.search
         ? (judgedSearch != null ? Math.round(judgedSearch) + ' · ' : '') +
           families.search.pass + '/' + families.search.total +
-          (families.search.review ? ' · ' + families.search.review + ' rev' : '')
+          (families.search.review ? ' · ' + families.search.review + ' rev' : '') +
+          (families.search.excluded ? ' · ' + families.search.excluded + ' excl' : '')
         : null;
       var sub = (row.author ? esc(row.author) : '') + (row.inRegistry ? ' registry' : '');
       if (score) {
@@ -1789,7 +1791,8 @@ details.block[open] summary::after { content: "close"; }
       'Index is the mean case score over every graded case, 0-100. Asserted cases score 1 or 0. ' +
       'Judged cases score 0.5 + (p(correct) - 0.5) * confidence, so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
       'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
-      'Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark.' +
+      'Effort low, production prompt. p50 is wall clock per turn including live search; indicative, not a benchmark. ' +
+      'A case is excluded, not failed, when the app cannot supply the answer: q04 asks for a website and the search payload strips result URLs, so it sits outside the score.' +
       (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +
       '</p>';
     html += '<details class="index-explainer"><summary>How the index is computed</summary><div class="explainer-body">' +
@@ -1837,8 +1840,9 @@ details.block[open] summary::after { content: "close"; }
     }
     var score = entry.score;
     var cases = score.cases || [];
-    var passes = 0, judgedCount = 0, judgedSum = 0, assertedTotal = 0;
+    var passes = 0, judgedCount = 0, judgedSum = 0, assertedTotal = 0, excludedList = [];
     cases.forEach(function(item) {
+      if (item.excluded) { excludedList.push(item); return; }
       if (item.family === "search") {
         judgedCount++;
         judgedSum += item.score == null ? 0 : item.score;
@@ -1862,13 +1866,18 @@ details.block[open] summary::after { content: "close"; }
 
     var groups = [["search", "Search · judged by Clef"], ["reference", "Reference"], ["math", "Math"], ["notes", "Notes"]];
     groups.forEach(function(group) {
-      var list = cases.filter(function(item) { return item.family === group[0]; });
+      var list = cases.filter(function(item) { return item.family === group[0] && !item.excluded; });
       if (!list.length) return;
       var fails = list.filter(function(item) { return !item.ok; }).length;
       html += '<h4 class="case-group">' + group[1] + ' <span class="muted">' +
         (list.length - fails) + ' pass · ' + fails + ' fail</span></h4>';
       list.forEach(function(item) { html += caseCard(item); });
     });
+    if (excludedList.length) {
+      html += '<h4 class="case-group">Excluded · not scored <span class="muted">' +
+        excludedList.length + ' case' + (excludedList.length === 1 ? '' : 's') + '</span></h4>';
+      excludedList.forEach(function(item) { html += caseCard(item); });
+    }
 
     host.innerHTML = html;
     host.hidden = false;
@@ -1892,9 +1901,16 @@ details.block[open] summary::after { content: "close"; }
     } else if (item.ms != null) {
       facts.push(item.ms + " ms");
     }
-    var body = '<div class="case-head"><span class="chip ' + (item.ok ? "ok" : "bad") + '">' +
-      (item.ok ? "pass" : "fail") + '</span><code>' + esc(item.id) + '</code>' +
+    var body = '<div class="case-head">' +
+      (item.excluded
+        ? '<span class="chip skip">excluded</span>'
+        : '<span class="chip ' + (item.ok ? "ok" : "bad") + '">' + (item.ok ? "pass" : "fail") + '</span>') +
+      '<code>' + esc(item.id) + '</code>' +
       '<span class="muted">' + esc(facts.join(" · ")) + '</span></div>';
+
+    if (item.excluded) {
+      body += '<div class="block-label">not scored</div><div class="block-text">' + esc(item.excluded) + '</div>';
+    }
 
     if (item.rubric || item.expect) {
       body += '<div class="block-label">' + (judged ? "rubric" : "expectation") + '</div>' +
@@ -1935,7 +1951,7 @@ details.block[open] summary::after { content: "close"; }
     if (item.failures && item.failures.length) {
       body += '<div class="block-label">failures</div><div class="block-text">' + esc(item.failures.join(" · ")) + '</div>';
     }
-    return '<div class="case-card' + (item.ok ? "" : " fail") + '">' + body + '</div>';
+    return '<div class="case-card' + (item.ok || item.excluded ? "" : " fail") + '">' + body + '</div>';
   }
 
   function setView(name) {

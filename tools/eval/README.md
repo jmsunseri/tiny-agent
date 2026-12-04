@@ -455,6 +455,15 @@ rubric ("compare X with the figure from turn 1") cannot be checked by a
 classifier and will pass anything that gestures at the topic. Live values
 (exchange rate, latest version) are pinned as ranges on purpose.
 
+### Excluded cases
+
+A case carries `excluded: "<reason>"` when the app cannot supply the answer, so
+a failure there says nothing about the model. The case still runs and is still
+judged, but it is left out of the family totals and the index, and the
+dashboard lists it under "Excluded, not scored" with the reason. Currently that
+is `q04` (asks for a website; `websearch.synthesisData()` drops result URLs, so
+no model can name the domain). Fix the payload and delete the flag.
+
 The record carries the commit, catalog price and context window, p50 turn
 latency, prompt/completion tokens and dollars per 1,000 turns. Search results
 are live Brave calls, so compare runs made in the same sitting; the dashboard

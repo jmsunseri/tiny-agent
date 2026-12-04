@@ -175,6 +175,18 @@ function llmCalls(item) {
     return calls;
 }
 
+// A case can be excluded from the index when the failure is not the model's to
+// make: the harness fed it a projection that cannot contain the answer, or the
+// app has no path to the value. The reason is stored per case so the exclusion
+// is auditable instead of a silently dropped row.
+function exclusionFor(id) {
+    const question = cases.QUESTIONS.find(entry => entry.id === id);
+    if (question && question.excluded) return question.excluded;
+    const pair = cases.PAIRS.find(entry => entry.id === id);
+    if (pair && pair.excluded) return pair.excluded;
+    return null;
+}
+
 // Human-readable expectation for an asserted case, so the dashboard can show
 // what the case wanted next to what the model said. Returns null when the case
 // has no definition (an old report, or a kind we no longer run).
@@ -283,15 +295,17 @@ try {
     // A confident verdict keeps its full weight; a coin-flip verdict lands at 0.5
     // instead of counting as a pass or a fail.
     const judged = await judgeCases(casesFromReport(e2e), creds);
-    const judgedScores = judged.map(item => {
+    const scored = judged.filter(item => !exclusionFor(item.id));
+    const judgedScores = scored.map(item => {
         const c = item.confidence == null ? 1 : Math.max(0, Math.min(1, item.confidence));
         return 0.5 + (item.pPass - 0.5) * c;
     });
     const judgedSum = judgedScores.reduce((total, value) => total + value, 0);
-    families.search.pass = judged.filter(item => item.pPass >= 0.5).length;
-    families.search.total = judged.length;
+    families.search.pass = scored.filter(item => item.pPass >= 0.5).length;
+    families.search.total = scored.length;
     families.search.score = judgedScores.length ? judgedSum / judgedScores.length : null;
-    families.search.review = judged.filter(item => item.confidence != null && item.confidence < 0.85).length;
+    families.search.review = scored.filter(item => item.confidence != null && item.confidence < 0.85).length;
+    families.search.excluded = judged.length - scored.length;
     for (const item of judged) {
         const c = item.confidence == null ? 1 : Math.max(0, Math.min(1, item.confidence));
         const source = e2eById[item.id];
@@ -300,6 +314,7 @@ try {
             kind: item.kind,
             family: 'search',
             ok: item.pPass >= 0.5,
+            excluded: exclusionFor(item.id),
             ms: null,
             failures: [],
             question: item.question,
@@ -363,6 +378,7 @@ try {
                 judged: true,
                 score: families.search.score,
                 review: families.search.review,
+                excluded: families.search.excluded,
             },
             reference: {
                 pass: families.reference.pass, total: families.reference.total, turns: families.reference.turns,

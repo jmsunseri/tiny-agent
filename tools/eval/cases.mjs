@@ -556,13 +556,13 @@ export const PAIRS = [
     },
     {
         id: 'p5',
-        q1: 'What is the latest stable Node.js version?',
-        search1: 'What is the latest stable Node.js version?',
-        q2: 'When does it stop being supported?',
-        search2: 'Node.js 26 end of life date',
-        expect1: 'Version 26.14.0; any 26.x version is acceptable.',
-        expect: 'Node 26 reaches end of life on 30 April 2029; its active support ends in October 2027.',
-        source: 'https://endoflife.date/nodejs', verified: '2026-12-04'
+        q1: 'When did the Berlin Wall fall?',
+        search1: 'Berlin Wall fell date',
+        q2: 'How long had it stood?',
+        search2: 'Berlin Wall built 1961 stood 28 years',
+        expect1: '9 November 1989.',
+        expect: 'About 28 years: built on 13 August 1961, opened on 9 November 1989.',
+        source: 'https://en.wikipedia.org/wiki/Berlin_Wall', verified: '2026-12-04'
     }
 ];
 

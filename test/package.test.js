@@ -23,6 +23,25 @@ describe("app manifest", () => {
 		expect(permission.reason).toContain("phone");
 	});
 
+	it("declares the Chat plugin action permission", () => {
+		const permission = pkg.pebble.usesPermissions.find(entry =>
+			entry.name === "InvokeAction" &&
+			entry.plugin === "8197c57a-59c8-493e-9db1-eaab2988d010");
+		expect(permission).toMatchObject({ required: false });
+		expect(permission.reason).toContain("messages");
+	});
+
+	it("declares the Beeper (Index) action permissions", () => {
+		const send = pkg.pebble.usesPermissions.find(entry => entry.name === "SendMessagesBeeper");
+		expect(send).toMatchObject({ required: false });
+		expect(send.reason).toContain("Beeper");
+		const invoke = pkg.pebble.usesPermissions.find(entry =>
+			entry.name === "InvokeAction" &&
+			entry.plugin === "00000000-0000-0000-0002-000000000002");
+		expect(invoke).toMatchObject({ required: false });
+		expect(invoke.reason).toContain("Beeper");
+	});
+
 	it("declares the attribution message key", () => {
 		expect(pkg.pebble.messageKeys).toContain("Attribution");
 	});

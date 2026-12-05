@@ -16,6 +16,7 @@ var websearch = require('./websearch');
 var places = require('./places');
 var directions = require('./directions');
 var findPhone = require('./find-phone');
+var messages = require('./messages');
 
 var TOOLS = [
     time,
@@ -28,6 +29,7 @@ var TOOLS = [
     alarms.cancelTimer,
     alarms.cancelAlarm,
     findPhone.findPhone,
+    messages.sendMessage,
     reminders.setReminder,
     reminders.getReminders,
     reminders.deleteReminder,

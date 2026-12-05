@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Messaging:** send texts, iMessages, and chats through the Pebble app's
+  Chat plugin when it is installed, or through the built-in Beeper (Index)
+  plugin. Chat covers Beeper, WhatsApp, Telegram, Google Chat, iMessage and
+  Android SMS; Beeper (Index) sends through Beeper on Android. Tiny remembers
+  the route last used for each person and asks instead of guessing when a Chat
+  name matches more than one chat. Adds the optional `InvokeAction` and
+  `SendMessagesBeeper` permissions.
 - **Find my phone:** ask Tiny to ring the phone through the Pebble app's
   built-in Find My Phone source, or say "stop ringing my phone". Adds the
   optional `FindMyPhone` permission, a deterministic tool, unit tests, and the

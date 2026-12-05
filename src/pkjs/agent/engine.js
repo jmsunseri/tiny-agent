@@ -23,6 +23,7 @@ var pageextract = require('./tools/pageextract');
 var resolver = require('./resolver');
 var log = require('./log');
 var location = require('../location');
+var messages = require('../lib/messages');
 
 var MAX_CHAT_ROUNDS = 10;
 var MAX_TEXT = 700;
@@ -1370,6 +1371,33 @@ exports.runTurn = function(opts) {
         // fact in a four- or five-turn chain.
         var fallbackContext = resolver.transcript(recent);
         history.append('user', prompt);
+
+        // A message name can match more than one approved chat. The send tool
+        // asks a short "Which one?" question and stores the candidates; answer
+        // it before the router, or the reply ("SMS") would look like a new
+        // request. A non-choice clears the pending question and continues.
+        var pendingMessage = messages.pendingReply(prompt);
+        if (pendingMessage && pendingMessage.chat) {
+            var pendingArgs = {
+                recipient: pendingMessage.recipient,
+                text: pendingMessage.text,
+                chat: pendingMessage.chat
+            };
+            tools.execute('send_message', pendingArgs, ctx, function(result) {
+                if (!result.ok) {
+                    finish(templates.errorText(result), callback);
+                    return;
+                }
+                var reply = templates.forTool('send_message', pendingArgs, result, ctx);
+                finish(reply.text, callback);
+            });
+            return;
+        }
+        if (pendingMessage && pendingMessage.question) {
+            finish(pendingMessage.question, callback);
+            return;
+        }
+
         var criteria = tools.criteria();
 
         function proceed(question, routerContext, selectedContext, window, queries, facts, preflight) {

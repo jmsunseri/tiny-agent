@@ -19,7 +19,7 @@ var eventTime = require('./event-time');
 var text = require('./text');
 var timeWindow = require('./time-window');
 var controller = require('./controller');
-var pageextract = require('./tools/pageextract');
+var webResult = require('./web-result');
 var resolver = require('./resolver');
 var log = require('./log');
 var location = require('../location');
@@ -259,38 +259,6 @@ function synthesisMessages(prompt, tool, result, prior, usePrior, priorText) {
     return messages;
 }
 
-function cleanTime(value, zone) {
-    var text = String(value || '').trim();
-    var label = String(zone || '').trim();
-    if (label) {
-        var index = text.toLowerCase().indexOf(label.toLowerCase());
-        if (index !== -1) {
-            text = (text.slice(0, index) + text.slice(index + label.length)).trim();
-        }
-    }
-    var open = text.indexOf('(');
-    if (open !== -1) {
-        var close = text.indexOf(')', open);
-        if (close !== -1) {
-            text = (text.slice(0, open) + text.slice(close + 1)).trim();
-        }
-    }
-    return text;
-}
-
-function withoutOffset(text) {
-    var value = String(text || '');
-    var start = value.indexOf(' (');
-    if (start === -1) {
-        return value;
-    }
-    var end = value.indexOf(')', start);
-    if (end === -1) {
-        return value;
-    }
-    return value.slice(0, start) + value.slice(end + 1);
-}
-
 // The chat fallback needs the current prompt, but the system prompt may
 // already carry the selected exchange. Do not send the same lines twice, and
 // do not replay earlier turns when the router said this is not a follow-up.
@@ -390,7 +358,7 @@ function runChat(ctx, options, callback) {
                         // time question. Returning it here is deterministic and
                         // avoids a second model pass that sometimes recomputes
                         // the wrong zone.
-                        callback(null, 'That is ' + withoutOffset(converted.text) + '.');
+                        callback(null, 'That is ' + text.withoutOffset(converted.text) + '.');
                         return;
                     }
                     messages.push({
@@ -421,21 +389,21 @@ function runChat(ctx, options, callback) {
             if (options.timeFollowup) {
                 var stored = history.getTimeFact();
                 if (stored && stored.local) {
-                    callback(null, 'That is ' + withoutOffset(stored.local) + '.');
+                    callback(null, 'That is ' + text.withoutOffset(stored.local) + '.');
                     return;
                 }
             }
-            var text = response.text || '';
-            if (!text && response.truncated) {
+            var replyText = response.text || '';
+            if (!replyText && response.truncated) {
                 log.warn('chat.truncated', {
                     finishReason: response.finishReason,
                     retried: response.retried
                 });
             }
-            if (!text) {
-                text = 'I\'m not sure how to answer that.';
+            if (!replyText) {
+                replyText = 'I\'m not sure how to answer that.';
             }
-            callback(null, text);
+            callback(null, replyText);
         });
     }
 
@@ -460,170 +428,6 @@ function absoluteTimeNote(tool, result) {
         lines.push('- ' + local + ', ' + relative);
     }
     return 'Absolute times:\n' + lines.join('\n');
-}
-
-// Clef can point at the one result that states the answer. Synthesis then sees
-// that result rather than the whole noisy set, so the answer, its subject, and
-// its time cannot come from three different snippets.
-function focusResult(result, index) {
-    var data = result && result.data;
-    var results = data && data.results;
-    if (!results || !index || index < 1 || index > results.length) {
-        return result;
-    }
-    var focused = {};
-    for (var key in result) {
-        if (Object.prototype.hasOwnProperty.call(result, key)) {
-            focused[key] = result[key];
-        }
-    }
-    focused.data = {};
-    for (var dataKey in data) {
-        if (Object.prototype.hasOwnProperty.call(data, dataKey)) {
-            focused.data[dataKey] = data[dataKey];
-        }
-    }
-    focused.data.results = [results[index - 1]];
-    return focused;
-}
-
-// The controller's explicit choice is the answer source, even when the
-// probability list happens to rank another result higher. Put it first, then
-// append the ranked remainder so the engine still has fallbacks.
-function sourceCandidates(answerSource, answerSources) {
-    if (!answerSource) {
-        return [];
-    }
-    var out = [];
-    var seen = {};
-    var explicit = { index: answerSource, probability: 0 };
-    var ranked = answerSources || [];
-    for (var i = 0; i < ranked.length; i++) {
-        if (ranked[i] && ranked[i].index === answerSource) {
-            explicit.probability = ranked[i].probability;
-            break;
-        }
-    }
-    out.push(explicit);
-    seen[answerSource] = true;
-    for (var j = 0; j < ranked.length; j++) {
-        var item = ranked[j];
-        if (!item || seen[item.index]) {
-            continue;
-        }
-        seen[item.index] = true;
-        out.push(item);
-    }
-    return out;
-}
-
-function factResult(result, found, converted, outside) {
-    var focused = {};
-    for (var key in result) {
-        if (Object.prototype.hasOwnProperty.call(result, key)) {
-            focused[key] = result[key];
-        }
-    }
-    var parts = [];
-    if (converted) {
-        // The converted local time is authoritative. Do not include the raw
-        // answer span when it carries the source date: a snippet that says
-        // "Sunday, November 29" must not pull the answer back to yesterday.
-        parts.push(converted.text + ' (' + converted.relative + ').');
-        if (converted.timestamp < Date.now()) {
-            parts.push('This time has already passed.');
-        }
-        if (outside) {
-            parts.push('This time is outside the user\'s requested time window.');
-        }
-        if (found && found.time && found.zone) {
-            parts.push('Source time: ' + cleanTime(found.time, found.zone) + ' ' + found.zone + '.');
-        }
-    } else if (found && found.answer) {
-        parts.push(found.answer);
-    }
-    focused.data = {
-        results: [{
-            title: converted ? 'Time' : 'Answer',
-            description: parts.join(' ')
-        }]
-    };
-    focused.authoritative = true;
-    return focused;
-}
-
-// The results the answer was read from. The snippet holding the time is often
-// a bare fixture line ("Mon. Nov 30, 9:00 PM CST"), while a neighbouring
-// result names the other side. Keeping the whole evidence set lets the next
-// follow-up ("who are they playing?", "where is it?") be read from what the
-// phone already fetched instead of searching for the same event again.
-function eventResults(focused, source) {
-    var results = [];
-    var seen = {};
-    function add(result) {
-        var item = result || {};
-        var title = text.clean(item.title || '');
-        var description = text.clean(item.description || '');
-        if (!description && !title) {
-            return;
-        }
-        var key = (title + '\n' + description).toLowerCase();
-        if (seen[key]) {
-            return;
-        }
-        seen[key] = true;
-        results.push({
-            title: title,
-            description: description.slice(0, 400)
-        });
-    }
-    var focusList = focused && focused.data && focused.data.results;
-    if (focusList) {
-        add(focusList[0]);
-    }
-    var all = source && source.data && source.data.results;
-    if (all) {
-        for (var i = 0; i < all.length && results.length < 5; i++) {
-            add(all[i]);
-        }
-    }
-    return results;
-}
-
-function rememberEvent(ctx, focused, source, found, converted) {
-    var facts = ctx.resolvedFacts || {};
-    var results = eventResults(focused, source);
-    if (!results.length || !facts.reference) {
-        return;
-    }
-    var sourceData = source && source.data ? source.data : {};
-    var sourceResults = sourceData.results || [];
-    var firstSource = sourceResults[0] || {};
-    var event = {
-        reference: facts.reference,
-        topic: facts.topic || '',
-        question: ctx.resolvedPrompt || ctx.prompt || '',
-        title: results[0].title,
-        description: results[0].description,
-        results: results,
-        answer: found && found.answer ? String(found.answer).slice(0, 400) : '',
-        time: found && found.time ? found.time : '',
-        zone: found && found.zone ? found.zone : '',
-        date: found && found.date ? found.date : '',
-        timestamp: converted ? converted.timestamp : 0,
-        local: converted ? converted.text : '',
-        sourceKind: sourceData.source === 'page' ? 'page' : 'snippet',
-        sourceUrl: firstSource.url || '',
-        fetchedAt: Date.now()
-    };
-    history.setEventFact(event);
-    log.info('event.remembered', {
-        reference: event.reference,
-        title: event.title,
-        results: results.length,
-        time: event.local || event.time,
-        sourceKind: event.sourceKind
-    });
 }
 
 // A follow-up about the event that was just answered ("who are they playing?",
@@ -653,7 +457,7 @@ function rememberedEvent(resolution) {
                 return null;
             }
         } else if (event.date) {
-            if (!dateInWindow(event.date, resolution.window)) {
+            if (!timeWindow.dateInWindow(event.date, resolution.window)) {
                 return null;
             }
         } else {
@@ -661,18 +465,6 @@ function rememberedEvent(resolution) {
         }
     }
     return event;
-}
-
-// The window's UTC dates are the source dates that can fall inside it. A
-// date-only event is inside when its date lies between the first and last of
-// those, which works for a one-day window and for an open-ended "next" one.
-function dateInWindow(date, window) {
-    if (!date || !window || !window.utcDates || !window.utcDates.length) {
-        return false;
-    }
-    var value = String(date);
-    return value >= window.utcDates[0] &&
-        value <= window.utcDates[window.utcDates.length - 1];
 }
 
 // The follow-up may name the subject ("the Pelicans") or the detail that was
@@ -703,7 +495,7 @@ function recallEvent(event, question, callback) {
         [{ title: event.title || '', description: event.description }];
     var context = 'Subject: ' + event.reference;
     if (event.local) {
-        context += '\nEvent time: ' + withoutOffset(event.local);
+        context += '\nEvent time: ' + text.withoutOffset(event.local);
     }
     controller.extractFacts({ results: results }, {
         text: question,
@@ -890,22 +682,6 @@ function warnAndDone(message, callback) {
     callback(null, clean);
 }
 
-function usableResolvedQuery(ctx, query) {
-    var value = String(query || '').replace(/^\s+|\s+$/g, '');
-    if (!value) return '';
-    if (value.split(/\s+/).length < 2) return '';
-    var facts = ctx.resolvedFacts || {};
-    var reference = String(facts.reference || '').replace(/^\s+|\s+$/g, '');
-    if (reference && !/[a-zA-Z]/.test(reference)) {
-        return '';
-    }
-    var compareTo = facts.compareTo || facts.compare_to || '';
-    if (compareTo && value.toLowerCase().indexOf(String(compareTo).toLowerCase()) === -1) {
-        return '';
-    }
-    return value;
-}
-
 function runFastPath(ctx, decision, state, callback) {
     var tool = tools.get(decision.tool);
     if (!tool) {
@@ -919,29 +695,45 @@ function runFastPath(ctx, decision, state, callback) {
         return;
     }
 
+    function chatFallback(allowEarlyFinish, failureText) {
+        runChat(ctx, { allowEarlyFinish: allowEarlyFinish }, function(err, text) {
+            if (err) {
+                warnAndDone(failureText || err.message || 'The assistant failed.', callback);
+                return;
+            }
+            finish(text, callback);
+        });
+    }
+
     function execute(args) {
         tools.execute(tool.name, args, ctx, function(result) {
-            if (!result.ok && tool.name === 'events') {
-                // The structured page may be missing CORS or event data. That
-                // is a reason to use the snippet search, not to end the turn.
-                log.warn('events.fallback', { error: result.error });
-                runFastPath(ctx, {
-                    kind: 'tool',
-                    tool: 'websearch',
-                    needsSynthesis: decision.needsSynthesis,
-                    reason: decision.reason,
-                    usesPrior: decision.usesPrior
-                }, state, callback);
-                return;
+            if (!result.ok && typeof tool.onFailure === 'function') {
+                var fallback = tool.onFailure(result, ctx, args);
+                if (fallback && fallback.tool) {
+                    log.warn('tool.fallback', {
+                        tool: tool.name,
+                        to: fallback.tool,
+                        error: result.error
+                    });
+                    runFastPath(ctx, {
+                        kind: 'tool',
+                        tool: fallback.tool,
+                        needsSynthesis: decision.needsSynthesis,
+                        reason: decision.reason,
+                        usesPrior: decision.usesPrior
+                    }, state, callback);
+                    return;
+                }
             }
             if (!result.ok) {
                 finish(templates.errorText(result), callback);
                 return;
             }
+
             function synthesizeResult(synthResult, forceTool, usedArgs) {
                 usedArgs = usedArgs || args;
                 synthesize(ctx, tool, synthResult, function(synthErr, text) {
-                    var template = templates.forTool(tool.name, usedArgs, synthResult, ctx);
+                    var template = templates.forTool(tool, usedArgs, synthResult, ctx);
                     if (synthErr || !text) {
                         if (synthErr) {
                             log.warn('synthesis.failed', synthErr);
@@ -960,377 +752,70 @@ function runFastPath(ctx, decision, state, callback) {
             }
 
             function answerFromChat() {
-                runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
-                    if (chatErr) {
-                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
-                        return;
-                    }
-                    finish(text, callback);
-                });
+                chatFallback(false);
             }
 
-            function answerResult(webResult, next, usedArgs, noFit) {
-                // A "none" choice still returns a probability list. Those are
-                // not candidates: the controller just said no result answered
-                // it. Only an explicit choice is worth extracting. The
-                // explicit choice comes first even if the probability list
-                // ranks another result higher.
-                var candidates = sourceCandidates(next.answerSource, next.answerSources);
-                if (!candidates.length) {
-                    if (noFit) {
-                        noFit(webResult, null, next, usedArgs);
-                        return;
-                    }
-                    if (next.noSource) {
-                        // An explicit "none" must not hand the whole noisy
-                        // result set to synthesis. Use the conversation.
-                        answerFromChat();
-                        return;
-                    }
-                    synthesizeResult(focusResult(webResult, next.answerSource), false, usedArgs);
-                    return;
-                }
-                var limit = Math.min(candidates.length, 5);
-                var lastOutside = null;
-
-                function attempt(position) {
-                    if (position >= limit) {
-                        if (lastOutside) {
-                            if (noFit) {
-                                noFit(webResult, lastOutside, next, usedArgs);
-                                return;
-                            }
-                            synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
-                                lastOutside.converted, true), false, usedArgs);
-                            return;
-                        }
-                        if (noFit) {
-                            noFit(webResult, null, next, usedArgs);
-                            return;
-                        }
-                        synthesizeResult(focusResult(webResult, candidates[0].index), false, usedArgs);
-                        return;
-                    }
-                    var focused = focusResult(webResult, candidates[position].index);
-                    controller.extractFacts(synthesisPayload(tool, focused), ctx.resolvedPrompt || ctx.prompt,
-                        function(extractErr, found) {
-                        if (extractErr && extractErr.status === 429) {
-                            warnAndDone(rateLimitReply(extractErr), callback);
-                            return;
-                        }
-                        if (extractErr || !found) {
-                            attempt(position + 1);
-                            return;
-                        }
-                        var converted = null;
-                        var localOffset = offsetLabel(new Date());
-                        if (found.time && found.zone) {
-                            converted = timeConvert.convert({
-                                time: cleanTime(found.time, found.zone),
-                                from: found.zone,
-                                to: localOffset,
-                                date: found.date || undefined
-                            });
-                            if (!converted.ok) {
-                                log.warn('controller.extract.convert', { found: found, result: converted });
-                                attempt(position + 1);
-                                return;
-                            }
-                            if (ctx.timeWindow && !timeWindow.contains(ctx.timeWindow, converted.timestamp)) {
-                                log.info('controller.outside-window', {
-                                    window: ctx.timeWindow,
-                                    converted: converted,
-                                    position: position
-                                });
-                                lastOutside = { focused: focused, found: found, converted: converted };
-                                attempt(position + 1);
-                                return;
-                            }
-                            history.setTimeFact({
-                                time: cleanTime(found.time, found.zone),
-                                zone: found.zone,
-                                date: found.date || '',
-                                local: converted.text
-                            });
-                        }
-                        if (converted || found.answer) {
-                            rememberEvent(ctx, focused, webResult, found, converted);
-                        }
-                        if (converted) {
-                            if (ctx.polar) {
-                                var verb = converted.timestamp < Date.now() ?
-                                    'happened on ' : 'is scheduled for ';
-                                finish('Yes, it ' + verb + withoutOffset(converted.text) + '.', callback);
-                                return;
-                            }
-                            if (ctx.targetKind === 'time') {
-                                var tense = converted.timestamp < Date.now() ? 'It was ' : 'It is ';
-                                finish(tense + withoutOffset(converted.text) + '.', callback);
-                                return;
-                            }
-                        }
-                        // "Did they play today?" needs only the event date when
-                        // the snippet gives no kickoff time. A date inside the
-                        // user's local-day window settles it; without this the
-                        // model saw "Sunday" and answered "No" for a game that
-                        // was Monday morning in the user's timezone.
-                        if (!converted && ctx.polar && found.date && ctx.timeWindow &&
-                            ctx.timeWindow.kind === 'today') {
-                            var today = dateInWindow(found.date, ctx.timeWindow);
-                            log.info('controller.polar-date', {
-                                date: found.date,
-                                today: today,
-                                position: position
-                            });
-                            finish(today ? 'Yes, it happened today.' : 'No, it was not today.', callback);
-                            return;
-                        }
-                        if (!found.answer && !converted) {
-                            attempt(position + 1);
-                            return;
-                        }
-                        log.info('controller.extracted', {
-                            answer: found.answer || '',
-                            time: found.time || '',
-                            zone: found.zone || '',
-                            date: found.date || '',
-                            converted: converted ? converted.text : '',
-                            position: position
-                        });
-                        synthesizeResult(factResult(focused, found, converted, false), false, usedArgs);
-                    });
-                }
-
-                attempt(0);
-            }
-
-            // The snippet path has run out of dates and candidates. Before
-            // giving up, read the single best result page. This is the
-            // bounded counterpart to a search: one URL, one byte budget, no
-            // crawl, and a normal fallback when the page blocks CORS.
-            function pageCandidate(webResult, next) {
-                var results = webResult && webResult.data && webResult.data.results;
-                if (!results || !results.length) {
-                    return null;
-                }
-                var index = next && next.answerSource ? next.answerSource : 0;
-                if (!index && next && next.answerSources && next.answerSources.length &&
-                    next.answerSources[0]) {
-                    index = next.answerSources[0].index;
-                }
-                index = index || 1;
-                var item = results[index - 1] || results[0];
-                if (!item || !item.url || !pageextract.isSafeUrl(item.url)) {
-                    return null;
-                }
-                return { index: index, item: item };
-            }
-
-            function escalateToPage(webResult, next, usedArgs, done) {
-                if (ctx.pageTried) {
-                    done();
-                    return;
-                }
-                var candidate = pageCandidate(webResult, next);
-                if (!candidate) {
-                    done();
-                    return;
-                }
-                ctx.pageTried = true;
-                var url = candidate.item.url;
-                log.info('websearch.page.try', { url: url });
-                pageextract.extract(url, function(err, page) {
-                    if (err || !page || !page.text) {
-                        log.warn('websearch.page.failed', err || { code: 'page-empty' });
-                        done();
-                        return;
-                    }
-                    var pageResult = {
-                        ok: true,
-                        data: {
-                            query: webResult && webResult.data ? webResult.data.query : '',
-                            source: 'page',
-                            results: [{
-                                title: page.title || candidate.item.title || '',
-                                description: page.text,
-                                url: url
-                            }]
-                        },
-                        text: page.text
-                    };
-                    log.info('websearch.page.result', {
-                        url: url,
-                        chars: page.text.length,
-                        title: pageResult.data.results[0].title
-                    });
-                    var pageNext = {
-                        answerSource: 1,
-                        answerSources: [{ index: 1, probability: 1 }],
-                        noSource: false,
-                        next: 'answer',
-                        probabilities: {},
-                        confidence: 1
-                    };
-                    answerResult(pageResult, pageNext, usedArgs, function() {
-                        log.info('websearch.page.no-answer', { url: url });
-                        done();
-                    });
-                });
-            }
-
-            function finishInsufficient(webResult, lastOutside, next, usedArgs) {
-                escalateToPage(webResult, next, usedArgs, function() {
-                    if (lastOutside) {
-                        synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
-                            lastOutside.converted, true), false, usedArgs);
-                        return;
-                    }
-                    // An explicit "none" has no focused result to synthesise,
-                    // so fall back to the conversation. A missing
-                    // answer_source keeps the whole-result fallback for partial
-                    // responses.
-                    if (next && next.noSource) {
-                        answerFromChat();
-                        return;
-                    }
-                    synthesizeResult(webResult, false, usedArgs);
-                });
-            }
-
-            function nextWindowQuery(webResult, lastOutside, next, usedArgs) {
-                if (ctx.searchQueries && ctx.searchIndex < ctx.searchQueries.length) {
-                    var query = usableResolvedQuery(ctx, ctx.searchQueries[ctx.searchIndex++]) || ctx.prompt;
-                    log.info('websearch.window-next', { query: query });
-                    tools.execute(tool.name, { query: query }, ctx, function(result) {
-                        if (!result.ok) {
-                            finishInsufficient(webResult, lastOutside, next, usedArgs);
-                            return;
-                        }
-                        handleWebResult(result, { query: query });
-                    });
-                    return;
-                }
-                finishInsufficient(webResult, lastOutside, next, usedArgs);
-            }
-
-            function handleWebResult(webResult, usedArgs) {
-                var payload = synthesisPayload(tool, webResult);
-                controller.decide(ctx, tool, payload, function(controllerErr, next) {
-                    if (controllerErr || !next) {
-                        synthesizeResult(focusResult(webResult, 1), false, usedArgs);
-                        return;
-                    }
-                    if (next.failed) {
-                        // A rate limit is not "the result was insufficient":
-                        // searching again only spends more of the quota. Stop
-                        // and say so instead of digging a deeper hole.
-                        if (next.error && next.error.status === 429) {
-                            warnAndDone(rateLimitReply(next.error), callback);
-                            return;
-                        }
-                        synthesizeResult(focusResult(webResult, 1), false, usedArgs);
-                        return;
-                    }
-                    if (next.next === 'chat') {
-                        answerFromChat();
-                        return;
-                    }
-                    if (next.next === 'clarify' && !next.answerSource) {
-                        finish('Could you clarify what you are asking about?', callback);
-                        return;
-                    }
-                    if (next.next === 'clarify') {
-                        log.info('controller.clarify-with-source', {
-                            source: next.answerSource,
-                            candidates: next.answerSources
-                        });
-                    }
-                    // "search_again" means the current results do not answer
-                    // it. Spend the next date query before extracting a span
-                    // from a result Clef already rejected; otherwise a generic
-                    // schedule page can be mistaken for the answer.
-                    if (next.next === 'search_again' && ctx.searchQueries &&
-                        ctx.searchIndex < ctx.searchQueries.length) {
-                        log.info('controller.search-again', {
-                            query: ctx.searchQueries[ctx.searchIndex]
-                        });
-                        nextWindowQuery(webResult, null, next, usedArgs);
-                        return;
-                    }
-                    // The window fallback is a data problem, not a second
-                    // opinion: every candidate was for the wrong date. Ask
-                    // for the next date before giving up, even when Clef was
-                    // confident about the first set.
-                    answerResult(webResult, next, usedArgs, nextWindowQuery);
-                });
+            function finishReply(text, attribution) {
+                finish(text, callback, attribution);
             }
 
             var needsModel = !tool.noSynthesis && (decision.needsSynthesis || tool.alwaysSynthesis);
             if (needsModel) {
-                if (tool.name === 'websearch') {
-                    handleWebResult(result, args);
+                // A tool that owns its result flow gets the pipeline operations
+                // it needs. The engine does not know which tool this is.
+                if (typeof tool.resultFlow === 'function') {
+                    tool.resultFlow(ctx, tool, result, args, {
+                        execute: tools.execute,
+                        synthesizeResult: synthesizeResult,
+                        answerFromChat: answerFromChat,
+                        synthesisPayload: synthesisPayload,
+                        finish: finishReply,
+                        warnAndDone: function(message) {
+                            warnAndDone(message, callback);
+                        },
+                        rateLimitReply: rateLimitReply,
+                        offsetLabel: offsetLabel
+                    });
                     return;
                 }
                 synthesizeResult(result, false);
                 return;
             }
-            var reply = templates.forTool(tool.name, args, result, ctx);
+            var reply = templates.forTool(tool, args, result, ctx);
             finish(reply.text, callback, reply.attribution);
         });
     }
 
     if (tool.fields && Object.keys(tool.fields).length) {
-        if (tool.name === 'websearch' && ctx.searchQueries && ctx.searchQueries.length) {
-            var resolvedQuery = '';
-            for (var q = 0; q < ctx.searchQueries.length; q++) {
-                resolvedQuery = usableResolvedQuery(ctx, ctx.searchQueries[q]);
-                if (resolvedQuery) {
-                    ctx.searchIndex = q + 1;
-                    break;
-                }
-            }
-            if (!resolvedQuery) {
-                log.warn('websearch.query.insufficient', {
-                    queries: ctx.searchQueries,
-                    facts: ctx.resolvedFacts
-                });
-                runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
-                    if (chatErr) {
-                        warnAndDone(chatErr.message || 'The assistant failed.', callback);
-                        return;
-                    }
-                    finish(text, callback);
-                });
+        // A tool can build its arguments from already-resolved facts. That
+        // avoids a second extraction pass for a subject or query the resolver
+        // already produced.
+        if (typeof tool.resolveArgs === 'function') {
+            var prepared = tool.resolveArgs(ctx);
+            if (prepared && prepared.args) {
+                execute(prepared.args);
                 return;
             }
-            execute({ query: resolvedQuery });
-            return;
-        }
-        // The resolver already extracted the subject. Asking Clairic for it
-        // again is a second model pass that can take tens of seconds and add
-        // nothing; use the resolved reference directly.
-        if (tool.name === 'events' && ctx.resolvedFacts && ctx.resolvedFacts.reference) {
-            execute({ subject: ctx.resolvedFacts.reference });
-            return;
+            if (prepared && prepared.chat) {
+                chatFallback(false);
+                return;
+            }
         }
         var extractState = decision.usesPrior ?
             (ctx.extractState || state) : (ctx.cleanState || state);
         extract.run(tool, extractState, function(err, extraction) {
             if (err) {
                 log.warn('extract.failed', err);
-                runChat(ctx, { allowEarlyFinish: !decision.needsSynthesis }, function(chatErr, text) {
-                    if (chatErr) {
-                        warnAndDone(chatErr.message || 'I couldn\'t work out the details.', callback);
-                        return;
-                    }
-                    finish(text, callback);
-                });
+                chatFallback(!decision.needsSynthesis, 'I couldn\'t work out the details.');
                 return;
             }
             if (extraction.issues && extraction.issues.length) {
-                if (tool.name === 'websearch' && extraction.issues.some(function(issue) { return issue.field === 'query'; })) {
-                    execute({ query: ctx.prompt });
-                    return;
+                if (typeof tool.onExtractIssue === 'function') {
+                    var recovered = tool.onExtractIssue(extraction.issues, ctx);
+                    if (recovered && recovered.args) {
+                        execute(recovered.args);
+                        return;
+                    }
                 }
                 finish(templates.clarification(tool, extraction.issues), callback);
                 return;
@@ -1543,4 +1028,4 @@ exports.synthesisMessages = synthesisMessages;
 exports.synthesisContext = synthesisContext;
 exports.synthesisPayload = synthesisPayload;
 exports.priorExchange = priorExchange;
-exports.sourceCandidates = sourceCandidates;
+exports.sourceCandidates = webResult.sourceCandidates;

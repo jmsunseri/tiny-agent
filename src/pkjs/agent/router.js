@@ -108,7 +108,7 @@ function buildQuestions(toolCriteria) {
     var questions = {
         tool: {
             type: 'choice',
-            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task. Choose save_note only when the current request explicitly asks to save, note, or remember something, not for an ordinary statement of fact. Choose get_notes only when the current request explicitly asks to read a note or list, not for a question about something said earlier in the conversation. Choose weather only when the current request explicitly asks about weather, current conditions, temperature, rain, or what to wear; a bare place name or a follow-up about the food, sights, or culture of a place is not a weather request. Choose send_message only when the current request explicitly asks to send a message to someone. A phone call ("call Sarah"), a video call, FaceTime, an email ("email Sarah"), reading messages ("what did Sarah say?"), and being told something ("tell me the weather") are not message sends. Choose chat for a phone call, video call, FaceTime, or email.',
+            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task. Match the request against each option\'s criteria, not only its name. Choose chat when no tool\'s criteria fit the current request.',
             criteria: toolCriteria
         },
         needs_synthesis: {

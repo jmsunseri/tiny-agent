@@ -9,6 +9,9 @@
   built-in Find My Phone source, or say "stop ringing my phone". Adds the
   optional `FindMyPhone` permission, a deterministic tool, unit tests, and the
   `eval:find-phone` routing suite.
+- **Tool architecture:** deterministic formatting, clarification questions and
+  special result flows now live with each tool. The agent loop no longer
+  branches on a tool's name, and a contract test checks every registered tool.
 
 ## 0.3.0 — 2026-12-04
 

@@ -118,6 +118,17 @@ function run(args, ctx, callback) {
     });
 }
 
+function directionsText(result) {
+    var data = result.data || {};
+    var place = data.place || {};
+    var name = text.clean(place.name) || 'That place';
+    var address = text.clean(place.street) || text.clean(place.address);
+    var where = address ? ' @ ' + address : '';
+    var mode = data.travel_mode === 'driving' ? 'drive' : 'walk';
+    return name + ' is ' + (data.distance_text || '') + ' away' + where + ', ' +
+        (data.duration_text || '') + ' ' + mode + '.';
+}
+
 exports.directions = {
     name: 'directions',
     description: 'Walking or driving time and a route summary to a nearby business.',
@@ -154,6 +165,12 @@ exports.directions = {
         };
     },
     synthesisNote: 'Use the place name, address, distance and travel time exactly as given. Do not add an attribution; the app adds it separately.',
+    formatResult: function(result) {
+        return {
+            text: directionsText(result),
+            attribution: (result.data && result.data.attribution) || ''
+        };
+    },
     thought: function() {
         return 'Checking directions...';
     },

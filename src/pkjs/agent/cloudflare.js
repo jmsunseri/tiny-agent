@@ -378,9 +378,16 @@ function runClef(modelId, modelName, state, questions, callback) {
     });
 }
 
+// Fields can carry app-side extraction policy that Clairic does not know.
+// Sending one makes the API reject the whole request as unknown options, so
+// the request builder strips them. `question` is the clarification prompt the
+// app asks when that field is missing; `acceptGrounded` is the span policy.
+var APP_ONLY_FIELD_KEYS = {
+    acceptGrounded: true,
+    question: true
+};
+
 exports.clairic = function(state, fields, referenceDate, callback) {
-    // acceptGrounded is an app-side extraction policy, not a Clairic option.
-    // Sending it makes the API reject the whole request as unknown options.
     var clean = {};
     for (var name in fields) {
         if (!fields.hasOwnProperty(name)) {
@@ -389,7 +396,7 @@ exports.clairic = function(state, fields, referenceDate, callback) {
         var spec = fields[name] || {};
         var copy = {};
         for (var key in spec) {
-            if (spec.hasOwnProperty(key) && key !== 'acceptGrounded') {
+            if (spec.hasOwnProperty(key) && !APP_ONLY_FIELD_KEYS[key]) {
                 copy[key] = spec[key];
             }
         }

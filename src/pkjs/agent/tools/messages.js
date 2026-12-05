@@ -23,11 +23,13 @@ exports.sendMessage = {
         recipient: {
             type: 'text',
             acceptGrounded: true,
+            question: 'Who should I message?',
             instructions: 'The person or group to message, as the user named them, such as "Sarah", "Mom", or "the team chat".'
         },
         text: {
             type: 'text',
             acceptGrounded: true,
+            question: 'What should the message say?',
             instructions: 'The exact message to send, without the command words. For "text Sarah that I am running late" use "I am running late". For "tell Mom happy birthday" use "happy birthday".'
         },
         connection: {

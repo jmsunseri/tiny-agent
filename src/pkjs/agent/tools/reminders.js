@@ -140,6 +140,7 @@ exports.setReminder = {
     fields: {
         what: {
             type: 'text',
+            question: 'What should I remind you about?',
             instructions: 'What the user should be reminded about, phrased briefly.'
         },
         when: {

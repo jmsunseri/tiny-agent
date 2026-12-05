@@ -94,6 +94,33 @@ describe("web search synthesis payload", () => {
 	});
 });
 
+describe("web search flow hooks", () => {
+	it("reuses a usable resolved query without another extraction", () => {
+		const ctx = { searchQueries: ["Saints game December 6 2026"], resolvedFacts: { reference: "Saints" } };
+		expect(websearch.resolveArgs(ctx)).toEqual({
+			args: { query: "Saints game December 6 2026" },
+		});
+		expect(ctx.searchIndex).toBe(1);
+	});
+
+	it("asks for chat when no resolved query is usable", () => {
+		expect(websearch.resolveArgs({
+			searchQueries: ["Saints"],
+			resolvedFacts: { reference: "Saints" },
+		})).toEqual({ chat: true });
+	});
+
+	it("does not intercept a turn with no resolved queries", () => {
+		expect(websearch.resolveArgs({ searchQueries: [], resolvedFacts: {} })).toBe(null);
+	});
+
+	it("recovers a missing query from the prompt", () => {
+		expect(websearch.onExtractIssue([{ field: "query" }], { prompt: "who won?" }))
+			.toEqual({ args: { query: "who won?" } });
+		expect(websearch.onExtractIssue([{ field: "other" }], { prompt: "who won?" })).toBe(null);
+	});
+});
+
 describe("web search query", () => {
 	it("leaves a complete extracted query unchanged", () => {
 		const query = "New Orleans Saints game today";

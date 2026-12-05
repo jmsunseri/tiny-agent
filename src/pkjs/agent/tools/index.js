@@ -79,14 +79,20 @@ exports.available = function() {
     return out;
 };
 
-exports.get = function(name) {
-    var available = exports.available();
-    for (var i = 0; i < available.length; i++) {
-        if (available[i].name === name) {
-            return available[i];
+// Lookups that must ignore availability. Templates and tests use this to
+// format a tool result even when its key or setting gate is off.
+exports.find = function(name) {
+    for (var i = 0; i < TOOLS.length; i++) {
+        if (TOOLS[i].name === name) {
+            return TOOLS[i];
         }
     }
     return null;
+};
+
+exports.get = function(name) {
+    var tool = exports.find(name);
+    return tool && isAvailable(tool) ? tool : null;
 };
 
 exports.criteria = function() {

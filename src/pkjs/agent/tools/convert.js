@@ -446,11 +446,13 @@ module.exports = {
         from: {
             type: 'text',
             acceptGrounded: true,
+            question: 'Convert from what unit?',
             instructions: 'The unit being converted from, exactly as the user said it. In "how many kilometres in 5 miles", the source is miles.'
         },
         to: {
             type: 'text',
             acceptGrounded: true,
+            question: 'Convert to what unit?',
             instructions: 'The unit to convert to, exactly as the user said it. In "how many kilometres in 5 miles", the target is kilometres.'
         }
     },

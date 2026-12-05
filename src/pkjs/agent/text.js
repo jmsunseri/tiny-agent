@@ -66,6 +66,54 @@ function clean(value) {
         .replace(/^\s+|\s+$/g, '');
 }
 
+// Tools format place names themselves so a "here" request reads naturally
+// without every formatter knowing how the location tool stores its label.
+function placeLabel(location) {
+    if (!location || String(location).toLowerCase() === 'here') {
+        return 'your location';
+    }
+    return location;
+}
+
+// Remove a timezone label and a trailing parenthetical from an extracted
+// clock time ("9:00 PM CST (Pacific Time)" -> "9:00 PM").
+function cleanTime(value, zone) {
+    var out = String(value || '').trim();
+    var label = String(zone || '').trim();
+    if (label) {
+        var index = out.toLowerCase().indexOf(label.toLowerCase());
+        if (index !== -1) {
+            out = (out.slice(0, index) + out.slice(index + label.length)).trim();
+        }
+    }
+    var open = out.indexOf('(');
+    if (open !== -1) {
+        var close = out.indexOf(')', open);
+        if (close !== -1) {
+            out = (out.slice(0, open) + out.slice(close + 1)).trim();
+        }
+    }
+    return out;
+}
+
+// Drop the local-offset parenthetical from a converted time so a reply does
+// not read the offset aloud.
+function withoutOffset(value) {
+    var out = String(value || '');
+    var start = out.indexOf(' (');
+    if (start === -1) {
+        return out;
+    }
+    var end = out.indexOf(')', start);
+    if (end === -1) {
+        return out;
+    }
+    return out.slice(0, start) + out.slice(end + 1);
+}
+
 exports.decodeEntities = decodeEntities;
 exports.stripTags = stripTags;
 exports.clean = clean;
+exports.placeLabel = placeLabel;
+exports.cleanTime = cleanTime;
+exports.withoutOffset = withoutOffset;

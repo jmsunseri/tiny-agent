@@ -67,7 +67,19 @@ describe("templates", () => {
 		expect(templates.forTool("set_timer", {}, { ok: true, text: "Timer set." }).text).toBe("Timer set.");
 	});
 
-	it("maps missing fields to the right question", () => {
-		expect(templates.clarification({}, [{ field: "duration_seconds" }])).toBe("How long should the timer be?");
+	it("does not confuse a tool helper named format with the result formatter", () => {
+		const reply = templates.forTool("calculate", { expression: "5 km + 3000 m" }, {
+			ok: true,
+			text: "5 km + 3000 m = 8 km",
+			data: { result: 8, unit: "km" },
+		});
+		expect(reply.text).toBe("5 km + 3000 m = 8 km");
+	});
+
+	it("uses the field's own clarification question", () => {
+		expect(templates.clarification({}, [{
+			field: "duration_seconds",
+			spec: { question: "How long should the timer be?" },
+		}])).toBe("How long should the timer be?");
 	});
 });

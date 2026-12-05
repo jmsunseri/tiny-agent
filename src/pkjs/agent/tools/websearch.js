@@ -7,6 +7,7 @@
 var http = require('../http');
 var settings = require('../settings');
 var log = require('../log');
+var webResult = require('../web-result');
 var wikipedia = require('./wikipedia');
 var text = require('../text');
 
@@ -194,6 +195,7 @@ exports.websearch = {
     fields: {
         query: {
             type: 'text',
+            question: 'What should I search for?',
             instructions: 'A complete web search query that preserves every important term and qualifier from the request, including names, numbers, currencies, dates, and locations. Do not shorten the request to a keyword or drop words that change the question. For exchange-rate questions, include both currencies and the words "exchange rate".',
             acceptGrounded: true
         }
@@ -225,6 +227,14 @@ exports.websearch = {
         }
         return 'If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing.';
     },
+    formatResult: function(result) {
+        return { text: result.text || 'I found some results, but could not summarise them.' };
+    },
+    // Web results need their own answer flow. The engine hands the tool the
+    // pipeline operations it needs instead of branching on the tool name.
+    resultFlow: webResult.handle,
+    resolveArgs: webResult.resolveArgs,
+    onExtractIssue: webResult.onExtractIssue,
     thought: function() {
         return 'Searching the web...';
     },

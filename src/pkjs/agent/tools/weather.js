@@ -10,6 +10,7 @@ var http = require('../http');
 var geocode = require('../geocode');
 var log = require('../log');
 var settings = require('../settings');
+var text = require('../text');
 var location = require('../../location');
 
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -310,6 +311,48 @@ function fetchForecast(place, ctx, when, callback) {
     });
 }
 
+function chanceText(day, showZero) {
+    if (!day || typeof day.rainChance !== 'number' || (!showZero && day.rainChance <= 0)) {
+        return '';
+    }
+    var what = (day.code >= 71 && day.code <= 77) || day.code === 85 || day.code === 86 ?
+        'snow' : 'rain';
+    return day.rainChance + '% chance of ' + what;
+}
+
+// A plain forecast can stay quiet about a 0% chance. A yes/no weather
+// question ("Will it rain?", "Should I bring an umbrella?") cannot: "0%
+// chance" is the answer. The router already answers `polar`, so this uses
+// that signal instead of matching words in the request.
+function weatherText(result, ctx) {
+    var data = result.data;
+    var where = text.placeLabel(data.location);
+    var showZeroChance = !!(ctx && ctx.polar);
+    if (data.mode === 'multi') {
+        var parts = [];
+        for (var i = 0; i < data.days.length && i < 3; i++) {
+            var day = data.days[i];
+            var chance = chanceText(day, showZeroChance);
+            parts.push(day.label + ' ' + day.summary + ' ' + day.high + '/' + day.low + data.current.unit +
+                (chance ? ' ' + chance : ''));
+        }
+        return where + ': ' + parts.join('; ') + ' (high/low).';
+    }
+    if (data.mode === 'single') {
+        var single = data.days[data.index] || data.days[0];
+        var singleChance = chanceText(single, showZeroChance);
+        return single.label + ' in ' + where + ': ' + single.summary + ', high ' +
+            single.high + data.current.unit + ', low ' + single.low + data.current.unit +
+            (singleChance ? ', ' + singleChance : '') + '.';
+    }
+    var current = data.current;
+    var todayChance = chanceText(data.days && data.days[0], showZeroChance);
+    return 'In ' + where + ' it is ' + current.temperature + current.unit + ' and ' +
+        current.summary + ', feels like ' + current.feelsLike + current.unit +
+        '. Wind ' + current.windSpeed + ' ' + current.windUnit + '.' +
+        (todayChance ? ' ' + todayChance + ' today.' : '');
+}
+
 function run(args, ctx, callback) {
     args = args || {};
     var when = whenFor(ctx, args.when);
@@ -366,6 +409,9 @@ exports.weather = {
         };
     },
     synthesisNote: 'Use the precipitation chance in the result whenever the question could depend on it, and say it explicitly. Do not guess a chance that is not there.',
+    formatResult: function(result, args, ctx) {
+        return { text: weatherText(result, ctx) };
+    },
     thought: function() {
         return 'Checking the weather...';
     },

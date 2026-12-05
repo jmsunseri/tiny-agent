@@ -533,6 +533,59 @@ function run(args, ctx, callback) {
     });
 }
 
+function placesText(result) {
+    var data = result.data || {};
+    var places = data.places || [];
+    var what = text.clean(data.query) || 'places';
+    if (!places.length) {
+        return 'No ' + what + ' nearby.';
+    }
+    var parts = [];
+    for (var i = 0; i < places.length && i < 3; i++) {
+        var place = places[i];
+        var name = text.clean(place.name);
+        if (!name) {
+            continue;
+        }
+        var street = text.clean(place.street) || text.clean(place.address);
+        var where = street ? ' @ ' + street : '';
+        parts.push(name + ', ' + (place.distance || 'nearby') + where);
+    }
+    if (!parts.length) {
+        return 'No ' + what + ' nearby.';
+    }
+    return parts.join('; ') + '.';
+}
+
+function currentLocationText(result) {
+    var data = result.data || {};
+    var place = data.place;
+    var meters = place && typeof place.meters === 'number' ? place.meters : null;
+    var radius = typeof data.radius_meters === 'number' ? data.radius_meters : 100;
+    if (place && meters !== null && meters <= radius) {
+        var name = text.clean(place.name);
+        var address = text.clean(place.address);
+        if (name && address) {
+            return 'You\'re near ' + name + ', ' + address + '.';
+        }
+        if (address) {
+            return 'You\'re near ' + address + '.';
+        }
+    }
+    var city = text.clean(place && (place.city || place.area));
+    if (city) {
+        return 'You\'re in ' + city + '.';
+    }
+    var fallbackAddress = text.clean(place && place.address);
+    if (fallbackAddress) {
+        return 'You\'re near ' + fallbackAddress + '.';
+    }
+    if (data.coords) {
+        return 'You\'re at ' + data.coords + '.';
+    }
+    return 'I couldn\'t find a nearby place to describe your location.';
+}
+
 exports.location = {
     name: 'location',
     description: 'Location services for where the user is now: their current city, neighbourhood, or address, and businesses and services near them with distance and street address. Experimental.',
@@ -576,6 +629,20 @@ exports.location = {
         };
     },
     synthesisNote: 'Lead with the closest place and include its distance. Do not mention places that are not in the result. Do not add an attribution; the app adds it separately.',
+    formatResult: function(result) {
+        var data = result.data || {};
+        if (data.mode === 'current') {
+            return {
+                text: currentLocationText(result),
+                attribution: data.attribution || ''
+            };
+        }
+        var hasPlaces = data.places && data.places.length;
+        return {
+            text: placesText(result),
+            attribution: hasPlaces ? (data.attribution || '') : ''
+        };
+    },
     thought: function() {
         return 'Looking nearby...';
     },

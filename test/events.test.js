@@ -42,6 +42,21 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+describe("events tool flow hooks", () => {
+	it("falls back to web search when the structured page cannot answer", () => {
+		expect(tool.onFailure({ ok: false, error: "no page" })).toEqual({ tool: "websearch" });
+	});
+
+	it("reuses a resolved reference instead of extracting again", () => {
+		expect(tool.resolveArgs({ resolvedFacts: { reference: "New Orleans Saints" } }))
+			.toEqual({ args: { subject: "New Orleans Saints" } });
+	});
+
+	it("lets the extractor run when there is no resolved reference", () => {
+		expect(tool.resolveArgs({ resolvedFacts: {} })).toBe(null);
+	});
+});
+
 describe("events tool", () => {
 	it("picks the earliest future event from the page's JSON-LD", async () => {
 		websearch.braveSearch = vi.fn(function(query, callback) {

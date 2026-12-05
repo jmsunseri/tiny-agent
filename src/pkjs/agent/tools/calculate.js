@@ -355,6 +355,7 @@ module.exports = {
         expression: {
             type: 'text',
             acceptGrounded: true,
+            question: 'What should I calculate?',
             instructions: 'The arithmetic expression to evaluate. Include the unit after each number, for example 12742 km / 4217 mi or 443.2 m - 330 m. Compatible units are converted automatically; + and - need the same dimension, and dividing two compatible measurements gives a ratio. Use + - * / ( ) and no equals sign.'
         }
     },
@@ -396,7 +397,7 @@ module.exports = {
         return parse(expression).value;
     },
     evaluateQuantity: parse,
-    format: format,
+    formatValue: format,
     normalizeExpression: normalizeExpression,
     unitAt: unitAt
 };

@@ -355,6 +355,7 @@ exports.setAlarm = {
     fields: {
         time: {
             type: 'datetime',
+            question: 'What time should that be for?',
             instructions: 'The local date and time the alarm should fire, in ISO 8601. If the user names a time that has already passed today, use tomorrow.'
         },
         minute: {

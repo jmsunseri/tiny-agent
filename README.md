@@ -188,6 +188,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/agent/resolver.js` | Pre-tool ambiguity detection, context selection and precise query |
 | `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
 | `src/pkjs/agent/controller.js` | Post-tool sufficiency, answer source and next action |
+| `src/pkjs/agent/web-result.js` | Web-search result flow: focused result, fact extraction, time conversion and next-date search |
 | `src/pkjs/lib/clay-config.js` | Setup / Options / Notes / About tabs |
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
@@ -206,6 +207,19 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/watch.js` | Phone → watch command bridge |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
 | `src/pkjs/actions/timeline.js` | Rebble timeline pin insertion/deletion |
+
+## Adding a tool
+
+A tool is one object in `src/pkjs/agent/tools/<name>.js`, registered once in `src/pkjs/agent/tools/index.js`. The pipeline is generic from there:
+
+- `name`, `description` and `criteria` are what the router scores.
+- `fields` describes what Clairic extracts. A required field carries its own `question`, so a missing value asks the user without a central question table.
+- `run(args, ctx, callback)` owns the work and returns `{ ok, text, data }`.
+- `formatResult(result, args, ctx)` returns the deterministic `{ text, attribution }` for the fast path. A tool without it falls back to `result.text`.
+- `requiresKeys` / `requiresSetting` hide a tool when it cannot work. `noRouter`, `noChat`, `noSynthesis` and `alwaysSynthesis` opt out of a pipeline stage.
+- Optional flow hooks keep special behaviour in the tool: `resolveArgs(ctx)` reuses already-resolved facts, `onExtractIssue(issues, ctx)` recovers from a bad extraction, `onFailure(result, ctx, args)` names another tool to try, and `resultFlow(ctx, tool, result, args, deps)` owns a multi-step result policy such as web search.
+
+Tests live next to the tool (`test/<name>.test.js`). `test/tools-contract.test.js` checks every registered tool for unique names, valid fields, required-field questions and supported hooks.
 
 ## Notes
 

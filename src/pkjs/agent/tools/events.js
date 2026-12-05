@@ -271,6 +271,7 @@ module.exports = {
     fields: {
         subject: {
             type: 'text',
+            question: 'Which team, artist, or event?',
             instructions: 'The team, artist, venue, or event to look up. Use the name from the request, or the resolved reference in the state for a follow-up such as "who do they play next?".',
             acceptGrounded: true
         }
@@ -281,6 +282,20 @@ module.exports = {
     // Only the router's fast path calls this. A chat round that retries a
     // failed page read is a loop with no exit.
     noChat: true,
+    // The structured page may be missing CORS or event data. That is a reason
+    // to use snippet search, not to end the turn. The engine keeps this
+    // generic: a tool names its fallback and the pipeline reruns normally.
+    onFailure: function() {
+        return { tool: 'websearch' };
+    },
+    // The resolver already extracted the subject. Asking Clairic for it again
+    // is a second model pass that can take tens of seconds and add nothing.
+    resolveArgs: function(ctx) {
+        if (ctx.resolvedFacts && ctx.resolvedFacts.reference) {
+            return { args: { subject: ctx.resolvedFacts.reference } };
+        }
+        return null;
+    },
     thought: function() {
         return 'Checking the schedule...';
     },

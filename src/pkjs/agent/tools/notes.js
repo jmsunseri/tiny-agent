@@ -795,6 +795,7 @@ exports.updateNote = {
         change: {
             type: 'text',
             acceptGrounded: true,
+            question: 'What should I change?',
             instructions: 'The change to make, exactly as the user stated it. When the request refers to the previous reply ("add that to my list"), use the information in the assistant\'s most recent reply. For example "add carrots and remove celery". Do not include the note reference.'
         }
     },

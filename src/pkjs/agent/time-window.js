@@ -167,6 +167,18 @@ function queries(base, window) {
     return out;
 }
 
+// The window's UTC dates are the source dates that can fall inside it. A
+// date-only event is inside when its date lies between the first and last of
+// those, which works for a one-day window and for an open-ended "next" one.
+function dateInWindow(date, window) {
+    if (!date || !window || !window.utcDates || !window.utcDates.length) {
+        return false;
+    }
+    var value = String(date);
+    return value >= window.utcDates[0] &&
+        value <= window.utcDates[window.utcDates.length - 1];
+}
+
 function rangeText(window) {
     if (!window) {
         return '';
@@ -176,6 +188,7 @@ function rangeText(window) {
 
 exports.build = build;
 exports.contains = contains;
+exports.dateInWindow = dateInWindow;
 exports.localDayStart = localDayStart;
 exports.rangeText = rangeText;
 exports.queryDates = queryDates;

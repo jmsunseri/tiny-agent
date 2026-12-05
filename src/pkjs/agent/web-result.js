@@ -1,0 +1,546 @@
+/**
+ * The web search result flow.
+ *
+ * A search result is not an answer yet: the controller picks the result that
+ * should answer it, Clairic extracts the fact, a time is converted, and a
+ * failed date window is searched again. That policy belongs to web search, so
+ * it lives here instead of in the agent loop. The engine supplies the few
+ * pipeline operations this flow needs (run a tool, synthesise, finish).
+ */
+
+var controller = require('./controller');
+var pageextract = require('./tools/pageextract');
+var timeConvert = require('./time-convert');
+var timeWindow = require('./time-window');
+var history = require('./history');
+var eventTime = require('./event-time');
+var text = require('./text');
+var log = require('./log');
+
+// Clef can point at the one result that states the answer. Synthesis then sees
+// that result rather than the whole noisy set, so the answer, its subject, and
+// its time cannot come from three different snippets.
+function focusResult(result, index) {
+    var data = result && result.data;
+    var results = data && data.results;
+    if (!results || !index || index < 1 || index > results.length) {
+        return result;
+    }
+    var focused = {};
+    for (var key in result) {
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+            focused[key] = result[key];
+        }
+    }
+    focused.data = {};
+    for (var dataKey in data) {
+        if (Object.prototype.hasOwnProperty.call(data, dataKey)) {
+            focused.data[dataKey] = data[dataKey];
+        }
+    }
+    focused.data.results = [results[index - 1]];
+    return focused;
+}
+
+// The controller's explicit choice is the answer source, even when the
+// probability list happens to rank another result higher. Put it first, then
+// append the ranked remainder so the flow still has fallbacks.
+function sourceCandidates(answerSource, answerSources) {
+    if (!answerSource) {
+        return [];
+    }
+    var out = [];
+    var seen = {};
+    var explicit = { index: answerSource, probability: 0 };
+    var ranked = answerSources || [];
+    for (var i = 0; i < ranked.length; i++) {
+        if (ranked[i] && ranked[i].index === answerSource) {
+            explicit.probability = ranked[i].probability;
+            break;
+        }
+    }
+    out.push(explicit);
+    seen[answerSource] = true;
+    for (var j = 0; j < ranked.length; j++) {
+        var item = ranked[j];
+        if (!item || seen[item.index]) {
+            continue;
+        }
+        seen[item.index] = true;
+        out.push(item);
+    }
+    return out;
+}
+
+function factResult(result, found, converted, outside) {
+    var focused = {};
+    for (var key in result) {
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+            focused[key] = result[key];
+        }
+    }
+    var parts = [];
+    if (converted) {
+        // The converted local time is authoritative. Do not include the raw
+        // answer span when it carries the source date: a snippet that says
+        // "Sunday, November 29" must not pull the answer back to yesterday.
+        parts.push(converted.text + ' (' + converted.relative + ').');
+        if (converted.timestamp < Date.now()) {
+            parts.push('This time has already passed.');
+        }
+        if (outside) {
+            parts.push('This time is outside the user\'s requested time window.');
+        }
+        if (found && found.time && found.zone) {
+            parts.push('Source time: ' + text.cleanTime(found.time, found.zone) + ' ' + found.zone + '.');
+        }
+    } else if (found && found.answer) {
+        parts.push(found.answer);
+    }
+    focused.data = {
+        results: [{
+            title: converted ? 'Time' : 'Answer',
+            description: parts.join(' ')
+        }]
+    };
+    focused.authoritative = true;
+    return focused;
+}
+
+// The results the answer was read from. The snippet holding the time is often
+// a bare fixture line ("Mon. Nov 30, 9:00 PM CST"), while a neighbouring
+// result names the other side. Keeping the whole evidence set lets the next
+// follow-up ("who are they playing?", "where is it?") be read from what the
+// phone already fetched instead of searching for the same event again.
+function eventResults(focused, source) {
+    var results = [];
+    var seen = {};
+    function add(result) {
+        var item = result || {};
+        var title = text.clean(item.title || '');
+        var description = text.clean(item.description || '');
+        if (!description && !title) {
+            return;
+        }
+        var key = (title + '\n' + description).toLowerCase();
+        if (seen[key]) {
+            return;
+        }
+        seen[key] = true;
+        results.push({
+            title: title,
+            description: description.slice(0, 400)
+        });
+    }
+    var focusList = focused && focused.data && focused.data.results;
+    if (focusList) {
+        add(focusList[0]);
+    }
+    var all = source && source.data && source.data.results;
+    if (all) {
+        for (var i = 0; i < all.length && results.length < 5; i++) {
+            add(all[i]);
+        }
+    }
+    return results;
+}
+
+function rememberEvent(ctx, focused, source, found, converted) {
+    var facts = ctx.resolvedFacts || {};
+    var results = eventResults(focused, source);
+    if (!results.length || !facts.reference) {
+        return;
+    }
+    var sourceData = source && source.data ? source.data : {};
+    var sourceResults = sourceData.results || [];
+    var firstSource = sourceResults[0] || {};
+    var event = {
+        reference: facts.reference,
+        topic: facts.topic || '',
+        question: ctx.resolvedPrompt || ctx.prompt || '',
+        title: results[0].title,
+        description: results[0].description,
+        results: results,
+        answer: found && found.answer ? String(found.answer).slice(0, 400) : '',
+        time: found && found.time ? found.time : '',
+        zone: found && found.zone ? found.zone : '',
+        date: found && found.date ? found.date : '',
+        timestamp: converted ? converted.timestamp : 0,
+        local: converted ? converted.text : '',
+        sourceKind: sourceData.source === 'page' ? 'page' : 'snippet',
+        sourceUrl: firstSource.url || '',
+        fetchedAt: Date.now()
+    };
+    history.setEventFact(event);
+    log.info('event.remembered', {
+        reference: event.reference,
+        title: event.title,
+        results: results.length,
+        time: event.local || event.time,
+        sourceKind: event.sourceKind
+    });
+}
+
+function usableResolvedQuery(ctx, query) {
+    var value = String(query || '').replace(/^\s+|\s+$/g, '');
+    if (!value) return '';
+    if (value.split(/\s+/).length < 2) return '';
+    var facts = ctx.resolvedFacts || {};
+    var reference = String(facts.reference || '').replace(/^\s+|\s+$/g, '');
+    if (reference && !/[a-zA-Z]/.test(reference)) {
+        return '';
+    }
+    var compareTo = facts.compareTo || facts.compare_to || '';
+    if (compareTo && value.toLowerCase().indexOf(String(compareTo).toLowerCase()) === -1) {
+        return '';
+    }
+    return value;
+}
+
+function resolveQuery(ctx) {
+    var queries = ctx.searchQueries || [];
+    for (var i = 0; i < queries.length; i++) {
+        var query = usableResolvedQuery(ctx, queries[i]);
+        if (query) {
+            ctx.searchIndex = i + 1;
+            return query;
+        }
+    }
+    return '';
+}
+
+// Arguments a web search can build without another extraction pass. Returning
+// null means the normal extractor should run; returning `{ chat: true }` means
+// the turn cannot be searched safely and should use the conversation.
+function resolveArgs(ctx) {
+    if (!ctx.searchQueries || !ctx.searchQueries.length) {
+        return null;
+    }
+    var query = resolveQuery(ctx);
+    if (query) {
+        return { args: { query: query } };
+    }
+    log.warn('websearch.query.insufficient', {
+        queries: ctx.searchQueries,
+        facts: ctx.resolvedFacts
+    });
+    return { chat: true };
+}
+
+function onExtractIssue(issues, ctx) {
+    for (var i = 0; i < issues.length; i++) {
+        if (issues[i].field === 'query') {
+            return { args: { query: ctx.prompt } };
+        }
+    }
+    return null;
+}
+
+function handle(ctx, tool, result, usedArgs, deps) {
+    function synthesizeResult(synthResult, forceTool, args) {
+        deps.synthesizeResult(synthResult, forceTool, args || usedArgs);
+    }
+
+    function answerFromChat() {
+        deps.answerFromChat();
+    }
+
+    function answerResult(webResult, next, args, noFit) {
+        // A "none" choice still returns a probability list. Those are not
+        // candidates: the controller just said no result answered it. Only an
+        // explicit choice is worth extracting. The explicit choice comes first
+        // even if the probability list ranks another result higher.
+        var candidates = sourceCandidates(next.answerSource, next.answerSources);
+        if (!candidates.length) {
+            if (noFit) {
+                noFit(webResult, null, next, args);
+                return;
+            }
+            if (next.noSource) {
+                // An explicit "none" must not hand the whole noisy result set
+                // to synthesis. Use the conversation.
+                answerFromChat();
+                return;
+            }
+            synthesizeResult(focusResult(webResult, next.answerSource), false, args);
+            return;
+        }
+        var limit = Math.min(candidates.length, 5);
+        var lastOutside = null;
+
+        function attempt(position) {
+            if (position >= limit) {
+                if (lastOutside) {
+                    if (noFit) {
+                        noFit(webResult, lastOutside, next, args);
+                        return;
+                    }
+                    synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
+                        lastOutside.converted, true), false, args);
+                    return;
+                }
+                if (noFit) {
+                    noFit(webResult, null, next, args);
+                    return;
+                }
+                synthesizeResult(focusResult(webResult, candidates[0].index), false, args);
+                return;
+            }
+            var focused = focusResult(webResult, candidates[position].index);
+            controller.extractFacts(deps.synthesisPayload(tool, focused), ctx.resolvedPrompt || ctx.prompt,
+                function(extractErr, found) {
+                if (extractErr && extractErr.status === 429) {
+                    deps.warnAndDone(deps.rateLimitReply(extractErr));
+                    return;
+                }
+                if (extractErr || !found) {
+                    attempt(position + 1);
+                    return;
+                }
+                var converted = null;
+                var localOffset = deps.offsetLabel(new Date());
+                if (found.time && found.zone) {
+                    converted = timeConvert.convert({
+                        time: text.cleanTime(found.time, found.zone),
+                        from: found.zone,
+                        to: localOffset,
+                        date: found.date || undefined
+                    });
+                    if (!converted.ok) {
+                        log.warn('controller.extract.convert', { found: found, result: converted });
+                        attempt(position + 1);
+                        return;
+                    }
+                    if (ctx.timeWindow && !timeWindow.contains(ctx.timeWindow, converted.timestamp)) {
+                        log.info('controller.outside-window', {
+                            window: ctx.timeWindow,
+                            converted: converted,
+                            position: position
+                        });
+                        lastOutside = { focused: focused, found: found, converted: converted };
+                        attempt(position + 1);
+                        return;
+                    }
+                    history.setTimeFact({
+                        time: text.cleanTime(found.time, found.zone),
+                        zone: found.zone,
+                        date: found.date || '',
+                        local: converted.text
+                    });
+                }
+                if (converted || found.answer) {
+                    rememberEvent(ctx, focused, webResult, found, converted);
+                }
+                if (converted) {
+                    if (ctx.polar) {
+                        var verb = converted.timestamp < Date.now() ?
+                            'happened on ' : 'is scheduled for ';
+                        deps.finish('Yes, it ' + verb + text.withoutOffset(converted.text) + '.');
+                        return;
+                    }
+                    if (ctx.targetKind === 'time') {
+                        var tense = converted.timestamp < Date.now() ? 'It was ' : 'It is ';
+                        deps.finish(tense + text.withoutOffset(converted.text) + '.');
+                        return;
+                    }
+                }
+                // "Did they play today?" needs only the event date when the
+                // snippet gives no kickoff time. A date inside the user's
+                // local-day window settles it; without this the model saw
+                // "Sunday" and answered "No" for a game that was Monday
+                // morning in the user's timezone.
+                if (!converted && ctx.polar && found.date && ctx.timeWindow &&
+                    ctx.timeWindow.kind === 'today') {
+                    var today = timeWindow.dateInWindow(found.date, ctx.timeWindow);
+                    log.info('controller.polar-date', {
+                        date: found.date,
+                        today: today,
+                        position: position
+                    });
+                    deps.finish(today ? 'Yes, it happened today.' : 'No, it was not today.');
+                    return;
+                }
+                if (!found.answer && !converted) {
+                    attempt(position + 1);
+                    return;
+                }
+                log.info('controller.extracted', {
+                    answer: found.answer || '',
+                    time: found.time || '',
+                    zone: found.zone || '',
+                    date: found.date || '',
+                    converted: converted ? converted.text : '',
+                    position: position
+                });
+                synthesizeResult(factResult(focused, found, converted, false), false, args);
+            });
+        }
+
+        attempt(0);
+    }
+
+    // The snippet path has run out of dates and candidates. Before giving up,
+    // read the single best result page. This is the bounded counterpart to a
+    // search: one URL, one byte budget, no crawl, and a normal fallback when
+    // the page blocks CORS.
+    function pageCandidate(webResult, next) {
+        var results = webResult && webResult.data && webResult.data.results;
+        if (!results || !results.length) {
+            return null;
+        }
+        var index = next && next.answerSource ? next.answerSource : 0;
+        if (!index && next && next.answerSources && next.answerSources.length &&
+            next.answerSources[0]) {
+            index = next.answerSources[0].index;
+        }
+        index = index || 1;
+        var item = results[index - 1] || results[0];
+        if (!item || !item.url || !pageextract.isSafeUrl(item.url)) {
+            return null;
+        }
+        return { index: index, item: item };
+    }
+
+    function escalateToPage(webResult, next, args, done) {
+        if (ctx.pageTried) {
+            done();
+            return;
+        }
+        var candidate = pageCandidate(webResult, next);
+        if (!candidate) {
+            done();
+            return;
+        }
+        ctx.pageTried = true;
+        var url = candidate.item.url;
+        log.info('websearch.page.try', { url: url });
+        pageextract.extract(url, function(err, page) {
+            if (err || !page || !page.text) {
+                log.warn('websearch.page.failed', err || { code: 'page-empty' });
+                done();
+                return;
+            }
+            var pageResult = {
+                ok: true,
+                data: {
+                    query: webResult && webResult.data ? webResult.data.query : '',
+                    source: 'page',
+                    results: [{
+                        title: page.title || candidate.item.title || '',
+                        description: page.text,
+                        url: url
+                    }]
+                },
+                text: page.text
+            };
+            log.info('websearch.page.result', {
+                url: url,
+                chars: page.text.length,
+                title: pageResult.data.results[0].title
+            });
+            var pageNext = {
+                answerSource: 1,
+                answerSources: [{ index: 1, probability: 1 }],
+                noSource: false,
+                next: 'answer',
+                probabilities: {},
+                confidence: 1
+            };
+            answerResult(pageResult, pageNext, args, function() {
+                log.info('websearch.page.no-answer', { url: url });
+                done();
+            });
+        });
+    }
+
+    function finishInsufficient(webResult, lastOutside, next, args) {
+        escalateToPage(webResult, next, args, function() {
+            if (lastOutside) {
+                synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
+                    lastOutside.converted, true), false, args);
+                return;
+            }
+            // An explicit "none" has no focused result to synthesise, so fall
+            // back to the conversation. A missing answer_source keeps the
+            // whole-result fallback for partial responses.
+            if (next && next.noSource) {
+                answerFromChat();
+                return;
+            }
+            synthesizeResult(webResult, false, args);
+        });
+    }
+
+    function nextWindowQuery(webResult, lastOutside, next, args) {
+        if (ctx.searchQueries && ctx.searchIndex < ctx.searchQueries.length) {
+            var query = usableResolvedQuery(ctx, ctx.searchQueries[ctx.searchIndex++]) || ctx.prompt;
+            log.info('websearch.window-next', { query: query });
+            deps.execute(tool.name, { query: query }, ctx, function(nextResult) {
+                if (!nextResult.ok) {
+                    finishInsufficient(webResult, lastOutside, next, args);
+                    return;
+                }
+                handleWebResult(nextResult, { query: query });
+            });
+            return;
+        }
+        finishInsufficient(webResult, lastOutside, next, args);
+    }
+
+    function handleWebResult(webResult, args) {
+        var payload = deps.synthesisPayload(tool, webResult);
+        controller.decide(ctx, tool, payload, function(controllerErr, next) {
+            if (controllerErr || !next) {
+                synthesizeResult(focusResult(webResult, 1), false, args);
+                return;
+            }
+            if (next.failed) {
+                // A rate limit is not "the result was insufficient": searching
+                // again only spends more of the quota. Stop and say so instead
+                // of digging a deeper hole.
+                if (next.error && next.error.status === 429) {
+                    deps.warnAndDone(deps.rateLimitReply(next.error));
+                    return;
+                }
+                synthesizeResult(focusResult(webResult, 1), false, args);
+                return;
+            }
+            if (next.next === 'chat') {
+                answerFromChat();
+                return;
+            }
+            if (next.next === 'clarify' && !next.answerSource) {
+                deps.finish('Could you clarify what you are asking about?');
+                return;
+            }
+            // "search_again" means the current results do not answer it. Spend
+            // the next date query before extracting a span from a result Clef
+            // already rejected; otherwise a generic schedule page can be
+            // mistaken for the answer.
+            if (next.next === 'search_again' && ctx.searchQueries &&
+                ctx.searchIndex < ctx.searchQueries.length) {
+                log.info('controller.search-again', {
+                    query: ctx.searchQueries[ctx.searchIndex]
+                });
+                nextWindowQuery(webResult, null, next, args);
+                return;
+            }
+            // The window fallback is a data problem, not a second opinion:
+            // every candidate was for the wrong date. Ask for the next date
+            // before giving up, even when Clef was confident about the first
+            // set.
+            answerResult(webResult, next, args, nextWindowQuery);
+        });
+    }
+
+    handleWebResult(result, usedArgs);
+}
+
+exports.handle = handle;
+exports.resolveArgs = resolveArgs;
+exports.onExtractIssue = onExtractIssue;
+exports.focusResult = focusResult;
+exports.sourceCandidates = sourceCandidates;
+exports.factResult = factResult;
+exports.usableResolvedQuery = usableResolvedQuery;
+exports.rememberEvent = rememberEvent;

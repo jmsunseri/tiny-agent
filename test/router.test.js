@@ -51,13 +51,42 @@ describe("router", () => {
 
 	it("falls back to chat when a tool misses the threshold", async () => {
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
-			callback(null, clefAnswer("set_timer", { set_timer: 0.59, chat: 0.01 }, false));
+			callback(null, clefAnswer("set_timer", {
+				set_timer: 0.55,
+				weather: 0.05,
+				chat: 0.50,
+			}, false));
 		});
 
 		const result = await decide();
 
 		expect(result.decision.kind).toBe("chat");
 		expect(result.decision.reason).toBe("low-confidence");
+	});
+
+	it("accepts a tool that clearly leads every other tool below 0.60", () => {
+		const decision = router.chooseKind("smart_home", {
+			smart_home: 0.3977,
+			update_note: 0.0818,
+			multi: 0.0724,
+			chat: 0.0397,
+		}, 0.1527);
+
+		expect(decision.kind).toBe("tool");
+		expect(decision.topProbability).toBeCloseTo(0.3977);
+		expect(decision.lead).toBeCloseTo(0.3159);
+	});
+
+	it("keeps a close second tool on the chat path", () => {
+		const decision = router.chooseKind("set_timer", {
+			set_timer: 0.42,
+			weather: 0.38,
+			chat: 0.02,
+		}, 0.42);
+
+		expect(decision.kind).toBe("chat");
+		expect(decision.reason).toBe("low-confidence");
+		expect(decision.lead).toBeCloseTo(0.04);
 	});
 
 	it("accepts chat and multi without applying the tool threshold", () => {

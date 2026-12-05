@@ -301,6 +301,10 @@ least one of those plugins is installed.
   automations.
 - **Home Assistant Bridge** supports lights, switches, fans, locks, covers,
   thermostats, speakers, scenes, scripts, automations, and sensors for status.
+- Offline Google Home devices and unavailable Home Assistant entities are left
+  out of the control catalog. The device list marks each device `(on)`, `(off)`,
+  or `(power unknown)` so a device that only reports volume is not mistaken for
+  a powered-on device.
 - The catalog is bounded at 200 devices to keep the Clef choice payload
   practical. Home Assistant controllable entities are placed before
   status-only entities so lights, locks, and thermostats survive the cap.

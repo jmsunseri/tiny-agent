@@ -24,6 +24,12 @@
   Assistant Bridge runs the production `smart_home` tool with live Clef and
   Clairic, asserts the exact provider, action and arguments, and renders the
   catalog, decisions and plugin calls in the dashboard.
+- **Routing:** accept a tool below the `0.60` absolute threshold when it clearly
+  leads every other tool, so probability spread across many tools no longer
+  forces a chat fallback for a confident command.
+- **Smart-home freshness:** omit offline Google Home devices and unavailable
+  Home Assistant entities from the control catalog, and mark listed devices as
+  `(on)`, `(off)`, or `(power unknown)`.
 
 ## 0.3.0 — 2026-12-04
 

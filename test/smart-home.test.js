@@ -91,6 +91,12 @@ function googleThermostat(id, name, room, mode, setpoint) {
 	};
 }
 
+function googleOnlineDevice(id, name, room, type, on, online) {
+	const device = googleDevice(id, name, room, type, on, null);
+	device.properties.online = { boolean: { value: online } };
+	return device;
+}
+
 function haEntity(id, name, domain, state) {
 	return {
 		instanceId: id,
@@ -190,6 +196,13 @@ describe("smart home tool", () => {
 		expect(tools.criteria().smart_home).toBe(tool.criteria);
 		const schema = tools.chatTools().find(entry => entry.name === "smart_home");
 		expect(schema.parameters.properties).toEqual({});
+	});
+
+	it("describes itself as controlling devices inside or attached to the home", () => {
+		expect(tool.description).toContain("inside or attached");
+		expect(tool.criteria).toContain("inside or attached");
+		expect(tool.criteria).toContain("TV");
+		expect(tool.criteria).toContain("house");
 	});
 
 	it("reads the device catalog and asks Clef for the device and action", async () => {
@@ -293,6 +306,49 @@ describe("smart home tool", () => {
 
 		await run({ prompt: "turn off the TV" });
 		expect(cloudflare.clairic).not.toHaveBeenCalled();
+	});
+
+	it("omits offline Google Home devices from the catalog", async () => {
+		setPlugins([googlePlugin()]);
+		installSources({
+			"home/device": [
+				googleOnlineDevice("tv-offline", "Offline TV", "Living Room", "tv", false, false),
+				googleOnlineDevice("tv-online", "Online TV", "Living Room", "tv", false, true),
+			],
+			"home/automation": [],
+		});
+		const clef = installClef([{ device: { choice: "d0" }, action: { choice: "on" } }]);
+		const calls = installInvoke();
+
+		const result = await run({ prompt: "turn on the TV" });
+
+		expect(clef[0].questions.device.criteria.d0).toContain("Online TV");
+		expect(JSON.stringify(clef[0].questions.device.criteria)).not.toContain("Offline TV");
+		expect(calls[0].args).toEqual({ id: "tv-online" });
+		expect(result.text).toBe("Turned on Online TV.");
+	});
+
+	it("omits unavailable Home Assistant entities from the catalog", async () => {
+		setPlugins([homeAssistantPlugin()]);
+		installSources({
+			"agent/entity": [
+				haEntity("light.offline", "Offline Light", "light", "unavailable"),
+				haEntity("light.online", "Online Light", "light", "on"),
+			],
+		});
+		const clef = installClef([{ device: { choice: "d0" }, action: { choice: "on" } }]);
+		const calls = installInvoke();
+
+		const result = await run({ prompt: "turn on the light" });
+
+		expect(clef[0].questions.device.criteria.d0).toContain("Online Light");
+		expect(JSON.stringify(clef[0].questions.device.criteria)).not.toContain("Offline Light");
+		expect(calls[0].args).toEqual({
+			domain: "light",
+			service: "turn_on",
+			target: { entity_id: ["light.online"] },
+		});
+		expect(result.text).toBe("Turned on Online Light.");
 	});
 
 	it("controls a Home Assistant entity by selected entity id", async () => {
@@ -402,8 +458,31 @@ describe("smart home tool", () => {
 
 		const result = await run({ prompt: "what smart-home devices do I have?" });
 		expect(result.ok).toBe(true);
-		expect(result.text).toContain("Hue: Desk Lamp");
-		expect(result.text).toContain("Google Home: Living Room TV");
+		expect(result.text).toContain("Hue: Desk Lamp (off)");
+		expect(result.text).toContain("Google Home: Living Room TV (Living Room, on)");
+	});
+
+	it("marks volume-only Google Home devices as power unknown", async () => {
+		setPlugins([googlePlugin()]);
+		installSources({
+			"home/device": [{
+				instanceId: "spk-1",
+				properties: {
+					name: { shortText: { text: "Kitchen Speaker" } },
+					room: { shortText: { text: "Kitchen" } },
+					type: { shortText: { text: "speaker" } },
+					volume: { numericValue: { value: 40, unit: "%", min: 0, max: 100 } },
+				},
+			}],
+			"home/automation": [],
+		});
+		const clef = installClef([{ device: { choice: "catalog" } }]);
+		installInvoke();
+
+		const result = await run({ prompt: "what smart-home devices do I have?" });
+
+		expect(clef[0].questions.device.criteria.d0).toContain("Power state: not reported by the plugin.");
+		expect(result.text).toContain("Kitchen Speaker (Kitchen, power unknown)");
 	});
 
 	it("summarizes status when Clef chooses the catalog for a state question", async () => {

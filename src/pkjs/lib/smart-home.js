@@ -546,6 +546,11 @@ function addHueDevices(devices, provider, item, instances) {
 function addGoogleDevices(devices, provider, item, instances) {
     for (var i = 0; i < instances.length; i++) {
         var instance = instances[i];
+        // An offline device cannot be controlled. Omit it from the catalog so
+        // Clef does not choose a dead target when another device can answer.
+        if (item !== 'automation' && booleanProperty(instance, 'online') === false) {
+            continue;
+        }
         var type = item === 'automation' ? 'automation' : (shortText(instance, 'type') || 'device');
         var capabilities = item === 'automation' ?
             ['automation', 'status'] : googleCapabilities(instance, type);
@@ -570,6 +575,11 @@ function addHomeAssistantDevices(devices, provider, instances) {
     var status = [];
     for (var i = 0; i < instances.length; i++) {
         var instance = instances[i];
+        // Home Assistant marks an unreachable entity unavailable. It cannot be
+        // controlled, so keep it out of the catalog.
+        if (shortText(instance, 'state') === 'unavailable') {
+            continue;
+        }
         var domain = shortText(instance, 'domain') || 'entity';
         var capabilities = homeAssistantCapabilities(domain);
         var device = {
@@ -755,7 +765,72 @@ function deviceDescription(device) {
     }
     parts.push('Supports: ' + device.capabilities.join(', ') + '.');
     parts.push('Current state: ' + deviceStateText(device));
+    if (device.provider === 'google_home' && device.state.on == null &&
+        device.state.locked == null && !device.state.thermostat_mode) {
+        parts.push('Power state: not reported by the plugin.');
+    }
     return parts.join(' ');
+}
+
+function devicePowerLabel(device) {
+    if (device.type === 'automation' || device.type === 'scene' || device.type === 'script') {
+        return '';
+    }
+    if (device.provider === 'hue') {
+        return device.state.on ? 'on' : 'off';
+    }
+    if (device.provider === 'google_home') {
+        if (device.state.on === true) {
+            return 'on';
+        }
+        if (device.state.on === false) {
+            return 'off';
+        }
+        if (device.state.locked === true) {
+            return 'locked';
+        }
+        if (device.state.locked === false) {
+            return 'unlocked';
+        }
+        if (device.state.thermostat_mode) {
+            return device.state.thermostat_mode;
+        }
+        if (device.state.volume != null) {
+            return 'power unknown';
+        }
+        return 'state unknown';
+    }
+    if (device.provider === 'home_assistant') {
+        if (device.state.on === true) {
+            return 'on';
+        }
+        if (device.state.on === false) {
+            return 'off';
+        }
+        if (device.state.state) {
+            return device.state.state;
+        }
+        return 'state unknown';
+    }
+    return '';
+}
+
+function deviceListLabel(device) {
+    var tags = [];
+    if (device.provider === 'hue') {
+        if (device.type === 'room') {
+            tags.push('room');
+        } else if (device.type === 'home') {
+            tags.push('all lights');
+        }
+    } else if (device.provider === 'google_home' && device.room) {
+        tags.push(device.room);
+    }
+    var power = devicePowerLabel(device);
+    if (power) {
+        tags.push(power);
+    }
+    return device.name + (tags.length ? ' (' + tags.join(', ') + ')' : '');
 }
 
 function catalogQuestion(devices) {
@@ -814,7 +889,7 @@ function listText(devices) {
         }
         totals[device.providerName]++;
         if (groups[device.providerName].length < 6) {
-            groups[device.providerName].push(device.name);
+            groups[device.providerName].push(deviceListLabel(device));
         }
     }
     var parts = [];

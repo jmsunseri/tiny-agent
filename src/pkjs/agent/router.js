@@ -10,6 +10,12 @@ var log = require('./log');
 
 var TOOL_THRESHOLD = 0.60;
 var CHAT_MARGIN = 0.15;
+// A large tool set spreads probability across many options. A tool that is
+// clearly ahead of every other tool is still a good choice even when its
+// absolute score is below 0.60. The lead over the runner-up keeps an ambiguous
+// two-tool split on the chat path.
+var TOOL_FLOOR = 0.30;
+var TOOL_LEAD = 0.20;
 // The resolver's thresholds. They live here because the router now answers the
 // resolution questions in the same Clef call; a clean request therefore needs
 // one Clef pass, not a resolver pass followed by a router pass.
@@ -88,19 +94,35 @@ function chooseKind(choice, probabilities, confidence) {
         chat = 0;
     }
     var margin = top - chat;
-    if (top < TOOL_THRESHOLD || margin < CHAT_MARGIN) {
+    var second = 0;
+    for (var name in probabilities) {
+        if (!probabilities.hasOwnProperty(name) || name === choice ||
+            name === 'chat' || name === 'multi') {
+            continue;
+        }
+        var value = Number(probabilities[name]);
+        if (isFinite(value) && value > second) {
+            second = value;
+        }
+    }
+    var lead = top - second;
+    var confident = top >= TOOL_THRESHOLD ||
+        (top >= TOOL_FLOOR && lead >= TOOL_LEAD);
+    if (!confident || margin < CHAT_MARGIN) {
         return {
             kind: 'chat',
             reason: 'low-confidence',
             topProbability: top,
-            margin: margin
+            margin: margin,
+            lead: lead
         };
     }
     return {
         kind: 'tool',
         reason: 'confident',
         topProbability: top,
-        margin: margin
+        margin: margin,
+        lead: lead
     };
 }
 
@@ -175,6 +197,8 @@ exports.decide = function(state, toolCriteria, callback) {
 
 exports.TOOL_THRESHOLD = TOOL_THRESHOLD;
 exports.CHAT_MARGIN = CHAT_MARGIN;
+exports.TOOL_FLOOR = TOOL_FLOOR;
+exports.TOOL_LEAD = TOOL_LEAD;
 exports.RESOLUTION_THRESHOLD = RESOLUTION_THRESHOLD;
 exports.CONTEXT_THRESHOLD = CONTEXT_THRESHOLD;
 exports.chooseKind = chooseKind;

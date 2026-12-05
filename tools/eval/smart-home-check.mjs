@@ -144,6 +144,7 @@ function googleSource(id, name, room, type, options) {
         type: { shortText: { text: type } },
     };
     if (opts.on !== undefined) properties.on = { boolean: { value: opts.on } };
+    if (opts.online !== undefined) properties.online = { boolean: { value: opts.online } };
     if (opts.brightness !== undefined) {
         properties.brightness = { numericValue: { value: opts.brightness, unit: '%', min: 0, max: 100 } };
     }
@@ -210,7 +211,18 @@ const HUE_HOME = [
 ];
 
 const GOOGLE_DEVICES = [
-    googleSource('google-tv-living', 'Living Room TV', 'Living Room', 'tv', { on: true }),
+    googleSource('google-tv-living', 'Living Room TV', 'Living Room', 'tv', {
+        on: true, online: false,
+    }),
+    googleSource('google-tv-living-2', 'Living Room TV 2', 'Living Room', 'tv', {
+        on: false, online: true,
+    }),
+    googleSource('google-clock-bedroom', 'Bedroom Clock', 'Bedroom', 'display', {
+        volume: 55,
+    }),
+    googleSource('google-tv-kitchen', 'Kitchen TV', 'Kitchen', 'tv', {
+        on: false, online: true,
+    }),
     googleSource('google-speaker-kitchen', 'Kitchen Speaker', 'Kitchen', 'speaker', {
         on: true, volume: 40, muted: false,
     }),
@@ -245,6 +257,9 @@ const HA_ENTITIES = [
     haSource('light.basement', 'Basement Light', 'light', 'off'),
     haSource('light.porch', 'Porch Light', 'light', 'on', '', { brightness: 200 }),
     haSource('switch.ceiling_fan', 'Ceiling Fan', 'switch', 'off'),
+    haSource('fan.bedroom_fan', 'Bedroom Fan', 'fan', 'off'),
+    haSource('switch.space_heater', 'Space Heater', 'switch', 'off'),
+    haSource('switch.sprinklers', 'Sprinklers', 'switch', 'off'),
     haSource('lock.front_door', 'Front Door', 'lock', 'locked'),
     haSource('lock.back_door', 'Back Door', 'lock', 'unlocked'),
     haSource('cover.living_blinds', 'Living Room Blinds', 'cover', 'closed'),
@@ -590,7 +605,7 @@ console.log('chat model (not called by this probe): ' + creds.model);
 console.log('clef: production smart-home device and action decisions');
 console.log('clairic: production smart-home argument extraction');
 console.log('catalog: ' + (HUE_LIGHTS.length + HUE_ROOMS.length + HUE_HOME.length +
-    GOOGLE_DEVICES.length + GOOGLE_AUTOMATIONS.length + HA_ENTITIES.length) + ' fixture devices');
+    GOOGLE_DEVICES.length + GOOGLE_AUTOMATIONS.length + HA_ENTITIES.length) + ' fixture entries');
 console.log('cases: ' + probes.map(item => item.id).join(', '));
 console.log('');
 

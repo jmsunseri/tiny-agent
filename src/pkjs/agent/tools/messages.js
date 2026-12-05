@@ -21,7 +21,7 @@ function run(args, ctx, callback) {
 exports.sendMessage = {
     name: 'send_message',
     description: 'Send a message to a person or group.',
-    criteria: 'Send a text, iMessage, or chat message now. Use for "text Sarah", "message Mom", "iMessage John", "send a WhatsApp to ...", or "send a Google Chat message to ...". Only use this when the user explicitly asks to send a message. Do not use it to read messages, to tell the user something ("tell me the weather"), to call or email someone, or for a reminder. A phone call, video call, or email is not a message.',
+    criteria: 'Send a text, SMS, iMessage, WhatsApp, Telegram, Google Chat, or Beeper message to a person now. Use for "text Sarah", "message Mom", "iMessage John", "send a WhatsApp to ...", or "send a Google Chat message to ...". Never for a phone call, video call, FaceTime, email, or mail. Not for reading messages, being told something ("tell me the weather"), or reminders.',
     fields: {
         recipient: {
             type: 'text',

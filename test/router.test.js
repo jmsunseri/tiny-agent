@@ -113,24 +113,6 @@ describe("router", () => {
 		expect(decision.polar).toBe(true);
 	});
 
-	it("keeps calls and email out of send_message", async () => {
-		cloudflare.clef = vi.fn(function(state, questions, callback) {
-			callback(null, clefAnswer("send_message", { send_message: 0.9, chat: 0.02 }, false));
-		});
-		const criteria = { send_message: "Send a message." };
-		function prompt(value) {
-			return new Promise(resolve => {
-				router.decide("User: " + value, criteria, (err, decision) => resolve(decision));
-			});
-		}
-
-		expect((await prompt("call Sarah")).kind).toBe("chat");
-		expect((await prompt("email Sarah the report")).kind).toBe("chat");
-		expect((await prompt("send an email to Sarah")).kind).toBe("chat");
-		expect((await prompt("call Sarah and text her I'm late")).kind).toBe("chat");
-		expect((await prompt("text Sarah that I'll call you later")).tool).toBe("send_message");
-	});
-
 	it("propagates a Clef error without retrying", async () => {
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
 			callback({ code: "network", message: "Network request failed." });

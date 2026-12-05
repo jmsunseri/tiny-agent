@@ -88,6 +88,25 @@ describe("tool contract", () => {
 		}
 	});
 
+	it("early-finishes deterministic action tools but not data queries", () => {
+		const actionTools = [
+			"save_note", "update_note", "delete_note", "undo_note_change",
+			"send_message", "smart_home", "calculate", "convert", "find_phone",
+			"set_timer", "set_alarm", "cancel_timer", "cancel_alarm",
+			"set_reminder", "delete_reminder",
+		];
+		for (const name of actionTools) {
+			const tool = tools.find(name);
+			expect(tool, name).toBeTruthy();
+			expect(tool.earlyFinishOnSuccess, name).toBe(true);
+		}
+		for (const name of ["get_notes", "get_reminders", "get_timers", "get_alarms", "weather", "websearch"]) {
+			const tool = tools.find(name);
+			expect(tool, name).toBeTruthy();
+			expect(tool.earlyFinishOnSuccess, name).toBeUndefined();
+		}
+	});
+
 	it("offers every routable tool to the router and every chat tool to the model", () => {
 		const criteria = tools.criteria();
 		const chat = tools.chatTools();

@@ -30,6 +30,12 @@
 - **Smart-home freshness:** omit offline Google Home devices and unavailable
   Home Assistant entities from the control catalog, and mark listed devices as
   `(on)`, `(off)`, or `(power unknown)`.
+- **Deterministic acknowledgements:** successful note, message, timer, alarm,
+  reminder, find-phone, conversion, calculation and smart-home actions now use
+  their tool text as the final reply even when chat was chosen, so the app does
+  not spend another model call to say "Noted", "Deleted", "Sent", or similar.
+- **Note prompt cleanup:** the model is no longer asked to generate "Noted";
+  the app sends the acknowledgement itself.
 
 ## 0.3.0 — 2026-12-04
 

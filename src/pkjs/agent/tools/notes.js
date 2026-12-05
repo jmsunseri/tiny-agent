@@ -776,6 +776,7 @@ exports.saveNote = {
     required: [],
     requiresKeys: [],
     noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Saving the note...';
     },
@@ -802,6 +803,7 @@ exports.updateNote = {
     required: ['change'],
     requiresKeys: [],
     noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Updating the note...';
     },
@@ -841,6 +843,7 @@ exports.deleteNote = {
     required: [],
     requiresKeys: [],
     noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Deleting the note...';
     },
@@ -861,6 +864,7 @@ exports.undoNote = {
     required: [],
     requiresKeys: [],
     noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Undoing the change...';
     },

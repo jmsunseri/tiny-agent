@@ -155,6 +155,8 @@ exports.setReminder = {
     },
     required: ['what'],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Setting the reminder...';
     },
@@ -186,6 +188,8 @@ exports.deleteReminder = {
     },
     required: [],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Deleting the reminder...';
     },

@@ -458,6 +458,8 @@ module.exports = {
     },
     required: ['from', 'to'],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Converting units...';
     },

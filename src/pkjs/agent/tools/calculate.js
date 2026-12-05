@@ -351,6 +351,7 @@ module.exports = {
     // calls this tool. The router does not offer it.
     noRouter: true,
     noSynthesis: true,
+    earlyFinishOnSuccess: true,
     fields: {
         expression: {
             type: 'text',

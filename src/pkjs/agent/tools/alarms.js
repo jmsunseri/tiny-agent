@@ -335,13 +335,15 @@ exports.setTimer = {
         minute: {
             type: 'number',
             integer: true,
-            instructions: 'The minute component of ends_at, from 0 to 59, when the user names minutes. Leave this null when the user names only an hour so the timer ends on the hour.'
+            instructions: 'The minute component of ends_at, from 0 to 59. Set this whenever the user names a minute, including "8:09", "8 09", "eight oh nine", or "half past eight". Set 0 when the user names only an hour such as "8 am" or "3 pm". Do not leave this null when the user names a minute.'
         },
         name: nameField,
         destination: destinationField
     },
     required: [],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Setting a timer...';
     },
@@ -361,13 +363,15 @@ exports.setAlarm = {
         minute: {
             type: 'number',
             integer: true,
-            instructions: 'The minute component of the alarm time, from 0 to 59, when the user names minutes. Leave this null when the user names only an hour so the alarm lands on the hour.'
+            instructions: 'The minute component of the alarm time, from 0 to 59. Set this whenever the user names a minute, including "7:30", "7 30", "seven thirty", or "half past seven". Set 0 when the user names only an hour such as "8 am" or "3 pm". Do not leave this null when the user names a minute.'
         },
         name: nameField,
         destination: destinationField
     },
     required: ['time'],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Setting an alarm...';
     },
@@ -407,6 +411,8 @@ exports.cancelTimer = {
     fields: { name: nameField },
     required: [],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Cancelling the timer...';
     },
@@ -420,6 +426,8 @@ exports.cancelAlarm = {
     fields: { name: nameField },
     required: [],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Cancelling the alarm...';
     },

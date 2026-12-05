@@ -85,6 +85,43 @@ describe("engine note turns", () => {
 		expect(notes.all()[0].content).toBe("I want pizza for dinner.");
 	});
 
+	it("does not call the model again for a note saved from an explicit chat turn", async () => {
+		localStorage.setItem("clay-settings", JSON.stringify({
+			CF_ACCOUNT_ID: "account",
+			CF_API_TOKEN: "token",
+			NOTE_AI_CLEAN: false,
+		}));
+		calls = [];
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "chat",
+				reason: "model-choice",
+				needsSynthesis: false,
+				usesPrior: false,
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, messages, tools, chatOptions, callback) {
+			calls.push({ messages, tools, chatOptions });
+			if (calls.length === 1) {
+				callback(null, {
+					text: "",
+					toolCalls: [{ name: "save_note", arguments: { content: "buy milk" } }],
+				});
+				return;
+			}
+			callback(null, { text: "Noted" });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await turn("remember to buy milk");
+
+		expect(result).toEqual({ error: null, text: "Noted" });
+		expect(calls).toHaveLength(1);
+		expect(notes.all()[0].content).toBe("buy milk");
+	});
+
 	it("saves the previous assistant reply for a 'save that' request", async () => {
 		localStorage.setItem("clay-settings", JSON.stringify({
 			CF_ACCOUNT_ID: "account",

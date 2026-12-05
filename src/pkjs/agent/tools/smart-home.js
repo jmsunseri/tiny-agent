@@ -17,6 +17,7 @@ exports.smartHome = {
     required: [],
     requiresKeys: [],
     noSynthesis: true,
+    earlyFinishOnSuccess: true,
     available: smartHome.available,
     thought: function() {
         return 'Controlling your home...';

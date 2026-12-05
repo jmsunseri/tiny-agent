@@ -41,6 +41,7 @@ exports.sendMessage = {
     required: ['recipient', 'text'],
     requiresKeys: [],
     noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Sending the message...';
     },

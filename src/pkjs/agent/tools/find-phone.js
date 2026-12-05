@@ -26,6 +26,8 @@ exports.findPhone = {
     },
     required: [],
     requiresKeys: [],
+    noSynthesis: true,
+    earlyFinishOnSuccess: true,
     thought: function() {
         return 'Ringing your phone...';
     },

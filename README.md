@@ -220,6 +220,7 @@ A tool is one object in `src/pkjs/agent/tools/<name>.js`, registered once in `sr
 - `run(args, ctx, callback)` owns the work and returns `{ ok, text, data }`.
 - `formatResult(result, args, ctx)` returns the deterministic `{ text, attribution }` for the fast path. A tool without it falls back to `result.text`.
 - `requiresKeys` / `requiresSetting` hide a tool when it cannot work. `available()` can hide a tool whose dependency appears at runtime, such as an installed plugin. `noRouter`, `noChat`, `noSynthesis` and `alwaysSynthesis` opt out of a pipeline stage.
+- `earlyFinishOnSuccess` uses the tool's deterministic text as the final reply even when the chat fallback called the tool. This avoids a second model call just to produce an acknowledgement such as "Noted" or "Deleted". Use it for action tools with a fixed acknowledgement, not for data queries that the chat model may need to reason over.
 - Optional flow hooks keep special behaviour in the tool: `resolveArgs(ctx)` reuses already-resolved facts, `onExtractIssue(issues, ctx)` recovers from a bad extraction, `onFailure(result, ctx, args)` names another tool to try, and `resultFlow(ctx, tool, result, args, deps)` owns a multi-step result policy such as web search.
 
 Tests live next to the tool (`test/<name>.test.js`). `test/tools-contract.test.js` checks every registered tool for unique names, valid fields, required-field questions and supported hooks.

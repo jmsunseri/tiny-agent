@@ -162,7 +162,7 @@ function systemPrompt(ctx) {
     parts.push('Be extremely brief: at most 60 words, no markdown, no lists.');
     parts.push('Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool.');
     parts.push('A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear.');
-    parts.push('When you save or update a note, reply only "Noted"; never say "Noted" unless you actually called save_note or update_note. When you delete a note, reply only "Deleted". Never read a note back unless the user asked to hear it.');
+    parts.push('Never say "Noted" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say "Deleted" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it.');
     parts.push('Alarms, timers, and reminders are different things; use the matching tool.');
     parts.push('Current local time: ' + nowSentence() + '.');
     parts.push('Times you gave earlier are already in the user\'s local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user\'s timezone, the time does not change.');
@@ -370,7 +370,13 @@ function runChat(ctx, options, callback) {
                 }
                 var tool = tools.get(call.name);
                 tools.execute(call.name, args, ctx, function(result) {
-                    if (options.allowEarlyFinish && result.ok && tool && !tool.alwaysSynthesis) {
+                    // Some tools have a deterministic acknowledgement that is
+                    // already the complete reply. Use it even when the router
+                    // explicitly chose chat, instead of spending another model
+                    // call to say "Noted" or "Deleted".
+                    var earlyFinish = options.allowEarlyFinish ||
+                        !!(tool && tool.earlyFinishOnSuccess);
+                    if (earlyFinish && result.ok && tool && !tool.alwaysSynthesis) {
                         var reply = templates.forTool(call.name, args, result, ctx);
                         finish(reply.text, callback, reply.attribution);
                         return;

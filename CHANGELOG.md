@@ -36,6 +36,9 @@
   not spend another model call to say "Noted", "Deleted", "Sent", or similar.
 - **Note prompt cleanup:** the model is no longer asked to generate "Noted";
   the app sends the acknowledgement itself.
+- **Dictation animation:** hold the watch app's loading indicators for half a
+  second after dictation closes, so they do not fight the dictation screen's
+  dismissal animation.
 
 ## 0.3.0 — 2026-12-04
 

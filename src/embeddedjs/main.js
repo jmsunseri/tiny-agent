@@ -126,6 +126,7 @@ let timers = loadTimers();
 let pending = false;
 let dictating = false;
 let dictationTimer = null;
+let dictationEndedAt = 0;
 let selectDown = false;
 let queuedPrompts = [];
 let setupHintShown = false;
@@ -169,6 +170,9 @@ const PAD = 4;
 const MESSAGE_GAP = 4;
 const DOTS_HEIGHT = 16;
 const MIC_SIZE = 16;
+// Give the system dictation screen time to animate away before the watch app
+// starts its own animations. Two animations at once glitch the display.
+const DICTATION_SETTLE_MS = 500;
 const HINT_TEXT = "Add your Cloudflare details in the Pebble app settings.";
 const CHEVRON_TOP = ROUND ? 88 : 14;
 const CHEVRON_BOTTOM = H - (ROUND ? 88 : 14);
@@ -200,6 +204,7 @@ let lineHeight = 18;
 let footerLineHeight = 14;
 const FOOTER_FONT_SIZE = FONT_STEPS[0];
 let dotsTimer = null;
+let dotsStartTimer = null;
 let dotsFrame = 0;
 
 function fontSize() {
@@ -686,7 +691,7 @@ function startLoadingAnimation() {
 		return;
 	loadingFrame = 0;
 	loadingTimer = setInterval(function() {
-		if (!historyLoading || history.length || alert || dictating)
+		if (!historyLoading || history.length || alert || dictating || dictationSettleRemaining())
 			return;
 		loadingFrame = (loadingFrame + 1) % 6;
 		drawLoading();
@@ -731,7 +736,8 @@ function draw() {
 		return;
 	}
 	if (historyLoading && !history.length) {
-		drawLoading();
+		if (!dictating && !dictationSettleRemaining())
+			drawLoading();
 		return;
 	}
 	if (!history.length && historyError) {
@@ -748,7 +754,7 @@ function draw() {
 	drawBar();
 	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
 	drawPageAt(pageIndex, 0);
-	if (pending)
+	if (pending && !dictationSettleRemaining())
 		drawDots(pendingDotsY());
 	render.clip();
 	render.end();
@@ -824,6 +830,15 @@ function scrollPage(direction) {
 
 function startDots() {
 	stopDots();
+	const wait = dictationSettleRemaining();
+	if (wait > 0) {
+		dotsStartTimer = setTimeout(function() {
+			dotsStartTimer = null;
+			if (pending)
+				startDots();
+		}, wait);
+		return;
+	}
 	dotsTimer = setInterval(function() {
 		dotsFrame = (dotsFrame + 1) % 9;
 		drawDotsFrame();
@@ -831,6 +846,10 @@ function startDots() {
 }
 
 function stopDots() {
+	if (dotsStartTimer) {
+		clearTimeout(dotsStartTimer);
+		dotsStartTimer = null;
+	}
 	if (dotsTimer) {
 		clearInterval(dotsTimer);
 		dotsTimer = null;
@@ -1073,6 +1092,18 @@ function handleSettings(raw) {
 /* Dictation                                                           */
 /* ------------------------------------------------------------------ */
 
+function dictationSettleRemaining() {
+	const remaining = DICTATION_SETTLE_MS - (Date.now() - dictationEndedAt);
+	return remaining > 0 ? remaining : 0;
+}
+
+function endDictation() {
+	if (!dictating)
+		return;
+	dictating = false;
+	dictationEndedAt = Date.now();
+}
+
 let dictation = null;
 
 function createDictation() {
@@ -1082,7 +1113,7 @@ function createDictation() {
 		dictation = new Dictation({
 			byteLength: PROMPT_MAX,
 			onReadable() {
-				dictating = false;
+				endDictation();
 				if (dictationTimer) {
 					clearTimeout(dictationTimer);
 					dictationTimer = null;
@@ -1092,7 +1123,7 @@ function createDictation() {
 					queuePrompt(String(text).trim());
 			},
 			onError(status) {
-				dictating = false;
+				endDictation();
 				if (dictationTimer) {
 					clearTimeout(dictationTimer);
 					dictationTimer = null;
@@ -1127,7 +1158,7 @@ function startDictation() {
 			clearTimeout(dictationTimer);
 		dictationTimer = setTimeout(function() {
 			dictationTimer = null;
-			dictating = false;
+			endDictation();
 		}, 30000);
 		session.start();
 	}
@@ -1439,7 +1470,10 @@ watch.addEventListener("didFocus", function(inFocus) {
 	if (!inFocus)
 		return;
 	resetAutoClose();
-	dictating = false;
+	// onReadable normally ends dictation first, but focus can return before
+	// that callback. Either way, hold our own animations off for a moment so
+	// they do not fight the dictation screen's dismissal.
+	endDictation();
 	if (dictationTimer) {
 		clearTimeout(dictationTimer);
 		dictationTimer = null;

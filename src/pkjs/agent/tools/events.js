@@ -16,6 +16,7 @@ var http = require('../http');
 var log = require('../log');
 var eventTime = require('../event-time');
 var websearch = require('./websearch');
+var replies = require('../replies');
 
 // Two pages and eight seconds each keep the worst case inside the watch's
 // 30-second turn budget even when the first page blocks CORS.
@@ -219,7 +220,7 @@ function run(args, ctx, callback) {
                     callback({
                         ok: true,
                         data: { event: null },
-                        text: 'No upcoming events are listed.'
+                        text: replies.noEvents()
                     });
                     return;
                 }
@@ -272,6 +273,11 @@ module.exports = {
         subject: {
             type: 'text',
             question: 'Which team, artist, or event?',
+            questions: [
+                'Which team, artist, or event?',
+                'Who or what should I look up?',
+                'Which one? Team, artist, show.'
+            ],
             instructions: 'The team, artist, venue, or event to look up. Use the name from the request, or the resolved reference in the state for a follow-up such as "who do they play next?".',
             acceptGrounded: true
         }
@@ -297,7 +303,7 @@ module.exports = {
         return null;
     },
     thought: function() {
-        return 'Checking the schedule...';
+        return replies.progress('Checking the schedule');
     },
     run: run
 };

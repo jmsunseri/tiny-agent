@@ -662,7 +662,7 @@ function getNotes(args, ctx, callback) {
     }
     var list = notes.all();
     if (!list.length) {
-        callback({ ok: true, text: 'You have no notes.', data: { notes: [] } });
+        callback({ ok: true, text: replies.noNotes(), data: { notes: [] } });
         return;
     }
     var parts = [];
@@ -702,7 +702,7 @@ function deleteNote(args, ctx, callback) {
     if (allNotesRequested(find, request)) {
         var list = notes.all();
         if (!list.length) {
-            callback({ ok: false, error: 'You have no notes.' });
+            callback({ ok: false, error: replies.noNotes() });
             return;
         }
         var count = notes.removeAll();
@@ -721,7 +721,7 @@ function deleteNote(args, ctx, callback) {
     if (!note) {
         callback({
             ok: false,
-            error: find ? 'I couldn\'t find that note.' : 'You have no notes.'
+            error: find ? 'I couldn\'t find that note.' : replies.noNotes()
         });
         return;
     }
@@ -779,7 +779,7 @@ exports.saveNote = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Saving the note...';
+        return replies.progress('Saving the note');
     },
     run: saveNote
 };
@@ -798,6 +798,11 @@ exports.updateNote = {
             type: 'text',
             acceptGrounded: true,
             question: 'What should I change?',
+            questions: [
+                'What should I change?',
+                'Change what?',
+                'What is the change?'
+            ],
             instructions: 'The change to make, exactly as the user stated it. When the request refers to the previous reply ("add that to my list"), use the information in the assistant\'s most recent reply. For example "add carrots and remove celery". Do not include the note reference.'
         }
     },
@@ -806,7 +811,7 @@ exports.updateNote = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Updating the note...';
+        return replies.progress('Updating the note');
     },
     run: updateNote
 };
@@ -825,7 +830,7 @@ exports.getNotes = {
     required: [],
     requiresKeys: [],
     thought: function() {
-        return 'Checking the notes...';
+        return replies.progress('Checking the notes');
     },
     run: getNotes
 };
@@ -846,7 +851,7 @@ exports.deleteNote = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Deleting the note...';
+        return replies.progress('Deleting the note');
     },
     run: deleteNote
 };
@@ -867,7 +872,7 @@ exports.undoNote = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Undoing the change...';
+        return replies.progress('Undoing the change');
     },
     run: undoNote
 };

@@ -2,6 +2,8 @@
  * Local time tool. No network, no keys.
  */
 
+var replies = require('../replies');
+
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -32,7 +34,7 @@ module.exports = {
     required: [],
     requiresKeys: [],
     thought: function() {
-        return 'Checking the time...';
+        return replies.progress('Checking the time');
     },
     run: function(args, ctx, callback) {
         var now = new Date();

@@ -130,6 +130,6 @@ describe("reminder tools", () => {
 	it("reports an empty list", async () => {
 		lib.all = () => [];
 		const result = await new Promise(resolve => reminders.getReminders.run({}, {}, resolve));
-		expect(result.text).toBe("You have no reminders.");
+		expect(replies.lists.noReminders).toContain(result.text);
 	});
 });

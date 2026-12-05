@@ -209,6 +209,7 @@ describe("cloudflare client", () => {
 					instructions: "The note.",
 					acceptGrounded: true,
 					question: "What should the note say?",
+					questions: ["What should the note say?", "What is the note?"],
 				},
 			}, "2026-01-01", (err, value) => resolve({ err, value }));
 		});

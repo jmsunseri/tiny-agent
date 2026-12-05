@@ -329,6 +329,14 @@ function check(item, row) {
                 failures.push('reply lacks "' + needle + '"');
             }
         }
+        // A clarification prompt is picked from the field's phrasings, so any
+        // one of them counts.
+        if (item.expectReplyOneOf) {
+            const reply = String(row.reply || '');
+            if (!item.expectReplyOneOf.some(one => reply.indexOf(one) !== -1)) {
+                failures.push('reply "' + reply + '" is not one of ' + item.expectReplyOneOf.length + ' phrasings');
+            }
+        }
         if (item.expectError) {
             if (!row.error) {
                 failures.push('expected an error');

@@ -10,6 +10,7 @@ var log = require('../log');
 var webResult = require('../web-result');
 var wikipedia = require('./wikipedia');
 var text = require('../text');
+var replies = require('../replies');
 
 var MAX_RESULTS = 10;
 // Brave's extra snippets are only returned on its AI plans. Keep asking for
@@ -196,6 +197,11 @@ exports.websearch = {
         query: {
             type: 'text',
             question: 'What should I search for?',
+            questions: [
+                'What should I search for?',
+                'Search for what?',
+                'What should I look up?'
+            ],
             instructions: 'A complete web search query that preserves every important term and qualifier from the request, including names, numbers, currencies, dates, and locations. Do not shorten the request to a keyword or drop words that change the question. For exchange-rate questions, include both currencies and the words "exchange rate".',
             acceptGrounded: true
         }
@@ -236,7 +242,7 @@ exports.websearch = {
     resolveArgs: webResult.resolveArgs,
     onExtractIssue: webResult.onExtractIssue,
     thought: function() {
-        return 'Searching the web...';
+        return replies.progress('Searching the web');
     },
     run: run
 };

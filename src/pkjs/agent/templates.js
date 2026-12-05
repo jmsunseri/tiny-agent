@@ -38,6 +38,11 @@ exports.clarification = function(tool, issues) {
     var issue = issues[0];
     var spec = issue.spec ||
         (tool && tool.fields && tool.fields[issue.field]) || {};
+    // A field can carry several phrasings of the same question; pick one so the
+    // same missing value does not always ask the same way.
+    if (spec.questions && spec.questions.length) {
+        return replies.pickFrom(spec.questions);
+    }
     if (spec.question) {
         return spec.question;
     }

@@ -4,6 +4,8 @@
  * arithmetic. No network, no keys, and no language parsing here.
  */
 
+var replies = require('../replies');
+
 // Canonical units. `factor` converts one unit to the dimension's base unit:
 // metres, kilograms, litres, metres per second, square metres and seconds.
 // Temperatures are affine, so they are converted by their own function.
@@ -447,12 +449,22 @@ module.exports = {
             type: 'text',
             acceptGrounded: true,
             question: 'Convert from what unit?',
+            questions: [
+                'Convert from what unit?',
+                'From what unit?',
+                'Which unit are you starting with?'
+            ],
             instructions: 'The unit being converted from, exactly as the user said it. In "how many kilometres in 5 miles", the source is miles.'
         },
         to: {
             type: 'text',
             acceptGrounded: true,
             question: 'Convert to what unit?',
+            questions: [
+                'Convert to what unit?',
+                'To what unit?',
+                'Which unit do you want?'
+            ],
             instructions: 'The unit to convert to, exactly as the user said it. In "how many kilometres in 5 miles", the target is kilometres.'
         }
     },
@@ -461,7 +473,7 @@ module.exports = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Converting units...';
+        return replies.progress('Converting units');
     },
     run: function(args, ctx, callback) {
         callback(convert(args, ctx));

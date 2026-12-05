@@ -8,6 +8,7 @@
  */
 
 var smartHome = require('../../lib/smart-home');
+var replies = require('../replies');
 
 exports.smartHome = {
     name: 'smart_home',
@@ -20,7 +21,7 @@ exports.smartHome = {
     earlyFinishOnSuccess: true,
     available: smartHome.available,
     thought: function() {
-        return 'Controlling your home...';
+        return replies.progress('Controlling your home');
     },
     run: function(args, ctx, callback) {
         smartHome.run(args, ctx, callback);

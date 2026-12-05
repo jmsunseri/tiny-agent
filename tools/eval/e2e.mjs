@@ -370,9 +370,12 @@ function expectNotes(expect, turns) {
     if (turns.length && expect.lastReplyKind) {
         const family = replies.lists[expect.lastReplyKind];
         const reply = String(turns[turns.length - 1].reply || '');
+        // A counted reply ("Deleted all 2 notes.") carries a number the family
+        // cannot, so it is a valid member of the deleted kind.
+        const counted = expect.lastReplyKind === 'deleted' && /^Deleted all \d+ notes?\.$/.test(reply);
         if (!family)
             failures.push('unknown reply kind "' + expect.lastReplyKind + '"');
-        else if (!family.includes(reply))
+        else if (!family.includes(reply) && !counted)
             failures.push('reply "' + reply + '" is not a ' + expect.lastReplyKind + ' acknowledgement');
     }
     return failures;

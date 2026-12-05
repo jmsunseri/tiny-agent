@@ -12,6 +12,7 @@ var log = require('../log');
 var settings = require('../settings');
 var text = require('../text');
 var location = require('../../location');
+var replies = require('../replies');
 
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -413,7 +414,7 @@ exports.weather = {
         return { text: weatherText(result, ctx) };
     },
     thought: function() {
-        return 'Checking the weather...';
+        return replies.progress('Checking the weather');
     },
     run: run
 };

@@ -30,6 +30,16 @@ describe("tool contract", () => {
 		}
 	});
 
+	it("keeps every progress line inside the shared list", () => {
+		for (const tool of all) {
+			if (typeof tool.thought !== "function") continue;
+			const line = tool.thought();
+			expect(typeof line, tool.name).toBe("string");
+			expect(line.length, tool.name).toBeGreaterThan(2);
+			expect(line, tool.name).not.toContain("{");
+		}
+	});
+
 	it("never requires a field the tool does not declare", () => {
 		for (const tool of all) {
 			const fields = tool.fields || {};

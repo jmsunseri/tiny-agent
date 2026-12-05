@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const eventsModule = require("../src/pkjs/agent/tools/events.js");
+const replies = require("../src/pkjs/agent/replies.js");
 const websearch = require("../src/pkjs/agent/tools/websearch.js");
 const http = require("../src/pkjs/agent/http.js");
 
@@ -124,11 +125,9 @@ describe("events tool", () => {
 
 		const result = await run({ subject: "New Orleans Saints" });
 
-		expect(result).toEqual({
-			ok: true,
-			data: { event: null },
-			text: "No upcoming events are listed.",
-		});
+		expect(result.ok).toBe(true);
+		expect(result.data).toEqual({ event: null });
+		expect(replies.lists.noEvents).toContain(result.text);
 	});
 
 	it("fails when no page could be read", async () => {

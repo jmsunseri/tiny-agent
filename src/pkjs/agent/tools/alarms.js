@@ -8,6 +8,7 @@ var watch = require('../../lib/watch');
 var indexFeed = require('../../lib/index-feed');
 var settings = require('../settings');
 var timeTool = require('./time');
+var replies = require('../replies');
 
 function plural(value, one, many) {
     return value + ' ' + (value === 1 ? one : many);
@@ -223,7 +224,7 @@ function getTimers(args, ctx, callback) {
         }
         var timers = (result.data || []);
         if (!timers.length) {
-            callback({ ok: true, text: 'No timers are running.', data: { timers: [] } });
+            callback({ ok: true, text: replies.noTimers(), data: { timers: [] } });
             return;
         }
         var parts = [];
@@ -255,7 +256,7 @@ function getAlarms(args, ctx, callback) {
         }
         var alarms = (result.data || []);
         if (!alarms.length) {
-            callback({ ok: true, text: 'No alarms are set.', data: { alarms: [] } });
+            callback({ ok: true, text: replies.noAlarms(), data: { alarms: [] } });
             return;
         }
         var parts = [];
@@ -345,7 +346,7 @@ exports.setTimer = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Setting a timer...';
+        return replies.progress('Setting a timer');
     },
     run: setTimer
 };
@@ -357,7 +358,12 @@ exports.setAlarm = {
     fields: {
         time: {
             type: 'datetime',
-            question: 'What time should that be for?',
+            question: 'When should the alarm go off?',
+            questions: [
+                'When should the alarm go off?',
+                'What time?',
+                'Which time do you mean?'
+            ],
             instructions: 'The local date and time the alarm should fire, in ISO 8601. If the user names a time that has already passed today, use tomorrow.'
         },
         minute: {
@@ -373,7 +379,7 @@ exports.setAlarm = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Setting an alarm...';
+        return replies.progress('Setting an alarm');
     },
     run: setAlarm
 };
@@ -386,7 +392,7 @@ exports.getTimers = {
     required: [],
     requiresKeys: [],
     thought: function() {
-        return 'Checking the timers...';
+        return replies.progress('Checking the timers');
     },
     run: getTimers
 };
@@ -399,7 +405,7 @@ exports.getAlarms = {
     required: [],
     requiresKeys: [],
     thought: function() {
-        return 'Checking the alarms...';
+        return replies.progress('Checking the alarms');
     },
     run: getAlarms
 };
@@ -414,7 +420,7 @@ exports.cancelTimer = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Cancelling the timer...';
+        return replies.progress('Cancelling the timer');
     },
     run: cancelTimer
 };
@@ -429,7 +435,7 @@ exports.cancelAlarm = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Cancelling the alarm...';
+        return replies.progress('Cancelling the alarm');
     },
     run: cancelAlarm
 };

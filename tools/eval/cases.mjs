@@ -416,7 +416,7 @@ export const CONVERT = [
         prompt: 'convert 5 miles',
         expectTool: 'convert',
         expectClarification: true,
-        expectReplyContains: 'Convert to what unit?',
+        expectReplyOneOf: ['Convert to what unit?', 'To what unit?', 'Which unit do you want?'],
         expect: 'Clairic finds no target; the engine asks for it instead of guessing',
     },
     {

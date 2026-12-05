@@ -19,6 +19,7 @@
  */
 
 var convert = require('./convert');
+var replies = require('../replies');
 
 var MAX_EXPRESSION_CHARS = 200;
 
@@ -357,13 +358,18 @@ module.exports = {
             type: 'text',
             acceptGrounded: true,
             question: 'What should I calculate?',
+            questions: [
+                'What should I calculate?',
+                'What should I work out?',
+                'Give me the numbers.'
+            ],
             instructions: 'The arithmetic expression to evaluate. Include the unit after each number, for example 12742 km / 4217 mi or 443.2 m - 330 m. Compatible units are converted automatically; + and - need the same dimension, and dividing two compatible measurements gives a ratio. Use + - * / ( ) and no equals sign.'
         }
     },
     required: ['expression'],
     requiresKeys: [],
     thought: function() {
-        return 'Calculating...';
+        return replies.progress('Calculating');
     },
     run: function(args, ctx, callback) {
         var expression = String(args.expression || '').replace(/^\s+|\s+$/g, '');

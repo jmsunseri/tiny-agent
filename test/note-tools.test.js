@@ -453,7 +453,7 @@ describe("note tools", () => {
 
 	it("says when there are no notes", async () => {
 		const result = await run(noteTools.getNotes, {}, {});
-		expect(result.text).toBe("You have no notes.");
+		expect(replies.lists.noNotes).toContain(result.text);
 	});
 
 	it("deletes the newest match or the newest note", async () => {

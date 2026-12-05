@@ -89,7 +89,7 @@ function setReminder(args, ctx, callback) {
 function getReminders(args, ctx, callback) {
     var reminders = lib.all();
     if (!reminders.length) {
-        callback({ ok: true, text: 'You have no reminders.', data: { reminders: [] } });
+        callback({ ok: true, text: replies.noReminders(), data: { reminders: [] } });
         return;
     }
     var parts = [];
@@ -142,6 +142,11 @@ exports.setReminder = {
         what: {
             type: 'text',
             question: 'What should I remind you about?',
+            questions: [
+                'What should I remind you about?',
+                'Remind you about what?',
+                'What is the reminder?'
+            ],
             instructions: 'What the user should be reminded about, phrased briefly.'
         },
         when: {
@@ -159,7 +164,7 @@ exports.setReminder = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Setting the reminder...';
+        return replies.progress('Setting the reminder');
     },
     run: setReminder
 };
@@ -172,7 +177,7 @@ exports.getReminders = {
     required: [],
     requiresKeys: [],
     thought: function() {
-        return 'Checking the reminders...';
+        return replies.progress('Checking the reminders');
     },
     run: getReminders
 };
@@ -192,7 +197,7 @@ exports.deleteReminder = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Deleting the reminder...';
+        return replies.progress('Deleting the reminder');
     },
     run: deleteReminder
 };

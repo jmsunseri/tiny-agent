@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const places = require("../src/pkjs/agent/tools/places.js");
+const replies = require("../src/pkjs/agent/replies.js");
 const http = require("../src/pkjs/agent/http.js");
 const location = require("../src/pkjs/location.js");
 const templates = require("../src/pkjs/agent/templates.js");
@@ -498,7 +499,8 @@ describe("location reply", () => {
 			ok: true,
 			data: { query: "pharmacy", location: "your location", places: [] },
 		}).text;
-		expect(reply).toBe("No pharmacy nearby.");
+		const filled = replies.lists.noPlaces.map(line => line.replace("{what}", "pharmacy"));
+		expect(filled).toContain(reply);
 	});
 
 	it("hands the model only the fields it needs, plus the attribution", () => {

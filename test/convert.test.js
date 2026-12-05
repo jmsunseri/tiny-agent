@@ -113,7 +113,7 @@ describe("convert registration", () => {
 	});
 
 	it("clarifies when a required unit is missing", () => {
-		expect(templates.clarification(tool, [{ field: "to" }]))
-			.toBe("Convert to what unit?");
+		expect(tool.fields.to.questions)
+			.toContain(templates.clarification(tool, [{ field: "to" }]));
 	});
 });

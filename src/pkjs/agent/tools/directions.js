@@ -15,6 +15,7 @@ var location = require('../../location');
 var places = require('./places');
 var route = require('../route');
 var text = require('../text');
+var replies = require('../replies');
 
 var ATTRIBUTION = 'courtesy Google Maps; © OpenStreetMap contributors';
 
@@ -172,7 +173,7 @@ exports.directions = {
         };
     },
     thought: function() {
-        return 'Checking directions...';
+        return replies.progress('Checking directions');
     },
     run: run
 };

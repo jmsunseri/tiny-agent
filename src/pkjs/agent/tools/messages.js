@@ -6,6 +6,7 @@
  */
 
 var messages = require('../../lib/messages');
+var replies = require('../replies');
 
 function run(args, ctx, callback) {
     messages.send({
@@ -24,12 +25,22 @@ exports.sendMessage = {
             type: 'text',
             acceptGrounded: true,
             question: 'Who should I message?',
+            questions: [
+                'Who should I message?',
+                'Message who?',
+                'Who is it going to?'
+            ],
             instructions: 'The person or group to message, as the user named them, such as "Sarah", "Mom", or "the team chat".'
         },
         text: {
             type: 'text',
             acceptGrounded: true,
             question: 'What should the message say?',
+            questions: [
+                'What should the message say?',
+                'What is the message?',
+                'What should I tell them?'
+            ],
             instructions: 'The exact message to send, without the command words. For "text Sarah that I am running late" use "I am running late". For "tell Mom happy birthday" use "happy birthday".'
         },
         connection: {
@@ -43,7 +54,7 @@ exports.sendMessage = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     thought: function() {
-        return 'Sending the message...';
+        return replies.progress('Sending the message');
     },
     run: run
 };

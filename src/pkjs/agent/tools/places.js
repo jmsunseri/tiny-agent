@@ -25,6 +25,7 @@ var log = require('../log');
 var settings = require('../settings');
 var text = require('../text');
 var location = require('../../location');
+var replies = require('../replies');
 
 var MAX_RESULTS = 5;
 var MAX_SYNTHESIS_RESULTS = 4;
@@ -538,7 +539,7 @@ function placesText(result) {
     var places = data.places || [];
     var what = text.clean(data.query) || 'places';
     if (!places.length) {
-        return 'No ' + what + ' nearby.';
+        return replies.noPlaces(what);
     }
     var parts = [];
     for (var i = 0; i < places.length && i < 3; i++) {
@@ -552,7 +553,7 @@ function placesText(result) {
         parts.push(name + ', ' + (place.distance || 'nearby') + where);
     }
     if (!parts.length) {
-        return 'No ' + what + ' nearby.';
+        return replies.noPlaces(what);
     }
     return parts.join('; ') + '.';
 }
@@ -644,7 +645,7 @@ exports.location = {
         };
     },
     thought: function() {
-        return 'Looking nearby...';
+        return replies.progress('Looking nearby');
     },
     run: run
 };

@@ -20,6 +20,7 @@
     "eval:convert": "node tools/eval/convert-check.mjs",
     "eval:timer": "node tools/eval/timer-check.mjs",
     "eval:find-phone": "node tools/eval/find-phone-check.mjs",
+    "eval:messages": "node tools/eval/messages-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
     "eval:e2e": "node tools/eval/e2e.mjs",
     "eval:scopes": "node tools/eval/e2e.mjs --scopes",

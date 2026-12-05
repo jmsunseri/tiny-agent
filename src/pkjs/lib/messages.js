@@ -61,6 +61,30 @@ function addAlias(out, value) {
     }
 }
 
+var GENERIC_CONNECTIONS = {
+    text: true,
+    texts: true,
+    texting: true,
+    message: true,
+    messages: true,
+    chat: true,
+    send: true
+};
+
+function connectionName(value) {
+    return normalize(value).replace(/^(on|via|using|with|through)\s+/, '');
+}
+
+function requestedConnection(value) {
+    var name = connectionName(value);
+    return !name || GENERIC_CONNECTIONS[name] ? '' : name;
+}
+
+function isBeeper(value) {
+    return value === 'beeper' || value === 'beeper (index)' ||
+        value === 'beeper index' || value === 'beeper chat';
+}
+
 function samePhone(a, b) {
     if (!a || !b) {
         return false;
@@ -408,6 +432,15 @@ function send(args, callback) {
     var recipient = trim(args.recipient);
     if (!recipient) {
         done({ ok: false, code: 'recipient', error: 'Who should I message?' });
+        return;
+    }
+    var connection = requestedConnection(args.connection);
+    if (connection && !isBeeper(connection)) {
+        done({
+            ok: false,
+            code: 'unsupported',
+            error: 'Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.'
+        });
         return;
     }
     var plugin = discoverPlugin();

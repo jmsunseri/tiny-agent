@@ -45,6 +45,7 @@ describe("send message tool", () => {
 		expect(tools.criteria().send_message).toContain("Beeper");
 		const schema = tools.chatTools().find(entry => entry.name === "send_message");
 		expect(schema.parameters.required).toEqual(["recipient", "text"]);
+		expect(schema.parameters.properties.connection).toBeTruthy();
 	});
 
 	it("sends through Beeper (Index) and remembers the contact", async () => {
@@ -85,6 +86,26 @@ describe("send message tool", () => {
 			{ contact_name: "Mom", text: "Happy birthday" },
 			{ contact_name: "Jane Doe", text: "Call me" },
 		]);
+	});
+
+	it("accepts Beeper as the named service", async () => {
+		const invoke = installInvoke(() => ({ ok: true, text: "Sent to Sarah" }));
+		const result = await send({ recipient: "Sarah", text: "Hi", connection: "on Beeper" });
+		expect(result.ok).toBe(true);
+		expect(invoke).toHaveBeenCalledWith(expect.objectContaining({
+			plugin: messages.BEEPER_PLUGIN,
+			action: messages.BEEPER_ACTION,
+		}));
+	});
+
+	it("refuses iMessage and SMS until the Chat plugin is public", async () => {
+		const invoke = installInvoke(() => ({ ok: true, text: "Sent to Sarah" }));
+		const imessage = await send({ recipient: "Sarah", text: "Hi", connection: "iMessage" });
+		expect(imessage).toMatchObject({ ok: false, code: "unsupported" });
+		expect(imessage.error).toContain("Only Beeper");
+		const sms = await send({ recipient: "Sarah", text: "Hi", connection: "SMS" });
+		expect(sms).toMatchObject({ ok: false, code: "unsupported" });
+		expect(invoke).not.toHaveBeenCalled();
 	});
 
 	it("reports a missing Beeper (Index) plugin", async () => {

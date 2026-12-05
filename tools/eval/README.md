@@ -50,6 +50,7 @@ npm run eval:directions # alpha walking/driving route summaries and follow-up tr
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
 npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
+npm run eval:messages # messaging routing, recipient/text extraction and Beeper bridge calls
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:score    # one model across the chat-dependent families (score card)
@@ -285,6 +286,28 @@ npm run eval:find-phone -- --strict
 
 The JSON report is `tools/eval/out/find-phone-report.json`. The eval spends
 Clef and Clairic neurons but no Brave quota.
+
+## Evaluating messaging
+
+`messages-check.mjs` runs the production resolver, router and Clairic, then
+executes the `send_message` tool against a stubbed Beeper (Index) bridge.
+Positive phrasings must route to `send_message`, split the recipient from the
+message text, extract an optional service name separately, and make exactly one
+`send_instant_message` call. The message text must not contain the command
+words or the service name. iMessage and SMS phrasings must be refused before
+the bridge is called, because only Beeper is supported until the Chat plugin is
+public. Controls keep reminders, reading a reply, weather, phone calls and email
+out of `send_message`.
+
+```bash
+npm run eval:messages -- --dry
+npm run eval:messages -- --only=msg-text-late,msg-beeper,msg-imessage
+npm run eval:messages -- --strict
+```
+
+The JSON report is `tools/eval/out/messages-report.json`. The eval spends Clef
+and Clairic neurons but no Brave quota. It is manual; `--strict` makes a
+routing, extraction or bridge-call failure exit non-zero.
 
 ## Evaluating end to end
 

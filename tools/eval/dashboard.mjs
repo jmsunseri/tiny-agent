@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { OUT_DIR, REPO_ROOT, die } from './config.mjs';
 import {
     QUESTIONS, MULTI, CONTEXT, WEATHER, CONVERT, TIMER, FIND_PHONE,
-    MESSAGES, PAIRS, SCOPES, CALC, NEARBY, DIRECTIONS,
+    MESSAGES, SMART_HOME, PAIRS, SCOPES, CALC, NEARBY, DIRECTIONS,
 } from './cases.mjs';
 import { CLEAN, EDIT, SCENARIOS } from './notes-cases.mjs';
 
@@ -363,6 +363,7 @@ indexCases('convert', CONVERT);
 indexCases('timer', TIMER);
 indexCases('find-phone', FIND_PHONE);
 indexCases('messages', MESSAGES);
+indexCases('smart-home', SMART_HOME);
 indexCases('pair', PAIRS);
 indexCases('scope', SCOPES);
 indexCases('calc', CALC);
@@ -383,6 +384,9 @@ function expectedKeys(item) {
         'expectMode', 'expectIndex', 'expectClock', 'expectMinute',
         'expectDuration', 'expectDestination', 'expectTravel',
         'expectRefusal', 'expectAttribution', 'expectUnit', 'requireTools',
+        'expectProvider', 'expectAction', 'expectArgs', 'expectCalls',
+        'expectNoCalls', 'expectCatalogContains', 'expectClairicCalls',
+        'expectClefCalls', 'expectDeviceCountAtLeast',
     ];
     for (var i = 0; i < keys.length; i++) {
         if (item[keys[i]] !== undefined) expected[keys[i]] = item[keys[i]];
@@ -525,7 +529,7 @@ function isFollowUpCase(entry, stage) {
     // follow-up reference. Only use the pronoun cue for free-form chat cases.
     var actionKinds = {
         messages: true, 'find-phone': true, timer: true, convert: true,
-        weather: true, nearby: true, directions: true,
+        weather: true, nearby: true, directions: true, 'smart-home': true,
     };
     if (actionKinds[kind]) return false;
     return PRIOR_CUES.test(String(entry.prompt || ''));
@@ -1278,6 +1282,59 @@ function messagesEntries(file, data) {
     return entries;
 }
 
+function smartHomeEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var calls = row.calls || [];
+        var metrics = [
+            { label: 'Provider', value: row.provider || '-' },
+            { label: 'Action', value: row.action || '-' },
+            { label: 'Calls', value: row.clef + ' Clef / ' + row.clairicCalls + ' Clairic' },
+            { label: 'Catalog', value: (row.catalogSize || 0) + ' devices' },
+            { label: 'Time', value: row.ms + ' ms' },
+        ];
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var traceText = weatherTraceText(row.traces || []);
+        var callText = calls.length ? calls.map(function(call) {
+            return call.provider + ' ' + call.action + ' ' + JSON.stringify(call.args || {});
+        }).join('\n') : 'none';
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'smart-home',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'smart-home') + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'smart-home',
+            failures: row.failures || [],
+            extracted: null,
+            result: row.failures && row.failures.length ? 'fail' :
+                (row.error ? 'error' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                { label: 'Plugin calls', text: callText },
+                row.catalogSample ? { label: 'Catalog sample', text: row.catalogSample } : null,
+                traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            stages: stagesFromTraces(row.traces),
+            executedTools: calls.length ? ['smart_home'] : [],
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 function findPhoneEntries(file, data) {
     var entries = [];
     var cases = data.cases || [];
@@ -1446,6 +1503,15 @@ export function normalizeReport(file, data) {
             effort: '',
             generatedAt: data.generatedAt || '',
             entries: messagesEntries(file, data),
+        };
+    }
+    if (data && data.family === 'smart-home' && data.cases && data.cases.length) {
+        return {
+            kind: 'smart-home',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: smartHomeEntries(file, data),
         };
     }
     if (data && data.cases && data.cases.length && data.cases[0].available !== undefined) {
@@ -1635,7 +1701,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report|messages-report|find-phone-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report|messages-report|find-phone-report|smart-home-report)\.json$/.test(file)) {
             var runData = readJson(full);
             if (runData && !runData.family) {
                 if (file === 'nearby-report.json') runData.family = 'nearby';
@@ -1969,6 +2035,7 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.directions { color: #86efac; border-color: #166534; }
 .badge.messages { color: #fdba74; border-color: #7c2d12; }
 .badge.find-phone { color: #93c5fd; border-color: #1e40af; }
+.badge.smart-home { color: #a7f3d0; border-color: #065f46; }
 .badge.pass { color: var(--good); border-color: #276749; }
 .badge.clarification { color: var(--warn); border-color: #6b5520; }
 .badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }

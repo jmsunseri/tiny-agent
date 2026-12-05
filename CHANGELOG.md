@@ -12,6 +12,18 @@
 - **Tool architecture:** deterministic formatting, clarification questions and
   special result flows now live with each tool. The agent loop no longer
   branches on a tool's name, and a contract test checks every registered tool.
+- **Smart home:** one `smart_home` tool controls devices through the installed
+  Hue, Google Home, or Home Assistant Bridge plugin. It builds a live device
+  catalog from the plugins’ sources, lets Clef choose the device and action, and
+  uses Clairic for brightness, colour temperature, volume, and thermostat
+  values. Credentials stay in the plugin. Supports on/off, toggle, brightness,
+  colour temperature, volume, mute, locks, thermostats, media playback, scenes,
+  scripts, automations, status, and listing. Adds the plugins' optional
+  read/control and `InvokeAction` permissions.
+- **Smart-home evals:** a 48-device fixture across Hue, Google Home, and Home
+  Assistant Bridge runs the production `smart_home` tool with live Clef and
+  Clairic, asserts the exact provider, action and arguments, and renders the
+  catalog, decisions and plugin calls in the dashboard.
 
 ## 0.3.0 — 2026-12-04
 

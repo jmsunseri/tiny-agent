@@ -71,6 +71,7 @@ describe("tool contract", () => {
 		const hooks = [
 			"formatResult", "clarify", "thought", "synthesisData",
 			"resultFlow", "resolveArgs", "onExtractIssue", "onFailure",
+			"available",
 		];
 		for (const tool of all) {
 			for (const hook of hooks) {

@@ -21,6 +21,7 @@
     "eval:timer": "node tools/eval/timer-check.mjs",
     "eval:find-phone": "node tools/eval/find-phone-check.mjs",
     "eval:messages": "node tools/eval/messages-check.mjs",
+    "eval:smart-home": "node tools/eval/smart-home-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
     "eval:e2e": "node tools/eval/e2e.mjs",
     "eval:scopes": "node tools/eval/e2e.mjs --scopes",
@@ -98,6 +99,42 @@
       {
         "name": "SetIndexAlarms",
         "reason": "To set timers and alarms in your phone's clock app when you choose the phone instead of the watch",
+        "required": false
+      },
+      {
+        "name": "HomeControl",
+        "plugin": "6f9c1a44-3d1e-4b8a-9c2f-0d5e7a1b3c40",
+        "reason": "To turn your Hue lights on or off and dim them when you ask Tiny",
+        "required": false
+      },
+      {
+        "name": "InvokeAction",
+        "plugin": "6f9c1a44-3d1e-4b8a-9c2f-0d5e7a1b3c40",
+        "reason": "To control your Hue lights when you ask Tiny",
+        "required": false
+      },
+      {
+        "name": "InvokeAction",
+        "plugin": "d93ea4f2-6bb2-4f51-a766-29dbe481c170",
+        "reason": "To control your Google Home devices when you ask Tiny",
+        "required": false
+      },
+      {
+        "name": "HomeRead",
+        "plugin": "a74370b6-929c-4ec0-b7ee-2fc6fca8db57",
+        "reason": "To read your Home Assistant entities when you ask Tiny about them",
+        "required": false
+      },
+      {
+        "name": "HomeControl",
+        "plugin": "a74370b6-929c-4ec0-b7ee-2fc6fca8db57",
+        "reason": "To control your Home Assistant devices when you ask Tiny",
+        "required": false
+      },
+      {
+        "name": "InvokeAction",
+        "plugin": "a74370b6-929c-4ec0-b7ee-2fc6fca8db57",
+        "reason": "To control your Home Assistant devices when you ask Tiny",
         "required": false
       }
     ],

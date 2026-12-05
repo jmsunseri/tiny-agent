@@ -50,6 +50,7 @@ npm run eval:directions # alpha walking/driving route summaries and follow-up tr
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
 npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
+npm run eval:smart-home # smart-home device catalog, Clef device/action, Clairic values and plugin calls
 npm run eval:messages # messaging routing, recipient/text extraction and Beeper bridge calls
 npm run eval:context  # context disclosure: history leakage and controller payload size
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
@@ -308,6 +309,30 @@ npm run eval:messages -- --strict
 The JSON report is `tools/eval/out/messages-report.json`. The eval spends Clef
 and Clairic neurons but no Brave quota. It is manual; `--strict` makes a
 routing, extraction or bridge-call failure exit non-zero.
+
+## Evaluating smart home
+
+`smart-home-check.mjs` builds one large device catalog from stubbed Hue, Google
+Home, and Home Assistant Bridge source payloads, then runs the production
+`smart_home` tool with live Clef and Clairic. Clef chooses the device and action
+from the catalog; Clairic extracts brightness, colour temperature, volume and
+thermostat values. The plugin bridge is stubbed so every case asserts the exact
+provider, plugin action and arguments that would be sent to the installed
+plugin. The fixture intentionally includes duplicate names across providers,
+locks, covers, thermostats, speakers, scenes, scripts, automations, sensors and
+groups, so the eval exercises the part of the pipeline that chooses the service.
+
+```bash
+npm run eval:smart-home -- --dry
+npm run eval:smart-home -- --only=sh-hue-desk-off,sh-google-tv-off,sh-ha-front-lock
+npm run eval:smart-home -- --strict
+```
+
+The JSON report is `tools/eval/out/smart-home-report.json`. The eval spends
+Clef and Clairic neurons but no Brave quota. `--strict` makes a wrong provider,
+wrong action, wrong argument, wrong catalog size or unexpected call exit
+non-zero. The dashboard renders the case with the live Clef/Clairic trace, the
+plugin call and the catalog sample.
 
 ## Evaluating end to end
 

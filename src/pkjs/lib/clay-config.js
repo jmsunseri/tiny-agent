@@ -326,6 +326,8 @@ function buildConfig(settings, allNotes, noteStats) {
 				"If \"Also save reminders to my Pebble reminder app\" is on, each new reminder is passed to the " +
 				"Pebble app and saved to the reminder destination you chose there. " +
 				"If a timer or alarm is set to use your phone, the Pebble app opens your phone's clock app to create it. " +
+				"Smart-home commands are sent to the Hue, Google Home, or Home Assistant Bridge plugin you installed; " +
+				"that plugin keeps its own credentials and connection. " +
 				"The watch keeps the last five exchanges in memory, plus your theme and pending timers. " +
 				"Reminders are stored on this phone and inserted into the Pebble timeline through the Rebble timeline service. " +
 				"Location uses the Pebble app's location permission and is used to answer weather questions. " +

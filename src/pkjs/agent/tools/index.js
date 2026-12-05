@@ -17,6 +17,7 @@ var places = require('./places');
 var directions = require('./directions');
 var findPhone = require('./find-phone');
 var messages = require('./messages');
+var smartHome = require('./smart-home');
 
 var TOOLS = [
     time,
@@ -30,6 +31,7 @@ var TOOLS = [
     alarms.cancelAlarm,
     findPhone.findPhone,
     messages.sendMessage,
+    smartHome.smartHome,
     reminders.setReminder,
     reminders.getReminders,
     reminders.deleteReminder,
@@ -56,6 +58,11 @@ function keyPresent(name) {
 }
 
 function isAvailable(tool) {
+    // Some tools depend on a plugin or device that appears at runtime. Their
+    // own check keeps the router and chat model from offering a dead action.
+    if (typeof tool.available === 'function' && !tool.available()) {
+        return false;
+    }
     var required = tool.requiresKeys || [];
     for (var i = 0; i < required.length; i++) {
         if (!keyPresent(required[i])) {

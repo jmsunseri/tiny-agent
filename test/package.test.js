@@ -34,6 +34,32 @@ describe("app manifest", () => {
 		expect(invoke.reason).toContain("Beeper");
 	});
 
+	it("declares the smart-home plugin permissions", () => {
+		const hue = pkg.pebble.usesPermissions.find(entry =>
+			entry.name === "HomeControl" &&
+			entry.plugin === "6f9c1a44-3d1e-4b8a-9c2f-0d5e7a1b3c40");
+		expect(hue).toMatchObject({ required: false });
+		expect(hue.reason).toContain("Hue");
+
+		const google = pkg.pebble.usesPermissions.find(entry =>
+			entry.name === "InvokeAction" &&
+			entry.plugin === "d93ea4f2-6bb2-4f51-a766-29dbe481c170");
+		expect(google).toMatchObject({ required: false });
+		expect(google.reason).toContain("Google Home");
+
+		const read = pkg.pebble.usesPermissions.find(entry =>
+			entry.name === "HomeRead" &&
+			entry.plugin === "a74370b6-929c-4ec0-b7ee-2fc6fca8db57");
+		expect(read).toMatchObject({ required: false });
+		expect(read.reason).toContain("Home Assistant");
+
+		const control = pkg.pebble.usesPermissions.find(entry =>
+			entry.name === "HomeControl" &&
+			entry.plugin === "a74370b6-929c-4ec0-b7ee-2fc6fca8db57");
+		expect(control).toMatchObject({ required: false });
+		expect(control.reason).toContain("Home Assistant");
+	});
+
 	it("declares the attribution message key", () => {
 		expect(pkg.pebble.messageKeys).toContain("Attribution");
 	});

@@ -21,6 +21,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Unit conversions stay deterministic: Clairic extracts the amount and unit names, then a local table does the arithmetic. “5 miles to km”, “how many cups in a gallon”, and “72F in C” are answered without the chat model.
 - “Find my phone” rings the phone through the Pebble app’s built-in Find My Phone source. The phone stops by itself after about a minute, or say “stop ringing my phone”.
 - Send messages through the Pebble app’s built-in **Beeper (Index)** plugin. Tiny remembers the contact name last used for each person. Approve contacts in the plugin’s settings first; unapproved recipients are refused rather than guessed. Beeper (Index) cannot send from the watch on iPhone yet.
+- Control lights, locks, thermostats, speakers, scenes, and routines through installed **Hue**, **Google Home**, or **Home Assistant Bridge** plugins. Tiny builds a catalog from the plugins’ device sources, then uses Clef to choose the device and action and Clairic to extract values.
 - Theme colours and a font-size override in Clay, an Index Integration section with the optional notes and reminder copies plus the phone timer/alarm toggles, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, and an optional AI cleanup toggle.
 
 ## A faster agent loop: resolve, route, extract, act, answer
@@ -133,6 +134,7 @@ npm run eval:directions # alpha walking/driving route summaries and follow-up tr
 npm run eval:convert   # unit conversion extraction, routing and deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and deterministic seconds
 npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
+npm run eval:smart-home # smart-home device catalog, Clef device/action, Clairic values and plugin calls
 npm run eval:context   # context disclosure and payload budgets
 npm run eval:e2e       # full agent turns with start-to-final-reply timing
 npm run eval:dashboard # current eval reports and Cloudflare models
@@ -195,6 +197,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/find-phone.js` | Find My Phone source subscription and ring/stop plugin actions |
 | `src/pkjs/agent/tools/find-phone.js` | Ring/stop tool routed from “find my phone” requests |
+| `src/pkjs/agent/tools/smart-home.js` | Unified smart-home tool for installed Hue, Google Home, and Home Assistant Bridge plugins |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
 | `src/pkjs/agent/tools/reminders.js` | Reminder tool and optional copy to the Index Agent reminder destination |
@@ -216,7 +219,7 @@ A tool is one object in `src/pkjs/agent/tools/<name>.js`, registered once in `sr
 - `fields` describes what Clairic extracts. A required field carries its own `question`, so a missing value asks the user without a central question table.
 - `run(args, ctx, callback)` owns the work and returns `{ ok, text, data }`.
 - `formatResult(result, args, ctx)` returns the deterministic `{ text, attribution }` for the fast path. A tool without it falls back to `result.text`.
-- `requiresKeys` / `requiresSetting` hide a tool when it cannot work. `noRouter`, `noChat`, `noSynthesis` and `alwaysSynthesis` opt out of a pipeline stage.
+- `requiresKeys` / `requiresSetting` hide a tool when it cannot work. `available()` can hide a tool whose dependency appears at runtime, such as an installed plugin. `noRouter`, `noChat`, `noSynthesis` and `alwaysSynthesis` opt out of a pipeline stage.
 - Optional flow hooks keep special behaviour in the tool: `resolveArgs(ctx)` reuses already-resolved facts, `onExtractIssue(issues, ctx)` recovers from a bad extraction, `onFailure(result, ctx, args)` names another tool to try, and `resultFlow(ctx, tool, result, args, deps)` owns a multi-step result policy such as web search.
 
 Tests live next to the tool (`test/<name>.test.js`). `test/tools-contract.test.js` checks every registered tool for unique names, valid fields, required-field questions and supported hooks.
@@ -260,6 +263,54 @@ control it. “Stop ringing my phone” stops it, and the phone stops by itself 
 about a minute. The app declares the optional `FindMyPhone` permission. If the
 permission is refused or the installed Pebble app does not expose the source,
 Tiny says the phone cannot be rung instead of failing the turn.
+
+## Smart home
+
+“Turn off the kitchen lights”, “dim the living room to 40%”, “set the thermostat
+to 70”, “lock the front door”, and “activate movie night” go through the
+installed smart-home plugin. Tiny does not store Hue, Google Home, or Home
+Assistant credentials: install and configure the plugin in the Pebble app, and
+the plugin keeps its own sign-in and settings. The tool stays hidden until at
+least one of those plugins is installed.
+
+1. **Build the catalog.** Tiny reads the Hue, Google Home, and Home Assistant
+   Bridge device sources: `home/light`, `home/room_lights`, and
+   `home/home_lights` from Hue; `home/device` and `home/automation` from Google
+   Home; and `agent/entity` from Home Assistant Bridge. Each entry records its
+   provider, id, name, room, type, capabilities, and current state.
+2. **Choose the device and action with Clef.** The request and the catalog are
+   sent to Clef with two questions: which device, and what action. Clef sees
+   every device’s provider, room, type, capabilities, and state, so two devices
+   with the same name are still distinct by provider. There is no word or regex
+   matching against device names. If the chosen action is not supported by the
+   chosen device, a repair Clef call offers only that device’s supported actions
+   plus a “none” option.
+3. **Extract values with Clairic.** Brightness, colour temperature, volume, and
+   thermostat setpoints are extracted by Clairic, including a thermostat unit
+   and mode when the user names them.
+4. **Call the plugin.** Hue receives `set_on` or `set_brightness` with the
+   catalog’s item and instance id. Google Home receives the exact device id.
+   Home Assistant Bridge receives the exact `entity_id` through `call_service`.
+   Scenes, scripts, automations, locks, covers, and media controls use the same
+   catalog-selected id.
+
+- **Hue** supports on/off, toggle, brightness, status, and listing lights, rooms,
+  and the all-lights group.
+- **Google Home** supports on/off, toggle, brightness, colour temperature,
+  volume, mute, locks, thermostats, media playback, scenes, and household
+  automations.
+- **Home Assistant Bridge** supports lights, switches, fans, locks, covers,
+  thermostats, speakers, scenes, scripts, automations, and sensors for status.
+- The catalog is bounded at 200 devices to keep the Clef choice payload
+  practical. Home Assistant controllable entities are placed before
+  status-only entities so lights, locks, and thermostats survive the cap.
+- If no device matches, or the chosen device cannot do the requested action,
+  Tiny says so instead of guessing. A plugin that is installed but not signed in
+  returns its own sign-in message; a refused permission points to the Pebble
+  app’s permission page.
+- The app declares the plugins’ read/control permissions and `InvokeAction`.
+  The command itself is a deterministic plugin call; routing and the device and
+  action decisions use Cloudflare Clef, and value extraction uses Clairic.
 
 ## Privacy and legal
 

@@ -17,7 +17,7 @@ const { notesListComponent } = require("./lib/notes-list");
 const { parse: parseNoteDeletions } = require("./lib/note-deletions");
 
 const SETTINGS_KEY = "clay-settings";
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 
 const REGISTRATION_CONFIG = [
 	{ type: "heading", defaultValue: "" },

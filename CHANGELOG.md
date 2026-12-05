@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — 2026-12-05
+
+- Fix the watch "memory full" error at startup on gabbro by giving the XS slot
+  pool 2 kB more room, taken from the chunk pool.
+
 ## 0.4.0 — 2026-12-05
 
 - **Messaging:** send texts and chats through the Pebble app's built-in

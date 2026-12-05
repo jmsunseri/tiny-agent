@@ -104,32 +104,11 @@ function chooseKind(choice, probabilities, confidence) {
     };
 }
 
-// A call or an email is not a message. Clef still sees "call Sarah" and
-// "email Sarah" as a send request because both name a person and an action, so
-// the router refuses those commands deterministically. The pattern only looks
-// at the leading command: "text Sarah that I'll call you later" is still a
-// message.
-var NON_MESSAGE_PROMPT = /^\s*(?:(?:send|write|compose)\s+(?:an?\s+)?(?:e-?mail|mail)|(?:send|write|compose)\s+\S+\s+(?:an?\s+)?(?:e-?mail|mail)|call|phone|dial|video\s*call|facetime|e-?mail|mail)\b/i;
-
-function lastUserLine(state) {
-    var lines = String(state || '').split('\n');
-    for (var i = lines.length - 1; i >= 0; i--) {
-        if (lines[i].indexOf('User: ') === 0) {
-            return lines[i].slice(6);
-        }
-    }
-    return '';
-}
-
-function isNonMessagePrompt(prompt) {
-    return NON_MESSAGE_PROMPT.test(String(prompt || ''));
-}
-
 function buildQuestions(toolCriteria) {
     var questions = {
         tool: {
             type: 'choice',
-            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task. Choose save_note only when the current request explicitly asks to save, note, or remember something, not for an ordinary statement of fact. Choose get_notes only when the current request explicitly asks to read a note or list, not for a question about something said earlier in the conversation. Choose weather only when the current request explicitly asks about weather, current conditions, temperature, rain, or what to wear; a bare place name or a follow-up about the food, sights, or culture of a place is not a weather request. Choose send_message only when the current request explicitly asks to send a message to someone. A phone call ("call Sarah"), a video call, an email ("email Sarah"), reading messages ("what did Sarah say?"), and being told something ("tell me the weather") are not message sends.',
+            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task. Choose save_note only when the current request explicitly asks to save, note, or remember something, not for an ordinary statement of fact. Choose get_notes only when the current request explicitly asks to read a note or list, not for a question about something said earlier in the conversation. Choose weather only when the current request explicitly asks about weather, current conditions, temperature, rain, or what to wear; a bare place name or a follow-up about the food, sights, or culture of a place is not a weather request. Choose send_message only when the current request explicitly asks to send a message to someone. A phone call ("call Sarah"), a video call, FaceTime, an email ("email Sarah"), reading messages ("what did Sarah say?"), and being told something ("tell me the weather") are not message sends. Choose chat for a phone call, video call, FaceTime, or email.',
             criteria: toolCriteria
         },
         needs_synthesis: {
@@ -188,12 +167,6 @@ exports.decide = function(state, toolCriteria, callback) {
             return;
         }
         var decision = evaluate(result, toolCriteria);
-        if (decision.tool === 'send_message' && isNonMessagePrompt(lastUserLine(state))) {
-            log.info('router.not-message', { choice: decision.tool });
-            decision.kind = 'chat';
-            decision.reason = 'not-a-message';
-            decision.tool = 'chat';
-        }
         decision.via = 'clef';
         log.info('router.decision', decision);
         callback(null, decision);
@@ -205,8 +178,6 @@ exports.CHAT_MARGIN = CHAT_MARGIN;
 exports.RESOLUTION_THRESHOLD = RESOLUTION_THRESHOLD;
 exports.CONTEXT_THRESHOLD = CONTEXT_THRESHOLD;
 exports.chooseKind = chooseKind;
-exports.isNonMessagePrompt = isNonMessagePrompt;
-exports.lastUserLine = lastUserLine;
 exports.resolutionQuestions = resolutionQuestions;
 exports.evaluateResolution = evaluateResolution;
 exports.buildQuestions = buildQuestions;

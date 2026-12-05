@@ -45,7 +45,7 @@ var TOOLS = [
     directions.directions
 ];
 
-var CHAT_CRITERIA = 'Open-ended conversation, explanations, advice, translations, or anything that no tool handles.';
+var CHAT_CRITERIA = 'Open-ended conversation, explanations, advice, translations, phone calls, video calls, FaceTime, email, or anything that no tool handles.';
 var MULTI_CRITERIA = 'The request asks for more than one action or tool, for example a timer and the weather.';
 
 function keyPresent(name) {

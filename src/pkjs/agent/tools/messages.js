@@ -17,8 +17,8 @@ function run(args, ctx, callback) {
 
 exports.sendMessage = {
     name: 'send_message',
-    description: 'Send a message through Beeper.',
-    criteria: 'Send a text or chat message now through Beeper. Use for "text Sarah", "message Mom", "send a message to ...", "iMessage Sarah", or "send an SMS to Sarah". Only use this when the user explicitly asks to send a message. Do not use it to read messages, to tell the user something ("tell me the weather"), to call or email someone, or for a reminder. A phone call, video call, or email is not a message.',
+    description: 'Send a message through Beeper. Not for phone calls or email.',
+    criteria: 'Send a text, SMS, iMessage, or chat message to a person now through Beeper. Use for "text Sarah", "message Mom", "send a message to ...", "iMessage Sarah", or "send an SMS to Sarah". Never for a phone call, video call, FaceTime, email, or mail. Not for reading messages, being told something ("tell me the weather"), or reminders.',
     fields: {
         recipient: {
             type: 'text',

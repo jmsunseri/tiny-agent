@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const lib = require("../src/pkjs/lib/reminders.js");
 const reminders = require("../src/pkjs/agent/tools/reminders.js");
+const replies = require("../src/pkjs/agent/replies.js");
 const original = Object.assign({}, lib);
 
 function setSettings(values) {
@@ -123,7 +124,7 @@ describe("reminder tools", () => {
 		};
 		const result = await new Promise(resolve => reminders.deleteReminder.run({}, {}, resolve));
 		expect(removed).toBe("r1");
-		expect(result.text).toBe("Reminder deleted.");
+		expect(replies.lists.deleted).toContain(result.text);
 	});
 
 	it("reports an empty list", async () => {

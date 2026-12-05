@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const engine = require("../src/pkjs/agent/engine.js");
+const replies = require("../src/pkjs/agent/replies.js");
 const router = require("../src/pkjs/agent/router.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const location = require("../src/pkjs/location.js");
@@ -50,12 +51,13 @@ describe("multi turns", () => {
 			done: (error, text) => resolve({ error, text }),
 		}));
 
-		expect(result).toEqual({ error: null, text: engine.MULTI_REPLY });
+		expect(result.error).toBeNull();
+		expect(replies.lists.multi).toContain(result.text);
 		expect(cloudflare.chat).not.toHaveBeenCalled();
 		const turns = history.load().turns;
 		expect(turns[turns.length - 1]).toMatchObject({
 			role: "assistant",
-			text: engine.MULTI_REPLY,
+			text: result.text,
 		});
 	});
 });

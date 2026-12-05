@@ -5,6 +5,15 @@ const require = createRequire(import.meta.url);
 const notes = require("../src/pkjs/lib/notes.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const noteTools = require("../src/pkjs/agent/tools/notes.js");
+const replies = require("../src/pkjs/agent/replies.js");
+
+function expectNoted(value) {
+	expect(replies.lists.noted).toContain(value);
+}
+
+function expectDeleted(value) {
+	expect(replies.lists.deleted).toContain(value);
+}
 
 let calls;
 const originalChat = cloudflare.chat;
@@ -111,7 +120,7 @@ describe("note tools", () => {
 		history.append("assistant", "Lil Rel Howery provides the voice for the Chief.");
 		history.append("user", "Could you save that information to a note?");
 		const result = await run(noteTools.saveNote, {}, { prompt: "Could you save that information to a note?", usePrior: true });
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		expect(notes.all()[0].content).toBe("Lil Rel Howery provides the voice for the Chief.");
 	});
 
@@ -140,9 +149,11 @@ describe("note tools", () => {
 		expect(result.ok).toBe(false);
 	});
 
-	it("answers Noted before cleanup lands and keeps the raw text meanwhile", async () => {
+	it("acknowledges before cleanup lands and keeps the raw text meanwhile", async () => {
 		const result = await run(noteTools.saveNote, { content: "Umm make a note that I want pizza" }, {});
-		expect(result).toEqual({ ok: true, text: "Noted", data: expect.any(Object) });
+		expect(result.ok).toBe(true);
+		expectNoted(result.text);
+		expect(result.data).toEqual(expect.any(Object));
 		expect(notes.all()[0].content).toBe("Umm make a note that I want pizza");
 		expect(notes.all()[0].cleaned).toBe(false);
 		expect(calls).toHaveLength(1);
@@ -283,7 +294,7 @@ describe("note tools", () => {
 			find: "my grocery list",
 			change: "add carrots and remove eggs",
 		}, {});
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		await idle();
 		expect(calls).toHaveLength(0);
 		const updated = notes.get(note.id);
@@ -299,7 +310,7 @@ describe("note tools", () => {
 			find: "that note",
 			change: "add bread",
 		}, {});
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		await idle();
 		expect(notes.all()).toHaveLength(2);
 		expect(notes.get(newest.id).items).toEqual(["milk", "eggs", "bread"]);
@@ -327,7 +338,7 @@ describe("note tools", () => {
 			find: "grocery",
 			change: "actually get two litres of milk",
 		}, {});
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		expect(calls).toHaveLength(1);
 		expect(calls[0].messages[1].content).toContain('"items":["milk","eggs"]');
 		expect(calls[0].messages[1].content).toContain("two litres of milk");
@@ -387,7 +398,7 @@ describe("note tools", () => {
 			find: "grocery list",
 			change: "add carrots",
 		}, {});
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		const created = notes.all()[0];
 		expect(created.title).toBe("Grocery");
 		expect(created.items).toEqual(["carrots"]);
@@ -419,7 +430,7 @@ describe("note tools", () => {
 			change: "Add eggs",
 		}, {});
 		await idle();
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		expect(notes.get(unrelated.id).items).toEqual(["fix item lookup"]);
 		expect(notes.all()).toHaveLength(2);
 		const created = notes.all().find(note => note.id !== unrelated.id);
@@ -449,11 +460,11 @@ describe("note tools", () => {
 		const first = notes.add({ title: "Groceries", items: ["milk"] }, false);
 		const second = notes.add({ title: "Groceries", items: ["bread"] }, false);
 		const byFind = await run(noteTools.deleteNote, { find: "grocery" }, {});
-		expect(byFind.text).toBe("Deleted");
+		expectDeleted(byFind.text);
 		expect(notes.get(second.id)).toBe(null);
 		expect(notes.get(first.id)).not.toBe(null);
 		const newest = await run(noteTools.deleteNote, {}, {});
-		expect(newest.text).toBe("Deleted");
+		expectDeleted(newest.text);
 		expect(notes.get(first.id)).toBe(null);
 	});
 
@@ -480,7 +491,7 @@ describe("note tools", () => {
 		const car = notes.add({ title: "Car service", content: "Friday" }, false);
 		const result = await run(noteTools.deleteNote,
 			{ find: "grocery" }, { prompt: "delete all the milk from my grocery note" });
-		expect(result.text).toBe("Deleted");
+		expectDeleted(result.text);
 		expect(notes.get(groceries.id)).toBe(null);
 		expect(notes.get(car.id)).not.toBe(null);
 	});

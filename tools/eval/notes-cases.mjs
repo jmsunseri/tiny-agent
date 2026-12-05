@@ -448,6 +448,6 @@ export const SCENARIOS = [
             'make a note that the car needs an oil change',
             'delete all of them',
         ],
-        expect: { noteCount: 0, lastReply: ['deleted'] },
+        expect: { noteCount: 0, lastReplyKind: 'deleted' },
     },
 ];

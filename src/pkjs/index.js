@@ -5,6 +5,7 @@
 const Clay = require("@rebble/clay");
 const moddableProxy = require("@moddable/pebbleproxy");
 const engine = require("./agent/engine");
+const replies = require("./agent/replies");
 const history = require("./agent/history");
 const log = require("./agent/log");
 const settingsLib = require("./agent/settings");
@@ -119,7 +120,7 @@ function handlePrompt(text) {
 	}
 	catch (error) {
 		log.error("agent.turn", error);
-		sendReply("Something went wrong. Try again.");
+		sendReply(replies.error());
 	}
 }
 

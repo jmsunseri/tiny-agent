@@ -8,6 +8,7 @@
 
 var text = require('./text');
 var tools = require('./tools');
+var replies = require('./replies');
 
 function resolveTool(tool) {
     if (tool && typeof tool === 'object') {
@@ -27,7 +28,7 @@ exports.forTool = function(tool, args, result, ctx) {
     if (result && result.text) {
         return { text: result.text };
     }
-    return { text: 'Done.' };
+    return { text: replies.done() };
 };
 
 exports.clarification = function(tool, issues) {
@@ -56,7 +57,7 @@ exports.errorText = function(result) {
     if (result && result.error) {
         return result.error;
     }
-    return 'Something went wrong.';
+    return replies.error();
 };
 
 exports.placeLabel = text.placeLabel;

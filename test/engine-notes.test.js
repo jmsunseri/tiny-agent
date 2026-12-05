@@ -3,6 +3,11 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const engine = require("../src/pkjs/agent/engine.js");
+const replies = require("../src/pkjs/agent/replies.js");
+
+function expectNoted(value) {
+	expect(replies.lists.noted).toContain(value);
+}
 const notes = require("../src/pkjs/lib/notes.js");
 const router = require("../src/pkjs/agent/router.js");
 const extract = require("../src/pkjs/agent/extract.js");
@@ -76,7 +81,8 @@ describe("engine note turns", () => {
 			needsSynthesis: true,
 		});
 		const result = await turn("make a note that I want pizza for dinner");
-		expect(result).toEqual({ error: null, text: "Noted" });
+		expect(result.error).toBeNull();
+		expectNoted(result.text);
 		expect(notes.all()[0].content).toBe("I want pizza for dinner");
 		// One model call: the background cleanup. Synthesis is skipped.
 		expect(calls).toHaveLength(1);
@@ -117,7 +123,8 @@ describe("engine note turns", () => {
 
 		const result = await turn("remember to buy milk");
 
-		expect(result).toEqual({ error: null, text: "Noted" });
+		expect(result.error).toBeNull();
+		expectNoted(result.text);
 		expect(calls).toHaveLength(1);
 		expect(notes.all()[0].content).toBe("buy milk");
 	});
@@ -134,7 +141,8 @@ describe("engine note turns", () => {
 		history.append("assistant", "Lil Rel Howery provides the voice for the Chief.");
 		install({ tool: "save_note", args: {}, usesPrior: true });
 		const result = await turn("Could you save that information to a note?");
-		expect(result).toEqual({ error: null, text: "Noted" });
+		expect(result.error).toBeNull();
+		expectNoted(result.text);
 		expect(notes.all()[0].content).toBe("Lil Rel Howery provides the voice for the Chief.");
 	});
 
@@ -146,7 +154,7 @@ describe("engine note turns", () => {
 		});
 		const notified = [];
 		const result = await turn("change my grocery note to Wednesday", text => notified.push(text));
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		expect(notes.get(note.id).items).toEqual(["milk"]);
 		expect(calls).toHaveLength(1);
 		calls[0].callback({ message: "offline" });
@@ -161,7 +169,7 @@ describe("engine note turns", () => {
 			args: { find: "that note", change: "add carrots" },
 		});
 		const result = await turn("add carrots to that note");
-		expect(result.text).toBe("Noted");
+		expectNoted(result.text);
 		expect(calls).toHaveLength(0);
 		expect(notes.get(note.id).items).toEqual(["milk", "carrots"]);
 	});

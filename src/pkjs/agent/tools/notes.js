@@ -19,6 +19,7 @@ var settings = require('../settings');
 var history = require('../history');
 var cloudflare = require('../cloudflare');
 var log = require('../log');
+var replies = require('../replies');
 
 var UPDATE_FAILED = 'I couldn\'t update your note, so it was left unchanged.';
 
@@ -551,7 +552,7 @@ function saveNote(args, ctx, callback) {
     }
     callback({
         ok: true,
-        text: 'Noted',
+        text: replies.noted(),
         data: { id: note.id, title: note.title, content: note.content, items: note.items }
     });
 }
@@ -599,7 +600,7 @@ function updateNote(args, ctx, callback) {
         }
         callback({
             ok: true,
-            text: 'Noted',
+            text: replies.noted(),
             data: { id: note.id, title: note.title, items: note.items, created: true }
         });
         return;
@@ -611,7 +612,7 @@ function updateNote(args, ctx, callback) {
     var current = notes.get(note.id) || note;
     callback({
         ok: true,
-        text: 'Noted',
+        text: replies.noted(),
         data: {
             id: note.id,
             title: current.title,
@@ -728,7 +729,7 @@ function deleteNote(args, ctx, callback) {
         callback({ ok: false, error: 'I couldn\'t find that note.' });
         return;
     }
-    callback({ ok: true, text: 'Deleted', data: { deleted: note } });
+    callback({ ok: true, text: replies.deleted(), data: { deleted: note } });
 }
 
 function undoNote(args, ctx, callback) {

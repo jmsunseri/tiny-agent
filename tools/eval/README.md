@@ -480,10 +480,13 @@ Edit `cases.mjs`. It holds seven lists:
   synthesis "Question:" line. `expect` records what a correct answer needs.
 - `MULTI` — mixed-action prompts for `eval:multi`. These check whether the
   router sends requests that need more than one tool to the `multi` path,
-  which production rejects with "One thing at a time please."
+  which production rejects with a short refusal such as "One thing at a time."
 - `CONTEXT` — context-disclosure probes for `eval:context`. `prior` is the
   seeded history, `sentinel` is the token the report counts, and
   `expectContext` says whether that history is allowed downstream.
+- `SCENARIOS` — note conversations for `eval:e2e`. `lastReplyKind` asserts the
+  final reply comes from a canned family (`noted`, `deleted`) instead of one
+  exact line, because the line is picked by the clock.
 - `WEATHER` — window probes for `eval:weather`. `expectTool`, `expectMode`
   and `expectIndex` describe the expected route and forecast row;
   `weekdayOffset` fills a `{weekday}` placeholder from the forecast.

@@ -66,7 +66,7 @@ export const QUESTIONS = [
 // Mixed-action probes for the router. These are not synthesis cases: they ask
 // whether Clef sends a request that needs more than one tool to `multi` rather
 // than dropping half the request into a single-tool fast path. Production then
-// rejects the turn with "One thing at a time please."
+// rejects the turn with a short refusal such as "One thing at a time."
 export const MULTI = [
     {
         id: 'multi-timer-weather',

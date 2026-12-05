@@ -138,6 +138,7 @@ globalThis.Pebble = {
 };
 
 const engine = require('../../src/pkjs/agent/engine.js');
+const replies = require('../../src/pkjs/agent/replies.js');
 const history = require('../../src/pkjs/agent/history.js');
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 const tools = require('../../src/pkjs/agent/tools/index.js');
@@ -362,6 +363,17 @@ function expectNotes(expect, turns) {
         for (const word of expect.lastReply) {
             if (!containsWord(reply, word)) failures.push('reply missing "' + word + '"');
         }
+    }
+    // A canned acknowledgement is picked from a list by the clock, so the exact
+    // wording varies. Assert which family it belongs to instead of guessing the
+    // line that this run will pick.
+    if (turns.length && expect.lastReplyKind) {
+        const family = replies.lists[expect.lastReplyKind];
+        const reply = String(turns[turns.length - 1].reply || '');
+        if (!family)
+            failures.push('unknown reply kind "' + expect.lastReplyKind + '"');
+        else if (!family.includes(reply))
+            failures.push('reply "' + reply + '" is not a ' + expect.lastReplyKind + ' acknowledgement');
     }
     return failures;
 }

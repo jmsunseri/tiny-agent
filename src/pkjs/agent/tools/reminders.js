@@ -5,6 +5,7 @@
 var lib = require('../../lib/reminders');
 var indexFeed = require('../../lib/index-feed');
 var timeTool = require('./time');
+var replies = require('../replies');
 
 function formatWhen(value) {
     var date = new Date(value);
@@ -130,7 +131,7 @@ function deleteReminder(args, ctx, callback) {
         callback({ ok: false, error: 'I couldn\'t remove that reminder: ' + error.message });
         return;
     }
-    callback({ ok: true, text: 'Reminder deleted.', data: { deleted: match } });
+    callback({ ok: true, text: replies.deleted(), data: { deleted: match } });
 }
 
 exports.setReminder = {

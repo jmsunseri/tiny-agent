@@ -4,7 +4,7 @@
  * Fast path: the router picks a tool, the extractor fills its arguments, the
  * phone runs the tool, and a deterministic template answers. The chat model is
  * used only for open-ended, ambiguous, or synthesis requests. Mixed-tool
- * requests fail fast with "One thing at a time please."
+ * requests fail fast with a short refusal.
  */
 
 var settings = require('./settings');
@@ -12,6 +12,7 @@ var history = require('./history');
 var router = require('./router');
 var extract = require('./extract');
 var templates = require('./templates');
+var replies = require('./replies');
 var tools = require('./tools');
 var cloudflare = require('./cloudflare');
 var timeConvert = require('./time-convert');
@@ -26,7 +27,6 @@ var location = require('../location');
 
 var MAX_CHAT_ROUNDS = 10;
 var MAX_TEXT = 700;
-var MULTI_REPLY = 'One thing at a time please.';
 // Workers AI has two different 429s. 3036 is the daily allowance: it resets
 // at 00:00 UTC and retrying before then cannot work. 3040 is a temporary lack
 // of GPU capacity, where a retry can work. The old single message told the
@@ -885,7 +885,7 @@ exports.runTurn = function(opts) {
                     ctx.polar = true;
                 }
                 if (decision.kind === 'multi') {
-                    warnAndDone(MULTI_REPLY, callback);
+                    warnAndDone(replies.multi(), callback);
                     return;
                 }
                 if (decision.kind === 'tool' && decision.tool === 'time' && decision.usesPrior) {
@@ -1023,7 +1023,6 @@ exports.runTurn = function(opts) {
 };
 
 exports.MAX_CHAT_ROUNDS = MAX_CHAT_ROUNDS;
-exports.MULTI_REPLY = MULTI_REPLY;
 exports.buildState = buildState;
 exports.buildTurnState = buildTurnState;
 exports.chatHistory = chatHistory;

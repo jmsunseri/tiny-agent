@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseNotesReport, normalizeReport } from "../tools/eval/dashboard.mjs";
+import { collectDashboard, parseNotesReport, normalizeReport } from "../tools/eval/dashboard.mjs";
 
 const notesReport = `# Notes evaluation: @cf/test/model
 
@@ -232,6 +235,93 @@ describe("eval dashboard", () => {
 		expect(report.entries[0].responseBlocks[0].text).toBe("5 mi is 8.047 km.");
 		expect(report.entries[0].extraBlocks.map(block => block.label))
 			.toContain("Extracted arguments");
+	});
+
+	it("normalizes a messaging report", () => {
+		const report = normalizeReport("messages-report.json", {
+			generatedAt: "2026-12-01T00:00:00.000Z",
+			family: "messages",
+			cases: [{
+				id: "msg-text-late",
+				prompt: "text Sarah that I'm running late",
+				expect: "one Beeper send",
+				tool: "send_message",
+				kind: "tool",
+				extracted: {
+					args: { recipient: "Sarah", text: "I'm running late", connection: "" },
+					issues: [],
+				},
+				calls: [{
+					plugin: "beeper",
+					action: "send_instant_message",
+					args: { contact_name: "Sarah", text: "I'm running late" },
+				}],
+				reply: "Sent to Sarah.",
+				clef: 1,
+				clairicCalls: 1,
+				ms: 1000,
+				failures: [],
+				error: null,
+				traces: [],
+			}, {
+				id: "msg-imessage",
+				prompt: "iMessage Sarah that I'm late",
+				expect: "refused before the bridge",
+				tool: "send_message",
+				kind: "tool",
+				extracted: {
+					args: { recipient: "Sarah", text: "I'm late", connection: "iMessage" },
+					issues: [],
+				},
+				calls: [],
+				reply: "Only Beeper is available right now.",
+				error: "Only Beeper is available right now.",
+				clef: 1,
+				clairicCalls: 1,
+				ms: 900,
+				failures: [],
+				traces: [],
+			}],
+		});
+
+		expect(report.kind).toBe("messages");
+		expect(report.entries).toHaveLength(2);
+		expect(report.entries[0].kind).toBe("messages");
+		expect(report.entries[0].result).toBe("pass");
+		expect(report.entries[0].metrics).toContainEqual({ label: "Recipient", value: "Sarah" });
+		expect(report.entries[0].extraBlocks.map(block => block.label)).toContain("Bridge call");
+		expect(report.entries[0].extraBlocks.find(block => block.label === "Bridge call").text)
+			.toContain("contact_name=Sarah");
+		expect(report.entries[1].result).toBe("pass");
+	});
+
+	it("collects messages-report.json into the dashboard", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiny-eval-"));
+		try {
+			fs.writeFileSync(path.join(dir, "messages-report.json"), JSON.stringify({
+				generatedAt: "2026-12-01T00:00:00.000Z",
+				family: "messages",
+				cases: [{
+					id: "msg-text-late",
+					prompt: "text Sarah that I'm running late",
+					tool: "send_message",
+					kind: "tool",
+					extracted: { args: { recipient: "Sarah", text: "I'm running late" }, issues: [] },
+					calls: [],
+					reply: "Sent to Sarah.",
+					clef: 1,
+					clairicCalls: 1,
+					ms: 500,
+					failures: [],
+					traces: [],
+				}],
+			}));
+			const data = collectDashboard(dir);
+			expect(data.reports.map(report => report.kind)).toContain("messages");
+			expect(data.entries.some(entry => entry.kind === "messages")).toBe(true);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("normalizes a context report and marks the trace verdicts", () => {

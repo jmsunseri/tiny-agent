@@ -760,6 +760,63 @@ function convertEntries(file, data) {
     return entries;
 }
 
+function messagesEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var extracted = row.extracted || {};
+        var args = extracted.args || {};
+        var calls = row.calls || [];
+        var metrics = [
+            { label: 'Tool', value: row.tool || '-' },
+            { label: 'Route', value: row.kind || '-' },
+            { label: 'Recipient', value: args.recipient || '-' },
+            { label: 'Service', value: args.connection || '-' },
+            { label: 'Sends', value: String(calls.length) },
+            { label: 'Calls', value: row.clef + ' Clef / ' + row.clairicCalls + ' Clairic' },
+            { label: 'Time', value: row.ms + ' ms' },
+        ];
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var traceText = weatherTraceText(row.traces || []);
+        var extractedText = row.extracted ?
+            ('recipient=' + (args.recipient || '-') +
+                ' service=' + (args.connection || '-') +
+                ' text=' + (args.text || '-') +
+                (extracted.issues && extracted.issues.length ?
+                    ' issues=' + extracted.issues.map(function(issue) { return issue.field; }).join(',') : '')) : '';
+        var callText = calls.length ? calls.map(function(call) {
+            return (call.action || '-') +
+                ' contact_name=' + ((call.args && call.args.contact_name) || '-') +
+                ' text=' + ((call.args && call.args.text) || '-');
+        }).join('\n') : 'none';
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'messages',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'messages') + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            result: row.failures && row.failures.length ? 'fail' : 'pass',
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                extractedText ? { label: 'Extracted arguments', text: extractedText } : null,
+                { label: 'Bridge call', text: callText },
+                traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 function proximityEntries(file, data, kind) {
     var entries = [];
     var cases = data.cases || [];
@@ -844,6 +901,15 @@ export function normalizeReport(file, data) {
             effort: '',
             generatedAt: data.generatedAt || '',
             entries: convertEntries(file, data),
+        };
+    }
+    if (data && data.family === 'messages' && data.cases && data.cases.length) {
+        return {
+            kind: 'messages',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: messagesEntries(file, data),
         };
     }
     if (data && data.cases && data.cases.length && data.cases[0].available !== undefined) {
@@ -997,7 +1063,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report|messages-report)\.json$/.test(file)) {
             var runData = readJson(full);
             if (runData && !runData.family) {
                 if (file === 'nearby-report.json') runData.family = 'nearby';
@@ -1288,6 +1354,7 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.timer { color: #fda4af; border-color: #7f1d1d; }
 .badge.nearby { color: #fbbf24; border-color: #78350f; }
 .badge.directions { color: #86efac; border-color: #166534; }
+.badge.messages { color: #fdba74; border-color: #7c2d12; }
 .badge.pass { color: var(--good); border-color: #276749; }
 .badge.clarification { color: var(--warn); border-color: #6b5520; }
 .badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }

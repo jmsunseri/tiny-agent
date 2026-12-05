@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-05
 
 - **Messaging:** send texts and chats through the Pebble app's built-in
   Beeper (Index) plugin. Tiny remembers the contact last used for each person.

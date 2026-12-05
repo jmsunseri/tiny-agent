@@ -375,6 +375,13 @@ Pages. The file is self-contained and opens from `file://` without a server or
 network access. Archived runs are not read into the HTML; use `--out=<path>` to
 write somewhere else.
 
+`tools/eval/out` is git-ignored, but the checked-in dashboard is the durable
+copy of the bench. If `out/` has no `catalog-report.json` or `model-scores/`,
+`eval:dashboard` reuses the bench data already embedded in the existing
+dashboard instead of publishing an empty bench. Run `npm run catalog` and
+`npm run eval:score` to refresh it; otherwise the last published scores stay
+visible with a console notice.
+
 - Follow-up pair reports show turn 1, the fast control and the history
   response side by side.
 - E2E reports show the full prompt-to-final-reply time, per-turn timing and

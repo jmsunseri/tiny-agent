@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { collectDashboard, parseNotesReport, normalizeReport } from "../tools/eval/dashboard.mjs";
+import { collectDashboard, parseNotesReport, normalizeReport, renderDashboard, reuseBenchData } from "../tools/eval/dashboard.mjs";
 
 const notesReport = `# Notes evaluation: @cf/test/model
 
@@ -470,6 +470,35 @@ describe("eval dashboard", () => {
 			expect(question.causes).toEqual(["app"]);
 			expect(question.appFailures[0].turn).toBeNull();
 			expect(question.appFailures[0].reason).toContain("drops result URLs");
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("reuses published bench data when out/ has no catalog or scores", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiny-eval-"));
+		try {
+			const previous = path.join(dir, "previous.html");
+			fs.writeFileSync(previous, renderDashboard({
+				generatedAt: "2026-12-01T00:00:00.000Z",
+				reports: [],
+				entries: [],
+				catalog: { rows: [{ id: "@cf/test/model" }] },
+				scores: [{ model: "@cf/test/model", index: 91 }],
+			}));
+			const data = reuseBenchData({ reports: [], entries: [], catalog: null, scores: [] }, previous);
+			expect(data.catalog.rows[0].id).toBe("@cf/test/model");
+			expect(data.scores).toHaveLength(1);
+			expect(data.scores[0].index).toBe(91);
+
+			const fresh = reuseBenchData({
+				reports: [],
+				entries: [],
+				catalog: { rows: [{ id: "@cf/new/model" }] },
+				scores: [{ model: "@cf/new/model", index: 88 }],
+			}, previous);
+			expect(fresh.catalog.rows[0].id).toBe("@cf/new/model");
+			expect(fresh.scores[0].index).toBe(88);
 		} finally {
 			fs.rmSync(dir, { recursive: true, force: true });
 		}

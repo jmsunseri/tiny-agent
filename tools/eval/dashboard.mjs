@@ -1566,6 +1566,42 @@ export function normalizeReport(file, data) {
     return null;
 }
 
+export function readDashboardData(file) {
+    var text = readText(file);
+    if (!text) return null;
+    var match = text.match(/<script id="eval-data" type="application\/json">([\s\S]*?)<\/script>/);
+    if (!match) return null;
+    try {
+        return JSON.parse(match[1]);
+    } catch (error) {
+        return null;
+    }
+}
+
+// The eval reports live in a gitignored output directory, but the checked-in
+// dashboard is the durable copy of the bench. If a random eval run or a fresh
+// machine leaves out/ without catalog-report.json or model-scores, reuse the
+// last published bench rather than silently replacing it with an empty one.
+export function reuseBenchData(data, file) {
+    var previous = readDashboardData(file);
+    if (!previous) return data;
+    var reused = [];
+    if (!data.catalog && previous.catalog) {
+        data.catalog = previous.catalog;
+        reused.push('catalog');
+    }
+    if ((!data.scores || !data.scores.length) &&
+        Array.isArray(previous.scores) && previous.scores.length) {
+        data.scores = previous.scores;
+        reused.push(previous.scores.length + ' model score' + (previous.scores.length === 1 ? '' : 's'));
+    }
+    if (reused.length) {
+        console.log('bench: out/ has no ' + reused.join(' or ') +
+            '; reused the previous dashboard values from ' + file);
+    }
+    return data;
+}
+
 export function collectDashboard(outDir) {
     var files = [];
     try {
@@ -3240,6 +3276,11 @@ export function main() {
         }
     }
     var data = collectDashboard(OUT_DIR);
+    // Prefer the target file's own embedded bench data; for a custom --out,
+    // fall back to the checked-in dashboard so a temp path cannot erase the
+    // published bench.
+    var fallback = fs.existsSync(out) ? out : path.join(REPO_ROOT, 'docs', 'eval-dashboard.html');
+    data = reuseBenchData(data, fallback);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, renderDashboard(data));
     console.log('dashboard: ' + out);

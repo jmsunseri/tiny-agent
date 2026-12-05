@@ -393,8 +393,8 @@ write somewhere else.
   probabilities and the call/token deltas. The catalog report shows the model
   registry, new free candidates and models needing attention.
 
-The sidebar filters by kind, model, effort, result and free text. Use
-`--out=<path>` to write somewhere else.
+The sidebar filters by kind, model, effort, result, failure cause and free text.
+Use `--out=<path>` to write somewhere else.
 
 Reports use stable filenames. When a run replaces an existing report, the old
 file is moved to `tools/eval/out/archive/<name>-<creation-time>.<ext>` before
@@ -486,6 +486,38 @@ model at one effort level and writes `tools/eval/out/model-scores/<model>.json`.
 The dashboard renders those records as the **Tiny Agent Bench** tab, so two
 models are compared on the same cases, the same commit and the same effort.
 
+### Routing & Extraction
+
+The **Routing & Extraction** tab is the pipeline counterpart to the model
+bench. It reads every eval artifact, not just scored model runs, and shows what
+happened before the chat model was called:
+
+- **Routing** — the tool Clef chose at preflight/router, its confidence, the
+  top alternatives, the expected tool from `cases.mjs`, and the tool that
+  actually executed. A mismatch or a low-confidence choice is visible without
+  opening the JSON.
+- **Extraction** — Clairic's fields, values, confidence, grounding method and
+  null answers, plus each check's extracted arguments and field issues.
+- **State signals** — heuristic warnings when the recorded state handed to
+  Clef/Clairic is missing context the case appears to need: current time, the
+  user prompt, a previous conversation for a follow-up, location for a nearby
+  query, preferred units for a conversion, or a resolved time window.
+- **Cause** — failed cases are tagged `routing`, `extraction`, `state`,
+  `transport`, `app` or `output`, and the eval list can filter on that cause.
+  This is the fastest way to separate "the model answered badly" from "the
+  model was never told" and "the app broke the payload".
+- **App failures** — when the app cannot supply the answer, the case is shown
+  as a normal failure tagged `app`; only the bench index leaves it out of the
+  model's score. It is not hidden or relabelled as a pass.
+
+Clicking a row opens the eval detail, where the **Pipeline** section shows the
+exact state given to each Clef/Clairic stage and the exact messages given to the
+chat model.
+
+Tool-check harnesses (`messages`, `timer`, `weather`, `convert`, `find-phone`)
+now record the `state` and Clairic `fields` in each trace. Reports written
+before that change show `state not captured`; rerun the check to populate it.
+
 ```bash
 npm run eval:score -- --model=@cf/google/gemma-4-26b-a4b-it
 node tools/eval/model-score.mjs --model=... --effort=low --dry
@@ -524,23 +556,24 @@ rubric ("compare X with the figure from turn 1") cannot be checked by a
 classifier and will pass anything that gestures at the topic. Live values
 (exchange rate, latest version) are pinned as ranges on purpose.
 
-### Excluded cases
+### App failures not scored against the model
 
-A case carries `excluded: "<reason>"` when the app cannot supply the answer, so
-a failure there says nothing about the model. Pairs carry `excluded2` for the
-follow-up only. The case still runs and is still judged, but it is left out of
-the family totals and the index, and the dashboard lists it under "Excluded,
-not scored" with the reason. Currently that is `q04` (asks for a website;
-`websearch.synthesisData()` drops result URLs) and `p2` turn 2 (the controller
-extracted "9.8x Bigger" and `factResult()` replaced the result set with that
-one string, so the subject was stripped). Fix the payload and delete the flag.
+A case carries `excluded: "<reason>"` in `cases.mjs` when the app cannot supply
+the answer. That is an app failure: in the evals and the routing view it is
+still shown as a failure, tagged `app`. Only the bench index leaves it out of
+the model's score, and the bench calls it "app failure · not counted against the
+model". Pairs carry `excluded2` for the follow-up only. Currently that is `q04`
+(asks for a website; `websearch.synthesisData()` drops result URLs) and `p2`
+turn 2 (the controller extracted "9.8x Bigger" and `factResult()` replaced the
+result set with that one string, so the subject was stripped). Fix the payload
+and delete the flag.
 
 ### Pairs are graded twice
 
 A pair is two judged answers: turn 1 against `expect1` (the initial question)
 and turn 2 against `expect` (the follow-up). Grading only the follow-up threw
 away credit for the part of the conversation the model usually gets right —
-p2 turn 1, "population of Tokyo", scores 0.91 while the excluded follow-up
+p2 turn 1, "population of Tokyo", scores 0.91 while the app-failing follow-up
 scores 0.03.
 
 The record carries the commit, catalog price and context window, median turn

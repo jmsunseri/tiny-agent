@@ -16,6 +16,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OUT_DIR, REPO_ROOT, die } from './config.mjs';
+import {
+    QUESTIONS, MULTI, CONTEXT, WEATHER, CONVERT, TIMER, FIND_PHONE,
+    MESSAGES, PAIRS, SCOPES, CALC, NEARBY, DIRECTIONS,
+} from './cases.mjs';
+import { CLEAN, EDIT, SCENARIOS } from './notes-cases.mjs';
 
 function readText(file) {
     try {
@@ -334,6 +339,424 @@ function formatStep(step) {
     return JSON.stringify(step, null, 2);
 }
 
+// ---------------------------------------------------------------------------
+// Pipeline signals
+//
+// The dashboard is a diagnostic tool, not just a scoreboard. Keep the
+// structured decisions the pipeline made (which tool Clef chose, what Clairic
+// extracted, and the exact state each stage saw) so the page can answer
+// "was this a model failure or a state failure?" without reading JSON dumps.
+// ---------------------------------------------------------------------------
+
+var CASE_INDEX = {};
+function indexCases(kind, list) {
+    for (var i = 0; i < (list || []).length; i++) {
+        var item = list[i];
+        if (item && item.id) CASE_INDEX[kind + ':' + item.id] = item;
+    }
+}
+indexCases('question', QUESTIONS);
+indexCases('multi', MULTI);
+indexCases('context', CONTEXT);
+indexCases('weather', WEATHER);
+indexCases('convert', CONVERT);
+indexCases('timer', TIMER);
+indexCases('find-phone', FIND_PHONE);
+indexCases('messages', MESSAGES);
+indexCases('pair', PAIRS);
+indexCases('scope', SCOPES);
+indexCases('calc', CALC);
+indexCases('nearby', NEARBY);
+indexCases('directions', DIRECTIONS);
+indexCases('clean', CLEAN);
+indexCases('edit', EDIT);
+indexCases('notes', SCENARIOS);
+
+function expectedKeys(item) {
+    var expected = {};
+    if (!item) return expected;
+    var keys = [
+        'expectTool', 'forbidTool', 'expectRecipient', 'expectTextContains',
+        'expectTextExcludes', 'expectConnection', 'expectSendTextContains',
+        'expectContactName', 'expectReplyContains', 'expectErrorContains',
+        'expectNoSend', 'expectFrom', 'expectTo', 'expectResult',
+        'expectMode', 'expectIndex', 'expectClock', 'expectMinute',
+        'expectDuration', 'expectDestination', 'expectTravel',
+        'expectRefusal', 'expectAttribution', 'expectUnit', 'requireTools',
+    ];
+    for (var i = 0; i < keys.length; i++) {
+        if (item[keys[i]] !== undefined) expected[keys[i]] = item[keys[i]];
+    }
+    return expected;
+}
+
+function expectationFor(entry) {
+    var id = entry.caseId || '';
+    var kind = entry.caseKind || '';
+    var item = id ? CASE_INDEX[kind + ':' + id] : null;
+    return expectedKeys(item);
+}
+
+// A case can be kept in the eval set but left out of the bench index because
+// the app could not supply what the model needed. That is an app failure, not
+// a model failure: it still counts as a failure in triage, but model-score does
+// not charge it to the LLM.
+function appFailuresFor(entry) {
+    var id = entry.caseId || '';
+    var kind = entry.caseKind || '';
+    var item = id ? CASE_INDEX[kind + ':' + id] : null;
+    if (!item) return [];
+    var failures = [];
+    if (item.excluded) failures.push({ turn: null, owner: 'app', reason: item.excluded });
+    if (item.excluded1) failures.push({ turn: 1, owner: 'app', reason: item.excluded1 });
+    if (item.excluded2) failures.push({ turn: 2, owner: 'app', reason: item.excluded2 });
+    return failures;
+}
+
+function compactStageAnswer(answer) {
+    var out = {};
+    if (!answer) return out;
+    var keys = ['type', 'choice', 'value', 'noul', 'confidence', 'valid', 'complete',
+        'grounding_method', 'span', 'p_null', 'raw'];
+    for (var i = 0; i < keys.length; i++) {
+        if (answer[keys[i]] !== undefined) out[keys[i]] = answer[keys[i]];
+    }
+    if (answer.probabilities) out.probabilities = answer.probabilities;
+    return out;
+}
+
+function compactStageAnswers(answers) {
+    var out = {};
+    for (var key in (answers || {})) {
+        if (Object.prototype.hasOwnProperty.call(answers, key)) {
+            out[key] = compactStageAnswer(answers[key]);
+        }
+    }
+    return out;
+}
+
+function stageFromStep(step, turn) {
+    if (!step || !step.step) return null;
+    if (step.step === 'clef') {
+        return {
+            kind: 'clef',
+            stage: step.stage || 'clef',
+            turn: turn || 1,
+            state: step.state || '',
+            questions: step.questions || [],
+            answers: compactStageAnswers(step.answers),
+            error: step.error || null,
+        };
+    }
+    if (step.step === 'clairic') {
+        return {
+            kind: 'clairic',
+            stage: step.stage || 'extract',
+            turn: turn || 1,
+            state: step.state || '',
+            fields: step.fields || [],
+            answers: compactStageAnswers(step.answers),
+            error: step.error || null,
+        };
+    }
+    if (step.step === 'chat') {
+        return {
+            kind: 'chat',
+            stage: 'chat',
+            turn: turn || 1,
+            model: step.model || '',
+            messages: step.messages || [],
+            tools: step.tools || [],
+            options: step.options || {},
+            text: step.text || '',
+            toolCalls: step.toolCalls || [],
+            usage: step.usage || null,
+            error: step.error || null,
+        };
+    }
+    if (step.step === 'tool') {
+        return {
+            kind: 'tool',
+            stage: 'tool',
+            turn: turn || 1,
+            name: step.name || '',
+            args: step.args || {},
+            ok: step.ok !== false,
+            error: step.error || null,
+            text: step.text || '',
+            source: step.source || '',
+            data: step.data || null,
+        };
+    }
+    return null;
+}
+
+function stagesFromTraces(traces, turn) {
+    var stages = [];
+    for (var i = 0; i < (traces || []).length; i++) {
+        var trace = traces[i] || {};
+        if (trace.kind === 'clef' || trace.kind === 'clairic') {
+            stages.push({
+                kind: trace.kind,
+                stage: trace.stage || trace.kind,
+                turn: turn || 1,
+                state: trace.state || '',
+                fields: trace.fields || [],
+                answers: compactStageAnswers(trace.answers),
+                ms: trace.ms,
+                error: trace.error || null,
+            });
+        }
+    }
+    return stages;
+}
+
+var PRIOR_CUES = /\b(that|those|these|it|its|he|him|his|she|her|they|them|their|this|again|same)\b/i;
+
+function isFollowUpCase(entry, stage) {
+    var kind = entry.caseKind || '';
+    var turn = stage && stage.turn ? stage.turn : 1;
+    // Only later turns of a scripted chain are follow-ups. Turn 1 of a pair or
+    // a note scenario is self-contained and should not be flagged for a
+    // missing previous conversation.
+    if (kind === 'pair' || kind === 'notes') return turn > 1;
+    if (kind === 'context' || kind === 'scope') return false;
+    // Words like "that" in "text Sarah that I'm late" are grammar, not a
+    // follow-up reference. Only use the pronoun cue for free-form chat cases.
+    var actionKinds = {
+        messages: true, 'find-phone': true, timer: true, convert: true,
+        weather: true, nearby: true, directions: true,
+    };
+    if (actionKinds[kind]) return false;
+    return PRIOR_CUES.test(String(entry.prompt || ''));
+}
+
+function needsLocation(entry) {
+    var kind = entry.caseKind || '';
+    var tool = entry.expected && entry.expected.expectTool;
+    return kind === 'weather' || kind === 'nearby' || kind === 'directions' ||
+        tool === 'weather' || tool === 'location' || tool === 'directions';
+}
+
+function needsUnits(entry) {
+    return (entry.caseKind || '') === 'convert' ||
+        (entry.expected && entry.expected.expectTool === 'convert');
+}
+
+function needsWindow(entry) {
+    var kind = entry.caseKind || '';
+    var tool = entry.expected && entry.expected.expectTool;
+    return kind === 'weather' || kind === 'timer' ||
+        tool === 'weather' || tool === 'set_timer' || tool === 'set_alarm' ||
+        tool === 'set_reminder';
+}
+
+function stateGaps(stage, entry) {
+    var gaps = [];
+    if (stage.kind === 'tool' || stage.kind === 'chat') return gaps;
+    var state = String(stage.state || '');
+    if (!state) {
+        gaps.push({
+            code: 'state-unavailable',
+            label: 'state not captured',
+            detail: 'This report predates state capture; rerun the eval to inspect the prompt.',
+            severity: 'info',
+        });
+        return gaps;
+    }
+    var text = state.toLowerCase();
+    // The post-tool controller deliberately gets a focused state (question,
+    // window and result) rather than the full preflight state. Do not penalise
+    // it for fields it was never meant to receive.
+    var controller = /controller/.test(String(stage.stage || ''));
+    if (!controller && !/current local time:/.test(text)) {
+        gaps.push({
+            code: 'no-time',
+            label: 'no current time',
+            detail: 'The stage was not told the current local time.',
+            severity: 'warn',
+        });
+    }
+    if (!/(^|\n)(user|question): /i.test(text)) {
+        gaps.push({
+            code: 'no-prompt',
+            label: 'prompt missing from state',
+            detail: 'The user prompt was not included in the state string.',
+            severity: 'warn',
+        });
+    }
+    // Extraction stages receive resolved references instead of raw history, so
+    // a missing "Previous conversation:" block there is intentional. Only the
+    // routing/preflight stage is expected to carry conversation history.
+    if (!controller && stage.kind === 'clef' &&
+        isFollowUpCase(entry, stage) && !/previous conversation:/.test(text)) {
+        gaps.push({
+            code: 'no-prior',
+            label: 'no prior conversation',
+            detail: 'This looks like a follow-up, but the state has no previous conversation.',
+            severity: 'warn',
+        });
+    }
+    if (!controller && needsLocation(entry) &&
+        (/location available: no/.test(text) || /could not provide a position/.test(text))) {
+        gaps.push({
+            code: 'no-location',
+            label: 'no location',
+            detail: 'The tool needs a position, but the state says none is available.',
+            severity: 'warn',
+        });
+    }
+    if (!controller && needsUnits(entry) && /preferred units: not specified/.test(text)) {
+        gaps.push({
+            code: 'no-units',
+            label: 'units not specified',
+            detail: 'A unit conversion was requested, but the state has no preferred units.',
+            severity: 'warn',
+        });
+    }
+    if (!controller && needsWindow(entry) && stage.stage !== 'preflight' && !/time window:/.test(text)) {
+        gaps.push({
+            code: 'no-window',
+            label: 'no time window',
+            detail: 'This stage usually receives a resolved time window, but the state has none.',
+            severity: 'warn',
+        });
+    }
+    return gaps;
+}
+
+function uniqueStateGaps(stages) {
+    var seen = {};
+    var gaps = [];
+    for (var i = 0; i < (stages || []).length; i++) {
+        for (var g = 0; g < (stages[i].gaps || []).length; g++) {
+            var gap = stages[i].gaps[g];
+            if (seen[gap.code]) continue;
+            seen[gap.code] = true;
+            gaps.push(gap);
+        }
+    }
+    return gaps;
+}
+
+function routeSignals(entry) {
+    var routes = [];
+    var expectedTool = entry.expected && entry.expected.expectTool || null;
+    for (var i = 0; i < (entry.stages || []).length; i++) {
+        var stage = entry.stages[i];
+        if (stage.kind !== 'clef') continue;
+        var tool = stage.answers && stage.answers.tool;
+        if (!tool || !tool.choice) continue;
+        routes.push({
+            stage: stage.stage,
+            turn: stage.turn,
+            chosen: tool.choice,
+            confidence: tool.confidence == null ? null : tool.confidence,
+            probabilities: tool.probabilities || {},
+            expected: expectedTool,
+            match: expectedTool ? tool.choice === expectedTool : null,
+            executed: entry.executedTools || [],
+            gaps: stage.gaps || [],
+            state: stage.state || '',
+        });
+    }
+    return routes;
+}
+
+function extractionSignals(entry) {
+    var extractions = [];
+    for (var i = 0; i < (entry.stages || []).length; i++) {
+        var stage = entry.stages[i];
+        if (stage.kind !== 'clairic') continue;
+        var fields = [];
+        for (var key in (stage.answers || {})) {
+            if (!Object.prototype.hasOwnProperty.call(stage.answers, key)) continue;
+            var answer = stage.answers[key] || {};
+            fields.push({
+                field: key,
+                value: answer.value !== undefined ? answer.value : (answer.choice !== undefined ? answer.choice : null),
+                nullValue: answer.value === null && answer.choice == null,
+                confidence: answer.confidence == null ? null : answer.confidence,
+                pNull: answer.p_null == null ? null : answer.p_null,
+                grounding: answer.grounding_method || null,
+                valid: answer.valid !== false,
+            });
+        }
+        extractions.push({
+            stage: stage.stage,
+            turn: stage.turn,
+            fields: fields,
+            gaps: stage.gaps || [],
+            state: stage.state || '',
+        });
+    }
+    return extractions;
+}
+
+function entryCauses(entry) {
+    var causes = [];
+    var result = String(entry.result || '').toLowerCase();
+    var appReasons = (entry.appFailures || []).map(function(failure) {
+        return failure.reason || '';
+    }).join(' ');
+    if ((result === 'pass' || result === 'skipped' || result === 'changed') && !appReasons) {
+        return causes;
+    }
+    // An app failure is still a real failure in the eval view. Tag it so the
+    // developer sees where the bug lives, while the bench index separately
+    // chooses not to charge it to the model.
+    if (appReasons) {
+        causes.push('app');
+        if (/extract/i.test(appReasons)) causes.push('extraction');
+    }
+    var failures = (entry.failures || []).join(' ');
+    var reply = (entry.responseBlocks || []).map(function(block) { return block.text || ''; }).join(' ');
+    var all = failures + ' ' + reply;
+    if (/network request|timed out|failed to fetch|econnreset/i.test(all)) causes.push('transport');
+    var meaningfulGaps = (entry.stateGaps || []).filter(function(gap) {
+        return gap.severity !== 'info';
+    });
+    if (meaningfulGaps.length) causes.push('state');
+    var routeMismatch = (entry.routes || []).some(function(route) {
+        return route.match === false;
+    });
+    if (routeMismatch || /(^|\\s)tool=|forbidden=|routed to /i.test(failures)) causes.push('routing');
+    if ((entry.extractions || []).some(function(extraction) {
+        return (extraction.gaps || []).length;
+    }) || /(^|\\s)(recipient|text|connection|sends|action|contact_name)=/i.test(failures)) {
+        causes.push('extraction');
+    }
+    if (entry.expected && entry.expected.expectTool) {
+        for (var i = 0; i < (entry.executedTools || []).length; i++) {
+            if (entry.executedTools[i] !== entry.expected.expectTool) causes.push('routing');
+        }
+    }
+    if ((entry.extracted && entry.extracted.issues && entry.extracted.issues.length)) {
+        causes.push('extraction');
+    }
+    if (!causes.length) causes.push('output');
+    return causes.filter(function(value, index, list) {
+        return list.indexOf(value) === index;
+    });
+}
+
+function annotateEntry(entry) {
+    entry.expected = expectationFor(entry);
+    entry.appFailures = appFailuresFor(entry);
+    for (var i = 0; i < (entry.stages || []).length; i++) {
+        entry.stages[i].gaps = stateGaps(entry.stages[i], entry);
+    }
+    entry.routes = routeSignals(entry);
+    entry.extractions = extractionSignals(entry);
+    entry.stateGaps = uniqueStateGaps(entry.stages);
+    entry.causes = entryCauses(entry);
+    // A known app failure is still a failure. The raw harness `result` may say
+    // pass because it never asserted the affected turn, so show the corrected
+    // diagnostic status without pretending the case succeeded.
+    entry.status = entry.appFailures.length ? 'fail' : entry.result;
+    return entry;
+}
+
 function e2eEntries(file, data) {
     var entries = [];
     var cases = data.cases || [];
@@ -349,6 +772,7 @@ function e2eEntries(file, data) {
         var errors = [];
         var replyText = '';
         var steps = [];
+        var stages = [];
         for (var t = 0; t < turns.length; t++) {
             var turn = turns[t];
             replyText += ' ' + (turn.reply || '');
@@ -363,6 +787,8 @@ function e2eEntries(file, data) {
                     text: formatStep(step),
                     meta: {},
                 });
+                var stage = stageFromStep(step, t + 1);
+                if (stage) stages.push(stage);
             });
             promptBlocks.push({
                 label: suffix ? suffix + ' prompt' : 'Prompt',
@@ -417,6 +843,10 @@ function e2eEntries(file, data) {
             generatedAt: data.generatedAt || '',
             title: item.id + ' — ' + (item.prompt || ''),
             subtitle: item.kind + ' · ' + item.totalMs + ' ms',
+            prompt: item.prompt || '',
+            caseId: item.id,
+            caseKind: item.kind,
+            failures: item.failures || [],
             result: result,
             promptBlocks: promptBlocks,
             responseBlocks: responseBlocks,
@@ -429,6 +859,10 @@ function e2eEntries(file, data) {
                 { label: 'Tools', value: toolNames.length ? toolNames.join(', ') : 'none' },
             ].concat(item.notes ? [{ label: 'Notes', value: String(item.notes.length) }] : []),
             steps: steps,
+            stages: stages,
+            executedTools: toolNames.filter(function(value, index, list) {
+                return list.indexOf(value) === index;
+            }),
             trace: null,
             raw: null,
         });
@@ -636,6 +1070,10 @@ function weatherEntries(file, data) {
             generatedAt: data.generatedAt || '',
             title: (row.id || 'weather') + ' — ' + (row.prompt || ''),
             subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'weather',
+            failures: row.failures || [],
             result: row.error ? 'error' : (failureText ? 'fail' : 'pass'),
             promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
             responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
@@ -649,6 +1087,8 @@ function weatherEntries(file, data) {
                 traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
             ].filter(Boolean),
             metrics: metrics,
+            stages: stagesFromTraces(row.traces),
+            executedTools: row.tool ? [row.tool] : [],
             trace: null,
             raw: null,
         });
@@ -692,6 +1132,11 @@ function timerEntries(file, data) {
             generatedAt: data.generatedAt || '',
             title: (row.id || 'timer') + ' — ' + (row.prompt || ''),
             subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'timer',
+            failures: row.failures || [],
+            extracted: row.extracted || null,
             result: row.failures && row.failures.length ? 'fail' :
                 (row.error ? 'error' : 'pass'),
             promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
@@ -703,6 +1148,8 @@ function timerEntries(file, data) {
                 traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
             ].filter(Boolean),
             metrics: metrics,
+            stages: stagesFromTraces(row.traces),
+            executedTools: row.tool ? [row.tool] : [],
             trace: null,
             raw: null,
         });
@@ -742,6 +1189,11 @@ function convertEntries(file, data) {
             generatedAt: data.generatedAt || '',
             title: (row.id || 'convert') + ' — ' + (row.prompt || ''),
             subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'convert',
+            failures: row.failures || [],
+            extracted: row.extracted || null,
             result: row.failures && row.failures.length ? 'fail' :
                 (row.error && !row.expectedError ? 'error' : 'pass'),
             promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
@@ -753,6 +1205,8 @@ function convertEntries(file, data) {
                 traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
             ].filter(Boolean),
             metrics: metrics,
+            stages: stagesFromTraces(row.traces),
+            executedTools: row.tool ? [row.tool] : [],
             trace: null,
             raw: null,
         });
@@ -799,6 +1253,11 @@ function messagesEntries(file, data) {
             generatedAt: data.generatedAt || '',
             title: (row.id || 'messages') + ' — ' + (row.prompt || ''),
             subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'messages',
+            failures: row.failures || [],
+            extracted: row.extracted || null,
             result: row.failures && row.failures.length ? 'fail' : 'pass',
             promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
             responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
@@ -810,6 +1269,66 @@ function messagesEntries(file, data) {
                 traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
             ].filter(Boolean),
             metrics: metrics,
+            stages: stagesFromTraces(row.traces),
+            executedTools: calls.length ? ['send_message'] : [],
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
+function findPhoneEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var extracted = row.extracted || {};
+        var args = extracted.args || {};
+        var calls = row.calls || [];
+        var metrics = [
+            { label: 'Tool', value: row.tool || '-' },
+            { label: 'Action', value: row.action || '-' },
+            { label: 'Calls', value: String(calls.length) },
+            { label: 'Time', value: row.ms + ' ms' },
+        ];
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var traceText = weatherTraceText(row.traces || []);
+        var extractedText = row.extracted ?
+            ('action=' + (args.action || '-') +
+                (extracted.issues && extracted.issues.length ?
+                    ' issues=' + extracted.issues.map(function(issue) { return issue.field; }).join(',') : '')) : '';
+        var callText = calls.length ? calls.map(function(call) {
+            return call.kind === 'subscribe' ? 'subscribe(' + call.category + ')' : 'action=' + (call.action || '-');
+        }).join('\n') : 'none';
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'find-phone',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'find-phone') + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'find-phone',
+            failures: row.failures || [],
+            extracted: row.extracted || null,
+            result: row.failures && row.failures.length ? 'fail' :
+                (row.error ? 'error' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                extractedText ? { label: 'Extracted arguments', text: extractedText } : null,
+                { label: 'Phone bridge', text: callText },
+                traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            stages: stagesFromTraces(row.traces),
+            executedTools: row.tool ? [row.tool] : [],
             trace: null,
             raw: null,
         });
@@ -849,6 +1368,11 @@ function proximityEntries(file, data, kind) {
             generatedAt: data.generatedAt || '',
             title: (row.id || kind) + ' — ' + (row.prompt || ''),
             subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: kind,
+            failures: row.failures || [],
+            extracted: row.args ? { args: row.args, issues: [] } : null,
             result: row.failures && row.failures.length ? 'fail' :
                 (row.error ? 'error' : 'pass'),
             promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
@@ -859,6 +1383,8 @@ function proximityEntries(file, data, kind) {
                 row.args ? { label: 'Extracted arguments', text: JSON.stringify(row.args, null, 2) } : null,
             ].filter(Boolean),
             metrics: metrics,
+            stages: [],
+            executedTools: row.tool ? [row.tool] : [],
             trace: null,
             raw: null,
         });
@@ -901,6 +1427,16 @@ export function normalizeReport(file, data) {
             effort: '',
             generatedAt: data.generatedAt || '',
             entries: convertEntries(file, data),
+        };
+    }
+    if (data && (data.family === 'find-phone' || data.family === 'find_phone') &&
+        data.cases && data.cases.length) {
+        return {
+            kind: 'find-phone',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: findPhoneEntries(file, data),
         };
     }
     if (data && data.family === 'messages' && data.cases && data.cases.length) {
@@ -1063,7 +1599,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report|messages-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report|messages-report|find-phone-report)\.json$/.test(file)) {
             var runData = readJson(full);
             if (runData && !runData.family) {
                 if (file === 'nearby-report.json') runData.family = 'nearby';
@@ -1116,7 +1652,7 @@ export function collectDashboard(outDir) {
             deduped.push(entries[d]);
         }
     }
-    entries = deduped;
+    entries = deduped.map(annotateEntry);
 
     entries.sort(function(a, b) {
         var ak = (a.kind || '') + '\u0000' + (a.model || '') + '\u0000' + (a.effort || '');
@@ -1268,6 +1804,47 @@ details.inputs > summary:hover { color: var(--text); }
 .meter.bad span { background: var(--bad); }
 .score-num { margin-left: 7px; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--muted); }
 .score-note { margin: 10px 0 0; font-size: 11px; line-height: 1.5; }
+.pipeline-view { padding: 24px 28px 60px; }
+.pipeline-controls { display: grid; grid-template-columns: minmax(220px, 1.6fr) repeat(3, minmax(140px, 1fr)); gap: 8px; margin: 14px 0; }
+.pipeline-table td { vertical-align: top; }
+.pipeline-table tbody tr { cursor: pointer; }
+.pipeline-table tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+.pipeline-table .case-cell { min-width: 220px; }
+.pipeline-table .case-cell code { color: #c7d2fe; }
+.pipeline-table .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.tool-choice { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tool-choice code { color: var(--accent); }
+.tool-bar { display: inline-block; width: 64px; height: 5px; border-radius: 3px; background: #1f2937; overflow: hidden; vertical-align: middle; }
+.tool-bar span { display: block; height: 100%; background: var(--accent); }
+.tool-bar.warn span { background: var(--warn); }
+.tool-bar.bad span { background: var(--bad); }
+.cause { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid var(--line); color: var(--muted); margin-right: 3px; }
+.cause.routing { color: #f0abfc; border-color: #6b21a8; }
+.cause.extraction { color: #fdba74; border-color: #7c2d12; }
+.cause.state { color: var(--warn); border-color: #6b5520; }
+.cause.transport { color: var(--bad); border-color: #7f2d2d; }
+.cause.app { color: #f9a8d4; border-color: #7a3d5c; }
+.cause.output { color: var(--accent); border-color: #155e75; }
+.gap { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; border: 1px solid var(--line); color: var(--muted); margin: 0 3px 3px 0; }
+.gap.warn { color: var(--warn); border-color: #6b5520; }
+.gap.info { color: var(--accent); border-color: #155e75; }
+.stage-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; background: rgba(255, 255, 255, 0.015); }
+.stage-card.bad { border-color: rgba(248, 113, 113, 0.45); }
+.stage-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stage-head b { font-size: 12px; }
+.stage-meta { color: var(--muted); font-size: 11px; }
+.field-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+.field-table th, .field-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.field-table th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.field-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.field-table tr:last-child td { border-bottom: 0; }
+.state-block { margin-top: 8px; }
+.state-block summary { cursor: pointer; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.state-block summary:hover { color: var(--text); }
+.state-block pre { margin-top: 6px; max-height: 300px; overflow: auto; }
+.alts { margin-top: 6px; display: grid; gap: 2px; }
+.alt-row { display: grid; grid-template-columns: 110px 1fr 50px; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
+.alt-row .tool-bar { width: 100%; }
 .model-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
 .model-pill.free { color: var(--good); border-color: #276749; }
 .model-pill.paid { color: var(--warn); border-color: #6b5520; }
@@ -1355,6 +1932,7 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.nearby { color: #fbbf24; border-color: #78350f; }
 .badge.directions { color: #86efac; border-color: #166534; }
 .badge.messages { color: #fdba74; border-color: #7c2d12; }
+.badge.find-phone { color: #93c5fd; border-color: #1e40af; }
 .badge.pass { color: var(--good); border-color: #276749; }
 .badge.clarification { color: var(--warn); border-color: #6b5520; }
 .badge.fail, .badge.error { color: var(--bad); border-color: #7f2d2d; }
@@ -1456,6 +2034,7 @@ details.block[open] summary::after { content: "close"; }
 <nav class="view-tabs" aria-label="Dashboard views">
   <button class="view-tab active" id="tab-evals" type="button">Evals</button>
   <button class="view-tab" id="tab-models" type="button">Tiny Agent Bench</button>
+  <button class="view-tab" id="tab-pipeline" type="button">Routing &amp; Extraction</button>
 </nav>
 <div class="view" id="evals-view">
 <div class="layout">
@@ -1467,6 +2046,7 @@ details.block[open] summary::after { content: "close"; }
         <select id="model"></select>
         <select id="effort"></select>
         <select id="result"></select>
+        <select id="cause"></select>
       </div>
     </div>
     <div class="list" id="list"></div>
@@ -1483,13 +2063,23 @@ details.block[open] summary::after { content: "close"; }
   </div>
   <div id="models-content"><div class="empty">No catalog report. Run <code>npm run catalog</code>.</div></div>
 </section>
+<section class="view pipeline-view" id="pipeline-view" hidden>
+  <div class="models-head">
+    <h2>Routing &amp; Extraction</h2>
+    <p>What the pipeline decided <em>before</em> the chat model spoke: which tool Clef chose, what Clairic extracted, and the exact state each stage was handed. Use this view to separate a bad model answer from a missing-state or extraction failure.</p>
+    <p class="muted">A gap is a signal, not a verdict. <code>no prior conversation</code> or <code>no location</code> means the stage did not receive context the case appears to need. Click any row to open the full eval entry, including the raw state.</p>
+  </div>
+  <div id="pipeline-content"><div class="empty">No eval reports with routing or extraction data.</div></div>
+</section>
 <script id="eval-data" type="application/json">__DATA__</script>
 <script>
 (function() {
   "use strict";
   var DATA = JSON.parse(document.getElementById("eval-data").textContent);
-  var state = { q: "", kind: "all", model: "all", effort: "all", result: "all", selected: null };
+  var state = { q: "", kind: "all", model: "all", effort: "all", result: "all", cause: "all", selected: null };
+  var pipeState = { q: "", kind: "all", cause: "all", result: "all" };
   var benchEntries = [];
+  var pipelineEntries = [];
   var $ = function(id) { return document.getElementById(id); };
   var esc = function(value) {
     return String(value == null ? "" : value)
@@ -1514,11 +2104,14 @@ details.block[open] summary::after { content: "close"; }
   }
 
   function entryText(entry) {
-    var bits = [entry.title, entry.subtitle, entry.model, entry.effort, entry.source, entry.result];
+    var bits = [entry.title, entry.subtitle, entry.model, entry.effort, entry.source, entry.result, entry.status];
     (entry.promptBlocks || []).forEach(function(block) { bits.push(block.label, block.text); });
     (entry.responseBlocks || []).forEach(function(block) { bits.push(block.label, block.text); });
     (entry.extraBlocks || []).forEach(function(block) { bits.push(block.label, block.text); });
     (entry.trace || []).forEach(function(row) { bits.push(row.stage, row.preview, row.verdict); });
+    (entry.causes || []).forEach(function(cause) { bits.push(cause); });
+    (entry.stateGaps || []).forEach(function(gap) { bits.push(gap.label, gap.detail); });
+    (entry.appFailures || []).forEach(function(failure) { bits.push("app failure", failure.reason); });
     return lower(bits.join("\\n"));
   }
 
@@ -1528,7 +2121,8 @@ details.block[open] summary::after { content: "close"; }
       if (state.kind !== "all" && entry.kind !== state.kind) return false;
       if (state.model !== "all" && entry.model !== state.model) return false;
       if (state.effort !== "all" && entry.effort !== state.effort) return false;
-      if (state.result !== "all" && lower(entry.result) !== state.result) return false;
+      if (state.result !== "all" && lower(entry.status || entry.result) !== state.result) return false;
+      if (state.cause !== "all" && (entry.causes || []).indexOf(state.cause) === -1) return false;
       if (q && entryText(entry).indexOf(q) === -1) return false;
       return true;
     });
@@ -1562,25 +2156,46 @@ details.block[open] summary::after { content: "close"; }
     option($("result"), "all", "All results");
     var results = {};
     DATA.entries.forEach(function(entry) {
-      if (entry.result) results[lower(entry.result)] = true;
+      if (entry.status || entry.result) results[lower(entry.status || entry.result)] = true;
     });
     var resultLabels = { changed: "routing changed" };
     Object.keys(results).sort().forEach(function(result) {
       option($("result"), result, resultLabels[result] || result);
+    });
+    option($("cause"), "all", "All causes");
+    var causes = {};
+    DATA.entries.forEach(function(entry) {
+      (entry.causes || []).forEach(function(cause) { causes[cause] = true; });
+    });
+    var causeLabels = {
+      routing: "routing / tool choice",
+      extraction: "extraction",
+      state: "missing state",
+      transport: "transport",
+      app: "app / pipeline",
+      output: "model output",
+    };
+    Object.keys(causes).sort().forEach(function(cause) {
+      option($("cause"), cause, causeLabels[cause] || cause);
     });
   }
 
   function renderStats() {
     var models = uniques("model").length;
     var reports = DATA.reports.length;
-    var passed = DATA.entries.filter(function(entry) { return lower(entry.result) === "pass"; }).length;
-    var failed = DATA.entries.filter(function(entry) { return lower(entry.result) === "fail" || lower(entry.result) === "error"; }).length;
+    var passed = DATA.entries.filter(function(entry) { return lower(entry.status || entry.result) === "pass"; }).length;
+    var failed = DATA.entries.filter(function(entry) {
+      var status = lower(entry.status || entry.result);
+      return status === "fail" || status === "error";
+    }).length;
+    var appFailures = DATA.entries.filter(function(entry) { return (entry.appFailures || []).length > 0; }).length;
     $("stats").innerHTML =
       '<div class="stat"><b>' + DATA.entries.length + '</b><small>results</small></div>' +
       '<div class="stat"><b>' + reports + '</b><small>reports</small></div>' +
       '<div class="stat"><b>' + models + '</b><small>models</small></div>' +
       '<div class="stat"><b>' + passed + '</b><small>pass</small></div>' +
-      '<div class="stat"><b>' + failed + '</b><small>fail</small></div>';
+      '<div class="stat"><b>' + failed + '</b><small>fail</small></div>' +
+      (appFailures ? '<div class="stat"><b>' + appFailures + '</b><small>app fail</small></div>' : '');
     $("generated").textContent = "Generated " + new Date(DATA.generatedAt).toLocaleString();
   }
 
@@ -1606,9 +2221,16 @@ details.block[open] summary::after { content: "close"; }
     var rows = filtered();
     $("list").innerHTML = rows.length ? rows.map(function(entry) {
       var active = state.selected === entry.key ? " active" : "";
+      var causes = (entry.causes || []).map(function(cause) {
+        return '<span class="cause ' + esc(cause) + '">' + esc(cause) + '</span>';
+      }).join("");
+      var gaps = (entry.stateGaps || []).length ?
+        '<span class="sub">state: ' + (entry.stateGaps || []).map(function(gap) { return esc(gap.label); }).join(" · ") + '</span>' : "";
       return '<button class="item' + active + '" data-key="' + esc(entry.key) + '">' +
-        '<div class="top"><span class="title">' + esc(entry.title) + '</span>' + badge(entry.kind, entry.result) + '</div>' +
+        '<div class="top"><span class="title">' + esc(entry.title) + '</span>' + badge(entry.kind, entry.status || entry.result) + '</div>' +
         '<div class="sub">' + esc([entry.model, entry.effort, entry.source].filter(Boolean).join(" · ")) + '</div>' +
+        (causes ? '<div class="sub">' + causes + '</div>' : "") +
+        (gaps || "") +
         '<div class="details-link">View details →</div>' +
         '</button>';
     }).join("") : '<div class="empty">No matching results.</div>';
@@ -1637,6 +2259,131 @@ details.block[open] summary::after { content: "close"; }
       rows + '</tbody></table></div></div>';
   }
 
+  function causeHtml(entry) {
+    var causes = entry.causes || [];
+    if (!causes.length) return "";
+    return causes.map(function(cause) {
+      return '<span class="cause ' + esc(cause) + '">' + esc(cause) + '</span>';
+    }).join("");
+  }
+
+  function gapsHtml(gaps) {
+    if (!gaps || !gaps.length) return "";
+    return '<div style="margin-top:6px">' + gaps.map(function(gap) {
+      return '<span class="gap ' + esc(gap.severity || "info") + '" title="' + esc(gap.detail || "") + '">' +
+        esc(gap.label || gap.code) + '</span>';
+    }).join("") + '</div>';
+  }
+
+  function probabilityBar(value, cls) {
+    var pct = Math.max(0, Math.min(100, Math.round(100 * Number(value || 0))));
+    return '<span class="tool-bar ' + (cls || "") + '"><span style="width:' + pct + '%"></span></span>';
+  }
+
+  function stageStateHtml(stage) {
+    if (!stage.state) return "";
+    return '<details class="state-block"><summary>State given to this stage · ' +
+      stage.state.length + ' chars</summary><pre>' + esc(stage.state) + '</pre></details>';
+  }
+
+  function stageHtml(stage, entry) {
+    if (stage.kind === "tool") {
+      return '<div class="stage-card"><div class="stage-head"><b>Tool · ' + esc(stage.name || "tool") + '</b>' +
+        '<span class="chip ' + (stage.ok ? "ok" : "bad") + '">' + (stage.ok ? "ok" : "failed") + '</span>' +
+        '<span class="stage-meta">' + esc(stage.source || "") + '</span></div>' +
+        '<div class="block-text">' + esc(JSON.stringify(stage.args || {})) + '</div>' +
+        (stage.error ? '<div class="block-text bad-text">' + esc(stage.error) + '</div>' : "") + '</div>';
+    }
+    if (stage.kind === "chat") {
+      var messages = stage.messages || [];
+      var body = '<div class="stage-card"><div class="stage-head"><b>Chat · ' + esc(stage.model || "model") + '</b>' +
+        '<span class="stage-meta">' + messages.length + ' messages · tools: ' +
+        esc((stage.tools || []).join(", ") || "none") + (stage.options && stage.options.effort ? ' · effort ' + esc(stage.options.effort) : '') +
+        '</span>' + gapsHtml(stage.gaps) + '</div>';
+      if (messages.length) {
+        body += '<details class="state-block"><summary>Exact messages sent to the model</summary>';
+        messages.forEach(function(message) {
+          body += '<div class="msg-role">' + esc(message.role) + '</div>' +
+            '<pre class="msg-text' + (message.role === "assistant" ? " reply" : "") + '">' + esc(message.content) + '</pre>';
+        });
+        body += '</details>';
+      }
+      if (stage.text) {
+        body += '<div class="block-label">reply</div><div class="block-text">' + esc(stage.text) + '</div>';
+      }
+      return body + '</div>';
+    }
+    var answer = stage.answers || {};
+    var tool = answer.tool;
+    var head = '<div class="stage-card"><div class="stage-head"><b>' +
+      (stage.kind === "clef" ? "Clef" : "Clairic") + ' · ' + esc(stage.stage || stage.kind) + '</b>' +
+      '<span class="stage-meta">turn ' + esc(stage.turn || 1) + '</span>' +
+      gapsHtml(stage.gaps) + '</div>';
+    var bodyHtml = "";
+    if (tool && tool.choice) {
+      var expected = entry.expected && entry.expected.expectTool;
+      var match = expected ? (tool.choice === expected ? "ok" : "bad") : "skip";
+      bodyHtml += '<div class="tool-choice" style="margin-top:8px">' +
+        '<span class="chip ' + match + '">' + (expected ? (tool.choice === expected ? "matches" : "expected " + esc(expected)) : "chosen") + '</span>' +
+        '<code>' + esc(tool.choice) + '</code>' +
+        '<span class="score-num">' + (tool.confidence == null ? "" : "confidence " + Number(tool.confidence).toFixed(3)) + '</span></div>';
+      var probabilities = tool.probabilities || {};
+      var ranked = Object.keys(probabilities).sort(function(a, b) {
+        return probabilities[b] - probabilities[a];
+      }).slice(0, 5);
+      if (ranked.length) {
+        bodyHtml += '<div class="alts">' + ranked.map(function(key) {
+          var value = probabilities[key];
+          return '<div class="alt-row"><code>' + esc(key) + '</code>' + probabilityBar(value, key === tool.choice ? "" : "warn") +
+            '<span>' + Number(value).toFixed(3) + '</span></div>';
+        }).join("") + '</div>';
+      }
+    }
+    if (stage.kind === "clairic") {
+      var fields = [];
+      for (var key in answer) {
+        if (!Object.prototype.hasOwnProperty.call(answer, key)) continue;
+        fields.push({ field: key, answer: answer[key] || {} });
+      }
+      if (fields.length) {
+        bodyHtml += '<table class="field-table"><thead><tr><th>field</th><th>value</th><th class="num">confidence</th><th>grounding</th></tr></thead><tbody>' +
+          fields.map(function(row) {
+            var value = row.answer.value;
+            if (value === undefined || value === null) value = row.answer.choice;
+            if (value === undefined || value === null) {
+              value = row.answer.noul !== undefined ? "null (" + Number(row.answer.noul).toFixed(3) + ")" : "null";
+            }
+            var conf = row.answer.confidence;
+            return '<tr><td><code>' + esc(row.field) + '</code></td><td>' + esc(typeof value === "object" ? JSON.stringify(value) : value) + '</td>' +
+              '<td class="num">' + (conf == null ? "—" : Number(conf).toFixed(3)) + '</td><td>' +
+              esc(row.answer.grounding_method || (row.answer.valid === false ? "invalid" : "—")) + '</td></tr>';
+          }).join("") + '</tbody></table>';
+      }
+    }
+    if (stage.error) {
+      bodyHtml += '<div class="block-text bad-text">' + esc(JSON.stringify(stage.error)) + '</div>';
+    }
+    return head + bodyHtml + stageStateHtml(stage) + '</div>';
+  }
+
+  function appFailureHtml(entry) {
+    var list = entry.appFailures || [];
+    if (!list.length) return "";
+    return '<div class="section"><h3>App failure · not counted against the model</h3><div class="blocks">' +
+      list.map(function(failure) {
+        return '<div class="block"><div class="block-head"><b>' +
+          (failure.turn ? 'Turn ' + failure.turn : 'Whole case') +
+          '</b><span class="meta">pipeline/app bug, not a model failure</span></div><pre>' +
+          esc(failure.reason) + '</pre></div>';
+      }).join("") + '</div></div>';
+  }
+
+  function pipelineHtml(entry) {
+    if (!entry.stages || !entry.stages.length) return "";
+    return '<div class="section"><h3>Pipeline · what the model was given</h3><div class="blocks">' +
+      entry.stages.map(function(stage) { return stageHtml(stage, entry); }).join("") + '</div></div>';
+  }
+
   function renderDetail() {
     var entry = DATA.entries.filter(function(item) { return item.key === state.selected; })[0];
     if (!entry) {
@@ -1645,11 +2392,16 @@ details.block[open] summary::after { content: "close"; }
     }
     var html = '<div class="detail-head"><div><h2>' + esc(entry.title) + '</h2>' +
       '<div class="sub">' + esc(entry.subtitle || "") + '</div>' +
-      '<div class="chips">' + badge(entry.kind, entry.result) +
+      '<div class="chips">' + badge(entry.kind, entry.status || entry.result) +
       (entry.model ? '<span class="badge">' + esc(entry.model) + '</span>' : "") +
       (entry.effort ? '<span class="badge">' + esc(entry.effort) + '</span>' : "") +
       (entry.generatedAt ? '<span class="badge">' + esc(entry.generatedAt) + '</span>' : "") +
-      '<span class="badge">' + esc(entry.source) + '</span></div></div></div>';
+      '<span class="badge">' + esc(entry.source) + '</span>' +
+      ((entry.appFailures || []).length ? '<span class="badge warn">app failure</span>' : '') +
+      causeHtml(entry) + '</div></div></div>';
+
+    html += appFailureHtml(entry);
+    html += pipelineHtml(entry);
 
     if (entry.promptBlocks && entry.promptBlocks.length) {
       html += '<div class="section"><h3>Prompt</h3><div class="blocks">' +
@@ -1675,6 +2427,228 @@ details.block[open] summary::after { content: "close"; }
     }
     html += traceHtml(entry.trace);
     $("detail").innerHTML = html;
+  }
+
+  function pipelineRouteCell(entry) {
+    var routes = entry.routes || [];
+    if (!routes.length) return '<span class="muted">—</span>';
+    return routes.map(function(route) {
+      var expected = route.expected ? (route.match ? " · matches" : " · expected " + esc(route.expected)) : "";
+      var executed = (route.executed || []).length ? " · executed " + esc((route.executed || []).join(", ")) : "";
+      return '<div class="mono"><code>' + esc(route.chosen) + '</code> ' +
+        (route.confidence == null ? "" : Number(route.confidence).toFixed(3)) +
+        ' <span class="muted">' + esc(route.stage) + '</span>' + expected + executed + '</div>';
+    }).join("");
+  }
+
+  function normalizedText(value) {
+    return lower(value).replace(/\\s+/g, " ").trim();
+  }
+
+  function containsText(value, needle) {
+    return normalizedText(value).indexOf(normalizedText(needle)) !== -1;
+  }
+
+  function extractionMismatches(entry) {
+    var expected = entry.expected || {};
+    var args = (entry.extracted && entry.extracted.args) || {};
+    var mismatches = [];
+    if (expected.expectRecipient && !containsText(args.recipient, expected.expectRecipient)) {
+      mismatches.push("recipient " + (args.recipient || "-"));
+    }
+    if (expected.expectTextContains && !containsText(args.text, expected.expectTextContains)) {
+      mismatches.push("text missing \\"" + expected.expectTextContains + "\\"");
+    }
+    if (expected.expectTextExcludes && containsText(args.text, expected.expectTextExcludes)) {
+      mismatches.push("text contains \\"" + expected.expectTextExcludes + "\\"");
+    }
+    if (expected.expectConnection && !containsText(args.connection, expected.expectConnection)) {
+      mismatches.push("connection " + (args.connection || "-"));
+    }
+    if (expected.expectFrom && !containsText(args.from, expected.expectFrom)) {
+      mismatches.push("from " + (args.from || "-"));
+    }
+    if (expected.expectTo && !containsText(args.to, expected.expectTo)) {
+      mismatches.push("to " + (args.to || "-"));
+    }
+    if (expected.expectMode && args.mode && !containsText(args.mode, expected.expectMode)) {
+      mismatches.push("mode " + args.mode);
+    }
+    return mismatches;
+  }
+
+  function pipelineExtractionCell(entry) {
+    var bits = [];
+    (entry.extractions || []).forEach(function(extraction) {
+      var filled = (extraction.fields || []).filter(function(field) { return !field.nullValue; });
+      bits.push('<div class="mono">' + esc(extraction.stage) + ' · ' + filled.length + '/' +
+        (extraction.fields || []).length + ' fields</div>');
+    });
+    if (entry.extracted && entry.extracted.args) {
+      var args = entry.extracted.args;
+      var compact = Object.keys(args).map(function(key) {
+        return key + '=' + JSON.stringify(args[key]);
+      }).join(" ");
+      bits.push('<div class="mono">' + esc(compact) + '</div>');
+    }
+    if (entry.extracted && entry.extracted.issues && entry.extracted.issues.length) {
+      bits.push('<div class="mono" style="color:var(--warn)">issues: ' +
+        esc(entry.extracted.issues.map(function(issue) { return issue.field; }).join(", ")) + '</div>');
+    }
+    var mismatches = extractionMismatches(entry);
+    if (mismatches.length) {
+      bits.push('<div class="mono" style="color:var(--warn)">mismatch: ' + esc(mismatches.join(" · ")) + '</div>');
+    }
+    return bits.length ? bits.join("") : '<span class="muted">—</span>';
+  }
+
+  function pipelineStateCell(entry) {
+    var gaps = entry.stateGaps || [];
+    if (!gaps.length) return '<span class="muted">—</span>';
+    return gaps.map(function(gap) {
+      return '<span class="gap ' + esc(gap.severity || "info") + '" title="' + esc(gap.detail || "") + '">' +
+        esc(gap.label) + '</span>';
+    }).join("");
+  }
+
+  function renderPipeline() {
+    var host = $("pipeline-content");
+    pipelineEntries = DATA.entries.filter(function(entry) {
+      return (entry.stages || []).length || entry.extracted ||
+        (entry.causes || []).length || (entry.stateGaps || []).length;
+    });
+
+    var routes = [];
+    var extractions = [];
+    pipelineEntries.forEach(function(entry) {
+      routes = routes.concat(entry.routes || []);
+      extractions = extractions.concat(entry.extractions || []);
+    });
+    var lowConfidence = routes.filter(function(route) {
+      return route.confidence != null && route.confidence < 0.6;
+    }).length;
+    var expectedRoutes = routes.filter(function(route) { return route.expected; });
+    var misroutes = expectedRoutes.filter(function(route) { return route.match === false; }).length;
+    var issueCount = 0;
+    pipelineEntries.forEach(function(entry) {
+      if (entry.extracted && entry.extracted.issues) issueCount += entry.extracted.issues.length;
+    });
+    var meaningfulGapEntries = pipelineEntries.filter(function(entry) {
+      return (entry.stateGaps || []).some(function(gap) { return gap.severity !== "info"; });
+    }).length;
+    var uncapturedStateEntries = pipelineEntries.filter(function(entry) {
+      return (entry.stateGaps || []).some(function(gap) { return gap.code === "state-unavailable"; });
+    }).length;
+    var appFailureEntries = pipelineEntries.filter(function(entry) {
+      return (entry.appFailures || []).length > 0;
+    }).length;
+
+    var kindSeen = {};
+    pipelineEntries.forEach(function(entry) { if (entry.kind) kindSeen[entry.kind] = true; });
+    var causeSeen = {};
+    pipelineEntries.forEach(function(entry) {
+      (entry.causes || []).forEach(function(cause) { causeSeen[cause] = true; });
+    });
+    var resultSeen = {};
+    pipelineEntries.forEach(function(entry) {
+      if (entry.status || entry.result) resultSeen[lower(entry.status || entry.result)] = true;
+    });
+
+    var selectedOption = function(value, label, selected) {
+      return '<option value="' + esc(value) + '"' + (selected ? ' selected' : '') + '>' + esc(label) + '</option>';
+    };
+    var kindOptions = selectedOption("all", "All kinds", pipeState.kind === "all") +
+      Object.keys(kindSeen).sort().map(function(kind) {
+        return selectedOption(kind, kind, pipeState.kind === kind);
+      }).join("");
+    var causeLabels = {
+      routing: "routing / tool choice", extraction: "extraction", state: "missing state",
+      transport: "transport", app: "app / pipeline", output: "model output",
+    };
+    var causeOptions = selectedOption("all", "All causes", pipeState.cause === "all") +
+      Object.keys(causeSeen).sort().map(function(cause) {
+        return selectedOption(cause, causeLabels[cause] || cause, pipeState.cause === cause);
+      }).join("");
+    var resultOptions = selectedOption("all", "All results", pipeState.result === "all") +
+      Object.keys(resultSeen).sort().map(function(result) {
+        return selectedOption(result, result, pipeState.result === result);
+      }).join("");
+
+    var html = '<div class="model-grid">' +
+      '<div class="model-card"><h3>Routing decisions</h3><div class="big">' + routes.length + '</div>' +
+        '<div class="muted">' + lowConfidence + ' under 0.60 confidence</div></div>' +
+      '<div class="model-card"><h3>Misroutes</h3><div class="big">' + misroutes + '</div>' +
+        '<div class="muted">of ' + expectedRoutes.length + ' decisions with a known expected tool</div></div>' +
+      '<div class="model-card"><h3>Extraction</h3><div class="big">' + extractions.length + '</div>' +
+        '<div class="muted">' + issueCount + ' field issue' + (issueCount === 1 ? '' : 's') + '</div></div>' +
+      '<div class="model-card"><h3>State gaps</h3><div class="big">' + meaningfulGapEntries + '</div>' +
+        '<div class="muted">cases with a missing context signal' +
+        (uncapturedStateEntries ? ' · ' + uncapturedStateEntries + ' need a rerun to record state' : '') +
+        '</div></div>' +
+      '<div class="model-card"><h3>App failures</h3><div class="big">' + appFailureEntries + '</div>' +
+        '<div class="muted">pipeline bugs, not counted against the model</div></div>' +
+      '</div>';
+
+    html += '<div class="pipeline-controls">' +
+      '<input id="pipe-search" type="search" value="' + esc(pipeState.q) + '" placeholder="Filter cases, tools, fields, gaps...">' +
+      '<select id="pipe-kind">' + kindOptions + '</select>' +
+      '<select id="pipe-cause">' + causeOptions + '</select>' +
+      '<select id="pipe-result">' + resultOptions + '</select>' +
+      '</div>';
+
+    var filteredEntries = pipelineEntries.filter(function(entry) {
+      if (pipeState.kind !== "all" && entry.kind !== pipeState.kind) return false;
+      if (pipeState.cause !== "all" && (entry.causes || []).indexOf(pipeState.cause) === -1) return false;
+      if (pipeState.result !== "all" && lower(entry.status || entry.result) !== pipeState.result) return false;
+      if (pipeState.q && entryText(entry).indexOf(lower(pipeState.q)) === -1) return false;
+      return true;
+    });
+
+    html += '<div class="model-table-wrap"><table class="model-table pipeline-table"><thead><tr>' +
+      '<th>Case</th><th>Routing</th><th>Extraction</th><th>State signals</th><th>Cause</th><th>Result</th>' +
+      '</tr></thead><tbody>';
+    filteredEntries.forEach(function(entry) {
+      html += '<tr data-key="' + esc(entry.key) + '">' +
+        '<td class="case-cell"><code>' + esc(entry.caseId || entry.title) + '</code>' +
+          '<div class="muted">' + esc([entry.caseKind || entry.kind, entry.model].filter(Boolean).join(" · ")) + '</div>' +
+          (entry.appFailures || []).map(function(failure) {
+            return '<div class="mono" style="color:var(--warn)">app failure' +
+              (failure.turn ? ' · turn ' + failure.turn : '') + '</div>';
+          }).join("") + '</td>' +
+        '<td>' + pipelineRouteCell(entry) + '</td>' +
+        '<td>' + pipelineExtractionCell(entry) + '</td>' +
+        '<td>' + pipelineStateCell(entry) + '</td>' +
+        '<td>' + causeHtml(entry) + '</td>' +
+        '<td>' + badge(entry.kind, entry.status || entry.result) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<p class="muted score-note">Routing comes from Clef preflight/router decisions. Extraction comes from Clairic field answers plus each check\\'s extracted arguments. State signals are heuristic: they compare the recorded state with the context the case appears to need, so treat them as a pointer to the raw state, not a pass/fail. App failures are shown as failures here and tagged <code>app</code>; the bench index separately does not charge them to the model. Click a row to open the full eval entry.</p>';
+    host.innerHTML = html;
+
+    ["pipe-search", "pipe-kind", "pipe-cause", "pipe-result"].forEach(function(id) {
+      var control = $(id);
+      if (!control) return;
+      control.addEventListener(id === "pipe-search" ? "input" : "change", function() {
+        var key = id === "pipe-search" ? "q" : id.replace("pipe-", "");
+        pipeState[key] = control.value;
+        renderPipeline();
+      });
+    });
+    var table = host.querySelector(".pipeline-table tbody");
+    if (table) {
+      table.addEventListener("click", function(event) {
+        var row = event.target.closest("tr[data-key]");
+        if (!row) return;
+        openEntry(row.getAttribute("data-key"));
+      });
+    }
+  }
+
+  function openEntry(key) {
+    select(key);
+    setView("evals");
+    var detail = $("detail");
+    if (detail) detail.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function renderModels() {
@@ -1862,7 +2836,7 @@ details.block[open] summary::after { content: "close"; }
         ? (judgedSearch != null ? Math.round(judgedSearch) + ' · ' : '') +
           families.search.pass + '/' + families.search.total +
           (families.search.review ? ' · ' + families.search.review + ' rev' : '') +
-          (families.search.excluded ? ' · ' + families.search.excluded + ' excl' : '')
+          (families.search.excluded ? ' · ' + families.search.excluded + ' app' : '')
         : null;
       var sub = (row.author ? esc(row.author) : '') + (row.inRegistry ? ' registry' : '');
       if (score) {
@@ -1892,7 +2866,7 @@ details.block[open] summary::after { content: "close"; }
       'Judged cases score 0.5 + (p(correct) - 0.5) * confidence, so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
       'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
       'Effort low, production prompt. Median turn is the median wall clock per turn including live search; indicative, not a benchmark. Cost per 1K turns prices the recorded prompt and completion tokens for one full run. ' +
-      'A case is excluded, not failed, when the app cannot supply the answer: q04 asks for a website and the payload strips result URLs, and p2 turn 2 was handed the span "9.8x Bigger" with no subject. ' +
+      'A case is still a failure when the app cannot supply the answer, but it is not counted against the model in the index: q04 asks for a website and the payload strips result URLs, and p2 turn 2 was handed the span "9.8x Bigger" with no subject. ' +
       'Each pair is graded twice, on the initial answer and on the follow-up.' +
       (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +
       '</p>';
@@ -1971,9 +2945,9 @@ details.block[open] summary::after { content: "close"; }
     }
     var score = entry.score;
     var cases = score.cases || [];
-    var passes = 0, judgedCount = 0, judgedSum = 0, assertedTotal = 0, excludedList = [];
+    var passes = 0, judgedCount = 0, judgedSum = 0, assertedTotal = 0, appFailureList = [];
     cases.forEach(function(item) {
-      if (item.excluded) { excludedList.push(item); return; }
+      if (item.excluded) { appFailureList.push(item); return; }
       if (item.family === "search") {
         judgedCount++;
         judgedSum += item.score == null ? 0 : item.score;
@@ -2004,10 +2978,10 @@ details.block[open] summary::after { content: "close"; }
         (list.length - fails) + ' pass · ' + fails + ' fail</span></h4>';
       list.forEach(function(item) { html += caseCard(item, entry.row.id); });
     });
-    if (excludedList.length) {
-      html += '<h4 class="case-group">Excluded · not scored <span class="muted">' +
-        excludedList.length + ' case' + (excludedList.length === 1 ? '' : 's') + '</span></h4>';
-      excludedList.forEach(function(item) { html += caseCard(item, entry.row.id); });
+    if (appFailureList.length) {
+      html += '<h4 class="case-group">App failures · not counted against the model <span class="muted">' +
+        appFailureList.length + ' case' + (appFailureList.length === 1 ? '' : 's') + '</span></h4>';
+      appFailureList.forEach(function(item) { html += caseCard(item, entry.row.id); });
     }
 
     host.innerHTML = html;
@@ -2067,7 +3041,7 @@ details.block[open] summary::after { content: "close"; }
     }
     var body = '<div class="case-head">' +
       (item.excluded
-        ? '<span class="chip skip">excluded</span>'
+        ? '<span class="chip bad">app failure</span>'
         : '<span class="chip ' + (item.ok ? "ok" : "bad") + '">' + (item.ok ? "pass" : "fail") + '</span>') +
       '<code>' + esc(item.caseId || item.id) +
       (item.kind === "pair" && item.turn ? ' · turn ' + item.turn : '') + '</code>' +
@@ -2081,7 +3055,7 @@ details.block[open] summary::after { content: "close"; }
       '</div>';
 
     if (item.excluded) {
-      body += '<div class="block-label">not scored</div><div class="block-text">' + esc(item.excluded) + '</div>';
+      body += '<div class="block-label">app failure · not counted against the model</div><div class="block-text">' + esc(item.excluded) + '</div>';
     }
 
     if (item.rubric || item.expect) {
@@ -2123,21 +3097,27 @@ details.block[open] summary::after { content: "close"; }
     if (item.failures && item.failures.length) {
       body += '<div class="block-label">failures</div><div class="block-text">' + esc(item.failures.join(" · ")) + '</div>';
     }
-    return '<div class="case-card' + (item.ok || item.excluded ? "" : " fail") + '" data-case="' + esc(caseKey) + '">' + body + '</div>';
+    return '<div class="case-card' + (item.ok && !item.excluded ? "" : " fail") + '" data-case="' + esc(caseKey) + '">' + body + '</div>';
   }
 
   function setView(name) {
     var models = name === 'models';
-    $("evals-view").hidden = models;
+    var pipeline = name === 'pipeline';
+    $("evals-view").hidden = models || pipeline;
     $("models-view").hidden = !models;
-    $("tab-evals").classList.toggle("active", !models);
+    $("pipeline-view").hidden = !pipeline;
+    $("tab-evals").classList.toggle("active", !models && !pipeline);
     $("tab-models").classList.toggle("active", models);
-    $("stats").style.visibility = models ? "hidden" : "visible";
-    // Keep the address bar linkable: #bench is the board, the bare URL is the
-    // eval list.
+    $("tab-pipeline").classList.toggle("active", pipeline);
+    $("stats").style.visibility = models || pipeline ? "hidden" : "visible";
+    // Keep the address bar linkable: #bench is the board, #pipeline is the
+    // routing view, and the bare URL is the eval list.
     if (models && location.hash.indexOf("#bench") !== 0) {
       history.replaceState(null, "", "#bench");
-    } else if (!models && location.hash.indexOf("#bench") === 0) {
+    } else if (pipeline && location.hash.indexOf("#pipeline") !== 0) {
+      history.replaceState(null, "", "#pipeline");
+    } else if (!models && !pipeline &&
+        (location.hash.indexOf("#bench") === 0 || location.hash.indexOf("#pipeline") === 0)) {
       history.replaceState(null, "", location.pathname + location.search);
     }
   }
@@ -2186,7 +3166,7 @@ details.block[open] summary::after { content: "close"; }
     state.q = event.target.value;
     applyFilters();
   });
-  ["kind", "model", "effort", "result"].forEach(function(id) {
+  ["kind", "model", "effort", "result", "cause"].forEach(function(id) {
     $(id).addEventListener("change", function(event) {
       state[id] = event.target.value;
       applyFilters();
@@ -2194,6 +3174,10 @@ details.block[open] summary::after { content: "close"; }
   });
   $("tab-evals").addEventListener("click", function() { setView("evals"); });
   $("tab-models").addEventListener("click", function() { setView("models"); });
+  $("tab-pipeline").addEventListener("click", function() {
+    renderPipeline();
+    setView("pipeline");
+  });
   $("list").addEventListener("click", function(event) {
     var button = event.target.closest(".item");
     if (button) select(button.getAttribute("data-key"));
@@ -2205,13 +3189,21 @@ details.block[open] summary::after { content: "close"; }
   state.selected = DATA.entries.some(function(entry) { return entry.key === initial; }) ?
     initial : (DATA.entries[0] ? DATA.entries[0].key : null);
   renderModels();
+  renderPipeline();
   applyFilters();
-  if (deepLink) openBenchLink(deepLink.model, deepLink.caseKey, false);
+  if (deepLink) {
+    openBenchLink(deepLink.model, deepLink.caseKey, false);
+  } else if (location.hash === "#pipeline") {
+    setView("pipeline");
+  }
 
   window.addEventListener("hashchange", function() {
     var target = parseBenchHash(location.hash);
     if (target) {
       openBenchLink(target.model, target.caseKey, false);
+    } else if (location.hash === "#pipeline") {
+      renderPipeline();
+      setView("pipeline");
     } else if (location.hash === "" || location.hash === "#") {
       setView("evals");
     }

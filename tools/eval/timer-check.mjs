@@ -252,6 +252,7 @@ cloudflare.clef = function(state, questions, callback) {
             kind: 'clef',
             stage: stage,
             ms: Math.round(ms),
+            state: state,
             answers: compactAnswers(result && result.answers),
             error: err ? (err.message || String(err)) : null,
         });
@@ -270,6 +271,8 @@ cloudflare.clairic = function(state, fields, referenceDate, callback) {
             kind: 'clairic',
             stage: stage,
             ms: Math.round(ms),
+            state: state,
+            fields: fields ? Object.keys(fields) : [],
             answers: compactAnswers(result && result.answers),
             error: err ? (err.message || String(err)) : null,
         });

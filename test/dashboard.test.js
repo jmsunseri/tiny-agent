@@ -324,6 +324,157 @@ describe("eval dashboard", () => {
 		}
 	});
 
+	it("annotates collected tool checks with routing, extraction and expected values", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiny-eval-"));
+		try {
+			fs.writeFileSync(path.join(dir, "messages-report.json"), JSON.stringify({
+				generatedAt: "2026-12-01T00:00:00.000Z",
+				family: "messages",
+				cases: [{
+					id: "msg-text-late",
+					prompt: "text Sarah that I'm running late",
+					expect: "one Beeper send",
+					tool: "send_message",
+					kind: "tool",
+					extracted: {
+						args: { recipient: "Sarah", text: "I'm running late" },
+						issues: [],
+					},
+					calls: [{ action: "send_instant_message", args: { contact_name: "Sarah", text: "I'm running late" } }],
+					reply: "Sent to Sarah.",
+					clef: 1,
+					clairicCalls: 1,
+					ms: 500,
+					failures: [],
+					traces: [{
+						kind: "clef",
+						stage: "preflight",
+						ms: 100,
+						state: "Current local time: now\nLocation available: yes\n\nUser: text Sarah that I'm running late",
+						answers: {
+							tool: {
+								choice: "send_message",
+								confidence: 0.95,
+								probabilities: { send_message: 0.95, chat: 0.05 },
+							},
+						},
+						error: null,
+					}, {
+						kind: "clairic",
+						stage: "send-message-extract",
+						ms: 100,
+						state: "Current local time: now\n\nUser: text Sarah that I'm running late",
+						fields: ["recipient", "text"],
+						answers: {
+							recipient: { value: "Sarah", confidence: 0.99 },
+							text: { value: "I'm running late", confidence: 0.98 },
+						},
+						error: null,
+					}],
+				}],
+			}));
+			const data = collectDashboard(dir);
+			const entry = data.entries.find(item => item.kind === "messages");
+			expect(entry.caseId).toBe("msg-text-late");
+			expect(entry.expected.expectTool).toBe("send_message");
+			expect(entry.routes).toHaveLength(1);
+			expect(entry.routes[0].chosen).toBe("send_message");
+			expect(entry.routes[0].match).toBe(true);
+			expect(entry.extractions).toHaveLength(1);
+			expect(entry.extractions[0].fields.map(field => field.field)).toEqual(["recipient", "text"]);
+			expect(entry.stateGaps).toEqual([]);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("collects find-phone reports that used to be skipped", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiny-eval-"));
+		try {
+			fs.writeFileSync(path.join(dir, "find-phone-report.json"), JSON.stringify({
+				generatedAt: "2026-12-01T00:00:00.000Z",
+				family: "find-phone",
+				cases: [{
+					id: "fp-find",
+					prompt: "find my phone",
+					tool: "find_phone",
+					kind: "tool",
+					action: "ring",
+					calls: [{ kind: "action", action: "ring" }],
+					reply: "Ringing your phone.",
+					clef: 1,
+					clairicCalls: 1,
+					ms: 500,
+					failures: [],
+					traces: [],
+				}],
+			}));
+			const data = collectDashboard(dir);
+			expect(data.reports.map(report => report.kind)).toContain("find-phone");
+			expect(data.entries.some(entry => entry.kind === "find-phone")).toBe(true);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("keeps app failures in the eval set without charging them to the model", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiny-eval-"));
+		try {
+			fs.writeFileSync(path.join(dir, "e2e-report.json"), JSON.stringify({
+				generatedAt: "2026-12-01T00:00:00.000Z",
+				model: "@cf/test/model",
+				cases: [{
+					id: "p2",
+					kind: "pair",
+					prompt: "How much smaller is Osaka?",
+					totalMs: 900,
+					failures: [],
+					turns: [{
+						prompt: "What is the population of Tokyo?",
+						reply: "About 14 million.",
+						ms: 400,
+						calls: { clef: 1, clairic: 1, chat: 1, tools: ["websearch"] },
+						trace: [],
+					}, {
+						prompt: "How much smaller is Osaka?",
+						reply: "Osaka is 9.8x smaller.",
+						ms: 500,
+						calls: { clef: 1, clairic: 1, chat: 1, tools: ["websearch"] },
+						trace: [],
+					}],
+				}, {
+					id: "q04",
+					kind: "question",
+					prompt: "What is the official website for the Moddable SDK?",
+					totalMs: 400,
+					failures: [],
+					turns: [{
+						prompt: "What is the official website for the Moddable SDK?",
+						reply: "I could not find the URL.",
+						ms: 400,
+						calls: { clef: 1, clairic: 1, chat: 1, tools: ["websearch"] },
+						trace: [],
+					}],
+				}],
+			}));
+			const data = collectDashboard(dir);
+			const pair = data.entries.find(entry => entry.caseId === "p2");
+			expect(pair.result).toBe("pass");
+			expect(pair.status).toBe("fail");
+			expect(pair.appFailures).toHaveLength(1);
+			expect(pair.appFailures[0].turn).toBe(2);
+			expect(pair.appFailures[0].reason).toContain("9.8x Bigger");
+			expect(pair.causes).toEqual(["app", "extraction"]);
+			const question = data.entries.find(entry => entry.caseId === "q04");
+			expect(question.status).toBe("fail");
+			expect(question.causes).toEqual(["app"]);
+			expect(question.appFailures[0].turn).toBeNull();
+			expect(question.appFailures[0].reason).toContain("drops result URLs");
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("normalizes a context report and marks the trace verdicts", () => {
 		const item = {
 			id: "ctx-clean",

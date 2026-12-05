@@ -13,6 +13,8 @@ var QUESTIONS = {
     when: 'When should that happen?',
     location: 'Which place?',
     query: 'What should I search for?',
+    recipient: 'Who should I message?',
+    text: 'What should the message say?',
     name: 'Which one?',
     amount: 'How much?',
     from: 'Convert from what unit?',

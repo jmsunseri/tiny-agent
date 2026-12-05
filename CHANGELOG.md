@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Messaging:** send texts and chats through the Pebble app's built-in
+  Beeper (Index) plugin. Tiny remembers the contact last used for each person.
+  Adds the optional `SendMessagesBeeper` and `InvokeAction` permissions.
 - **Find my phone:** ask Tiny to ring the phone through the Pebble app's
   built-in Find My Phone source, or say "stop ringing my phone". Adds the
   optional `FindMyPhone` permission, a deterministic tool, unit tests, and the

@@ -74,6 +74,17 @@
         "required": false
       },
       {
+        "name": "SendMessagesBeeper",
+        "reason": "To send the messages you ask Tiny to send through Beeper",
+        "required": false
+      },
+      {
+        "name": "InvokeAction",
+        "plugin": "00000000-0000-0000-0002-000000000002",
+        "reason": "To send messages through the Beeper (Index) plugin",
+        "required": false
+      },
+      {
         "name": "WriteIndexNotes",
         "reason": "To save a copy of notes you take to your chosen notes app through the Index feed when you turn that option on",
         "required": false

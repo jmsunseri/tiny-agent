@@ -23,6 +23,17 @@ describe("app manifest", () => {
 		expect(permission.reason).toContain("phone");
 	});
 
+	it("declares the Beeper (Index) action permissions", () => {
+		const send = pkg.pebble.usesPermissions.find(entry => entry.name === "SendMessagesBeeper");
+		expect(send).toMatchObject({ required: false });
+		expect(send.reason).toContain("Beeper");
+		const invoke = pkg.pebble.usesPermissions.find(entry =>
+			entry.name === "InvokeAction" &&
+			entry.plugin === "00000000-0000-0000-0002-000000000002");
+		expect(invoke).toMatchObject({ required: false });
+		expect(invoke.reason).toContain("Beeper");
+	});
+
 	it("declares the attribution message key", () => {
 		expect(pkg.pebble.messageKeys).toContain("Attribution");
 	});

@@ -324,8 +324,13 @@ function load() {
             continue;
         }
         var value = normalizeValue(note);
-        if (!value.title && !value.content && !value.items.length &&
-            typeof note.text !== 'string') {
+        // Keep any record that still holds text. A structured note keeps the
+        // original dictation in raw, and an item edit can empty the title,
+        // prose and items; dropping the record then would delete the note
+        // without anyone asking.
+        var stored = typeof note.raw === 'string' ? note.raw :
+            (typeof note.text === 'string' ? note.text : '');
+        if (!value.title && !value.content && !value.items.length && !stored) {
             continue;
         }
         var previous = previousValue(note.previous);
@@ -581,6 +586,13 @@ function removeItems(id, items, cleaned) {
         }
     }
     if (!changed) {
+        return null;
+    }
+    // Removing every item from a note that has no title or prose would leave
+    // nothing to show, and an empty record is not a note. Refuse the edit, the
+    // same way setNote and applyEdit do, so a note is only ever removed by an
+    // explicit delete.
+    if (!note.title && !note.content && !next.length) {
         return null;
     }
     note.previous = snapshot(note);

@@ -160,6 +160,40 @@ describe("notes store", () => {
 		expect(notes.get(note.id).previous.items).toEqual(["milk", "eggs", "carrots"]);
 	});
 
+	it("keeps an untitled list when its last item is removed", () => {
+		const note = notes.add({ items: ["milk", "eggs"] }, false);
+		expect(notes.removeItems(note.id, ["milk", "eggs"], false)).toBe(null);
+		const kept = notes.get(note.id);
+		expect(kept.items).toEqual(["milk", "eggs"]);
+		expect(kept.previous).toBe(null);
+	});
+
+	it("empties a titled note when its last item is removed", () => {
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		notes.removeItems(note.id, ["milk"], false);
+		const kept = notes.get(note.id);
+		expect(kept.title).toBe("Groceries");
+		expect(kept.items).toEqual([]);
+	});
+
+	it("loads a note whose fields are empty while the raw dictation remains", () => {
+		const note = notes.add("milk\neggs", false);
+		expect(note.items).toEqual(["milk", "eggs"]);
+		const data = JSON.parse(localStorage.getItem(notes.STORAGE_KEY));
+		data.notes[0].items = [];
+		localStorage.setItem(notes.STORAGE_KEY, JSON.stringify(data));
+		expect(notes.all().map(entry => entry.id)).toEqual([note.id]);
+	});
+
+	it("drops a stored record that has no content at all", () => {
+		const note = notes.add({ title: "Groceries" }, false);
+		const data = JSON.parse(localStorage.getItem(notes.STORAGE_KEY));
+		delete data.notes[0].title;
+		delete data.notes[0].raw;
+		localStorage.setItem(notes.STORAGE_KEY, JSON.stringify(data));
+		expect(notes.get(note.id)).toBe(null);
+	});
+
 	it("applies an edit and keeps the previous version", () => {
 		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
 		const before = note.createdAt;

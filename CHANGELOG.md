@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Inactivity close:** the idle clock now pauses while a confirmation question
+  is on screen and starts again once it is answered, so a deletion prompt waits
+  for its answer instead of being closed behind the wearer. The phone closes a
+  question nobody answered by sending the timeout back over `ActionResult`
+  rather than the watch guessing with a second timer. Opening the settings page
+  on the phone holds the app open and closing it starts the clock again, so Save
+  no longer shuts the page you are reading, and a settings sync no longer counts
+  as activity. Dismissing an alarm that a wakeup started now returns to the
+  watch face instead of leaving the conversation open.
 - **Timer and alarm replies:** the device is named only when the request sent
   the item somewhere other than the default chosen in settings, so a plain
   request reads `Timer set for 30 seconds.` and an override reads

@@ -86,6 +86,17 @@ exports.ask = function(action, callback) {
     waiting[id] = {
         callback: callback,
         timer: setTimeout(function() {
+            // The watch has no expiry of its own, so closing the dialog is our
+            // job: send it before running the caller's timeout path. Without
+            // this the watch sits on a question nobody is waiting for.
+            try {
+                Pebble.sendAppMessage(
+                    { ActionResult: JSON.stringify({ id: id, key: 'timeout' }) },
+                    function() {},
+                    function() {}
+                );
+            } catch (error) {
+            }
             finish(id, 'timeout');
         }, TIMEOUT_MS)
     };

@@ -192,6 +192,12 @@ Pebble.addEventListener("showConfiguration", function() {
 	delete current.CLEAR_HISTORY;
 	delete current.DELETED_NOTES;
 	saveSettings(current);
+	// Opening this page puts the watch app on screen and the phone app closes
+	// the page when that app exits, so tell the watch to hold its idle clock.
+	if (!settingsLib.isConfigOpen()) {
+		settingsLib.setConfigOpen(true);
+		sendSettings();
+	}
 	clay.config = buildConfig(current, notes.all(), notes.stats());
 	clay.setSettings(current);
 	try {
@@ -208,6 +214,12 @@ Pebble.addEventListener("showConfiguration", function() {
 });
 
 Pebble.addEventListener("webviewclosed", function(event) {
+	// The page is gone whatever became of it, so the watch may start its idle
+	// clock again even when nothing was saved or the user backed out.
+	if (settingsLib.isConfigOpen()) {
+		settingsLib.setConfigOpen(false);
+		sendSettings();
+	}
 	if (!event || !event.response)
 		return;
 	let raw;

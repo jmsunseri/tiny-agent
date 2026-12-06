@@ -718,9 +718,16 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
   characters, the body to 80, the options to eight and each label to 28, so the
   payload stays inside the AppMessage budget whatever the note text is.
 - **The turn stays open.** `showDialog` cancels the watch's 30-second “That took
-  too long” timer, marks the turn pending, and holds dictation. It pulses once,
-  the same way a reply does and under the same vibration setting. Answering
-  sends the key and starts a fresh 30-second timer for the tool's reply.
+  too long” timer, marks the turn pending, holds dictation and stops the idle
+  clock, so a question waits for its answer however long that takes. It pulses
+  once, the same way a reply does and under the same vibration setting.
+  Answering sends the key, starts the idle clock again and starts a fresh
+  30-second timer for the tool's reply.
+- **The phone closes it.** A dialog the wearer never answers is closed by the
+  phone, not by a second timer on the watch: when `action-dialog.js` expires it
+  sends `{ id, key: "timeout" }` back over the same `ActionResult` key the watch
+  answers with, and the watch clears the dialog that matches. A lost reply then
+  only costs the 30-second reply timer, which restarts the idle clock itself.
 - **Fail closed.** A dialog that is declined, expires after 60 seconds, or
   cannot be delivered answers `cancel`, `timeout` or `unavailable`. The caller
   treats all three as “do nothing”, so a broken watch can never complete the

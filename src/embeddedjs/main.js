@@ -42,6 +42,7 @@ const DEFAULTS = {
 	confirm: false,
 	vibration: true,
 	autoClose: 5,
+	configOpen: false,
 	configured: false,
 };
 
@@ -180,6 +181,9 @@ let alertQueue = [];
 let dialog = null;
 let alertVibeTimer = null;
 let autoCloseTimer = null;
+// True when a scheduled wakeup started this process, so the app exists only to
+// show that alert and can leave once it is dismissed.
+let launchedForAlert = false;
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -657,10 +661,18 @@ function showNextAlert() {
 
 function afterAlert() {
 	stopAlertVibe();
-	if (alertQueue.length)
+	if (alertQueue.length) {
 		showNextAlert();
-	else
-		draw();
+		return;
+	}
+	// A wakeup started this app only to show the alert. Once it is dismissed
+	// there is nothing to come back to, so go to the watch face rather than
+	// sitting on a conversation nobody asked for.
+	if (launchedForAlert && !dialog) {
+		watch.exit();
+		return;
+	}
+	draw();
 }
 
 function dismissAlert() {
@@ -778,8 +790,10 @@ function showDialog(raw) {
 	if (!options.length)
 		return;
 	// The dialog holds the turn open. Clear the reply timer so a slow decision
-	// does not turn into "That took too long" behind the dialog.
+	// does not turn into "That took too long" behind the dialog, and stop the
+	// idle clock: a question waits for its answer no matter how long it takes.
 	responseTimer = stopTO(responseTimer);
+	stopAutoClose();
 	pending = true;
 	stopDots();
 	// The same acknowledgement a reply gets, so the dialog arrives the way a
@@ -804,17 +818,34 @@ function moveDialog(step) {
 	drawDialog();
 }
 
+// A question is gone but its turn is still open: keep the waiting dots and the
+// guard that stops a late reply from being dropped, then start the idle clock
+// again now that nothing on screen is waiting on the user.
+function resumeTurn() {
+	draw();
+	startDots();
+	expectReply();
+}
+
 function answerDialog(key) {
 	const current = dialog;
 	if (!current)
 		return;
 	dialog = null;
-	// The turn is still open: keep the waiting dots and the guard that stops a
-	// late reply from being dropped.
-	draw();
-	startDots();
+	resetAutoClose();
+	resumeTurn();
 	send("ActionResult", JSON.stringify({ id: current.id, key }));
-	expectReply();
+}
+
+// The phone owns a dialog's lifetime: its own one-minute expiry sends this
+// close, so the watch never needs a second timer to guess when a question died
+// and never leaves one on screen that nobody is waiting for.
+function handleActionResult(raw) {
+	const result = parseObj(raw);
+	if (!dialog || !result || result.id !== dialog.id)
+		return;
+	dialog = null;
+	resumeTurn();
 }
 
 // Three dots bob in a wave. Both indicators are the same shape, so the wave
@@ -1106,6 +1137,8 @@ function setupMessage() {
 					handleCommand(msg.get("Command"));
 				if (msg.has("Action"))
 					showDialog(msg.get("Action"));
+				if (msg.has("ActionResult"))
+					handleActionResult(msg.get("ActionResult"));
 			},
 			onWritable() {
 				messageReady = true;
@@ -1195,11 +1228,18 @@ function handleSettings(raw) {
 	settings.autoClose = isFinite(autoClose)
 		? Math.max(0, Math.round(autoClose))
 		: DEFAULTS.autoClose;
+	settings.configOpen = settings.configOpen === true;
 	saveJson(SETTINGS_KEY, settings);
 	if (!settings.configured && !history.length)
 		setupHintShown = true;
 	applyTheme();
-	resetAutoClose();
+	// A settings sync is not activity, so it must not push the idle clock out.
+	// The one transition that starts it is the settings page closing on the
+	// phone, which arrives as configOpen false with nothing armed.
+	if (settings.configOpen)
+		stopAutoClose();
+	else if (!autoCloseTimer)
+		resetAutoClose();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1288,6 +1328,9 @@ function expectReply() {
 		pending = false;
 		stopDots();
 		appendMessage("assistant", TIMEOUT_TEXT);
+		// The turn is over even though no reply came, so start the idle clock:
+		// otherwise a lost answer leaves the app open with nothing running.
+		resetAutoClose();
 	}, COMMAND_TIMEOUT);
 }
 
@@ -1436,6 +1479,11 @@ function stopAutoClose() {
 
 function resetAutoClose() {
 	stopAutoClose();
+	// Nothing idles out behind a question or while the settings page is open on
+	// the phone: a dialog waits for its answer however long that takes, and the
+	// settings page is what launched this app and closes it when it goes away.
+	if (dialog || settings.configOpen)
+		return;
 	const minutes = autoCloseMinutes();
 	if (!minutes)
 		return;
@@ -1536,6 +1584,15 @@ if (historyLoading) {
 		historyTimeout = null;
 		finishHistoryWait(true);
 	}, 8000);
+}
+// The runtime tells us why this process exists: `watch.wake` is set only when
+// one of our scheduled wakeups started it, so that launch has an alert to show
+// and nothing else.
+try {
+	launchedForAlert = !!watch.wake;
+}
+catch (error) {
+	launchedForAlert = false;
 }
 draw();
 checkDueItems();

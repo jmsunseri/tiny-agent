@@ -140,9 +140,15 @@ describe("action dialog", () => {
 		}, result => {
 			choice = result.key;
 		});
+		const id = sentAction().id;
+		Pebble.sent.length = 0;
 		expect(choice).toBe(null);
 		vi.advanceTimersByTime(actionDialog.TIMEOUT_MS);
 		expect(choice).toBe("timeout");
 		expect(actionDialog.waitingCount()).toBe(0);
+		// The watch has no expiry of its own, so it is told to close the dialog.
+		const close = Pebble.sent[Pebble.sent.length - 1];
+		expect(Object.keys(close)).toEqual(["ActionResult"]);
+		expect(JSON.parse(close.ActionResult)).toEqual({ id, key: "timeout" });
 	});
 });

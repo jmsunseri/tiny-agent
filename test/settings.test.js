@@ -21,6 +21,7 @@ describe("settings", () => {
 			confirm: false,
 			vibration: true,
 			autoClose: 5,
+			configOpen: false,
 			configured: false,
 		});
 	});
@@ -68,6 +69,14 @@ describe("settings", () => {
 		expect(settings.getAutoCloseMinutes()).toBe(15);
 		setClays({ AUTO_CLOSE_MINUTES: "nonsense" });
 		expect(settings.getAutoCloseMinutes()).toBe(5);
+	});
+
+	it("reports the settings page as open until it is closed again", () => {
+		expect(settings.getWatchSettings().configOpen).toBe(false);
+		settings.setConfigOpen(true);
+		expect(settings.getWatchSettings().configOpen).toBe(true);
+		settings.setConfigOpen(false);
+		expect(settings.getWatchSettings().configOpen).toBe(false);
 	});
 
 	it("defaults to Gemma with no stored model", () => {

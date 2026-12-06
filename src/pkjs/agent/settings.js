@@ -14,6 +14,9 @@ var FREE_DEFAULT = models.FREE_DEFAULT;
 var AUTO_CLOSE_OPTIONS = [0, 1, 5, 15, 60];
 var AUTO_CLOSE_DEFAULT = 5;
 
+// Phone-only: the Clay page is open, so the watch must not idle out.
+var CONFIG_OPEN_KEY = 'tiny-config-open';
+
 var DEFAULTS = {
     CF_MODEL: FREE_DEFAULT,
     UNIT_PREFERENCE: '',
@@ -153,6 +156,27 @@ exports.normalizeAutoClose = function(raw) {
 exports.getAutoCloseMinutes = function() {
     return exports.normalizeAutoClose(value('AUTO_CLOSE_MINUTES'));
 };
+/**
+ * Whether the Clay settings page is open on the phone.
+ *
+ * Opening that page launches the watch app, and the phone app closes the page
+ * when the watch app exits, so the watch must not idle out while someone is
+ * reading it. The flag rides along in every Settings payload instead of being
+ * a message of its own, so a lost message is repaired by the next sync.
+ */
+exports.setConfigOpen = function(open) {
+    try {
+        localStorage.setItem(CONFIG_OPEN_KEY, open ? '1' : '0');
+    } catch (e) {
+    }
+};
+exports.isConfigOpen = function() {
+    try {
+        return localStorage.getItem(CONFIG_OPEN_KEY) === '1';
+    } catch (e) {
+        return false;
+    }
+};
 exports.getWatchSettings = function() {
     return {
         background: normalizeHex(value('themeBackground'), DEFAULTS.themeBackground),
@@ -163,6 +187,7 @@ exports.getWatchSettings = function() {
         confirm: exports.getBoolean('CONFIRM_TRANSCRIPT', DEFAULTS.CONFIRM_TRANSCRIPT),
         vibration: exports.getBoolean('VIBRATION', DEFAULTS.VIBRATION),
         autoClose: exports.getAutoCloseMinutes(),
+        configOpen: exports.isConfigOpen(),
         configured: exports.hasCloudflareCredentials()
     };
 };

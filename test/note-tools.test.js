@@ -18,6 +18,7 @@ function expectDeleted(value) {
 let calls;
 const originalChat = cloudflare.chat;
 const originalClef = cloudflare.clef;
+const originalClairic = cloudflare.clairic;
 
 function setSettings(values) {
 	localStorage.setItem("clay-settings", JSON.stringify(Object.assign({
@@ -45,6 +46,22 @@ function installClef(destination) {
 						{ notes: 0.1, shopping: 0.9 } :
 						{ notes: 0.9, shopping: 0.1 },
 				},
+			},
+		});
+	});
+}
+
+function installRenameClef(probability) {
+	cloudflare.clef = vi.fn(function(state, questions, callback) {
+		callback(null, { answers: { rename: { noul: probability } } });
+	});
+}
+
+function installRenameClairic(pNull) {
+	cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+		callback(null, {
+			answers: {
+				rename: { value: pNull < 0.1 ? "rename it" : "", p_null: pNull },
 			},
 		});
 	});
@@ -95,6 +112,7 @@ beforeEach(() => {
 afterEach(() => {
 	cloudflare.chat = originalChat;
 	cloudflare.clef = originalClef;
+	cloudflare.clairic = originalClairic;
 	delete globalThis.Pebble.invokeAction;
 	vi.restoreAllMocks();
 });
@@ -348,6 +366,88 @@ describe("note tools", () => {
 		expect(updated.items).toEqual(["two litres of milk", "eggs"]);
 		expect(updated.previous.items).toEqual(["milk", "eggs"]);
 		expect(updated.createdAt).toBe(note.createdAt);
+	});
+
+	it("keeps the title when the model renames a note and Clef is not sure", async () => {
+		installRenameClef(0.62);
+		installRenameClairic(0.5);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "actually get oat milk" }, {});
+		respondNote(0, { title: "Shopping list", items: ["oat milk"] });
+		await idle();
+		const updated = notes.get(note.id);
+		expect(updated.title).toBe("Groceries");
+		expect(updated.items).toEqual(["oat milk"]);
+	});
+
+	it("applies a rename when Clef is more than 90 percent sure", async () => {
+		installRenameClef(0.95);
+		installRenameClairic(0.5);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "rename it to Weekend plans" }, {});
+		respondNote(0, { title: "Weekend plans", items: ["milk"] });
+		await idle();
+		expect(notes.get(note.id).title).toBe("Weekend plans");
+		expect(cloudflare.clairic).not.toHaveBeenCalled();
+	});
+
+	it("applies a rename when only Clairic is more than 90 percent sure", async () => {
+		installRenameClef(0.4);
+		installRenameClairic(0.04);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "rename it to Weekend plans" }, {});
+		respondNote(0, { title: "Weekend plans", items: ["milk"] });
+		await idle();
+		expect(notes.get(note.id).title).toBe("Weekend plans");
+	});
+
+	it("does not ask either model when the title is unchanged", async () => {
+		installRenameClairic(0.04);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "actually get oat milk" }, {});
+		respondNote(0, { title: "Groceries", items: ["oat milk"] });
+		await idle();
+		expect(notes.get(note.id).title).toBe("Groceries");
+		expect(cloudflare.clef).not.toHaveBeenCalled();
+		expect(cloudflare.clairic).not.toHaveBeenCalled();
+	});
+
+	it("falls back to Clairic for a rename when Clef fails", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback({ message: "offline" });
+		});
+		installRenameClairic(0.04);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "rename it to Weekend plans" }, {});
+		respondNote(0, { title: "Weekend plans", items: ["milk"] });
+		await idle();
+		expect(cloudflare.clairic).toHaveBeenCalledTimes(1);
+		expect(notes.get(note.id).title).toBe("Weekend plans");
+	});
+
+	it("refuses a rename when neither model is confident", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback({ message: "offline" });
+		});
+		installRenameClairic(0.4);
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		await run(noteTools.updateNote, { find: "grocery", change: "actually get oat milk" }, {});
+		respondNote(0, { title: "Shopping list", items: ["oat milk"] });
+		await idle();
+		const updated = notes.get(note.id);
+		expect(updated.title).toBe("Groceries");
+		expect(updated.items).toEqual(["oat milk"]);
+	});
+
+	it("names an untitled note without asking for approval", async () => {
+		installRenameClairic(0.04);
+		const note = notes.add({ content: "pizza for dinner" }, false);
+		await run(noteTools.updateNote, { change: "actually get garlic bread" }, {});
+		respondNote(0, { title: "Dinner", content: "pizza for dinner and garlic bread" });
+		await idle();
+		expect(notes.get(note.id).title).toBe("Dinner");
+		expect(cloudflare.clef).not.toHaveBeenCalled();
+		expect(cloudflare.clairic).not.toHaveBeenCalled();
 	});
 
 	it("uses the minimal prompt when the toggle is off", async () => {

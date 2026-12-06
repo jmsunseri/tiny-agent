@@ -66,6 +66,28 @@ var EDIT_MINIMAL_PROMPT = [
     'Do not wrap the JSON in code fences or add commentary.'
 ].join(' ');
 
+// A model applying an unrelated change can quietly "improve" the title, which
+// loses the name the user chose. A title is replaced only when a System One
+// model is more than 90% sure the instruction itself asked for the rename.
+var RENAME_THRESHOLD = 0.90;
+
+var RENAME_QUESTIONS = {
+    rename: {
+        type: 'noul',
+        instructions: 'Did the user explicitly ask to change the title of this note? Answer yes only when the instruction itself asks to rename the note or gives it a new name, as in "rename it to Weekend plans" or "call this note Groceries". Answer no when the instruction only adds, removes, reorders, or rewrites the note content, or when the suggested new title merely summarizes the change.'
+    }
+};
+
+// Clairic answers the same question through p_null: a non-null span is the
+// rename request itself, quoted from the instruction. It is consulted when
+// Clef is unavailable or below the threshold.
+var RENAME_FIELDS = {
+    rename: {
+        type: 'text',
+        instructions: 'The words in the instruction that ask to change the note title, quoted exactly. Leave empty when the instruction does not rename the note.'
+    }
+};
+
 var queues = {};
 var idleWaiters = [];
 
@@ -183,6 +205,92 @@ function validateRewrite(before, after, change) {
     return value ? notes.format(value) : null;
 }
 
+function titleKey(title) {
+    return tidy(title).toLowerCase().replace(/\s+/g, ' ').replace(/[.,;:!?]+$/g, '');
+}
+
+/**
+ * True when the model is replacing an existing title. Naming a note that had
+ * no title is cleanup, not a rename, and needs no approval.
+ */
+function titleChanged(before, after) {
+    var were = titleKey(before);
+    return !!were && were !== titleKey(after);
+}
+
+/**
+ * Ask both System One models whether the instruction asked for this title.
+ * Clef returns the probability directly in `noul`. Clairic reports p_null for
+ * a quoted rename span, so 1 - p_null is its probability. Clef alone can
+ * approve the rename; when it is not above 90%, Clairic gets the same
+ * question. With no usable answer from either model the rename is refused, so
+ * a model failure can never rename a note.
+ */
+function renameApproved(before, after, change, callback) {
+    var state = 'Current note title: ' + tidy(before) +
+        '\nInstruction: ' + tidy(change) +
+        '\nNew title suggested by the note model: ' + tidy(after);
+
+    function decide(probability) {
+        log.info('notes.rename', {
+            from: before, to: after, probability: probability,
+            approved: probability > RENAME_THRESHOLD
+        });
+        callback(probability > RENAME_THRESHOLD);
+    }
+
+    function askClairic(clefProbability) {
+        // Clairic sees only the instruction: the suggested title in the Clef
+        // state is not something the user said, and must not be extracted as
+        // a rename request.
+        cloudflare.clairic('Instruction: ' + tidy(change), RENAME_FIELDS, null,
+            function(err, extraction) {
+                var field = extraction && extraction.answers ? extraction.answers.rename : null;
+                var pNull = field && typeof field.p_null === 'number' ? field.p_null : null;
+                if (pNull === null) {
+                    log.warn('notes.rename.clairic.failed', {
+                        from: before, to: after, error: err && err.message
+                    });
+                    decide(clefProbability === null ? 0 : clefProbability);
+                    return;
+                }
+                var clairicProbability = 1 - pNull;
+                decide(Math.max(clefProbability === null ? 0 : clefProbability, clairicProbability));
+            });
+    }
+
+    cloudflare.clef(state, RENAME_QUESTIONS, function(err, result) {
+        var answer = result && result.answers ? result.answers.rename : null;
+        var probability = answer && typeof answer.noul === 'number' ? answer.noul : null;
+        if (probability === null) {
+            log.warn('notes.rename.clef.failed', {
+                from: before, to: after, error: err && err.message
+            });
+            askClairic(null);
+            return;
+        }
+        if (probability > RENAME_THRESHOLD) {
+            decide(probability);
+            return;
+        }
+        askClairic(probability);
+    });
+}
+
+function keepTitle(current, value, change, callback) {
+    if (!titleChanged(current.title, value.title)) {
+        callback(value);
+        return;
+    }
+    renameApproved(current.title, value.title, change, function(approved) {
+        if (!approved) {
+            log.info('notes.rename.refused', { from: current.title, to: value.title });
+            value.title = current.title;
+        }
+        callback(value);
+    });
+}
+
 function ask(system, user, callback) {
     // Notes are written in the background after "Noted", so latency is not
     // user-facing. Low effort is the safety setting: DeepSeek at "none" echoed
@@ -247,7 +355,9 @@ function editNote(before, change, polish, callback) {
             callback({ code: 'invalid', message: 'The updated note was not usable.' });
             return;
         }
-        callback(null, valid);
+        keepTitle(current, valid, change, function(gated) {
+            callback(null, gated);
+        });
     });
 }
 
@@ -1012,3 +1122,6 @@ exports.UPDATE_FAILED = UPDATE_FAILED;
 exports.CLEAN_PROMPT = CLEAN_PROMPT;
 exports.EDIT_PROMPT = EDIT_PROMPT;
 exports.EDIT_MINIMAL_PROMPT = EDIT_MINIMAL_PROMPT;
+exports.RENAME_THRESHOLD = RENAME_THRESHOLD;
+exports.RENAME_QUESTIONS = RENAME_QUESTIONS;
+exports.RENAME_FIELDS = RENAME_FIELDS;

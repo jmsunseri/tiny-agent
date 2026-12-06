@@ -16,6 +16,7 @@ const { buildConfig } = require("./lib/clay-config");
 const { tabsComponent, clayTabsCustomFn } = require("./lib/clay-tabs");
 const { notesListComponent } = require("./lib/notes-list");
 const { parse: parseNoteDeletions } = require("./lib/note-deletions");
+const actionDialog = require("./lib/action-dialog");
 
 const SETTINGS_KEY = "clay-settings";
 const VERSION = "0.4.1";
@@ -109,6 +110,7 @@ function handlePrompt(text) {
 		engine.runTurn({
 			prompt: prompt,
 			notify: notify,
+			ask: actionDialog.ask,
 			done: function(error, reply, attribution) {
 				if (error) {
 					sendReply(error.message || "The assistant failed.");

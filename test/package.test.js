@@ -64,6 +64,11 @@ describe("app manifest", () => {
 		expect(pkg.pebble.messageKeys).toContain("Attribution");
 	});
 
+	it("declares the watch dialog message keys", () => {
+		expect(pkg.pebble.messageKeys).toContain("Action");
+		expect(pkg.pebble.messageKeys).toContain("ActionResult");
+	});
+
 	it("discloses the alpha location-services use of location and internet", () => {
 		const location = pkg.pebble.usesPermissions.find(entry => entry.name === "Location");
 		expect(location.reason).toContain("location services");

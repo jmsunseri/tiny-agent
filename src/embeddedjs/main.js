@@ -23,9 +23,12 @@ const MESSAGE_KEYS = [
 	"Command",
 	"CommandResult",
 	"Attribution",
+	"Action",
+	"ActionResult",
 ];
 
 const FONT_STEPS = [14, 18, 24, 28];
+const TIMEOUT_TEXT = "That took too long. Try again.";
 const SETTINGS_KEY = "ta.settings";
 const TIMERS_KEY = "ta.timers";
 const HISTORY_KEY = "ta.history";
@@ -41,6 +44,47 @@ const DEFAULTS = {
 	autoClose: 5,
 	configured: false,
 };
+
+function stopTO(timer) {
+	if (timer)
+		clearTimeout(timer);
+	return null;
+}
+
+function stopTI(timer) {
+	if (timer)
+		clearInterval(timer);
+	return null;
+}
+
+function parseObj(raw) {
+	try {
+		const value = JSON.parse(raw);
+		return value && typeof value === "object" ? value : null;
+	}
+	catch (error) {
+		return null;
+	}
+}
+
+function kindOf(command) {
+	return command.kind === "alarm" ? "alarm" : "timer";
+}
+
+function send(key, value) {
+	enqueue(new Map([[key, value]]));
+}
+
+function ok(data) {
+	return { ok: true, data };
+}
+
+function plural(count, unit) {
+	return count + " " + unit + (count === 1 ? "" : "s");
+}
+
+const THEME_KEYS = ["background", "accent", "userText", "agentText"];
+const COMMAND_ACTIONS = { set: setItem, list: listItems, cancel: cancelItem };
 
 function validColor(value, fallback) {
 	return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)
@@ -78,27 +122,13 @@ function saveJson(key, value) {
 	}
 }
 
+function loadList(key, keep) {
+	const stored = loadJson(key, []);
+	return Array.isArray(stored) ? (keep ? stored.slice(-keep) : stored) : [];
+}
+
 function loadSettings() {
-	const stored = loadJson(SETTINGS_KEY, null);
-	return Object.assign({}, DEFAULTS, stored || {});
-}
-
-function saveSettings() {
-	saveJson(SETTINGS_KEY, settings);
-}
-
-function loadTimers() {
-	const stored = loadJson(TIMERS_KEY, []);
-	return Array.isArray(stored) ? stored : [];
-}
-
-function saveTimers() {
-	saveJson(TIMERS_KEY, timers);
-}
-
-function loadCachedHistory() {
-	const cached = loadJson(HISTORY_KEY, []);
-	return Array.isArray(cached) ? cached.slice(-2) : [];
+	return Object.assign({}, DEFAULTS, loadJson(SETTINGS_KEY, null) || {});
 }
 
 function saveCachedHistory() {
@@ -121,7 +151,7 @@ function saveCachedHistory() {
 
 let settings = loadSettings();
 let history = [];
-let timers = loadTimers();
+let timers = loadList(TIMERS_KEY);
 
 let pending = false;
 let dictating = false;
@@ -150,10 +180,8 @@ let transitionTimer = null;
 let transitionTarget = 0;
 let alert = null;
 let alertQueue = [];
+let dialog = null;
 let alertVibeTimer = null;
-let alertVibeTimeout = null;
-let alertAnimTimer = null;
-let alertAnimFrame = 0;
 let autoCloseTimer = null;
 
 /* ------------------------------------------------------------------ */
@@ -165,6 +193,12 @@ const W = render.width;
 const H = render.height;
 const ROUND = screen.round;
 const BAR_W = ROUND ? 40 : 34;
+// The conversation column, and the narrower strip an alert may use so its text
+// clears the curve on the round screen.
+const CONTENT_W = ROUND ? W : W - BAR_W;
+// The alert has no rail, so its text only has to clear the round face.
+const ALERT_W = W - (ROUND ? 60 : 16);
+const ALERT_LEFT = (W - ALERT_W) >> 1;
 const CONTENT_TOP = ROUND ? 18 : 0;
 const PAD = 4;
 const MESSAGE_GAP = 4;
@@ -189,17 +223,22 @@ function colorFromHex(value, fallback) {
 	);
 }
 
-let bgColor = colorFromHex(settings.background, DEFAULTS.background);
-let barColor = colorFromHex(settings.accent, DEFAULTS.accent);
-let userColor = colorFromHex(settings.userText, DEFAULTS.userText);
-let agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
+let bgColor = null;
+let barColor = null;
+let userColor = null;
+let agentColor = null;
+
+function themeColors() {
+	bgColor = colorFromHex(settings.background, DEFAULTS.background);
+	barColor = colorFromHex(settings.accent, DEFAULTS.accent);
+	userColor = colorFromHex(settings.userText, DEFAULTS.userText);
+	agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
+}
 const whiteColor = render.makeColor(255, 255, 255);
 
 let bodyFont = null;
 let boldFont = null;
 let footerFont = null;
-let alertTitleFont = null;
-let alertSubFont = null;
 let lineHeight = 18;
 let footerLineHeight = 14;
 const FOOTER_FONT_SIZE = FONT_STEPS[0];
@@ -217,8 +256,6 @@ function rebuildFont() {
 	bodyFont = new render.Font("Gothic-Regular", size);
 	boldFont = new render.Font("Gothic-Bold", size);
 	footerFont = new render.Font("Gothic-Regular", FOOTER_FONT_SIZE);
-	alertTitleFont = new render.Font("Gothic-Bold", 28);
-	alertSubFont = new render.Font("Gothic-Regular", 18);
 	lineHeight = Math.max(size + 2, bodyFont.height);
 	footerLineHeight = Math.max(FOOTER_FONT_SIZE + 1, footerFont.height);
 }
@@ -288,9 +325,11 @@ function consumeLine(text, offset, width, prefix, font) {
 	return { line, next };
 }
 
-function safeBounds(y, height) {
+// `full` is for a screen with no rail down the side, which can use the whole
+// width instead of stopping short of the sidebar.
+function safeBounds(y, height, full) {
 	if (!ROUND)
-		return { left: 8, right: W - BAR_W - 8, width: W - BAR_W - 16 };
+		return { left: 8, right: (full ? W : W - BAR_W) - 8, width: (full ? W : W - BAR_W) - 16 };
 	const cx = W / 2;
 	const cy = H / 2;
 	const r = W / 2;
@@ -305,7 +344,7 @@ function safeBounds(y, height) {
 		left = Math.max(left, cx - half + PAD);
 		const barHalf = Math.sqrt(Math.max(0, (barRadius * barRadius) - (dy * dy)));
 		const barEdge = Math.max(barLeft, barCx - barHalf);
-		right = Math.min(right, Math.min(cx + half, barEdge) - PAD);
+		right = Math.min(right, Math.min(cx + half, full ? W : barEdge) - PAD);
 	}
 	if (right <= left)
 		return { left: cx, right: cx, width: 0 };
@@ -411,10 +450,14 @@ function rebuildPages(goNewest) {
 		pageIndex = Math.min(pageIndex, pages.length - 1);
 }
 
-function drawChevron(cx, cy, up) {
-	if (up) {
+function drawChevron(cx, cy, direction) {
+	if (direction === "up") {
 		render.drawLine(cx - 4, cy + 2, cx, cy - 2, whiteColor, 2);
 		render.drawLine(cx, cy - 2, cx + 4, cy + 2, whiteColor, 2);
+	}
+	else if (direction === "right") {
+		render.drawLine(cx - 2, cy - 4, cx + 2, cy, whiteColor, 2);
+		render.drawLine(cx + 2, cy, cx - 2, cy + 4, whiteColor, 2);
 	}
 	else {
 		render.drawLine(cx - 4, cy - 2, cx, cy + 2, whiteColor, 2);
@@ -422,7 +465,13 @@ function drawChevron(cx, cy, up) {
 	}
 }
 
-function drawBar() {
+/**
+ * The accent rail on the right: the app's only persistent chrome. In the
+ * conversation it carries the mic and the page chevrons; in a dialog the
+ * middle button answers, so it carries up, right and down instead. One
+ * renderer keeps every screen on the same rail.
+ */
+function drawSidebar(mode) {
 	if (ROUND) {
 		const barLeft = W - BAR_W;
 		const diameter = H * 19 / 9;
@@ -440,6 +489,15 @@ function drawBar() {
 	else {
 		render.fillRectangle(barColor, W - BAR_W, 0, BAR_W, H);
 	}
+	const cx = W - (BAR_W >> 1);
+	if (mode === "dialog") {
+		// Locked to the same three positions the page chevrons use, so the glyphs
+		// always sit opposite the physical buttons. The content moves; they do not.
+		drawChevron(cx, CHEVRON_TOP, "up");
+		drawChevron(cx, H >> 1, "right");
+		drawChevron(cx, CHEVRON_BOTTOM, "down");
+		return;
+	}
 	render.drawBitmap(
 		mic,
 		W - BAR_W + ((BAR_W - MIC_SIZE) >> 1),
@@ -449,11 +507,12 @@ function drawBar() {
 		MIC_SIZE,
 		MIC_SIZE
 	);
-	const cx = W - (BAR_W >> 1);
+	if (mode !== "pages")
+		return;
 	if (pageIndex > 0)
-		drawChevron(cx, CHEVRON_TOP, true);
+		drawChevron(cx, CHEVRON_TOP, "up");
 	if (pageIndex < pages.length - 1)
-		drawChevron(cx, CHEVRON_BOTTOM, false);
+		drawChevron(cx, CHEVRON_BOTTOM, "down");
 }
 
 function dotsX(y) {
@@ -466,16 +525,18 @@ function dotsX(y) {
 }
 
 function drawDots(y) {
-	const x = dotsX(y);
-	for (let i = 0; i < 3; i++) {
-		const phase = ((dotsFrame * 2) + (i * 3)) % 9;
-		const lift = phase < 5 ? phase : (9 - phase);
-		render.drawCircle(agentColor, x + 4 + (i * 10), y + 9 - lift, 3, 0, 360);
-	}
+	drawWave(dotsX(y) + 4, y + 9, 3, dotsFrame * 2, 9);
 }
 
 function pendingDotsY() {
 	return H - CONTENT_TOP - DOTS_HEIGHT;
+}
+
+function repaint(x, y, width, height, drawFn) {
+	render.begin(x, y, width, height);
+	render.fillRectangle(bgColor, x, y, width, height);
+	drawFn();
+	render.end();
 }
 
 function drawDotsFrame() {
@@ -483,10 +544,7 @@ function drawDotsFrame() {
 		return;
 	const y = pendingDotsY();
 	const x = dotsX(y);
-	render.begin(x - 4, y - 2, 32, DOTS_HEIGHT + 4);
-	render.fillRectangle(bgColor, x - 4, y - 2, 32, DOTS_HEIGHT + 4);
-	drawDots(y);
-	render.end();
+	repaint(x - 4, y - 2, 32, DOTS_HEIGHT + 4, () => drawDots(y));
 }
 
 function drawPageAt(index, offset) {
@@ -500,36 +558,21 @@ function fitText(text, font, maxWidth) {
 	let value = String(text || "");
 	if (render.getTextWidth(value, font) <= maxWidth)
 		return value;
-	while (value.length > 1 && render.getTextWidth(value + "...", font) > maxWidth)
+	// A cut question keeps its mark, so a clipped title still reads as a
+	// question rather than as a statement.
+	const last = value.trim().slice(-1);
+	const tail = (last === "?" || last === "!") ? "..." + last : "...";
+	while (value.length > 1 && render.getTextWidth(value + tail, font) > maxWidth)
 		value = value.slice(0, -1);
-	return value + "...";
+	return value.replace(/[\s.,;:]+$/, "") + tail;
 }
 
-function drawAlertText(text, font, y, color) {
-	const maxWidth = W - (ROUND ? 60 : 16);
-	const value = fitText(text, font, maxWidth);
-	const x = (W - render.getTextWidth(value, font)) >> 1;
-	render.drawText(value, font, color, x, y);
-}
-
-const SHAKE = [0, -2, 0, 2];
-
-function alertHintY() {
-	const height = bodyFont.height;
-	const step = height + 2;
-	if (!ROUND)
-		return H - 4 - step - height;
-	const radius = (W >> 1) - PAD;
-	// "UP: snooze 5 min" is the wider of the two hint lines.
-	const half = render.getTextWidth("UP: snooze 5 min", bodyFont) / 2;
-	const bottom = (H / 2) + Math.sqrt(Math.max(0, (radius * radius) - (half * half)));
-	return bottom - step - height;
-}
-
+// The alert icon is drawn rather than baked: a resource bitmap carries its own
+// palette, so it cannot follow the accent colour the user picks.
 function drawAlertIcon(cx, cy) {
 	const radius = 18;
 	const color = barColor;
-	// Bells, feet, and the top button make the clock read as an alarm clock.
+	// Bells, feet and the top button make the clock read as an alarm clock.
 	render.drawCircle(color, cx - 14, cy - radius, 5, 0, 360);
 	render.drawCircle(color, cx + 14, cy - radius, 5, 0, 360);
 	render.drawLine(cx - 11, cy + radius - 3, cx - 15, cy + radius + 3, color, 2);
@@ -543,32 +586,32 @@ function drawAlertIcon(cx, cy) {
 	render.drawCircle(color, cx, cy, 2, 0, 360);
 }
 
-function drawAlertIconFrame() {
-	const x = (W - ALERT_ICON_SIZE) >> 1;
-	const centerY = ALERT_ICON_TOP + (ALERT_ICON_SIZE >> 1);
-	const y = centerY - (ALERT_ICON_SIZE >> 1);
-	render.begin(x - 6, y - 6, ALERT_ICON_SIZE + 12, ALERT_ICON_SIZE + 12);
-	render.fillRectangle(bgColor, x - 6, y - 6, ALERT_ICON_SIZE + 12, ALERT_ICON_SIZE + 12);
-	drawAlertIcon((W >> 1) + SHAKE[alertAnimFrame % SHAKE.length], centerY);
-	render.end();
+
+function settleHistory() {
+	historyLoading = false;
+	historyError = false;
+	stopLoadingAnimation();
+	historyTimeout = stopTO(historyTimeout);
 }
 
-function stopAlertAnimation() {
-	if (alertAnimTimer) {
-		clearInterval(alertAnimTimer);
-		alertAnimTimer = null;
-	}
+function beginScreen(mode) {
+	render.begin();
+	render.fillRectangle(bgColor, 0, 0, W, H);
+	drawSidebar(mode);
+	render.clip(0, 0, CONTENT_W, H);
 }
 
-function startAlertAnimation() {
-	stopAlertAnimation();
-	alertAnimFrame = 0;
-	alertAnimTimer = setInterval(function() {
-		if (!alert)
-			return;
-		alertAnimFrame = (alertAnimFrame + 1) % SHAKE.length;
-		drawAlertIconFrame();
-	}, 100);
+// Centres text inside a box of `width` that starts at `left`, so a caller can
+// hold text off the round screen's curve without moving its centre.
+function drawCentered(text, font, color, y, width, left) {
+	const value = fitText(text, font, width);
+	render.drawText(value, font, color, (left || 0) + ((width - render.getTextWidth(value, font)) >> 1), y);
+}
+
+function pushHistory(entry) {
+	history.push(entry);
+	trimHistory();
+	saveCachedHistory();
 }
 
 function drawAlert() {
@@ -576,25 +619,15 @@ function drawAlert() {
 	render.fillRectangle(bgColor, 0, 0, W, H);
 	const title = alert.name || (alert.kind === "alarm" ? "Alarm!" : "Time's up!");
 	const titleY = ROUND ? 34 : 14;
-	drawAlertText(title, alertTitleFont, titleY, agentColor);
+	drawCentered(title, boldFont, agentColor, titleY, ALERT_W, ALERT_LEFT);
 	const subtitle = alert.kind === "alarm" ? timeLabel(alert.target) : durationLabel(alert);
-	drawAlertText(subtitle, alertSubFont, titleY + alertTitleFont.height + 6, agentColor);
-	drawAlertIcon((W >> 1) + SHAKE[alertAnimFrame % SHAKE.length], ALERT_ICON_TOP + (ALERT_ICON_SIZE >> 1));
-	const hintY = alertHintY();
-	drawAlertText("SELECT: dismiss", bodyFont, hintY, agentColor);
-	drawAlertText("UP: snooze 5 min", bodyFont, hintY + bodyFont.height + 2, agentColor);
+	drawCentered(subtitle, bodyFont, agentColor, titleY + boldFont.height + 6, ALERT_W, ALERT_LEFT);
+	drawAlertIcon(W >> 1, ALERT_ICON_TOP + (ALERT_ICON_SIZE >> 1));
 	render.end();
 }
 
 function stopAlertVibe() {
-	if (alertVibeTimer) {
-		clearInterval(alertVibeTimer);
-		alertVibeTimer = null;
-	}
-	if (alertVibeTimeout) {
-		clearTimeout(alertVibeTimeout);
-		alertVibeTimeout = null;
-	}
+	alertVibeTimer = stopTI(alertVibeTimer);
 	try {
 		Vibes.cancel();
 	}
@@ -609,20 +642,15 @@ function startAlertVibe() {
 	alertVibeTimer = setInterval(function() {
 		Vibes.doublePulse();
 	}, 2500);
-	alertVibeTimeout = setTimeout(stopAlertVibe, 10 * 60 * 1000);
 }
 
 function showNextAlert() {
 	stopDots();
-	if (transitionTimer) {
-		clearTimeout(transitionTimer);
-		transitionTimer = null;
-	}
+	transitionTimer = stopTO(transitionTimer);
 	alert = alertQueue.shift() || null;
 	if (alert) {
 		startAlertVibe();
-		startAlertAnimation();
-		draw();
+			draw();
 	}
 	else {
 		stopAlertVibe();
@@ -630,59 +658,193 @@ function showNextAlert() {
 	}
 }
 
+function afterAlert() {
+	stopAlertVibe();
+	if (alertQueue.length)
+		showNextAlert();
+	else
+		draw();
+}
+
 function dismissAlert() {
 	if (!alert)
 		return;
 	alert = null;
-	stopAlertVibe();
-	stopAlertAnimation();
-	if (alertQueue.length)
-		showNextAlert();
-	else
-		draw();
+	afterAlert();
 }
 
-function snoozeAlert() {
-	if (!alert)
+/* ------------------------------------------------------------------ */
+/* Action dialog                                                       */
+/* ------------------------------------------------------------------ */
+
+// A tool that needs one tap asks the phone for an action, and the phone
+// forwards it here as `Action`. The dialog owns every button until it is
+// answered, and the phone expires it after a minute, so a forgotten dialog
+// cannot wedge the app. It draws the conversation's sidebar without the page
+// chevrons and lays its own content out in the conversation column, so it
+// reads as the same app rather than a second screen.
+
+const DIALOG_MAX_OPTIONS = 8;
+const DIALOG_GAP = 5;
+
+// Dialog geometry lives in module state: a fresh object per redraw costs more
+// archive than a handful of globals, and the watch redraws on every press.
+let dlgLines = [];
+let dlgTitleY = 0;
+let dlgListTop = 0;
+let dlgRowH = 0;
+let dlgShown = 0;
+
+// The conversation column is all a dialog may use, because the sidebar keeps
+// its width, so the title wraps with the same line breaker the conversation
+// uses rather than a second wrapper that wraps differently.
+function layoutDialog() {
+	const width = W - BAR_W - (ROUND ? 52 : 24);
+	const title = String(dialog.title || "");
+	dlgLines = [];
+	let offset = 0;
+	while (dlgLines.length < 2 && offset < title.length) {
+		const used = consumeLine(title, offset, width, "", boldFont);
+		if (!used)
+			break;
+		dlgLines.push(fitText(used.line, boldFont, width));
+		offset = used.next;
+	}
+	const topMargin = ROUND ? 30 : 10;
+	const available = H - topMargin - (ROUND ? 30 : 8);
+	const header = (dlgLines.length * boldFont.height) + DIALOG_GAP;
+	dlgRowH = bodyFont.height + 8;
+	// At the largest text size, keep at least two options on screen.
+	while (dlgRowH > bodyFont.height + 3 && Math.floor((available - header) / dlgRowH) < 2)
+		dlgRowH--;
+	const count = dialog.options.length;
+	dlgShown = Math.min(count, Math.max(1, Math.floor((available - header) / dlgRowH)));
+	// A short dialog sits in the middle of the screen. A list that scrolls
+	// starts at the top so the title never moves as the list advances.
+	const scrolls = count > dlgShown;
+	dlgTitleY = topMargin + (scrolls ? 0 : Math.max(0, (available - header - (dlgShown * dlgRowH)) >> 1));
+	dlgListTop = dlgTitleY + header;
+	// The window follows the selection, so a redraw while the selection is off
+	// screen does not jump back to the first option.
+	let top = dialog.top || 0;
+	if (dialog.selected < top)
+		top = dialog.selected;
+	else if (dialog.selected >= top + dlgShown)
+		top = dialog.selected - dlgShown + 1;
+	dialog.top = Math.max(0, Math.min(top, count - dlgShown));
+}
+
+function drawDialog() {
+	layoutDialog();
+	// One left edge for the title and every row, taken over the whole list area
+	// so the text does not shift as the list scrolls, and inset from the safe
+	// bounds to leave room for the selection stripe.
+	const list = safeBounds(dlgListTop, Math.max(1, dlgShown * dlgRowH));
+	const left = Math.round(list.left) + 4;
+	const width = Math.round(list.width) - 4;
+	beginScreen("dialog");
+	for (let i = 0; i < dlgLines.length; i++) {
+		const y = dlgTitleY + (i * boldFont.height);
+		let x = left;
+		if (ROUND) {
+			const bounds = safeBounds(y, boldFont.height);
+			x = bounds.left +
+				Math.max(0, ((bounds.width - render.getTextWidth(dlgLines[i], boldFont)) >> 1));
+		}
+		render.drawText(dlgLines[i], boldFont, userColor, x, y);
+	}
+	for (let i = 0; i < dlgShown; i++) {
+		const index = dialog.top + i;
+		if (index >= dialog.options.length)
+			break;
+		const y = dlgListTop + (i * dlgRowH);
+		if (index === dialog.selected)
+			render.drawCircle(agentColor, left - 8, y + (bodyFont.height >> 1), 3, 0, 360);
+		render.drawText(fitText(dialog.options[index].label, bodyFont, width - 6), bodyFont, agentColor, left, y);
+	}
+	render.clip();
+	render.end();
+}
+
+function showDialog(raw) {
+	const action = parseObj(raw);
+	if (!action || typeof action.id !== "string" || !Array.isArray(action.options))
 		return;
-	const current = alert;
-	alert = null;
-	stopAlertVibe();
-	stopAlertAnimation();
-	scheduleItem(current.kind, Date.now() + (5 * 60 * 1000), 300, current.name);
-	if (alertQueue.length)
-		showNextAlert();
-	else
-		draw();
+	const options = [];
+	for (const option of action.options) {
+		if (!option || typeof option.key !== "string" || typeof option.label !== "string")
+			continue;
+		options.push({ key: option.key, label: option.label });
+		if (options.length === DIALOG_MAX_OPTIONS)
+			break;
+	}
+	if (!options.length)
+		return;
+	// The dialog holds the turn open. Clear the reply timer so a slow decision
+	// does not turn into "That took too long" behind the dialog.
+	responseTimer = stopTO(responseTimer);
+	pending = true;
+	stopDots();
+	// The same acknowledgement a reply gets, so the dialog arrives the way a
+	// message from the agent does.
+	if (settings.vibration)
+		Vibes.shortPulse();
+	dialog = {
+		id: action.id,
+		title: String(action.title || ""),
+		options,
+		selected: Math.max(0, Math.min(Number(action.selected) || 0, options.length - 1)),
+		top: 0,
+	};
+	draw();
+}
+
+function moveDialog(step) {
+	if (!dialog || dialog.options.length < 2)
+		return;
+	const count = dialog.options.length;
+	dialog.selected = (dialog.selected + step + count) % count;
+	drawDialog();
+}
+
+function answerDialog(key) {
+	const current = dialog;
+	if (!current)
+		return;
+	dialog = null;
+	// The turn is still open: keep the waiting dots and the guard that stops a
+	// late reply from being dropped.
+	draw();
+	startDots();
+	send("ActionResult", JSON.stringify({ id: current.id, key }));
+	expectReply();
+}
+
+// Three dots bob in a wave. Both indicators are the same shape, so the wave
+// length is the only thing that differs: the loading screen rides a six-step
+// wave, the thinking dots a nine-step one. Spacing and phase offset follow
+// from the radius and the wave length.
+function drawWave(x, y, radius, frame, period) {
+	const step = period / 3;
+	const half = (period + 1) >> 1;
+	const spacing = (radius * 2) + 4;
+	for (let i = 0; i < 3; i++) {
+		const phase = (frame + (i * step)) % period;
+		const lift = phase < half ? phase : period - phase;
+		render.drawCircle(agentColor, x + (i * spacing), y - lift, radius, 0, 360);
+	}
 }
 
 function drawLoading() {
-	render.begin();
-	render.fillRectangle(bgColor, 0, 0, W, H);
-	drawBar();
-	const contentW = ROUND ? W : W - BAR_W;
-	const cx = contentW >> 1;
-	const cy = H >> 1;
-	const phase = loadingFrame % 6;
-	for (let i = 0; i < 3; i++) {
-		const p = (phase + (i * 2)) % 6;
-		const lift = p < 3 ? p : 6 - p;
-		render.drawCircle(agentColor, cx - 14 + (i * 14), cy - lift, 5, 0, 360);
-	}
+	beginScreen("pages");
+	drawWave((CONTENT_W >> 1) - 14, H >> 1, 5, loadingFrame, 6);
 	render.end();
 }
 
 function drawHistoryError() {
-	render.begin();
-	render.fillRectangle(bgColor, 0, 0, W, H);
-	drawBar();
-	const contentW = ROUND ? W : W - BAR_W;
-	const line1 = "Connect your phone";
-	const line2 = "to load your conversation";
-	const x1 = (contentW - render.getTextWidth(line1, alertSubFont)) >> 1;
-	const x2 = (contentW - render.getTextWidth(line2, alertSubFont)) >> 1;
-	render.drawText(line1, alertSubFont, agentColor, x1, (H >> 1) - 18);
-	render.drawText(line2, alertSubFont, agentColor, x2, (H >> 1) + 8);
+	beginScreen("pages");
+	drawCentered("Connect your phone", bodyFont, agentColor, (H >> 1) - 18, CONTENT_W);
+	drawCentered("to load your conversation", bodyFont, agentColor, (H >> 1) + 8, CONTENT_W);
 	render.end();
 }
 
@@ -699,22 +861,13 @@ function startLoadingAnimation() {
 }
 
 function stopLoadingAnimation() {
-	if (loadingTimer) {
-		clearInterval(loadingTimer);
-		loadingTimer = null;
-	}
+	loadingTimer = stopTI(loadingTimer);
 }
 
 function finishHistoryWait(timedOut) {
 	if (!historyLoading)
 		return;
-	historyLoading = false;
-	historyError = false;
-	stopLoadingAnimation();
-	if (historyTimeout) {
-		clearTimeout(historyTimeout);
-		historyTimeout = null;
-	}
+	settleHistory();
 	if (timedOut && !history.length) {
 		if (!settings.configured)
 			setupHintShown = true;
@@ -727,12 +880,13 @@ function finishHistoryWait(timedOut) {
 }
 
 function draw() {
+	transitionTimer = stopTO(transitionTimer);
 	if (alert) {
-		if (transitionTimer) {
-			clearTimeout(transitionTimer);
-			transitionTimer = null;
-		}
 		drawAlert();
+		return;
+	}
+	if (dialog) {
+		drawDialog();
 		return;
 	}
 	if (historyLoading && !history.length) {
@@ -745,14 +899,7 @@ function draw() {
 		return;
 	}
 
-	if (transitionTimer) {
-		clearTimeout(transitionTimer);
-		transitionTimer = null;
-	}
-	render.begin();
-	render.fillRectangle(bgColor, 0, 0, W, H);
-	drawBar();
-	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
+	beginScreen("pages");
 	drawPageAt(pageIndex, 0);
 	if (pending && !dictationSettleRemaining())
 		drawDots(pendingDotsY());
@@ -780,11 +927,11 @@ function drawTransition(fromPage, toPage, progress, direction) {
 	const toOffset = direction > 0 ? H * (1 - eased) : -H * (1 - eased);
 	render.begin();
 	render.fillRectangle(bgColor, 0, 0, W, H);
-	render.clip(0, 0, ROUND ? W : W - BAR_W, H);
+	render.clip(0, 0, CONTENT_W, H);
 	drawLayout(fromPage, fromOffset);
 	drawLayout(toPage, toOffset);
 	render.clip();
-	drawBar();
+	drawSidebar("pages");
 	render.end();
 }
 
@@ -813,8 +960,7 @@ function scrollPage(direction) {
 	if (!pages.length)
 		return;
 	if (transitionTimer) {
-		clearTimeout(transitionTimer);
-		transitionTimer = null;
+		transitionTimer = stopTO(transitionTimer);
 		pageIndex = transitionTarget;
 		draw();
 	}
@@ -846,22 +992,13 @@ function startDots() {
 }
 
 function stopDots() {
-	if (dotsStartTimer) {
-		clearTimeout(dotsStartTimer);
-		dotsStartTimer = null;
-	}
-	if (dotsTimer) {
-		clearInterval(dotsTimer);
-		dotsTimer = null;
-	}
+	dotsStartTimer = stopTO(dotsStartTimer);
+	dotsTimer = stopTI(dotsTimer);
 	dotsFrame = 0;
 }
 
 function applyTheme() {
-	bgColor = colorFromHex(settings.background, DEFAULTS.background);
-	barColor = colorFromHex(settings.accent, DEFAULTS.accent);
-	userColor = colorFromHex(settings.userText, DEFAULTS.userText);
-	agentColor = colorFromHex(settings.agentText, DEFAULTS.agentText);
+	themeColors();
 	rebuildFont();
 	const atNewest = pageIndex >= newestPageIndex();
 	rebuildPages(atNewest);
@@ -881,9 +1018,7 @@ function appendMessage(role, text, attribution) {
 	};
 	if (attribution)
 		entry.attribution = String(attribution).slice(0, 200);
-	history.push(entry);
-	trimHistory();
-	saveCachedHistory();
+	pushHistory(entry);
 	refreshHistory(true);
 }
 
@@ -937,11 +1072,11 @@ function requestSync() {
 	// cache had no complete last turn; the phone answers with that turn only.
 	if (!history.length && !historyRequested) {
 		historyRequested = true;
-		enqueue(new Map([["HistoryRequest", 1]]));
+		send("HistoryRequest", 1);
 	}
 	if (!settingsRequested) {
 		settingsRequested = true;
-		enqueue(new Map([["SettingsRequest", 1]]));
+		send("SettingsRequest", 1);
 	}
 }
 
@@ -970,6 +1105,8 @@ function setupMessage() {
 					handleSettings(msg.get("Settings"));
 				if (msg.has("Command"))
 					handleCommand(msg.get("Command"));
+				if (msg.has("Action"))
+					showDialog(msg.get("Action"));
 			},
 			onWritable() {
 				messageReady = true;
@@ -989,25 +1126,23 @@ function setupMessage() {
 }
 
 function handleReply(text, isError, attribution) {
+	// An asynchronous error can land while a dialog is waiting for an answer.
+	// It belongs in the transcript, but it must not cancel the dialog's turn.
+	if (isError && dialog) {
+		appendMessage("assistant", String(text || "Something went wrong."));
+		return;
+	}
 	// The watch already gave up after COMMAND_TIMEOUT and showed "That took
 	// too long." A late answer must not arrive under that message as a second,
 	// unrelated reply. Async note errors still belong in the conversation.
 	if (!isError && !pending)
 		return;
-	historyLoading = false;
-	historyError = false;
-	stopLoadingAnimation();
-	if (historyTimeout) {
-		clearTimeout(historyTimeout);
-		historyTimeout = null;
-	}
-	if (responseTimer) {
-		clearTimeout(responseTimer);
-		responseTimer = null;
-	}
+	settleHistory();
+	responseTimer = stopTO(responseTimer);
 	pending = false;
 	dictating = false;
 	stopDots();
+	dialog = null;
 	resetAutoClose();
 	appendMessage("assistant", String(text || (isError ? "Something went wrong." : "")), attribution);
 	if (!isError && settings.vibration)
@@ -1016,13 +1151,7 @@ function handleReply(text, isError, attribution) {
 }
 
 function handleHistoryItem(raw) {
-	let item;
-	try {
-		item = JSON.parse(raw);
-	}
-	catch (error) {
-		return;
-	}
+	const item = parseObj(raw);
 	if (!item || typeof item.i !== "number" || typeof item.n !== "number")
 		return;
 	if (!incomingHistory || incomingHistory.total !== item.n)
@@ -1039,10 +1168,7 @@ function handleHistoryDone() {
 	historyLoading = false;
 	historyError = false;
 	stopLoadingAnimation();
-	if (historyTimeout) {
-		clearTimeout(historyTimeout);
-		historyTimeout = null;
-	}
+	historyTimeout = stopTO(historyTimeout);
 	if (incomingHistory && incomingHistory.items.length) {
 		history = incomingHistory.items.filter(item => !!item);
 		trimHistory();
@@ -1058,30 +1184,19 @@ function handleHistoryDone() {
 }
 
 function handleSettings(raw) {
-	let incoming;
-	try {
-		incoming = JSON.parse(raw);
-	}
-	catch (error) {
-		return;
-	}
-	if (!incoming || typeof incoming !== "object")
+	const incoming = parseObj(raw);
+	if (!incoming)
 		return;
 	settings = Object.assign({}, DEFAULTS, incoming);
-	settings.background = validColor(settings.background, DEFAULTS.background);
-	settings.accent = validColor(settings.accent, DEFAULTS.accent);
-	settings.userText = validColor(settings.userText, DEFAULTS.userText);
-	settings.agentText = validColor(settings.agentText, DEFAULTS.agentText);
+	for (const key of THEME_KEYS)
+		settings[key] = validColor(settings[key], DEFAULTS[key]);
 	if (settings.font < -1 || settings.font > 3)
 		settings.font = -1;
 	const autoClose = Number(settings.autoClose);
-	if (!isFinite(autoClose))
-		settings.autoClose = DEFAULTS.autoClose;
-	else if (autoClose <= 0)
-		settings.autoClose = 0;
-	else
-		settings.autoClose = Math.round(autoClose);
-	saveSettings();
+	settings.autoClose = isFinite(autoClose)
+		? Math.max(0, Math.round(autoClose))
+		: DEFAULTS.autoClose;
+	saveJson(SETTINGS_KEY, settings);
 	if (!settings.configured && !history.length)
 		setupHintShown = true;
 	applyTheme();
@@ -1095,6 +1210,11 @@ function handleSettings(raw) {
 function dictationSettleRemaining() {
 	const remaining = DICTATION_SETTLE_MS - (Date.now() - dictationEndedAt);
 	return remaining > 0 ? remaining : 0;
+}
+
+function finishDictation() {
+	endDictation();
+	dictationTimer = stopTO(dictationTimer);
 }
 
 function endDictation() {
@@ -1113,21 +1233,13 @@ function createDictation() {
 		dictation = new Dictation({
 			byteLength: PROMPT_MAX,
 			onReadable() {
-				endDictation();
-				if (dictationTimer) {
-					clearTimeout(dictationTimer);
-					dictationTimer = null;
-				}
+				finishDictation();
 				const text = this.read();
 				if (text && String(text).trim())
 					queuePrompt(String(text).trim());
 			},
 			onError(status) {
-				endDictation();
-				if (dictationTimer) {
-					clearTimeout(dictationTimer);
-					dictationTimer = null;
-				}
+				finishDictation();
 			},
 		});
 	}
@@ -1154,8 +1266,7 @@ function startDictation() {
 	});
 	try {
 		dictating = true;
-		if (dictationTimer)
-			clearTimeout(dictationTimer);
+		dictationTimer = stopTO(dictationTimer);
 		dictationTimer = setTimeout(function() {
 			dictationTimer = null;
 			endDictation();
@@ -1171,27 +1282,29 @@ function startDictation() {
 /* Prompting                                                           */
 /* ------------------------------------------------------------------ */
 
+function expectReply() {
+	responseTimer = stopTO(responseTimer);
+	responseTimer = setTimeout(function() {
+		responseTimer = null;
+		pending = false;
+		stopDots();
+		appendMessage("assistant", TIMEOUT_TEXT);
+	}, COMMAND_TIMEOUT);
+}
+
 function sendPrompt(text) {
 	if (pending)
 		return;
 	text = String(text || "").trim().slice(0, PROMPT_MAX);
 	if (!text)
 		return;
-	history.push({ role: "user", text: text, at: Date.now() });
-	trimHistory();
+	pushHistory({ role: "user", text: text, at: Date.now() });
 	pending = true;
 	rebuildPages(true);
 	draw();
 	startDots();
-	if (responseTimer)
-		clearTimeout(responseTimer);
-	responseTimer = setTimeout(function() {
-		responseTimer = null;
-		pending = false;
-		stopDots();
-		appendMessage("assistant", "That took too long. Try again.");
-	}, COMMAND_TIMEOUT);
-	enqueue(new Map([["Prompt", text]]));
+	expectReply();
+	send("Prompt", text);
 	saveCachedHistory();
 }
 
@@ -1221,11 +1334,11 @@ function durationLabel(timer) {
 	const secs = seconds % 60;
 	let parts = [];
 	if (hours)
-		parts.push(hours + (hours === 1 ? " hour" : " hours"));
+		parts.push(plural(hours, "hour"));
 	if (minutes)
-		parts.push(minutes + (minutes === 1 ? " minute" : " minutes"));
+		parts.push(plural(minutes, "minute"));
 	if (secs || !parts.length)
-		parts.push(secs + (secs === 1 ? " second" : " seconds"));
+		parts.push(plural(secs, "second"));
 	return parts.join(" ");
 }
 
@@ -1257,7 +1370,7 @@ function canSchedule(target) {
 function scheduleItem(kind, target, seconds, name) {
 	for (const timer of timers) {
 		if (timer.kind === kind && timer.target === target && (timer.name || "") === (name || ""))
-			return { ok: true, data: { id: timer.id, target, name: timer.name } };
+			return ok({ id: timer.id, target, name: timer.name });
 	}
 	const problem = canSchedule(target);
 	if (problem)
@@ -1276,12 +1389,12 @@ function scheduleItem(kind, target, seconds, name) {
 		wakeupId,
 	};
 	timers.push(timer);
-	saveTimers();
-	return { ok: true, data: { id: timer.id, target, name: timer.name } };
+	saveJson(TIMERS_KEY, timers);
+	return ok({ id: timer.id, target, name: timer.name });
 }
 
 function setItem(command) {
-	const kind = command.kind === "alarm" ? "alarm" : "timer";
+	const kind = kindOf(command);
 	if (kind === "alarm") {
 		const target = Date.parse(command.time);
 		if (isNaN(target))
@@ -1295,7 +1408,7 @@ function setItem(command) {
 }
 
 function listItems(command) {
-	const kind = command.kind === "alarm" ? "alarm" : "timer";
+	const kind = kindOf(command);
 	const now = Date.now();
 	const result = timers
 		.filter(timer => timer.kind === kind && timer.target > now)
@@ -1306,11 +1419,11 @@ function listItems(command) {
 			target: timer.target,
 			secondsLeft: Math.max(0, Math.round((timer.target - now) / 1000)),
 		}));
-	return { ok: true, data: result };
+	return ok(result);
 }
 
 function cancelItem(command) {
-	const kind = command.kind === "alarm" ? "alarm" : "timer";
+	const kind = kindOf(command);
 	const wanted = command.target;
 	let index = -1;
 	if (wanted && wanted !== "last") {
@@ -1332,48 +1445,31 @@ function cancelItem(command) {
 	}
 	catch (error) {}
 	timers.splice(index, 1);
-	saveTimers();
-	return { ok: true, data: { id: timer.id, kind: timer.kind, name: timer.name, target: timer.target } };
+	saveJson(TIMERS_KEY, timers);
+	return ok({ id: timer.id, kind: timer.kind, name: timer.name, target: timer.target });
 }
 
 function handleCommand(raw) {
-	let command;
-	try {
-		command = JSON.parse(raw);
-	}
-	catch (error) {
+	const command = parseObj(raw);
+	if (!command)
 		return;
-	}
-	if (!command || typeof command !== "object")
-		return;
-	let result;
-	if (command.action === "set")
-		result = setItem(command);
-	else if (command.action === "list")
-		result = listItems(command);
-	else if (command.action === "cancel")
-		result = cancelItem(command);
-	else
-		result = commandError("Unknown command.");
+	const handler = COMMAND_ACTIONS[command.action];
+	const result = handler ? handler(command) : commandError("Unknown command.");
 	result.id = command.id;
-	enqueue(new Map([["CommandResult", JSON.stringify(result)]]));
+	send("CommandResult", JSON.stringify(result));
 }
 
 function checkDueItems() {
 	const now = Date.now();
-	const due = timers.filter(timer => timer.target <= now + 1000);
+	const due = [];
+	const pendingItems = [];
+	for (const timer of timers)
+		(timer.target <= now + 1000 ? due : pendingItems).push(timer);
 	if (!due.length)
 		return;
-	timers = timers.filter(timer => timer.target > now + 1000);
-	saveTimers();
-	for (const timer of due) {
-		alertQueue.push({
-			kind: timer.kind,
-			name: timer.name,
-			target: timer.target,
-			seconds: timer.seconds,
-		});
-	}
+	timers = pendingItems;
+	saveJson(TIMERS_KEY, timers);
+	alertQueue = alertQueue.concat(due);
 	if (!alert && alertQueue.length)
 		showNextAlert();
 }
@@ -1387,17 +1483,11 @@ function handleWakeup() {
 /* ------------------------------------------------------------------ */
 
 function autoCloseMinutes() {
-	const minutes = Number(settings.autoClose);
-	if (!isFinite(minutes) || minutes <= 0)
-		return 0;
-	return Math.max(1, Math.round(minutes));
+	return settings.autoClose > 0 ? settings.autoClose : 0;
 }
 
 function stopAutoClose() {
-	if (autoCloseTimer) {
-		clearTimeout(autoCloseTimer);
-		autoCloseTimer = null;
-	}
+	autoCloseTimer = stopTO(autoCloseTimer);
 }
 
 function resetAutoClose() {
@@ -1427,39 +1517,40 @@ new Button({
 	single: { repeat: 180 },
 	onPush(down, type, recognizer) {
 		resetAutoClose();
+		const raw = recognizer === "raw";
+		// -1 for up, 1 for down, 0 for the two buttons that never step.
+		const step = type === "up" ? -1 : (type === "down" ? 1 : 0);
 		if (alert) {
-			if (recognizer === "raw") {
-				if ((type === "select" && !down) || (type === "back" && down))
-					dismissAlert();
-				return;
-			}
-			if (!down)
-				return;
-			if (type === "up")
-				snoozeAlert();
-			else if (type === "down")
+			// Any button dismisses, and there is nothing else to do with an alert,
+			// so a stuck button can never leave one up.
+			if (raw ? down : !down)
 				dismissAlert();
 			return;
 		}
-		if (recognizer === "raw") {
-			if (type === "select") {
-				if (down)
-					selectDown = true;
-				else if (selectDown) {
-					selectDown = false;
-					startDictation();
-				}
+		if (dialog) {
+			if (raw) {
+				if (type === "select" && !down)
+					answerDialog(dialog.options[dialog.selected].key);
+				else if (type === "back" && down)
+					answerDialog("cancel");
+			}
+			else if (down && step)
+				moveDialog(step);
+			return;
+		}
+		if (raw) {
+			if (type === "select" && down)
+				selectDown = true;
+			else if (type === "select" && selectDown) {
+				selectDown = false;
+				startDictation();
 			}
 			else if (type === "back" && down)
 				watch.exit();
 			return;
 		}
-		if (!down)
-			return;
-		if (type === "up")
-			scrollPage(-1);
-		else if (type === "down")
-			scrollPage(1);
+		if (down && step)
+			scrollPage(step);
 	},
 });
 
@@ -1473,18 +1564,15 @@ watch.addEventListener("didFocus", function(inFocus) {
 	// onReadable normally ends dictation first, but focus can return before
 	// that callback. Either way, hold our own animations off for a moment so
 	// they do not fight the dictation screen's dismissal.
-	endDictation();
-	if (dictationTimer) {
-		clearTimeout(dictationTimer);
-		dictationTimer = null;
-	}
+	finishDictation();
 });
 
 /* ------------------------------------------------------------------ */
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
 
-history = loadCachedHistory();
+themeColors();
+history = loadList(HISTORY_KEY, 2);
 trimHistory();
 // The cache holds exactly the last turn. If both messages are present, show
 // them immediately and never ask the phone for the transcript. If the cache

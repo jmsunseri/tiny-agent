@@ -557,55 +557,37 @@ function saveNote(args, ctx, callback) {
     });
 }
 
-function updateNote(args, ctx, callback) {
-    var find = tidy(args.find);
-    var change = tidy(args.change);
-    if (!change) {
-        callback({ ok: false, error: 'What should I change?' });
+function createFromChange(find, change, ctx, callback) {
+    // No existing note matched. Keep the thought instead of dropping it.
+    var seed = noteFromChange(find, change);
+    if (!seed.title && !seed.content && !seed.items.length) {
+        seed.content = change;
+    }
+    var note;
+    try {
+        note = notes.add(seed, false);
+    } catch (error) {
+        callback({ ok: false, error: 'I couldn\'t save that note: ' + error.message });
         return;
     }
-
-    // A generic reference ("that note", "the note", or no reference at all)
-    // means the most recently changed note. Only a named reference that does
-    // not match starts a new note.
-    var note = null;
-    var generic = !find || notes.isGeneric(find);
-    if (generic) {
-        note = notes.mostRecent();
-    } else {
-        note = resolveNote(find);
-    }
-
-    if (!note) {
-        // No existing note matched. Keep the thought instead of dropping it.
-        var seed = noteFromChange(find, change);
-        if (!seed.title && !seed.content && !seed.items.length) {
-            seed.content = change;
-        }
-        try {
-            note = notes.add(seed, false);
-        } catch (error) {
-            callback({ ok: false, error: 'I couldn\'t save that note: ' + error.message });
-            return;
-        }
-        if (cleanupEnabled()) {
-            enqueue(note.id, function(done) {
-                runCleanup(note.id, function() {
-                    copyToIndex(note.id);
-                    done();
-                });
+    if (cleanupEnabled()) {
+        enqueue(note.id, function(done) {
+            runCleanup(note.id, function() {
+                copyToIndex(note.id);
+                done();
             });
-        } else {
-            copyToIndex(note.id);
-        }
-        callback({
-            ok: true,
-            text: replies.noted(),
-            data: { id: note.id, title: note.title, items: note.items, created: true }
         });
-        return;
+    } else {
+        copyToIndex(note.id);
     }
+    callback({
+        ok: true,
+        text: replies.noted(),
+        data: { id: note.id, title: note.title, items: note.items, created: true }
+    });
+}
 
+function applyToNote(note, change, ctx, callback) {
     enqueue(note.id, function(done) {
         runEdit(note.id, change, ctx, done);
     });
@@ -623,6 +605,42 @@ function updateNote(args, ctx, callback) {
     });
 }
 
+function updateNote(args, ctx, callback) {
+    var find = tidy(args.find);
+    var change = tidy(args.change);
+    if (!change) {
+        callback({ ok: false, error: 'What should I change?' });
+        return;
+    }
+
+    // A generic reference ("that note", "the note", or no reference at all)
+    // means the most recently changed note. Only a named reference that does
+    // not match starts a new note.
+    var generic = !find || notes.isGeneric(find);
+    var note = generic ? notes.mostRecent() : resolveNote(find);
+    var canAsk = ctx && typeof ctx.ask === 'function';
+
+    if (!note) {
+        // A named reference can be a near miss rather than a new list. Offer
+        // the notes that share a word with it, plus a new note, instead of
+        // guessing or silently duplicating one.
+        if (canAsk && noteChoices(find)) {
+            chooseNote(find, change, ctx, callback);
+            return;
+        }
+        createFromChange(find, change, ctx, callback);
+        return;
+    }
+
+    // A confident match can still be a coin flip between two similar notes.
+    if (canAsk && noteChoices(find)) {
+        chooseNote(find, change, ctx, callback);
+        return;
+    }
+
+    applyToNote(note, change, ctx, callback);
+}
+
 function preview(text, limit) {
     var flat = String(text || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
     if (flat.length > limit) {
@@ -636,6 +654,76 @@ function label(note) {
         return note.title;
     }
     return preview(notes.format(note), 80);
+}
+
+/**
+ * The delete confirmation asks about the note by name: one sentence, no second
+ * line. The watch ellipsizes what does not fit, but it would cut the question
+ * mark with it, so the name is clipped here where the sentence is built. The
+ * prose stands in when a note has no title.
+ */
+function deleteTitle(note) {
+    var name = tidy(note.title) || preview(note.content || note.items.join(', '), 30);
+    if (!name)
+        name = 'this note';
+    if (name.length > 30)
+        name = name.slice(0, 27).replace(/[\s.,;:]+$/, '') + '...';
+    return 'Delete ' + name + '?';
+}
+
+/**
+ * A named reference is ambiguous when no note clearly answers it, or when two
+ * notes answer it about equally well. Both cases ask instead of guessing,
+ * because a wrong guess edits the wrong list or creates a duplicate. A bare
+ * reference ("add bread") is not ambiguous: it means the most recent note.
+ */
+function noteChoices(find) {
+    if (!find || notes.isGeneric(find)) {
+        return null;
+    }
+    var scored = notes.candidates(find, 7);
+    if (!scored.length) {
+        return null;
+    }
+    if (scored[0].score < notes.MATCH_THRESHOLD) {
+        return scored;
+    }
+    if (scored.length > 1 && scored[1].score >= scored[0].score - notes.MATCH_MARGIN) {
+        return scored;
+    }
+    return null;
+}
+
+/**
+ * Ask the watch which note to change. A note id applies the change there,
+ * "new" creates the note the single-match path would have created, and any
+ * other answer leaves every note untouched. The dialog only exists because the
+ * reference did not settle the note, so starting a new one is always offered.
+ */
+function chooseNote(find, change, ctx, callback) {
+    var options = [];
+    var scored = noteChoices(find) || [];
+    for (var i = 0; i < scored.length; i++) {
+        var note = scored[i].note;
+        options.push({ key: note.id, label: label(note) });
+    }
+    options.push({ key: 'new', label: 'New note' });
+    ctx.ask({
+        title: 'Pick one',
+        options: options
+    }, function(answer) {
+        var key = answer && answer.key;
+        if (key === 'new') {
+            createFromChange(find, change, ctx, callback);
+            return;
+        }
+        var target = key ? notes.get(key) : null;
+        if (target) {
+            applyToNote(target, change, ctx, callback);
+            return;
+        }
+        callback({ ok: true, text: 'Nothing changed.', data: { cancelled: true } });
+    });
 }
 
 function getNotes(args, ctx, callback) {
@@ -725,11 +813,36 @@ function deleteNote(args, ctx, callback) {
         });
         return;
     }
-    if (!notes.remove(note.id)) {
-        callback({ ok: false, error: 'I couldn\'t find that note.' });
+
+    function remove() {
+        if (!notes.remove(note.id)) {
+            callback({ ok: false, error: 'I couldn\'t find that note.' });
+            return;
+        }
+        callback({ ok: true, text: replies.deleted(), data: { deleted: note } });
+    }
+
+    // A note cannot be restored by voice (undo only covers edits), so a
+    // deletion is proposed on the watch first. Declining, closing the watch or
+    // an undelivered dialog all leave the note alone.
+    if (!ctx || typeof ctx.ask !== 'function') {
+        remove();
         return;
     }
-    callback({ ok: true, text: replies.deleted(), data: { deleted: note } });
+    ctx.ask({
+        title: deleteTitle(note),
+        selected: 0,
+        options: [
+            { key: 'cancel', label: 'Keep' },
+            { key: 'confirm', label: 'Delete' }
+        ]
+    }, function(answer) {
+        if (answer && answer.key === 'confirm') {
+            remove();
+            return;
+        }
+        callback({ ok: true, text: 'Kept it.', data: { cancelled: note } });
+    });
 }
 
 function undoNote(args, ctx, callback) {

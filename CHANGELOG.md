@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- **Note dialogs:** a note deletion is proposed on the watch first as
+  `Delete Groceries?`, with **Keep** selected; **select** answers and **back**
+  keeps the note. A named
+  note reference that matches no note, or two notes about equally well, asks
+  which note to change instead of guessing or silently creating a duplicate.
+  Dialogs reuse the conversation's accent sidebar, which switches to up, right
+  and down chevrons, follow the font size from the Clay setting, list their
+  options left-aligned under a centred title, mark the selected row with a
+  bullet in the text colour, and pulse once when they appear, like a reply. The
+  option list scrolls inside a fixed header, so a picker can offer up to eight
+  notes.
+- A dialog that is declined, expires after a minute, or cannot be delivered
+  changes nothing, so a watch that does not answer cannot delete a note.
+- **Alerts:** the alarm clock is drawn in the accent colour so it follows the
+  theme, the screen shakes no longer, and vibration runs until the alert is
+  dismissed instead of stopping after ten minutes. Any button dismisses an
+  alert; the five-minute snooze and the two hint lines are gone, and the alert
+  carries no sidebar.
+- **Smaller:** the loading dots and the thinking dots share one drawing
+  routine, and the alert's static clock moved back from a resource bitmap to
+  vectors because a bitmap cannot follow the accent colour.
+
 ## 0.4.1 — 2026-12-05
 
 - Fix the watch "memory full" error at startup on gabbro by giving the XS slot

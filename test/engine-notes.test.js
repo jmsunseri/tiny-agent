@@ -173,4 +173,29 @@ describe("engine note turns", () => {
 		expect(calls).toHaveLength(0);
 		expect(notes.get(note.id).items).toEqual(["milk", "carrots"]);
 	});
+
+	it("hands a deletion to the watch before removing the note", async () => {
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		install({ tool: "delete_note", args: { find: "groceries" } });
+		const asked = [];
+		let answer = null;
+		const pending = new Promise(resolve => {
+			engine.runTurn({
+				prompt: "delete my grocery note",
+				ask: function(action, callback) {
+					asked.push(action);
+					answer = callback;
+				},
+				done: (error, text) => resolve({ error, text }),
+			});
+		});
+		expect(asked).toHaveLength(1);
+		expect(asked[0].title).toBe("Delete Groceries?");
+		expect(notes.get(note.id)).not.toBe(null);
+		answer({ key: "confirm" });
+		const result = await pending;
+		expect(result.error).toBeNull();
+		expect(notes.get(note.id)).toBe(null);
+		expect(replies.lists.deleted).toContain(result.text);
+	});
 });

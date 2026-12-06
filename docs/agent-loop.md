@@ -658,9 +658,14 @@ Details:
     `max(3, 40% of original word count)`, unless the instruction contains a
     replacement word such as *replace*, *clear*, *remove all*, *delete all*,
     *start over*, *scratch*, or *rewrite*.
-- **No match on update?** A generic reference uses the most recent note. A
-  named reference that does not match creates a new note from the reference and
-  change, and replies “Noted” with `created: true`.
+- **Ambiguous update?** A generic reference uses the most recent note. A named
+  reference that matches no note, or matches two notes within `MATCH_MARGIN`
+  (0.15) of each other, asks the watch which note to use. The dialog always
+  includes a new note, because the dialog only exists when the reference did
+  not settle the note. Picking a note applies the change there; picking
+  “New note”, or a reference that shares no word with any note, creates the
+  note from the reference and change and replies “Noted” with `created: true`.
+  Any other answer changes nothing.
 - **Failure after “Noted”**: if the background edit fails, the note stays
   untouched and `ctx.notify()` posts “I couldn't update your note, so it was
   left unchanged.” `index.js` appends that to history and sends it to the
@@ -679,8 +684,11 @@ Details:
   a local note leaves every remote copy alone. If Clef fails, a grocery/shopping title falls back to Shopping and everything else to
   the selected note destination. Failures are logged and never change the local note. The first copy may ask for the
   `WriteIndexNotes` or `WriteIndexReminders` permission.
-- **Delete and undo are synchronous and model-free.** `delete_note` matches
-  `find` or takes the most recent note, removes it, and replies “Deleted”.
+- **Delete asks first, then deletes synchronously and model-free.**
+  `delete_note` matches `find` or takes the most recent note, then proposes the
+  deletion on the watch with **Keep** selected. `Select` on **Delete** removes
+  it and replies “Deleted”; **Back**, `cancel`, an expired dialog or an
+  undelivered one replies “Kept it.” and leaves the note alone.
   `undo_note_change` swaps the structured `previous` snapshot (title, prose and
   items) and replies “Undone”. Undo is **one step deep**; saying it twice redoes
   the change.
@@ -693,6 +701,48 @@ Details:
   model just to say “Noted”. That saves a round trip and avoids the model
   improvising note content. The note text does still go to the notes LLM for
   cleanup or complex edits, but only in the background.
+
+## Watch action dialogs
+
+A yes/no or pick-one question is the one thing a voice conversation cannot
+settle safely, so the phone can ask the watch for one tap instead of a turn.
+
+- **One hook, no UI in tools.** A tool calls `ctx.ask(action, callback)`.
+  `index.js` passes `action-dialog.ask` into `engine.runTurn`; a headless caller
+  (the evals, unit tests) passes nothing, and the tool keeps its no-dialog path.
+- **Two keys.** `Action` (phone → watch) carries
+  `{ id, title, body, options: [{ key, label }], selected }`. `ActionResult`
+  (watch → phone) carries `{ id, key }`. Unknown ids are ignored, so a late or
+  duplicated tap cannot answer a newer question.
+- **Bounded once.** `src/pkjs/lib/action-dialog.js` clips the title to 40
+  characters, the body to 80, the options to eight and each label to 28, so the
+  payload stays inside the AppMessage budget whatever the note text is.
+- **The turn stays open.** `showDialog` cancels the watch's 30-second “That took
+  too long” timer, marks the turn pending, and holds dictation. It pulses once,
+  the same way a reply does and under the same vibration setting. Answering
+  sends the key and starts a fresh 30-second timer for the tool's reply.
+- **Fail closed.** A dialog that is declined, expires after 60 seconds, or
+  cannot be delivered answers `cancel`, `timeout` or `unavailable`. The caller
+  treats all three as “do nothing”, so a broken watch can never complete the
+  destructive action.
+- **One sidebar.** `drawSidebar(mode)` is the only implementation of the accent
+  rail. The conversation draws the mic and the page chevrons; a dialog switches
+  the same rail to up, right and down, so the controls are shown on the bar
+  rather than spelled out in a hint line. Dialog rows use the text size from
+  the Clay font setting, are left-aligned in the conversation column, and mark
+  the selected row with a stripe the height of its capitals, in the row's own
+  colour. Only the title is centred on a round screen; on Emery it aligns with
+  the list.
+- **The list scrolls; the header does not.** The layout asks how many rows fit
+  below the title and keeps the selection inside that window, so a picker can
+  offer eight notes without shrinking the type. A dialog short enough to fit is
+  centred as a whole; one that scrolls is pinned to the top margin so the header
+  never moves under the user's thumb.
+- **What the dialogs say.** A deletion asks `Delete Groceries?` — the question
+  carries the name and there is no second line. A picker is the note titles and
+  `New note`; the change being applied is not repeated back. A name that will
+  not fit is cut with an ellipsis before the question mark, and the title is
+  allowed a second line before it is cut at all.
 
 ## Timer and alarm destinations
 

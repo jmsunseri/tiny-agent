@@ -841,7 +841,10 @@ exports.runTurn = function(opts) {
         units: settings.getUnits(),
         language: settings.getLanguage(),
         prompt: prompt,
-        notify: typeof opts.notify === 'function' ? opts.notify : function() {}
+        notify: typeof opts.notify === 'function' ? opts.notify : function() {},
+        // Optional watch dialog. Tools check for it, so a headless caller (the
+        // evals, unit tests) keeps the no-dialog behaviour.
+        ask: typeof opts.ask === 'function' ? opts.ask : null
     };
 
     log.info('turn.start', { prompt: prompt });

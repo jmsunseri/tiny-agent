@@ -19,6 +19,12 @@ var MAX_NOTE_CHARS = 2000;
 var MAX_TITLE_CHARS = 80;
 var MAX_ITEM_CHARS = 800;
 var MATCH_THRESHOLD = 0.5;
+/**
+ * Two notes this close can both answer a reference. The update tool asks
+ * rather than picking the margin's winner, because picking wrongly edits the
+ * wrong list.
+ */
+var MATCH_MARGIN = 0.15;
 
 var STOPWORDS = {
     a: true, an: true, the: true, my: true, our: true, your: true,
@@ -722,6 +728,10 @@ function scoreNote(wanted, note) {
     return wanted.length ? total / wanted.length : 0;
 }
 
+/**
+ * The one note that clearly answers a spoken reference, or null when nothing
+ * reaches the match threshold.
+ */
 function find(query) {
     var wanted = tokens(query);
     if (!wanted.length) {
@@ -739,6 +749,39 @@ function find(query) {
         }
     }
     return bestScore >= MATCH_THRESHOLD ? best : null;
+}
+
+/**
+ * Rank every note that shares a word with a spoken reference, best first.
+ * Ties keep the newer note, which is also the order all() uses. The update tool
+ * uses this to offer a choice when the reference does not clearly name one
+ * note, instead of silently creating a duplicate.
+ */
+function ranked(query) {
+    var wanted = tokens(query);
+    if (!wanted.length) {
+        return [];
+    }
+    var list = all();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+        var score = scoreNote(wanted, list[i]);
+        if (score > 0) {
+            out.push({ note: list[i], score: score });
+        }
+    }
+    out.sort(function(a, b) {
+        if (b.score !== a.score) {
+            return b.score - a.score;
+        }
+        return b.note.updatedAt - a.note.updatedAt;
+    });
+    return out;
+}
+
+function candidates(query, limit) {
+    var out = ranked(query);
+    return limit && out.length > limit ? out.slice(0, limit) : out;
 }
 
 /**
@@ -785,6 +828,7 @@ exports.MAX_NOTES = MAX_NOTES;
 exports.MAX_NOTE_CHARS = MAX_NOTE_CHARS;
 exports.MAX_TITLE_CHARS = MAX_TITLE_CHARS;
 exports.MATCH_THRESHOLD = MATCH_THRESHOLD;
+exports.MATCH_MARGIN = MATCH_MARGIN;
 exports.load = load;
 exports.add = add;
 exports.all = all;
@@ -798,6 +842,7 @@ exports.remove = remove;
 exports.removeAll = removeAll;
 exports.clear = clear;
 exports.find = find;
+exports.candidates = candidates;
 exports.resolve = resolve;
 exports.isGeneric = isGeneric;
 exports.mostRecent = mostRecent;

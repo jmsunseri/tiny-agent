@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 — 2026-12-06
 
 - **Twenty-second budget for the chat model:** `cloudflare.chat` now carries a
   deadline too, covering the truncation retry, so the answer call and the

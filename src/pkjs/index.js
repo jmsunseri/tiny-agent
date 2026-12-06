@@ -19,7 +19,7 @@ const { parse: parseNoteDeletions } = require("./lib/note-deletions");
 const actionDialog = require("./lib/action-dialog");
 
 const SETTINGS_KEY = "clay-settings";
-const VERSION = "0.4.1";
+const VERSION = "0.4.2";
 
 // A config page cannot outlive this JS session: the phone app closes it when the
 // watchapp's JS session ends. So a page flag left over from an earlier session

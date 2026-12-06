@@ -79,6 +79,26 @@ describe("settings", () => {
 		expect(settings.getWatchSettings().configOpen).toBe(false);
 	});
 
+	it("calls the page gone once it stops pinging", () => {
+		// A page that has never pinged is not gone: it may simply be an older
+		// build, and the watch's own cap still ends that hold.
+		expect(settings.isConfigPageGone()).toBe(false);
+		const now = Date.now;
+		let clock = 1_700_000_000_000;
+		Date.now = () => clock;
+		try {
+			settings.noteConfigPageAlive();
+			clock += 10_000;
+			expect(settings.isConfigPageGone()).toBe(false);
+			clock += 20_000;
+			expect(settings.isConfigPageGone()).toBe(true);
+			settings.noteConfigPageAlive();
+			expect(settings.isConfigPageGone()).toBe(false);
+		} finally {
+			Date.now = now;
+		}
+	});
+
 	it("defaults to Gemma with no stored model", () => {
 		expect(settings.getModelId()).toBe(settings.FREE_DEFAULT);
 		expect(settings.FREE_DEFAULT).toBe("@cf/google/gemma-4-26b-a4b-it");

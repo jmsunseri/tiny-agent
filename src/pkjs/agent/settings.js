@@ -16,6 +16,9 @@ var AUTO_CLOSE_DEFAULT = 5;
 
 // Phone-only: the Clay page is open, so the watch must not idle out.
 var CONFIG_OPEN_KEY = 'tiny-config-open';
+// The page pings every five seconds; this is how much silence means it is gone.
+var CONFIG_QUIET_MS = 20000;
+var lastPagePing = 0;
 
 var DEFAULTS = {
     CF_MODEL: FREE_DEFAULT,
@@ -176,6 +179,22 @@ exports.isConfigOpen = function() {
     } catch (e) {
         return false;
     }
+};
+/**
+ * The page said it is still on screen.
+ *
+ * This is the only evidence of the page being open that survives a back button:
+ * the phone reports a close only when the page navigates back with data, so a
+ * page left with the back button goes silent instead of saying goodbye.
+ */
+exports.noteConfigPageAlive = function() {
+    lastPagePing = Date.now();
+};
+/** True once a page that had been pinging stops. A page that never pinged is never "gone". */
+exports.isConfigPageGone = function() {
+    if (!lastPagePing)
+        return false;
+    return Date.now() - lastPagePing > CONFIG_QUIET_MS;
 };
 exports.getWatchSettings = function() {
     return {

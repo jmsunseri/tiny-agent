@@ -211,6 +211,20 @@ function clayTabsCustomFn() {
 					clearFlag.set(true);
 			});
 		}
+
+		// The watch holds its idle clock while this page is open, and the phone
+		// never hears about a page closed with the back button: it is only told
+		// about one that navigates back with data. So say "still here" on a timer
+		// and let the app treat silence as gone.
+		function sayAlive() {
+			try {
+				if (window.Pebble && typeof window.Pebble.sendMessage === "function")
+					window.Pebble.sendMessage("pkjs", { page: "open" });
+			} catch (error) {
+			}
+		}
+		sayAlive();
+		window.setInterval(sayAlive, 5000);
 	});
 }
 

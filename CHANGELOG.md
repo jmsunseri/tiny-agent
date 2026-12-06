@@ -9,10 +9,11 @@
   rather than the watch guessing with a second timer. Opening the settings page
   on the phone holds the app open and closing it starts the clock again, so Save
   no longer shuts the page you are reading, and a settings sync no longer counts
-  as activity. The hold is capped at fifteen minutes, because a page the phone
-  never reports closing would otherwise disarm the clock for good. Dismissing an
-  alarm that a wakeup started now returns to the watch face instead of leaving
-  the conversation open.
+  as activity. The page pings the app while it is on screen and the app treats
+  silence as closed, because the phone never reports a page left with the back
+  button; a fifteen minute cap remains as the last resort for a page that never
+  pinged at all. Dismissing an alarm that a wakeup started now returns to the
+  watch face instead of leaving the conversation open.
 - **Timer and alarm replies:** the device is named only when the request sent
   the item somewhere other than the default chosen in settings, so a plain
   request reads `Timer set for 30 seconds.` and an override reads

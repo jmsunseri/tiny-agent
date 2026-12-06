@@ -190,6 +190,35 @@ Pebble.addEventListener("appmessage", function(event) {
 		sendSettings();
 });
 
+// The page pings while it is on screen. Silence is the only sign it is gone: a
+// page left with the back button never reports itself closed, so once the pings
+// stop the phone tells the watch it may idle out again.
+Pebble.addEventListener("configmessage", function(event) {
+	settingsLib.noteConfigPageAlive();
+	if (event && typeof event.respond === "function")
+		event.respond({ ok: true });
+});
+
+var configWatchdog = null;
+function stopConfigWatchdog() {
+	if (configWatchdog)
+		clearInterval(configWatchdog);
+	configWatchdog = null;
+}
+
+function watchConfigPage() {
+	if (configWatchdog)
+		return;
+	configWatchdog = setInterval(function() {
+		if (!settingsLib.isConfigOpen() || !settingsLib.isConfigPageGone())
+			return;
+		stopConfigWatchdog();
+		log.info("config page went quiet, releasing the watch");
+		settingsLib.setConfigOpen(false);
+		sendSettings();
+	}, 5000);
+}
+
 Pebble.addEventListener("showConfiguration", function() {
 	const current = readSettings();
 	// Destructive actions are one-shot: never let a stale flag from an older
@@ -204,6 +233,7 @@ Pebble.addEventListener("showConfiguration", function() {
 		settingsLib.setConfigOpen(true);
 		sendSettings();
 	}
+	watchConfigPage();
 	clay.config = buildConfig(current, notes.all(), notes.stats());
 	clay.setSettings(current);
 	try {
@@ -222,6 +252,7 @@ Pebble.addEventListener("showConfiguration", function() {
 Pebble.addEventListener("webviewclosed", function(event) {
 	// The page is gone whatever became of it, so the watch may start its idle
 	// clock again even when nothing was saved or the user backed out.
+	stopConfigWatchdog();
 	if (settingsLib.isConfigOpen()) {
 		settingsLib.setConfigOpen(false);
 		sendSettings();

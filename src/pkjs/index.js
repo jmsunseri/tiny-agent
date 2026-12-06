@@ -21,6 +21,12 @@ const actionDialog = require("./lib/action-dialog");
 const SETTINGS_KEY = "clay-settings";
 const VERSION = "0.4.1";
 
+// A config page cannot outlive this JS session: the phone app closes it when the
+// watchapp's JS session ends. So a page flag left over from an earlier session
+// describes a page that is already gone, and holding the watch open for it would
+// be holding it open for nothing.
+settingsLib.setConfigOpen(false);
+
 const REGISTRATION_CONFIG = [
 	{ type: "heading", defaultValue: "" },
 	{ type: "text", defaultValue: "" },

@@ -129,7 +129,13 @@ function loadList(key, keep) {
 }
 
 function loadSettings() {
-	return Object.assign({}, DEFAULTS, loadJson(SETTINGS_KEY, null) || {});
+	const stored = Object.assign({}, DEFAULTS, loadJson(SETTINGS_KEY, null) || {});
+	// The settings page cannot outlive the phone's JS session: the phone closes
+	// it when that session ends. So a flag found here belongs to a page that is
+	// already gone, and holding the clock for it would keep the app open for
+	// nothing.
+	stored.configOpen = false;
+	return stored;
 }
 
 function saveCachedHistory() {

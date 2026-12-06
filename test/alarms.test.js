@@ -39,7 +39,7 @@ describe("timer and alarm tools", () => {
 	});
 
 	it("sets a named timer", async () => {
-		watch.setTimer = (seconds, name, callback) => callback({ ok: true, data: {} });
+		watch.set = (kind, target, title, sub, callback) => callback({ ok: true, data: {} });
 		const result = await new Promise(resolve => alarms.setTimer.run({ duration_seconds: 300, name: "pasta" }, {}, resolve));
 		expect(result.ok).toBe(true);
 		expect(result.text).toBe("Timer set for 5 minutes on your watch.");
@@ -49,13 +49,13 @@ describe("timer and alarm tools", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds, name: name };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), name: title, sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
 		const result = await new Promise(resolve => alarms.setTimer.run({ ends_at: ends }, {}, resolve));
-		expect(sent.seconds).toBe(3598);
+		expect(sent.seconds).toBe(3600);
 		expect(result.text).toBe("Timer set for 59 minutes 58 seconds on your watch.");
 		expect(result.data.ends_at).toBe(ends);
 	});
@@ -64,21 +64,21 @@ describe("timer and alarm tools", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0));
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
 		await new Promise(resolve => alarms.setTimer.run({ ends_at: ends }, {}, resolve));
-		expect(sent.seconds).toBe(82798);
+		expect(sent.seconds).toBe(82800);
 	});
 
 	it("uses the structured minute for a clock timer", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
@@ -87,26 +87,26 @@ describe("timer and alarm tools", () => {
 			{},
 			resolve
 		));
-		expect(sent.seconds).toBe(4138);
+		expect(sent.seconds).toBe(4140);
 	});
 
 	it("uses the top of the hour when a clock timer has no minute", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const ends = new Date(2026, 11, 3, 8, 9, 0).toISOString();
 		await new Promise(resolve => alarms.setTimer.run({ ends_at: ends }, {}, resolve));
-		expect(sent.seconds).toBe(3598);
+		expect(sent.seconds).toBe(3600);
 	});
 
 	it("does not subtract the scheduling delay from an explicit duration", async () => {
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		await new Promise(resolve => alarms.setTimer.run({ duration_seconds: 600 }, {}, resolve));
@@ -117,8 +117,8 @@ describe("timer and alarm tools", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const ends = new Date(2026, 11, 3, 8, 0, 0).toISOString();
@@ -127,13 +127,13 @@ describe("timer and alarm tools", () => {
 			{},
 			resolve
 		));
-		expect(sent.seconds).toBe(3598);
+		expect(sent.seconds).toBe(3600);
 	});
 
 	it("uses the duration path when mode=duration even if a clock time is also present", async () => {
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const ends = new Date(Date.now() + 3600000).toISOString();
@@ -152,7 +152,7 @@ describe("timer and alarm tools", () => {
 	});
 
 	it("reports a watch failure", async () => {
-		watch.setTimer = (seconds, name, callback) => callback({ ok: false, error: "Too many timers." });
+		watch.set = (kind, target, title, sub, callback) => callback({ ok: false, error: "Too many timers." });
 		const result = await new Promise(resolve => alarms.setTimer.run({ duration_seconds: 60 }, {}, resolve));
 		expect(result.ok).toBe(false);
 		expect(result.error).toBe("Too many timers.");
@@ -160,8 +160,8 @@ describe("timer and alarm tools", () => {
 
 	it("sets an alarm for a future time", async () => {
 		let sentTime = null;
-		watch.setAlarm = (time, name, callback) => {
-			sentTime = time;
+		watch.set = (kind, target, title, sub, callback) => {
+			sentTime = new Date(target).toISOString();
 			callback({ ok: true, data: {} });
 		};
 		const when = new Date();
@@ -178,8 +178,8 @@ describe("timer and alarm tools", () => {
 
 	it("uses the structured minute when one is provided", async () => {
 		let sent = null;
-		watch.setAlarm = (time, name, callback) => {
-			sent = new Date(time);
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = new Date(target);
 			callback({ ok: true, data: {} });
 		};
 		const when = new Date();
@@ -196,8 +196,8 @@ describe("timer and alarm tools", () => {
 
 	it("uses the top of the hour when no minute is provided", async () => {
 		let sent = null;
-		watch.setAlarm = (time, name, callback) => {
-			sent = new Date(time);
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = new Date(target);
 			callback({ ok: true, data: {} });
 		};
 		const when = new Date();
@@ -214,8 +214,8 @@ describe("timer and alarm tools", () => {
 
 	it("lists running timers", async () => {
 		watch.list = (kind, callback) => callback({ ok: true, data: [
-			{ name: "pasta", secondsLeft: 65 },
-			{ name: "", secondsLeft: 10 },
+			{ id: 11, title: "pasta", secondsLeft: 65 },
+			{ id: 12, title: "", secondsLeft: 10 },
 		] });
 		const result = await new Promise(resolve => alarms.getTimers.run({}, {}, resolve));
 		expect(result.text).toBe("Timers: pasta: 1m 05s, 10s.");
@@ -223,13 +223,40 @@ describe("timer and alarm tools", () => {
 
 	it("cancels the most recent timer by default", async () => {
 		let target = null;
-		watch.cancel = (kind, value, callback) => {
-			target = value;
-			callback({ ok: true, data: { id: "t1" } });
+		watch.list = (kind, callback) => callback({ ok: true, data: [
+			{ id: 11, title: "pasta" },
+			{ id: 12, title: "rice" },
+		] });
+		watch.cancel = (id, callback) => {
+			target = id;
+			callback({ ok: true, data: { id: id } });
 		};
 		const result = await new Promise(resolve => alarms.cancelTimer.run({}, {}, resolve));
-		expect(target).toBe("last");
+		expect(target).toBe(12);
 		expect(result.text).toBe("Timer cancelled.");
+	});
+
+	it("cancels a named timer from the watch list", async () => {
+		let target = null;
+		watch.list = (kind, callback) => callback({ ok: true, data: [
+			{ id: 11, title: "pasta" },
+			{ id: 12, title: "rice" },
+		] });
+		watch.cancel = (id, callback) => {
+			target = id;
+			callback({ ok: true, data: { id: id } });
+		};
+		const result = await new Promise(resolve => alarms.cancelTimer.run({ name: "rice" }, {}, resolve));
+		expect(target).toBe(12);
+		expect(result.text).toBe("Timer cancelled.");
+	});
+
+	it("reports a timer that is not on the watch", async () => {
+		watch.list = (kind, callback) => callback({ ok: true, data: [{ id: 11, title: "pasta" }] });
+		watch.cancel = vi.fn();
+		const result = await new Promise(resolve => alarms.cancelTimer.run({ name: "rice" }, {}, resolve));
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe("I couldn't find that timer.");
 	});
 
 	it("sets a phone timer instead of a watch timer", async () => {
@@ -237,7 +264,7 @@ describe("timer and alarm tools", () => {
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
 		globalThis.Pebble.invokeAction = invoke;
 		const watchTimer = vi.fn();
-		watch.setTimer = watchTimer;
+		watch.set = watchTimer;
 		const result = await new Promise(resolve => alarms.setTimer.run(
 			{ duration_seconds: 300, name: "pasta" },
 			{},
@@ -257,8 +284,8 @@ describe("timer and alarm tools", () => {
 		const invoke = vi.fn();
 		globalThis.Pebble.invokeAction = invoke;
 		let sent = null;
-		watch.setTimer = (seconds, name, callback) => {
-			sent = { seconds: seconds, name: name };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000), name: title, sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const result = await new Promise(resolve => alarms.setTimer.run(
@@ -277,7 +304,7 @@ describe("timer and alarm tools", () => {
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
 		globalThis.Pebble.invokeAction = invoke;
 		const watchTimer = vi.fn();
-		watch.setTimer = watchTimer;
+		watch.set = watchTimer;
 		const result = await new Promise(resolve => alarms.setTimer.run(
 			{ duration_seconds: 300, name: "pasta", destination: "phone" },
 			{},
@@ -298,7 +325,7 @@ describe("timer and alarm tools", () => {
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
 		globalThis.Pebble.invokeAction = invoke;
 		const watchAlarm = vi.fn();
-		watch.setAlarm = watchAlarm;
+		watch.set = watchAlarm;
 		const when = new Date();
 		when.setHours(7, 30, 0, 0);
 		const result = await new Promise(resolve => alarms.setAlarm.run(
@@ -320,8 +347,8 @@ describe("timer and alarm tools", () => {
 		const invoke = vi.fn();
 		globalThis.Pebble.invokeAction = invoke;
 		let sent = null;
-		watch.setAlarm = (time, name, callback) => {
-			sent = { time: time, name: name };
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { time: new Date(target).toISOString(), name: title, sub: sub };
 			callback({ ok: true, data: {} });
 		};
 		const when = new Date();
@@ -343,7 +370,7 @@ describe("timer and alarm tools", () => {
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
 		globalThis.Pebble.invokeAction = invoke;
 		const watchAlarm = vi.fn();
-		watch.setAlarm = watchAlarm;
+		watch.set = watchAlarm;
 		const when = new Date();
 		when.setHours(7, 30, 0, 0);
 		const result = await new Promise(resolve => alarms.setAlarm.run(
@@ -369,7 +396,7 @@ describe("timer and alarm tools", () => {
 			message: "no clock app",
 		}));
 		const watchTimer = vi.fn();
-		watch.setTimer = watchTimer;
+		watch.set = watchTimer;
 		const result = await new Promise(resolve => alarms.setTimer.run(
 			{ duration_seconds: 60 },
 			{},
@@ -384,7 +411,7 @@ describe("timer and alarm tools", () => {
 		const invoke = vi.fn(() => Promise.resolve({ ok: true }));
 		globalThis.Pebble.invokeAction = invoke;
 		const watchAlarm = vi.fn();
-		watch.setAlarm = watchAlarm;
+		watch.set = watchAlarm;
 		const when = new Date();
 		when.setDate(when.getDate() + 2);
 		when.setHours(7, 30, 0, 0);

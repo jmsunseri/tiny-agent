@@ -23,6 +23,19 @@
 - **Smaller:** the loading dots and the thinking dots share one drawing
   routine, and the alert's static clock moved back from a resource bitmap to
   vectors because a bitmap cannot follow the accent colour.
+- **Timers and alarms:** the phone now decides when a timer or alarm fires,
+  what it is called and how its time reads, and the watch keeps only the target,
+  the two lines the alert draws and the wakeup id. Cancelling a timer resolves
+  the name on the phone and sends one id, so the watch no longer matches names
+  or formats durations. Timers fire at the exact target time instead of two
+  seconds early.
+- **Boot fixes:** the dialog feature exhausted the XS slot pool at startup, so
+  the slot pool took 4 kB from the chunk pool with the total unchanged, and the
+  loading and connect-your-phone screens now pop the clip they pushed. Both had
+  aborted the app at startup while the size gate reported a healthy margin, so
+  `pnpm test:boot` now installs on both emulators and fails on an abort.
+- `docs/testing.md` documents the boot smoke test and the emulator-free UI
+  preview (`pnpm ui:preview`).
 
 ## 0.4.1 — 2026-12-05
 

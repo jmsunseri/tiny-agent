@@ -22,15 +22,17 @@ afterEach(() => {
 
 describe("watch command bridge", () => {
 	it("sends a timer command and matches the result", async () => {
-		const promise = new Promise(resolve => watch.setTimer(60, "pasta", resolve));
+		const promise = new Promise(resolve => watch.set("timer", 1000, "pasta", "1 minute", resolve));
 		const command = JSON.parse(Pebble.sent[0].Command);
 		expect(command.action).toBe("set");
 		expect(command.kind).toBe("timer");
-		expect(command.seconds).toBe(60);
-		respond({ id: command.id, ok: true, data: { id: "t1" } });
+		expect(command.target).toBe(1000);
+		expect(command.title).toBe("pasta");
+		expect(command.sub).toBe("1 minute");
+		respond({ id: command.id, ok: true, data: { id: 42 } });
 		const result = await promise;
 		expect(result.ok).toBe(true);
-		expect(result.data.id).toBe("t1");
+		expect(result.data.id).toBe(42);
 	});
 
 	it("reports a disconnected watch", async () => {

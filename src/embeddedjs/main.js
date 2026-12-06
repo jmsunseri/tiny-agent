@@ -79,9 +79,6 @@ function ok(data) {
 	return { ok: true, data };
 }
 
-function plural(count, unit) {
-	return count + " " + unit + (count === 1 ? "" : "s");
-}
 
 const THEME_KEYS = ["background", "accent", "userText", "agentText"];
 const COMMAND_ACTIONS = { set: setItem, list: listItems, cancel: cancelItem };
@@ -617,11 +614,11 @@ function pushHistory(entry) {
 function drawAlert() {
 	render.begin();
 	render.fillRectangle(bgColor, 0, 0, W, H);
-	const title = alert.name || (alert.kind === "alarm" ? "Alarm!" : "Time's up!");
+	const title = alert.title || (alert.kind === "alarm" ? "Alarm!" : "Time's up!");
 	const titleY = ROUND ? 34 : 14;
 	drawCentered(title, boldFont, agentColor, titleY, ALERT_W, ALERT_LEFT);
-	const subtitle = alert.kind === "alarm" ? timeLabel(alert.target) : durationLabel(alert);
-	drawCentered(subtitle, bodyFont, agentColor, titleY + boldFont.height + 6, ALERT_W, ALERT_LEFT);
+	if (alert.sub)
+		drawCentered(alert.sub, bodyFont, agentColor, titleY + boldFont.height + 6, ALERT_W, ALERT_LEFT);
 	drawAlertIcon(W >> 1, ALERT_ICON_TOP + (ALERT_ICON_SIZE >> 1));
 	render.end();
 }
@@ -838,6 +835,7 @@ function drawWave(x, y, radius, frame, period) {
 function drawLoading() {
 	beginScreen("pages");
 	drawWave((CONTENT_W >> 1) - 14, H >> 1, 5, loadingFrame, 6);
+	render.clip();
 	render.end();
 }
 
@@ -845,6 +843,7 @@ function drawHistoryError() {
 	beginScreen("pages");
 	drawCentered("Connect your phone", bodyFont, agentColor, (H >> 1) - 18, CONTENT_W);
 	drawCentered("to load your conversation", bodyFont, agentColor, (H >> 1) + 8, CONTENT_W);
+	render.clip();
 	render.end();
 }
 
@@ -1327,84 +1326,43 @@ function flushQueuedPrompts() {
 /* Timers, alarms, and commands                                        */
 /* ------------------------------------------------------------------ */
 
-function durationLabel(timer) {
-	const seconds = Math.max(0, Math.round(timer.seconds || ((timer.target - Date.now()) / 1000)));
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.floor((seconds % 3600) / 60);
-	const secs = seconds % 60;
-	let parts = [];
-	if (hours)
-		parts.push(plural(hours, "hour"));
-	if (minutes)
-		parts.push(plural(minutes, "minute"));
-	if (secs || !parts.length)
-		parts.push(plural(secs, "second"));
-	return parts.join(" ");
-}
 
-function timeLabel(target) {
-	const date = new Date(target);
-	let hours = date.getHours();
-	const minutes = date.getMinutes();
-	const suffix = hours >= 12 ? "PM" : "AM";
-	hours = hours % 12;
-	if (hours === 0)
-		hours = 12;
-	return hours + ":" + (minutes < 10 ? "0" : "") + minutes + " " + suffix;
-}
 
 function commandError(messageText) {
 	return { ok: false, error: messageText };
 }
 
-function canSchedule(target) {
-	if (timers.length >= 8)
-		return "The watch already has 8 timers and alarms.";
-	for (const timer of timers) {
-		if (Math.abs(timer.target - target) < 60000)
-			return "Another timer or alarm is already scheduled within a minute of that.";
-	}
-	return null;
-}
 
-function scheduleItem(kind, target, seconds, name) {
-	for (const timer of timers) {
-		if (timer.kind === kind && timer.target === target && (timer.name || "") === (name || ""))
-			return ok({ id: timer.id, target, name: timer.name });
+// The phone decides what a timer is called and how its time reads, so the
+// watch keeps only what it needs to fire the alert with no phone in reach: when
+// to wake, what to draw, and the wakeup id to cancel.
+function scheduleItem(command, target) {
+	let wakeupId;
+	try {
+		// Throws rather than returning an id when every wakeup slot is taken, so
+		// the phone gets an error to report instead of an exception with no home.
+		wakeupId = Wakeup.schedule(target, Math.floor(target / 1000), true);
 	}
-	const problem = canSchedule(target);
-	if (problem)
-		return commandError(problem);
-	if (target <= Date.now())
-		return commandError("That time is in the past.");
-	const wakeupId = Wakeup.schedule(target, Math.floor(target / 1000), true);
-	if (wakeupId < 0)
+	catch (error) {
 		return commandError("The watch could not schedule that.");
+	}
 	const timer = {
-		id: "t" + Date.now() + "-" + Math.floor(Math.random() * 100000),
-		kind,
+		kind: kindOf(command),
 		target,
-		seconds: seconds || Math.round((target - Date.now()) / 1000),
-		name: name || null,
+		title: command.title || "",
+		sub: command.sub || "",
 		wakeupId,
 	};
 	timers.push(timer);
 	saveJson(TIMERS_KEY, timers);
-	return ok({ id: timer.id, target, name: timer.name });
+	return ok({ id: wakeupId, title: timer.title, target });
 }
 
 function setItem(command) {
-	const kind = kindOf(command);
-	if (kind === "alarm") {
-		const target = Date.parse(command.time);
-		if (isNaN(target))
-			return commandError("I couldn't understand that time.");
-		return scheduleItem(kind, target, 0, command.name);
-	}
-	const seconds = Math.round(Number(command.seconds));
-	if (!isFinite(seconds) || seconds <= 0)
-		return commandError("How long should the timer be?");
-	return scheduleItem(kind, Date.now() + (seconds * 1000), seconds, command.name);
+	const target = Number(command.target);
+	if (!isFinite(target))
+		return commandError("I couldn't understand that time.");
+	return scheduleItem(command, target);
 }
 
 function listItems(command) {
@@ -1413,9 +1371,8 @@ function listItems(command) {
 	const result = timers
 		.filter(timer => timer.kind === kind && timer.target > now)
 		.map(timer => ({
-			id: timer.id,
-			kind: timer.kind,
-			name: timer.name,
+			id: timer.wakeupId,
+			title: timer.title,
 			target: timer.target,
 			secondsLeft: Math.max(0, Math.round((timer.target - now) / 1000)),
 		}));
@@ -1423,22 +1380,9 @@ function listItems(command) {
 }
 
 function cancelItem(command) {
-	const kind = kindOf(command);
-	const wanted = command.target;
-	let index = -1;
-	if (wanted && wanted !== "last") {
-		index = timers.findIndex(timer => timer.id === wanted || (timer.name && timer.name.toLowerCase() === String(wanted).toLowerCase()));
-	}
-	else {
-		for (let i = timers.length - 1; i >= 0; i--) {
-			if (timers[i].kind === kind) {
-				index = i;
-				break;
-			}
-		}
-	}
+	const index = timers.findIndex(timer => timer.wakeupId === command.id);
 	if (index < 0)
-		return commandError("I couldn't find that " + kind + ".");
+		return commandError("That timer is no longer running.");
 	const timer = timers[index];
 	try {
 		Wakeup.cancel(timer.wakeupId);
@@ -1446,7 +1390,7 @@ function cancelItem(command) {
 	catch (error) {}
 	timers.splice(index, 1);
 	saveJson(TIMERS_KEY, timers);
-	return ok({ id: timer.id, kind: timer.kind, name: timer.name, target: timer.target });
+	return ok({ id: timer.wakeupId, title: timer.title, target: timer.target });
 }
 
 function handleCommand(raw) {

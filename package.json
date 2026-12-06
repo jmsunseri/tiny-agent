@@ -32,7 +32,9 @@
     "eval:judge": "node tools/eval/clef-judge.mjs",
     "eval:archive": "node tools/eval/archive-old.mjs",
     "eval:notes": "node tools/eval/notes.mjs",
-    "catalog": "node tools/eval/catalog.mjs"
+    "catalog": "node tools/eval/catalog.mjs",
+    "test:boot": "bash tools/boot-smoke.sh",
+    "ui:preview": "node tools/ui-preview/capture.mjs"
   },
   "dependencies": {
     "@moddable/pebbleproxy": "^0.2.2",

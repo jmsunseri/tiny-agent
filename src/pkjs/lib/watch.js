@@ -59,12 +59,11 @@ Pebble.addEventListener('appmessage', function(event) {
     }
 });
 
-exports.setTimer = function(seconds, name, callback) {
-    send({ action: 'set', kind: 'timer', seconds: seconds, name: name || null }, callback);
-};
-
-exports.setAlarm = function(time, name, callback) {
-    send({ action: 'set', kind: 'alarm', time: time, name: name || null }, callback);
+// The watch keeps only what it needs to fire an alert with no phone in reach:
+// the target in milliseconds plus the two lines the alert draws. Everything
+// else about a timer, including what it is called, is decided here.
+exports.set = function(kind, target, title, sub, callback) {
+    send({ action: 'set', kind: kind, target: target, title: title || '', sub: sub || '' }, callback);
 };
 
 
@@ -72,6 +71,6 @@ exports.list = function(kind, callback) {
     send({ action: 'list', kind: kind }, callback);
 };
 
-exports.cancel = function(kind, target, callback) {
-    send({ action: 'cancel', kind: kind, target: target || 'last' }, callback);
+exports.cancel = function(id, callback) {
+    send({ action: 'cancel', id: id }, callback);
 };

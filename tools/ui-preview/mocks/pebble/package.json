@@ -1,0 +1,1 @@
+{"name":"pebble","type":"module","exports":{"./button":"./button.js","./dictation":"./dictation.js","./message":"./message.js","./vibes":"./vibes.js","./wakeup":"./wakeup.js"}}

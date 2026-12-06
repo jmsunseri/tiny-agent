@@ -150,7 +150,8 @@ function setTimer(args, ctx, callback) {
         });
         return;
     }
-    watch.setTimer(seconds, name, function(result) {
+    var timerTarget = target ? new Date(target).getTime() : (new Date()).getTime() + (seconds * 1000);
+    watch.set('timer', timerTarget, name || '', durationLabel(seconds), function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'The watch could not set that timer.' });
             return;
@@ -195,7 +196,9 @@ function setAlarm(args, ctx, callback) {
         });
         return;
     }
-    watch.setAlarm(date.toISOString(), name, function(result) {
+    // The alert reads "wake" over "7:30 am", so the name and the clock time
+    // travel with the schedule instead of being rebuilt on the watch.
+    watch.set('alarm', date.getTime(), name || '', timeTool.formatTime(date), function(result) {
         if (!result || !result.ok) {
             callback({ ok: false, error: (result && result.error) || 'The watch could not set that alarm.' });
             return;
@@ -229,7 +232,7 @@ function getTimers(args, ctx, callback) {
         }
         var parts = [];
         for (var i = 0; i < timers.length && i < 4; i++) {
-            var label = timers[i].name ? timers[i].name + ': ' : '';
+            var label = timers[i].title ? timers[i].title + ': ' : '';
             parts.push(label + secondsLabel(timers[i].secondsLeft));
         }
         callback({
@@ -262,7 +265,7 @@ function getAlarms(args, ctx, callback) {
         var parts = [];
         for (var i = 0; i < alarms.length && i < 5; i++) {
             var date = new Date(alarms[i].target);
-            var label = alarms[i].name ? alarms[i].name + ' at ' : '';
+            var label = alarms[i].title ? alarms[i].title + ' at ' : '';
             parts.push(label + timeTool.formatTime(date));
         }
         callback({
@@ -273,19 +276,51 @@ function getAlarms(args, ctx, callback) {
     });
 }
 
+// Which item "the tea timer" means is a question about names, and names live
+// here, so the list is read back and one id is sent to the watch.
+function cancelWatchItem(kind, name, missing, callback) {
+    watch.list(kind, function(result) {
+        if (!result || !result.ok) {
+            callback({ ok: false, error: (result && result.error) || 'I couldn\'t read the ' + kind + 's.' });
+            return;
+        }
+        var items = (result.data || []);
+        var chosen = null;
+        if (name) {
+            var wanted = String(name).toLowerCase();
+            for (var i = 0; i < items.length && !chosen; i++) {
+                if (String(items[i].title || '').toLowerCase() === wanted) {
+                    chosen = items[i];
+                }
+            }
+        }
+        else if (items.length) {
+            chosen = items[items.length - 1];
+        }
+        if (!chosen) {
+            callback({ ok: false, error: missing });
+            return;
+        }
+        watch.cancel(chosen.id, function(done) {
+            if (!done || !done.ok) {
+                callback({ ok: false, error: (done && done.error) || missing });
+                return;
+            }
+            callback({
+                ok: true,
+                text: kind === 'timer' ? 'Timer cancelled.' : 'Alarm cancelled.',
+                data: { cancelled: done.data }
+            });
+        });
+    });
+}
+
 function cancelTimer(args, ctx, callback) {
     if (settings.getTimerOnPhone()) {
         callback({ ok: false, error: 'Phone timers are managed by your phone\'s clock app.' });
         return;
     }
-    var target = args.name ? String(args.name) : 'last';
-    watch.cancel('timer', target, function(result) {
-        if (!result || !result.ok) {
-            callback({ ok: false, error: (result && result.error) || 'I couldn\'t find that timer.' });
-            return;
-        }
-        callback({ ok: true, text: 'Timer cancelled.', data: { cancelled: result.data } });
-    });
+    cancelWatchItem('timer', args.name, 'I couldn\'t find that timer.', callback);
 }
 
 function cancelAlarm(args, ctx, callback) {
@@ -293,14 +328,7 @@ function cancelAlarm(args, ctx, callback) {
         callback({ ok: false, error: 'Phone alarms are managed by your phone\'s clock app.' });
         return;
     }
-    var target = args.name ? String(args.name) : 'last';
-    watch.cancel('alarm', target, function(result) {
-        if (!result || !result.ok) {
-            callback({ ok: false, error: (result && result.error) || 'I couldn\'t find that alarm.' });
-            return;
-        }
-        callback({ ok: true, text: 'Alarm cancelled.', data: { cancelled: result.data } });
-    });
+    cancelWatchItem('alarm', args.name, 'I couldn\'t find that alarm.', callback);
 }
 
 var nameField = {

@@ -74,6 +74,14 @@ function destinationLabel(destination) {
     return destination === 'phone' ? 'your phone' : 'your watch';
 }
 
+// The reply only names a device when the item landed somewhere other than the
+// configured default. "Timer set for 10 minutes." is the whole story when the
+// timer went where timers normally go; naming the default again is noise.
+function deviceSuffix(destination, onPhone) {
+    var fallback = onPhone ? 'phone' : 'watch';
+    return destination === fallback ? '' : ' on ' + destinationLabel(destination);
+}
+
 function applyMinute(date, value) {
     var minute = Number(value);
     if (!isFinite(minute)) {
@@ -131,7 +139,8 @@ function setTimer(args, ctx, callback) {
         }
     }
     var name = args.name ? String(args.name) : null;
-    var destination = destinationFor(args, settings.getTimerOnPhone());
+    var onPhone = settings.getTimerOnPhone();
+    var destination = destinationFor(args, onPhone);
     var data = { seconds: seconds, name: name || '', destination: destination };
     if (target) {
         data.ends_at = target;
@@ -144,7 +153,7 @@ function setTimer(args, ctx, callback) {
             }
             callback({
                 ok: true,
-                text: 'Timer set for ' + durationLabel(seconds) + ' on ' + destinationLabel(destination) + '.',
+                text: 'Timer set for ' + durationLabel(seconds) + deviceSuffix(destination, onPhone) + '.',
                 data: data
             });
         });
@@ -158,7 +167,7 @@ function setTimer(args, ctx, callback) {
         }
         callback({
             ok: true,
-            text: 'Timer set for ' + durationLabel(seconds) + ' on ' + destinationLabel(destination) + '.',
+            text: 'Timer set for ' + durationLabel(seconds) + deviceSuffix(destination, onPhone) + '.',
             data: data
         });
     });
@@ -181,7 +190,8 @@ function setAlarm(args, ctx, callback) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     }
     var name = args.name ? String(args.name) : null;
-    var destination = destinationFor(args, settings.getAlarmOnPhone());
+    var onPhone = settings.getAlarmOnPhone();
+    var destination = destinationFor(args, onPhone);
     if (destination === 'phone') {
         indexFeed.sendPhoneAlarm(date.toISOString(), name, function(result) {
             if (!result || result.ok === false) {
@@ -190,7 +200,7 @@ function setAlarm(args, ctx, callback) {
             }
             callback({
                 ok: true,
-                text: 'Alarm set for ' + timeTool.formatTime(date) + ' on ' + destinationLabel(destination) + '.',
+                text: 'Alarm set for ' + timeTool.formatTime(date) + deviceSuffix(destination, onPhone) + '.',
                 data: { time: date.toISOString(), name: name || '', destination: destination }
             });
         });
@@ -205,7 +215,7 @@ function setAlarm(args, ctx, callback) {
         }
         callback({
             ok: true,
-            text: 'Alarm set for ' + timeTool.formatTime(date) + ' on ' + destinationLabel(destination) + '.',
+            text: 'Alarm set for ' + timeTool.formatTime(date) + deviceSuffix(destination, onPhone) + '.',
             data: { time: date.toISOString(), name: name || '', destination: destination }
         });
     });

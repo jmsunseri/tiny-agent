@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Timer and alarm replies:** the device is named only when the request sent
+  the item somewhere other than the default chosen in settings, so a plain
+  request reads `Timer set for 30 seconds.` and an override reads
+  `Alarm set for 7:00 AM on your phone.`
 - **Note dialogs:** a note deletion is proposed on the watch first as
   `Delete Groceries?`, with **Keep** selected; **select** answers and **back**
   keeps the note. A named

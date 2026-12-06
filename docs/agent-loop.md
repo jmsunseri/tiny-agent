@@ -753,8 +753,10 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 - **Spoken override.** Both set tools expose an optional `destination` enum (`watch` or `phone`).
   Clairic fills it only when the user says a device, such as "on my watch", "on my phone",
   "sur ma montre", or "en mi teléfono". The tool uses that value for the call and otherwise falls
-  back to the Clay default for its kind. The reply names the destination that was used. The list
-  and cancel tools still follow the Clay default for their kind.
+  back to the Clay default for its kind. The reply names a device only when the item went
+  somewhere other than that default: a default timer reads `Timer set for 10 minutes.`, and an
+  override reads `Timer set for 10 minutes on your phone.` Naming the default device out loud is
+  noise, so it is dropped. The list and cancel tools still follow the Clay default for their kind.
 - **Clock-time timers.** A timer can also be expressed as a target clock time, such as "set a
   timer for 8 am". The extractor supplies a structured `mode` (`clock` or `duration`), `ends_at`,
   and an optional `minute`; when the minute is absent it is treated as zero. `alarms.js` computes

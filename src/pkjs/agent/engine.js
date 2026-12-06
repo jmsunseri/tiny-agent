@@ -688,6 +688,14 @@ function warnAndDone(message, callback) {
     callback(null, clean);
 }
 
+// A system call that missed its deadline has already spent far more than the
+// turn can afford. The chat fallback would start another model call with its
+// own thirty-second request timeout, so a timeout ends the turn instead of
+// being retried somewhere else.
+function isDeadline(err) {
+    return !!(err && err.code === 'deadline');
+}
+
 function runFastPath(ctx, decision, state, callback) {
     var tool = tools.get(decision.tool);
     if (!tool) {
@@ -743,6 +751,13 @@ function runFastPath(ctx, decision, state, callback) {
                     if (synthErr || !text) {
                         if (synthErr) {
                             log.warn('synthesis.failed', synthErr);
+                        }
+                        // A slow model is the turn's failure, not a reason to
+                        // hand over a raw snippet: the same words the watch
+                        // uses when it gives up.
+                        if (isDeadline(synthErr)) {
+                            warnAndDone(synthErr.message, callback);
+                            return;
                         }
                         // A raw snippet is not a better answer than a plain
                         // "try again" when the model never ran.
@@ -812,6 +827,10 @@ function runFastPath(ctx, decision, state, callback) {
         extract.run(tool, extractState, function(err, extraction) {
             if (err) {
                 log.warn('extract.failed', err);
+                if (isDeadline(err)) {
+                    warnAndDone(err.message, callback);
+                    return;
+                }
                 chatFallback(!decision.needsSynthesis, 'I couldn\'t work out the details.');
                 return;
             }
@@ -936,6 +955,10 @@ exports.runTurn = function(opts) {
             router.decide(state, criteria, function(err, decision) {
                 if (err) {
                     log.warn('router.failed', err);
+                    if (isDeadline(err)) {
+                        warnAndDone(err.message, callback);
+                        return;
+                    }
                     runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
                         if (chatErr) {
                             warnAndDone(chatErr.message || 'The assistant failed.', callback);
@@ -952,6 +975,10 @@ exports.runTurn = function(opts) {
         resolver.resolve(prompt, recent, function(resolveErr, resolution) {
             if (resolveErr) {
                 log.warn('resolver.failed', resolveErr);
+                if (isDeadline(resolveErr)) {
+                    warnAndDone(resolveErr.message, callback);
+                    return;
+                }
                 if (resolveErr.status === 429) {
                     warnAndDone(rateLimitReply(resolveErr), callback);
                     return;

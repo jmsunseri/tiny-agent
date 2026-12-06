@@ -453,10 +453,10 @@ function resolveWithRouter(prompt, recentMessages, callback) {
             callback(null, result);
         }
         facts(prompt, signal.needsContext ? context : '', function(factErr, values) {
-            // A rate limit here means the rest of the turn will hit the same
-            // wall. Report it instead of routing into a burst of calls that
-            // can only fail.
-            if (factErr && factErr.status === 429) {
+            // A rate limit or a system-call miss here means the rest of the
+            // turn will hit the same wall. Report it instead of routing into a
+            // burst of calls that can only fail.
+            if (factErr && (factErr.status === 429 || factErr.code === 'deadline')) {
                 callback(factErr);
                 return;
             }

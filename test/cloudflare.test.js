@@ -95,7 +95,25 @@ describe("cloudflare client", () => {
 		vi.useRealTimers();
 	});
 
-	it("pauses for retry-after and retries", async () => {
+	it("does not wait out a retry-after that would outlast the system-call budget", async () => {
+		let calls = 0;
+		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
+			calls++;
+			callback(null, 429, "{}", {
+				success: false,
+				errors: [{ code: 10000, message: "Rate limited" }],
+			}, { "retry-after": "10" });
+		});
+
+		const result = await new Promise(resolve => {
+			cloudflare.clef("User: hello", {}, (err, value) => resolve({ err, value }));
+		});
+
+		expect(result.err.retryAfter).toBe(10);
+		expect(calls).toBe(1);
+	});
+
+	it("still retries a short retry-after inside the budget", async () => {
 		vi.useFakeTimers();
 		let calls = 0;
 		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
@@ -121,36 +139,152 @@ describe("cloudflare client", () => {
 
 		expect(result.err).toBe(null);
 		expect(calls).toBe(2);
-		vi.useRealTimers();
 	});
 
-	it("still pauses for a retry-after of ten seconds", async () => {
-		vi.useFakeTimers();
-		let calls = 0;
+	it("gives Clef ten seconds instead of the chat request timeout", async () => {
+		let sentTimeout = null;
 		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
-			calls++;
-			if (calls === 1) {
-				callback(null, 429, "{}", {
-					success: false,
-					errors: [{ code: 10000, message: "Rate limited" }],
-				}, { "retry-after": "10" });
-				return;
-			}
+			sentTimeout = timeout;
 			callback(null, 200, "{}", {
 				success: true,
 				result: { answers: { tool: { choice: "chat" } } },
 			});
 		});
 
-		const pending = new Promise(resolve => {
-			cloudflare.clef("User: hello", {}, (err, value) => resolve({ err, value }));
+		await new Promise(resolve => {
+			cloudflare.clef("User: hello", {}, () => resolve());
 		});
-		await vi.advanceTimersByTimeAsync(11000);
-		const result = await pending;
 
-		expect(result.err).toBe(null);
-		expect(calls).toBe(2);
-		vi.useRealTimers();
+		expect(cloudflare.SYSTEM_ONE_TIMEOUT_MS).toBe(10000);
+		expect(sentTimeout).toBeLessThanOrEqual(10000);
+		expect(sentTimeout).toBeGreaterThan(9000);
+	});
+
+	it("ends a Clef call that never answers with the timeout message", async () => {
+		vi.useFakeTimers();
+		http.postJson = vi.fn(function() {});
+		let answered = 0;
+		const pending = new Promise(resolve => {
+			cloudflare.clef("User: hello", {}, err => {
+				answered++;
+				resolve(err);
+			});
+		});
+
+		await vi.advanceTimersByTimeAsync(9999);
+		expect(answered).toBe(0);
+		await vi.advanceTimersByTimeAsync(1);
+		const err = await pending;
+
+		expect(err.code).toBe(cloudflare.DEADLINE_CODE);
+		expect(err.message).toBe("That took too long. Try again.");
+		expect(answered).toBe(1);
+	});
+
+	it("drops a Clef answer that lands after the deadline", async () => {
+		vi.useFakeTimers();
+		let respond = null;
+		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
+			respond = callback;
+		});
+		let answered = 0;
+		const pending = new Promise(resolve => {
+			cloudflare.clef("User: hello", {}, (err, value) => {
+				answered++;
+				resolve({ err, value });
+			});
+		});
+
+		await vi.advanceTimersByTimeAsync(10000);
+		const result = await pending;
+		expect(result.err.code).toBe(cloudflare.DEADLINE_CODE);
+
+		respond(null, 200, "{}", {
+			success: true,
+			result: { answers: { tool: { choice: "chat" } } },
+		});
+		expect(answered).toBe(1);
+	});
+
+	it("gives Clairic the same deadline", async () => {
+		vi.useFakeTimers();
+		http.postJson = vi.fn(function() {});
+		const pending = new Promise(resolve => {
+			cloudflare.clairic("User: hello", { note: { type: "text" } }, null, err => resolve(err));
+		});
+
+		await vi.advanceTimersByTimeAsync(10000);
+		const err = await pending;
+
+		expect(err.code).toBe(cloudflare.DEADLINE_CODE);
+		expect(err.message).toBe("That took too long. Try again.");
+	});
+
+	it("gives the chat model twenty seconds", async () => {
+		let sentTimeout = null;
+		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
+			sentTimeout = timeout;
+			callback(null, 200, "{}", {
+				success: true,
+				result: { choices: [{ message: { content: "hi" }, finish_reason: "stop" }] },
+			});
+		});
+
+		await new Promise(resolve => {
+			cloudflare.chat("@cf/google/gemma-4-26b-a4b-it", [], [], {}, () => resolve());
+		});
+
+		expect(cloudflare.LLM_TIMEOUT_MS).toBe(20000);
+		expect(sentTimeout).toBeLessThanOrEqual(20000);
+		expect(sentTimeout).toBeGreaterThan(19000);
+	});
+
+	it("ends a chat call that never answers with the timeout message", async () => {
+		vi.useFakeTimers();
+		http.postJson = vi.fn(function() {});
+		const pending = new Promise(resolve => {
+			cloudflare.chat("@cf/google/gemma-4-26b-a4b-it", [], [], {}, err => resolve(err));
+		});
+
+		await vi.advanceTimersByTimeAsync(19999);
+		expect(vi.getTimerCount()).toBeGreaterThan(0);
+		await vi.advanceTimersByTimeAsync(1);
+		const err = await pending;
+
+		expect(err.code).toBe(cloudflare.DEADLINE_CODE);
+		expect(err.message).toBe("That took too long. Try again.");
+	});
+
+	it("shares the twenty seconds with the truncation retry", async () => {
+		vi.useFakeTimers();
+		const timeouts = [];
+		let calls = 0;
+		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
+			timeouts.push(timeout);
+			calls++;
+			if (calls > 1) {
+				// The retry hangs, so only the shared deadline can end it.
+				return;
+			}
+			// Six seconds pass inside the request, then it answers with a
+			// truncated, empty completion, which triggers the retry.
+			vi.setSystemTime(Date.now() + 6000);
+			callback(null, 200, "{}", {
+				success: true,
+				result: { choices: [{ message: { content: "" }, finish_reason: "length" }] },
+			});
+		});
+
+		const pending = new Promise(resolve => {
+			cloudflare.chat("@cf/google/gemma-4-26b-a4b-it", [], [], {}, err => resolve(err));
+		});
+		await vi.advanceTimersByTimeAsync(14000);
+		const err = await pending;
+
+		expect(timeouts).toHaveLength(2);
+		expect(timeouts[0]).toBeLessThanOrEqual(20000);
+		expect(timeouts[1]).toBeLessThan(timeouts[0]);
+		expect(err.code).toBe(cloudflare.DEADLINE_CODE);
 	});
 
 	it("does not hold the watch for a retry-after above the cap", async () => {

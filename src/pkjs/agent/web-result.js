@@ -289,6 +289,13 @@ function handle(ctx, tool, result, usedArgs, deps) {
             var focused = focusResult(webResult, candidates[position].index);
             controller.extractFacts(deps.synthesisPayload(tool, focused), ctx.resolvedPrompt || ctx.prompt,
                 function(extractErr, found) {
+                // A system call that missed its deadline will miss the next one
+                // too, so stop instead of spending the rest of the turn on the
+                // remaining candidates.
+                if (extractErr && extractErr.code === 'deadline') {
+                    deps.warnAndDone(extractErr.message);
+                    return;
+                }
                 if (extractErr && extractErr.status === 429) {
                     deps.warnAndDone(deps.rateLimitReply(extractErr));
                     return;
@@ -495,6 +502,13 @@ function handle(ctx, tool, result, usedArgs, deps) {
                 return;
             }
             if (next.failed) {
+                // A slow system call is not "the result was insufficient":
+                // synthesising it would start another model call with its own
+                // thirty-second timeout. End the turn with the timeout text.
+                if (next.error && next.error.code === 'deadline') {
+                    deps.warnAndDone(next.error.message);
+                    return;
+                }
                 // A rate limit is not "the result was insufficient": searching
                 // again only spends more of the quota. Stop and say so instead
                 // of digging a deeper hole.

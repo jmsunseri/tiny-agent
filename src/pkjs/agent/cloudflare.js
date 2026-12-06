@@ -118,6 +118,26 @@ function errorFromResponse(status, json, fallback, headers) {
     };
 }
 
+// Clef and Clairic are System One calls: one read of the state, no token
+// generation, so a slow answer is a failed one. The watch holds the whole turn
+// open for thirty seconds; ten seconds is long enough for a queued request to
+// answer and short enough that a miss still leaves the turn inside the guard.
+// A miss ends the turn with the same words the watch uses instead of spending
+// the budget again on a chat fallback.
+var SYSTEM_ONE_TIMEOUT_MS = 10000;
+// The chat model writes the answer, so it is allowed longer than a system call
+// but still less than the watch's thirty-second turn guard. The budget covers
+// the truncation retry as well: a slow first attempt that ran out of room
+// cannot borrow a second full window. A miss returns the same message as a
+// system call, because the wearer sees one failure either way.
+var LLM_TIMEOUT_MS = 20000;
+var DEADLINE_CODE = 'deadline';
+var DEADLINE_MESSAGE = 'That took too long. Try again.';
+
+function deadlineFailure() {
+    return { code: DEADLINE_CODE, message: DEADLINE_MESSAGE };
+}
+
 // A 429 that carries retry-after is an instruction: wait that long and try
 // again. Keep the pause inside the turn so the user gets the answer instead of
 // a "try later" message. A watch turn should not sit for longer than ten
@@ -151,67 +171,114 @@ function retryPause(failure, attempt) {
     return Math.min(MAX_PAUSE_MS, seconds * 1000 + Math.floor(Math.random() * 250));
 }
 
-function runRaw(modelId, body, callback, attempt) {
+// `deadline` is an absolute timestamp. A system call passes one and is cut off
+// there; a chat call passes none and keeps the thirty-second request timeout.
+// The deadline covers retries, so a pause that cannot finish before it is not
+// taken, and an answer that lands after it is ignored rather than delivered to
+// a turn that already ended.
+function runRaw(modelId, body, callback, attempt, deadline) {
     attempt = attempt || 0;
-    var cf = settings.getCloudflare();
-    if (!cf.accountId || !cf.token) {
-        callback({
-            code: 'missing-credentials',
-            message: 'Add your Cloudflare account ID and API token in settings first.'
-        });
-        return;
-    }
-    var url = API_BASE + encodeURIComponent(cf.accountId) + '/ai/run/' + modelId;
-    log.info('cf.request', { model: modelId, body: body });
-    http.postJson(url, {
-        'Authorization': 'Bearer ' + cf.token,
-        'Content-Type': 'application/json'
-    }, body, 30000, function(err, status, text, json, headers) {
-        if (err) {
-            log.error('cf.network', err);
-            callback(err);
+    var finished = false;
+    var watchdog = null;
+
+    function done(err, result) {
+        if (finished) {
             return;
         }
-        if (status !== 200 || (json && json.success === false)) {
-            var failure = errorFromResponse(status, json, 'Cloudflare returned HTTP ' + status + '.', headers);
-            log.error('cf.response', failure);
-            // 3040 means no GPU was free for this request; it did not run and
-            // it did not consume the daily allowance. A 429 with retry-after
-            // says exactly how long to wait. Both are worth pausing for;
-            // 3036 (daily allowance) is not, because the wait is until 00:00
-            // UTC and retrying only wastes requests.
-            var pause = retryPause(failure, attempt);
-            if (pause) {
-                log.warn('cf.retry.pause', {
-                    code: failure.code,
-                    internalCode: failure.internalCode,
-                    retryAfter: failure.retryAfter,
-                    waitMs: pause,
-                    attempt: attempt + 1
-                });
-                setTimeout(function() {
-                    runRaw(modelId, body, callback, attempt + 1);
-                }, pause);
+        finished = true;
+        if (watchdog) {
+            clearTimeout(watchdog);
+            watchdog = null;
+        }
+        callback(err, result);
+    }
+
+    function remaining() {
+        return deadline ? Math.max(1, deadline - Date.now()) : 30000;
+    }
+
+    function fits(pause) {
+        return !deadline || Date.now() + pause < deadline;
+    }
+
+    function attemptOnce() {
+        if (finished) {
+            return;
+        }
+        var cf = settings.getCloudflare();
+        if (!cf.accountId || !cf.token) {
+            done({
+                code: 'missing-credentials',
+                message: 'Add your Cloudflare account ID and API token in settings first.'
+            });
+            return;
+        }
+        var url = API_BASE + encodeURIComponent(cf.accountId) + '/ai/run/' + modelId;
+        log.info('cf.request', { model: modelId, body: body });
+        http.postJson(url, {
+            'Authorization': 'Bearer ' + cf.token,
+            'Content-Type': 'application/json'
+        }, body, Math.min(30000, remaining()), function(err, status, text, json, headers) {
+            if (err) {
+                log.error('cf.network', err);
+                done(err);
                 return;
             }
-            callback(failure);
-            return;
-        }
-        var result = json && Object.prototype.hasOwnProperty.call(json, 'result') ? json.result : json;
-        if (!result) {
-            callback({ code: 'empty', status: status, message: 'Cloudflare returned an empty response.' });
-            return;
-        }
-        // cf-ai-neurons is not in the public docs, but when present it is the
-        // only per-call view of the daily allowance. Log it, do not depend on it.
-        log.info('cf.response', {
-            model: modelId,
-            status: status,
-            neurons: headers ? headers['cf-ai-neurons'] : undefined,
-            result: result
+            if (status !== 200 || (json && json.success === false)) {
+                var failure = errorFromResponse(status, json, 'Cloudflare returned HTTP ' + status + '.', headers);
+                log.error('cf.response', failure);
+                // 3040 means no GPU was free for this request; it did not run
+                // and it did not consume the daily allowance. A 429 with
+                // retry-after says exactly how long to wait. Both are worth
+                // pausing for when the pause fits the deadline; 3036 (daily
+                // allowance) is not, because the wait is until 00:00 UTC and
+                // retrying only wastes requests.
+                var pause = retryPause(failure, attempt);
+                if (pause && fits(pause)) {
+                    attempt++;
+                    log.warn('cf.retry.pause', {
+                        code: failure.code,
+                        internalCode: failure.internalCode,
+                        retryAfter: failure.retryAfter,
+                        waitMs: pause,
+                        attempt: attempt
+                    });
+                    setTimeout(attemptOnce, pause);
+                    return;
+                }
+                done(failure);
+                return;
+            }
+            var result = json && Object.prototype.hasOwnProperty.call(json, 'result') ? json.result : json;
+            if (!result) {
+                done({ code: 'empty', status: status, message: 'Cloudflare returned an empty response.' });
+                return;
+            }
+            // cf-ai-neurons is not in the public docs, but when present it is
+            // the only per-call view of the daily allowance. Log it, do not
+            // depend on it.
+            log.info('cf.response', {
+                model: modelId,
+                status: status,
+                neurons: headers ? headers['cf-ai-neurons'] : undefined,
+                result: result
+            });
+            done(null, result);
         });
-        callback(null, result);
-    });
+    }
+
+    if (deadline) {
+        var left = deadline - Date.now();
+        if (left <= 0) {
+            done(deadlineFailure());
+            return;
+        }
+        watchdog = setTimeout(function() {
+            watchdog = null;
+            done(deadlineFailure());
+        }, left);
+    }
+    attemptOnce();
 }
 
 function normalizeToolCalls(result) {
@@ -309,6 +376,9 @@ exports.chat = function(modelId, messages, tools, options, callback) {
     // The app no longer exposes a reasoning setting. Conversation and
     // synthesis both use the registry default; a caller may override it.
     var effort = models.normalizeEffort(options.effort || models.DEFAULT_EFFORT);
+    // One budget for the whole call, so the truncation retry below draws from
+    // the same twenty seconds instead of starting a fresh window.
+    var deadline = Date.now() + LLM_TIMEOUT_MS;
 
     function attempt(budget, retried) {
         var body = buildBody(model, messages, tools, effort, options.toolChoice);
@@ -346,7 +416,7 @@ exports.chat = function(modelId, messages, tools, options, callback) {
             parsed.effort = effort;
             parsed.retried = !!retried;
             callback(null, parsed);
-        });
+        }, 0, deadline);
     }
 
     attempt(null, false);
@@ -355,6 +425,10 @@ exports.chat = function(modelId, messages, tools, options, callback) {
 exports.buildBody = buildBody;
 exports.errorFromResponse = errorFromResponse;
 exports.isPlanProblem = isPlanProblem;
+exports.SYSTEM_ONE_TIMEOUT_MS = SYSTEM_ONE_TIMEOUT_MS;
+exports.LLM_TIMEOUT_MS = LLM_TIMEOUT_MS;
+exports.DEADLINE_CODE = DEADLINE_CODE;
+exports.DEADLINE_MESSAGE = DEADLINE_MESSAGE;
 
 exports.clef = function(state, questions, callback) {
     runClef('@cf/cloudflare/clef', 'clef', state, questions, callback);
@@ -375,7 +449,7 @@ function runClef(modelId, modelName, state, questions, callback) {
             return;
         }
         callback(null, result);
-    });
+    }, 0, Date.now() + SYSTEM_ONE_TIMEOUT_MS);
 }
 
 // Fields can carry app-side extraction policy that Clairic does not know.
@@ -422,5 +496,5 @@ exports.clairic = function(state, fields, referenceDate, callback) {
             return;
         }
         callback(null, result);
-    });
+    }, 0, Date.now() + SYSTEM_ONE_TIMEOUT_MS);
 };

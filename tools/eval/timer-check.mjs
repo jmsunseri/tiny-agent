@@ -8,7 +8,9 @@
  * tool must compute the next occurrence minus the 2-second scheduling delay.
  * Duration cases must use duration_seconds unchanged. Every case may set the
  * Clay defaults and assert that a spoken watch/phone destination, or the
- * default when none is spoken, reaches the matching watch or phone path.
+ * default when none is spoken, reaches the matching watch or phone path, and
+ * an `expectReply` case asserts the exact acknowledgement, which names a
+ * device only when the item went somewhere other than the default.
  *
  * Usage:
  *   npm run eval:timer
@@ -152,13 +154,18 @@ const watch = require('../../src/pkjs/lib/watch.js');
 
 let timerCapture = null;
 let alarmCapture = null;
-watch.setTimer = function(seconds, name, callback) {
-    timerCapture = { seconds: seconds, name: name || '' };
-    callback({ ok: true, data: { id: 'eval-timer' } });
-};
-watch.setAlarm = function(time, name, callback) {
-    alarmCapture = { time: time, name: name || '' };
-    callback({ ok: true, data: { id: 'eval-alarm' } });
+// The watch bridge exposes one entry point, `set(kind, target, title, sub)`,
+// since timer bookkeeping moved to the phone. Stub that shape, not the old
+// setTimer/setAlarm pair, or every watch case waits for a reply that never
+// comes and reports "The watch did not answer."
+watch.set = function(kind, target, title, sub, callback) {
+    const capture = { target: target, title: title || '', sub: sub || '' };
+    if (kind === 'timer') {
+        timerCapture = capture;
+    } else {
+        alarmCapture = capture;
+    }
+    callback({ ok: true, data: { id: 'eval-' + kind } });
 };
 
 function setCaseSettings(item) {
@@ -467,6 +474,12 @@ function check(item, row) {
     if (row.error) {
         failures.push('error=' + row.error);
         return failures;
+    }
+    // The reply names a device only when the item went to the non-default one.
+    // An exact string is the point: a default timer that says "on your watch"
+    // must fail, not merely mention the right number of minutes.
+    if (item.expectReply && row.reply !== item.expectReply) {
+        failures.push('reply=' + JSON.stringify(row.reply || ''));
     }
     if (row.tool === 'set_timer') {
         checkTimer(item, row, failures);

@@ -506,7 +506,8 @@ export const TIMER = [
         expectMode: 'duration',
         expectDuration: 600,
         expectDestination: 'phone',
-        expect: 'a spoken phone target overrides the watch default',
+        expectReply: 'Timer set for 10 minutes on your phone.',
+        expect: 'a spoken phone target overrides the watch default and is named in the reply',
     },
     {
         id: 't-duration-default-phone',
@@ -516,7 +517,8 @@ export const TIMER = [
         expectMode: 'duration',
         expectDuration: 600,
         expectDestination: 'phone',
-        expect: 'no spoken device uses the phone timer default',
+        expectReply: 'Timer set for 10 minutes.',
+        expect: 'no spoken device uses the phone timer default and the reply stays silent about it',
     },
     {
         id: 't-duration-watch-override',
@@ -526,7 +528,8 @@ export const TIMER = [
         expectMode: 'duration',
         expectDuration: 600,
         expectDestination: 'watch',
-        expect: 'a spoken watch target overrides the phone default',
+        expectReply: 'Timer set for 10 minutes on your watch.',
+        expect: 'a spoken watch target overrides the phone default and is named in the reply',
     },
     {
         id: 't-alarm-8am',
@@ -534,7 +537,8 @@ export const TIMER = [
         expectTool: 'set_alarm',
         expectClock: { hour: 8, minute: 0 },
         expectDestination: 'watch',
-        expect: 'an alarm with no device uses the watch default',
+        expectReply: 'Alarm set for 8:00 AM.',
+        expect: 'an alarm with no device uses the watch default and the reply stays silent about it',
     },
     {
         id: 't-alarm-phone',
@@ -543,7 +547,8 @@ export const TIMER = [
         expectClock: { hour: 7, minute: 30 },
         expectMinute: 30,
         expectDestination: 'phone',
-        expect: 'a spoken phone target overrides the watch alarm default',
+        expectReply: 'Alarm set for 7:30 AM on your phone.',
+        expect: 'a spoken phone target overrides the watch alarm default and is named in the reply',
     },
     {
         id: 't-alarm-default-phone',
@@ -553,7 +558,8 @@ export const TIMER = [
         expectClock: { hour: 6, minute: 45 },
         expectMinute: 45,
         expectDestination: 'phone',
-        expect: 'no spoken device uses the phone alarm default',
+        expectReply: 'Alarm set for 6:45 AM.',
+        expect: 'no spoken device uses the phone alarm default and the reply stays silent about it',
     },
     {
         id: 't-alarm-watch-override',
@@ -563,7 +569,8 @@ export const TIMER = [
         expectClock: { hour: 7, minute: 30 },
         expectMinute: 30,
         expectDestination: 'watch',
-        expect: 'a spoken watch target overrides the phone alarm default',
+        expectReply: 'Alarm set for 7:30 AM on your watch.',
+        expect: 'a spoken watch target overrides the phone alarm default and is named in the reply',
     },
     {
         id: 't-fr-timer-watch',
@@ -573,6 +580,7 @@ export const TIMER = [
         expectMode: 'duration',
         expectDuration: 600,
         expectDestination: 'watch',
+        expectReply: 'Timer set for 10 minutes on your watch.',
         expect: 'French watch override is routed and extracted',
     },
     {
@@ -581,6 +589,7 @@ export const TIMER = [
         expectTool: 'set_alarm',
         expectClock: { hour: 7, minute: 0 },
         expectDestination: 'phone',
+        expectReply: 'Alarm set for 7:00 AM on your phone.',
         expect: 'French phone alarm is routed and extracted',
     },
     {
@@ -590,6 +599,7 @@ export const TIMER = [
         expectMode: 'duration',
         expectDuration: 600,
         expectDestination: 'phone',
+        expectReply: 'Timer set for 10 minutes on your phone.',
         expect: 'Spanish phone timer is routed and extracted',
     },
     {
@@ -599,7 +609,8 @@ export const TIMER = [
         expectTool: 'set_alarm',
         expectClock: { hour: 7, minute: 0 },
         expectDestination: 'watch',
-        expect: 'Spanish watch alarm overrides the phone default',
+        expectReply: 'Alarm set for 7:00 AM on your watch.',
+        expect: 'Spanish watch alarm overrides the phone default and is named in the reply',
     },
     {
         id: 't-control-alarm',

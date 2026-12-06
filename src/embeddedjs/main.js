@@ -10,6 +10,9 @@ const MAX_MESSAGES = 10;
 const MAX_TEXT = 700;
 const PROMPT_MAX = 512;
 const COMMAND_TIMEOUT = 30000;
+// How long the settings page may hold the app open when the phone never
+// reports that the page closed. A normal close replaces this immediately.
+const CONFIG_HOLD_MS = 15 * 60 * 1000;
 const MESSAGE_KEYS = [
 	"Prompt",
 	"Reply",
@@ -181,6 +184,9 @@ let alertQueue = [];
 let dialog = null;
 let alertVibeTimer = null;
 let autoCloseTimer = null;
+// True while the armed clock is the settings-page hold rather than the normal
+// inactivity close, so a later sync can replace it.
+let autoCloseHold = false;
 // True when a scheduled wakeup started this process, so the app exists only to
 // show that alert and can leave once it is dismissed.
 let launchedForAlert = false;
@@ -1234,11 +1240,9 @@ function handleSettings(raw) {
 		setupHintShown = true;
 	applyTheme();
 	// A settings sync is not activity, so it must not push the idle clock out.
-	// The one transition that starts it is the settings page closing on the
-	// phone, which arrives as configOpen false with nothing armed.
-	if (settings.configOpen)
-		stopAutoClose();
-	else if (!autoCloseTimer)
+	// It refreshes the settings-page hold while that page is open, and replaces
+	// the hold with the real clock once the page reports itself closed.
+	if (settings.configOpen || !autoCloseTimer || autoCloseHold)
 		resetAutoClose();
 }
 
@@ -1479,16 +1483,21 @@ function stopAutoClose() {
 
 function resetAutoClose() {
 	stopAutoClose();
-	// Nothing idles out behind a question or while the settings page is open on
-	// the phone: a dialog waits for its answer however long that takes, and the
-	// settings page is what launched this app and closes it when it goes away.
-	if (dialog || settings.configOpen)
+	// A question waits for its answer however long that takes: no clock runs
+	// behind a dialog.
+	if (dialog)
 		return;
 	const minutes = autoCloseMinutes();
 	if (!minutes)
 		return;
+	// The settings page holds the close, but the phone can be left without ever
+	// reporting that the page went away, so the hold is a long grace rather than
+	// a switch: a missing close costs one grace, never the feature.
+	// The hold is long: the page closing normally replaces it straight away.
+	autoCloseHold = !!settings.configOpen;
 	autoCloseTimer = setTimeout(function() {
 		autoCloseTimer = null;
+		autoCloseHold = false;
 		// An alarm must stay up until it is dismissed, and the system dictation
 		// UI owns the foreground while the user is speaking. Check again later.
 		if (alert || dictating || pending) {
@@ -1496,7 +1505,7 @@ function resetAutoClose() {
 			return;
 		}
 		watch.exit();
-	}, minutes * 60 * 1000);
+	}, autoCloseHold ? CONFIG_HOLD_MS : minutes * 60 * 1000);
 }
 
 /* ------------------------------------------------------------------ */

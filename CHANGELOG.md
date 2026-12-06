@@ -9,16 +9,16 @@
   the reply reads like the watch's own timeout instead of "Network request
   timed out", and a synthesis miss reports the failure rather than handing over
   the raw tool snippet.
-- **Ten-second cap on Clef and Clairic:** every router, resolver, controller
-  and extraction call now has a hard ten-second deadline instead of the
+- **Twenty-second cap on Clef and Clairic:** every router, resolver, controller
+  and extraction call now has a hard twenty-second deadline instead of the
   thirty-second request timeout. These calls read the state once and return a
-  decoded answer, so ten seconds covers a queued request while a miss still
-  leaves the turn inside the watch's thirty-second guard. A miss replies `That
-  took too long. Try again.` and ends the turn; it no longer falls back to chat,
-  which started another model call with its own thirty-second timeout. The
-  deadline covers retries, so a retry-after pause that would cross it is not
-  taken, and a late answer is dropped instead of being delivered to a turn that
-  already ended.
+  decoded answer, so twenty seconds is the longest a single call can wait and
+  still leave the watch any of its guard; the cap is per call, so a request that
+  runs two system calls can outlast the watch. A miss replies `That took too
+  long. Try again.` and ends the turn; it no longer falls back to chat, which
+  started another model call with its own timeout. The deadline covers retries,
+  so a retry-after pause that would cross it is not taken, and a late answer is
+  dropped instead of being delivered to a turn that already ended.
 - **Inactivity close:** the idle clock now pauses while a confirmation question
   is on screen and starts again once it is answered, so a deletion prompt waits
   for its answer instead of being closed behind the wearer. The phone closes a

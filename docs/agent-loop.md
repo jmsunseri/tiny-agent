@@ -37,16 +37,18 @@ appended under the timeout message, which used to produce a second,
 unrelated-looking answer. The timeout is a turn guard, separate from the
 10-second maximum a rate-limit pause may add.
 
-Every Clef and Clairic call is capped at ten seconds
+Every Clef and Clairic call is capped at twenty seconds
 (`SYSTEM_ONE_TIMEOUT_MS` in `cloudflare.js`). These are System One calls —
-one read of the state and a decoded answer — so ten seconds covers a queued
-request, and a miss still leaves the turn inside the watch's thirty. A miss
-returns `{ code: "deadline", message: "That took too long. Try again." }`,
+one read of the state and a decoded answer — so twenty seconds is the longest
+a single call can wait and still leave the watch any of its thirty-second
+guard. The guard is per call, not per turn: a request that runs two system
+calls can outlast the watch, and the watch then says its own timeout first.
+A miss returns `{ code: "deadline", message: "That took too long. Try again." }`,
 and the engine ends the turn with that text instead of falling back to chat,
-which would start another model call with its own thirty-second request
-timeout. The deadline covers retries: a retry-after pause that would land
-past it is not taken, and an answer that arrives late is ignored rather than
-delivered to a finished turn.
+which would start another model call with its own request timeout. The
+deadline covers retries: a retry-after pause that would land past it is not
+taken, and an answer that arrives late is ignored rather than delivered to a
+finished turn.
 
 The chat model gets twenty seconds (`LLM_TIMEOUT_MS`), covering the
 truncation retry as well, so a reasoning model that ran out of room cannot

@@ -120,11 +120,12 @@ function errorFromResponse(status, json, fallback, headers) {
 
 // Clef and Clairic are System One calls: one read of the state, no token
 // generation, so a slow answer is a failed one. The watch holds the whole turn
-// open for thirty seconds; ten seconds is long enough for a queued request to
-// answer and short enough that a miss still leaves the turn inside the guard.
-// A miss ends the turn with the same words the watch uses instead of spending
-// the budget again on a chat fallback.
-var SYSTEM_ONE_TIMEOUT_MS = 10000;
+// open for thirty seconds, so twenty seconds is the longest a single system
+// call can be allowed to wait; a miss ends the turn with the same words the
+// watch uses instead of spending the budget again on a chat fallback.
+// The guard is per call, not per turn: a turn that runs two system calls can
+// outlast the watch's thirty seconds, and the watch then speaks first.
+var SYSTEM_ONE_TIMEOUT_MS = 20000;
 // The chat model writes the answer, so it is allowed longer than a system call
 // but still less than the watch's thirty-second turn guard. The budget covers
 // the truncation retry as well: a slow first attempt that ran out of room

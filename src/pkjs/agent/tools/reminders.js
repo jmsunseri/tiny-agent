@@ -238,6 +238,42 @@ function windowWord(window) {
     return window.kind;
 }
 
+var STREET_SUFFIX = /\b(?:street|st|road|rd|avenue|ave|av|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|way|highway|hwy|parkway|pkwy|square|sq|terrace|ter|circle|cir|trail|trl|route|rte|plaza|pza|alley|aly|crescent|cres|cove|cv|bend|loop|pass|path|pike|row|walk)\b\.?$/i;
+var STREET_NUMBER = /^\d+\s/;
+var PLUS_CODE = /^[23456789CFGHJMPQRVWX]{4,}\+[23456789CFGHJMPQRVWX]{2,}$/i;
+var COORDINATES = /^\s*-?\d{1,3}(?:\.\d+)?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*$/;
+var POSTAL_ONLY = /^\d{5}(?:-\d{4})?$/;
+
+/**
+ * A calendar location can be a venue name, a full address, or a venue plus an
+ * address. Show the venue as "@ Name"; hide a bare address. A leading house
+ * number, a trailing street suffix with no venue before it, a plus code,
+ * coordinates, or a postal-only value is treated as an address.
+ */
+function venueName(location) {
+    var text = String(location || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (!text || COORDINATES.test(text) || /^https?:\/\//i.test(text)) {
+        return '';
+    }
+    var first = text.split(',')[0].replace(/^\s+|\s+$/g, '');
+    if (!first || STREET_NUMBER.test(first) || PLUS_CODE.test(first) ||
+        POSTAL_ONLY.test(first) || /^\d+$/.test(first)) {
+        return '';
+    }
+    if (STREET_SUFFIX.test(first)) {
+        // "McDonald's 123 Main St" -> "McDonald's"; "Main St" stays hidden.
+        var beforeNumber = first.replace(/\s+\d+.*$/, '').replace(/^\s+|\s+$/g, '');
+        if (beforeNumber && beforeNumber !== first && !STREET_NUMBER.test(beforeNumber)) {
+            return beforeNumber;
+        }
+        return '';
+    }
+    if (/^[A-Z]{2}\s+\d{5}(?:-\d{4})?$/i.test(first)) {
+        return '';
+    }
+    return first;
+}
+
 function itemLabel(item, window, mixed) {
     var prefix = item.kind === 'reminder' && mixed ? 'Reminder: ' : '';
     var date = new Date(item.start);
@@ -254,8 +290,9 @@ function itemLabel(item, window, mixed) {
         text = timeTool.formatDate(date) + ' at ' + timeTool.formatTime(date) +
             ' ' + prefix + item.title;
     }
-    if (item.location) {
-        text += ', ' + item.location;
+    var venue = venueName(item.location);
+    if (venue) {
+        text += ' @ ' + venue;
     }
     return text;
 }
@@ -273,8 +310,9 @@ function singleItemText(item, window) {
         text = item.title + ' on ' + timeTool.formatDate(date) + ' at ' +
             timeTool.formatTime(date);
     }
-    if (item.location) {
-        text += ' at ' + item.location;
+    var venue = venueName(item.location);
+    if (venue) {
+        text += ' @ ' + venue;
     }
     return text;
 }
@@ -293,7 +331,7 @@ function agendaText(items, window) {
     }
     var word = windowWord(window);
     return labels.length + ' ' + nounFor(items) + (word ? ' ' + word : '') +
-        ': ' + labels.join('; ') + '.';
+        ': ' + labels.join(' • ') + '.';
 }
 
 /**
@@ -450,6 +488,7 @@ module.exports.detectType = detectType;
 module.exports.agendaType = agendaType;
 module.exports.selectAgenda = select;
 module.exports.agendaText = agendaText;
+module.exports.venueName = venueName;
 
 exports.deleteReminder = {
     name: 'delete_reminder',

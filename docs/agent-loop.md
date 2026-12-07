@@ -495,9 +495,10 @@ both sources and answers with one list:
    window. A `next` window returns one item; otherwise the list is capped at
    four.
 4. Sort by start time and format deterministically. A reminder is marked in a
-   mixed list; an all-day event drops the clock time. There is deliberately no
-   dedupe: a reminder and a calendar event for the same thing both appear, so
-   the user can clean up the duplicate.
+   mixed list; an all-day event drops the clock time. A named venue is shown as
+   `@ Name`, a bare street address is hidden, and multiple items are separated
+   with `•`. There is deliberately no dedupe: a reminder and a calendar event
+   for the same thing both appear, so the user can clean up the duplicate.
 5. The optional `type` field (`all`, `reminders`) narrows the query. Only an
    explicit reminders request filters; naming the calendar or events still
    returns both sources. The fast path derives the type from the resolved

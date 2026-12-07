@@ -215,14 +215,60 @@ describe("agenda tool", () => {
 		expect(result.text).not.toContain("10:00 AM");
 	});
 
-	it("includes a calendar event's location", async () => {
+	it("uses @ for a named venue", async () => {
 		lib.all = () => [];
 		installBridge([
 			instance("Lunch", Date.now() + 3600000, { location: "Cafe" }),
 		]);
 		const result = await run({ type: "all" }, {});
 		expect(result.text).toContain("Lunch");
-		expect(result.text).toContain("Cafe");
+		expect(result.text).toContain("@ Cafe");
+	});
+
+	it("hides a plain street address", async () => {
+		lib.all = () => [];
+		installBridge([
+			instance("Dentist", Date.now() + 3600000, { location: "123 Main St" }),
+		]);
+		const result = await run({ type: "all" }, {});
+		expect(result.text).toContain("Dentist");
+		expect(result.text).not.toContain("123 Main St");
+		expect(result.text).not.toContain("Main St");
+	});
+
+	it("uses a venue name from a venue-plus-address location", async () => {
+		lib.all = () => [];
+		installBridge([
+			instance("Dinner", Date.now() + 3600000, { location: "McDonald's, 123 Main St" }),
+		]);
+		const result = await run({ type: "all" }, {});
+		expect(result.text).toContain("@ McDonald's");
+		expect(result.text).not.toContain("123 Main St");
+	});
+
+	it("separates multiple events with a bullet", async () => {
+		lib.all = () => [];
+		const now = Date.now();
+		installBridge([
+			instance("Dentist", now + 3600000, { id: 1, location: "The Palace Museum" }),
+			instance("Lunch", now + 7200000, { id: 2, location: "123 Main St" }),
+		]);
+		const result = await run({ type: "all" }, {});
+		expect(result.text).toContain(" • ");
+		expect(result.text).toContain("@ The Palace Museum");
+		expect(result.text).not.toContain("123 Main St");
+		expect(result.text).not.toContain("Main St");
+	});
+
+	it("recognizes venue names and hides addresses", () => {
+		expect(reminders.venueName("The Palace Museum")).toBe("The Palace Museum");
+		expect(reminders.venueName("McDonald's, 123 Main St")).toBe("McDonald's");
+		expect(reminders.venueName("McDonald's 123 Main St")).toBe("McDonald's");
+		expect(reminders.venueName("The Palace Museum 4 Jingshan Front St")).toBe("The Palace Museum");
+		expect(reminders.venueName("5th Avenue Theatre")).toBe("5th Avenue Theatre");
+		expect(reminders.venueName("123 Main St")).toBe("");
+		expect(reminders.venueName("Main Street")).toBe("");
+		expect(reminders.venueName("12345")).toBe("");
 	});
 
 	it("returns one item for a next question and at most four for a window", async () => {

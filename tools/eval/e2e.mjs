@@ -311,6 +311,7 @@ function cases() {
             prompt: scenario.turns[scenario.turns.length - 1],
             turns: scenario.turns,
             expect: scenario.expect,
+            ask: scenario.ask,
         });
     }
     return out;
@@ -450,7 +451,7 @@ function seed(item) {
     return threadId;
 }
 
-function runTurn(prompt, threadId) {
+function runTurn(prompt, threadId, confirm) {
     const stats = { clef: 0, clairic: 0, chat: 0, tools: [], promptTokens: 0, completionTokens: 0 };
     const trace = [];
     activeStats = stats;
@@ -459,6 +460,11 @@ function runTurn(prompt, threadId) {
     return new Promise(resolve => engine.runTurn({
         prompt,
         threadId,
+        // A case that expects a note deletion to go through opts into the
+        // wearer's tap. Every other case has no watch, like a headless caller.
+        ask: confirm ? function(action, callback) {
+            callback({ key: 'confirm' });
+        } : null,
         done: (error, text) => resolve({
             prompt,
             error: error ? (error.message || String(error)) : null,
@@ -496,7 +502,7 @@ for (const item of selectedCases) {
     const turns = [];
     const prompts = item.turns || [item.prompt];
     for (const prompt of prompts) {
-        const turn = await runTurn(prompt, threadId);
+        const turn = await runTurn(prompt, threadId, item.ask === 'confirm');
         if (item.kind === 'notes' || item.kind === 'scope') {
             // Note cleanup runs after the reply. Wait for it so the next turn
             // and the assertions see the final note, and the trace includes it.

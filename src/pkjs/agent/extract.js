@@ -54,8 +54,13 @@ function isUncertain(spec, answer, state) {
     if (isTyped(spec)) {
         return false;
     }
+    // A field can set its own confidence floor. Zero turns the check off: the
+    // clear-note-items field does this because `p_null` is the intent signal
+    // there, and the quoted span is only used to decide "empty it".
+    var floor = typeof spec.minConfidence === 'number' ?
+        spec.minConfidence : CONFIDENCE_THRESHOLD;
     var confidence = typeof answer.confidence === 'number' ? answer.confidence : 1;
-    return confidence < CONFIDENCE_THRESHOLD;
+    return confidence < floor;
 }
 
 function coerce(field, spec, value) {

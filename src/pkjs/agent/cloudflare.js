@@ -457,11 +457,13 @@ function runClef(modelId, modelName, state, questions, callback) {
 // Sending one makes the API reject the whole request as unknown options, so
 // the request builder strips them. `question` is the clarification prompt the
 // app asks when that field is missing; `questions` holds a few phrasings of
-// that same prompt; `acceptGrounded` is the span policy.
+// that same prompt; `acceptGrounded` is the span policy; `minConfidence` is a
+// higher confidence floor for a field where a wrong value is destructive.
 var APP_ONLY_FIELD_KEYS = {
     acceptGrounded: true,
     question: true,
-    questions: true
+    questions: true,
+    minConfidence: true
 };
 
 exports.clairic = function(state, fields, referenceDate, callback) {

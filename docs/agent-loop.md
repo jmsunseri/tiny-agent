@@ -551,9 +551,9 @@ The notes tool family is:
 | Tool | Fields | `noSynthesis` | Runs a model? |
 | --- | --- | --- | --- |
 | `save_note` | `content`, `title` optional | yes | Only optional background cleanup |
-| `update_note` | `find` optional, `change` | yes | Only for complex edits; simple item edits are deterministic |
+| `update_note` | `find` optional, `change`, `clear` optional | yes | Extraction always; a clear and simple item edits are deterministic, complex edits use the chat model |
 | `get_notes` | `find` optional | no | Only if synthesis is requested |
-| `delete_note` | `find` optional | yes | No |
+| `delete_note` | `find` optional | yes | Clef, when the reference does not name a note |
 | `undo_note_change` | `find` optional | yes | No |
 
 ### Save and update flow
@@ -662,6 +662,16 @@ Details:
   carrots”, “remove the eggs”, “add carrots and remove celery”, “replace the
   list with bread and butter”. Adds are de-duplicated, removals match an item
   by name, and the title and prose are untouched. This path calls no model.
+- **Emptying a list is its own decision.** `update_note` carries an optional
+  `clear` field: Clairic answers whether the instruction asks to empty the
+  note and keep it. The span is used only for the intent — the words are not
+  stored — so `p_null` (the default `0.15` gate) decides, and the field sets
+  `minConfidence: 0` so span confidence cannot reject a correct answer. A clear
+  writes `items = []`, leaves the title and prose alone, and replies “Cleared.”;
+  it does not touch the language-specific `note-items` grammar, which is how the
+  same request works in any language. An untitled note is only its items, so
+  the store cannot keep it with nothing in it: the tool says so instead of
+  replying “Noted” and changing nothing.
 - **Complex updates are optimistic.** If the instruction needs interpretation
   (reorder, quantity change, rewriting prose, or removing a phrase from prose),
   the tool queues the edit and immediately replies “Noted”. The background edit
@@ -712,6 +722,15 @@ Details:
   deletion on the watch with **Keep** selected. `Select` on **Delete** removes
   it and replies “Deleted”; **Back**, `cancel`, an expired dialog or an
   undelivered one replies “Kept it.” and leaves the note alone.
+  A delete is never asked to read the old `all`/`everything` patterns. When the
+  reference does not name a note that resolves — “that note”, no reference, or a
+  reference that matches nothing — the tool asks Clef whether the request means
+  every note, and only a probability above **0.90** takes the bulk path. That
+  path always confirms on the watch (“Delete all 3 notes?”, **Keep** selected),
+  refuses when no dialog is available, and treats a failed Clef call as one
+  note, so neither a model failure nor a headless caller can empty the store.
+  The question is asked in English about the user's own words, so it needs no
+  vocabulary in any language.
   `undo_note_change` swaps the structured `previous` snapshot (title, prose and
   items) and replies “Undone”. Undo is **one step deep**; saying it twice redoes
   the change.

@@ -429,12 +429,27 @@ export const SCENARIOS = [
         expect: { noteCount: 1, items: ['milk'], missingItems: ['eggs'] },
     },
     {
+        id: 'notes-clear-list',
+        turns: [
+            'make a grocery list with milk and eggs',
+            'clear my grocery list',
+        ],
+        expect: {
+            noteCount: 1,
+            title: ['grocer'],
+            missingItems: ['milk', 'eggs'],
+            lastReply: ['Cleared'],
+        },
+    },
+    {
         id: 'notes-delete-all',
         turns: [
             'make a note that I want pizza for dinner',
             'make a note that the car needs an oil change',
             'delete all of them',
         ],
+        // The wearer taps Delete on the confirmation dialog.
+        ask: 'confirm',
         expect: { noteCount: 0, lastReplyKind: 'deleted' },
     },
 ];

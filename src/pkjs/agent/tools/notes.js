@@ -715,10 +715,51 @@ function applyToNote(note, change, ctx, callback) {
     });
 }
 
+/**
+ * Empty a note's items and keep the note. The write is deterministic, so it
+ * runs at once and the reply can say what happened. An untitled note is only
+ * its items: the store refuses to save an empty record, and deleting the note
+ * is not what "clear" asked for, so that case says so instead of replying
+ * "Noted" and changing nothing.
+ */
+function clearItems(note, callback) {
+    if (!note.title) {
+        callback({
+            ok: false,
+            error: 'That list has no name, so I can\'t empty it. Say delete it instead.'
+        });
+        return;
+    }
+    enqueue(note.id, function(done) {
+        var current = notes.get(note.id);
+        if (current) {
+            notes.applyEdit(note.id, {
+                title: current.title,
+                content: current.content,
+                items: []
+            }, current.cleaned);
+            copyToIndex(note.id);
+        }
+        done();
+    });
+    callback({
+        ok: true,
+        text: 'Cleared.',
+        data: {
+            id: note.id,
+            title: note.title,
+            content: note.content,
+            items: [],
+            created: false
+        }
+    });
+}
+
 function updateNote(args, ctx, callback) {
     var find = tidy(args.find);
     var change = tidy(args.change);
-    if (!change) {
+    var clear = tidy(args.clear);
+    if (!change && !clear) {
         callback({ ok: false, error: 'What should I change?' });
         return;
     }
@@ -731,6 +772,11 @@ function updateNote(args, ctx, callback) {
     var canAsk = ctx && typeof ctx.ask === 'function';
 
     if (!note) {
+        // An empty request creates nothing: there is no note to empty.
+        if (clear) {
+            callback({ ok: false, error: 'I couldn\'t find that note.' });
+            return;
+        }
         // A named reference can be a near miss rather than a new list. Offer
         // the notes that share a word with it, plus a new note, instead of
         // guessing or silently duplicating one.
@@ -739,6 +785,12 @@ function updateNote(args, ctx, callback) {
             return;
         }
         createFromChange(find, change, ctx, callback);
+        return;
+    }
+
+    if (clear) {
+        // The user asked to empty the note, not to change or delete it.
+        clearItems(note, callback);
         return;
     }
 
@@ -874,48 +926,43 @@ function getNotes(args, ctx, callback) {
     });
 }
 
-var ALL_TARGET = /\b(?:all\s+(?:of\s+)?(?:them|these|those|my\s+notes?|the\s+notes?|notes?)|every\s+(?:single\s+)?(?:note|one\s+of\s+them)|each\s+(?:of\s+)?(?:the\s+|my\s+)?notes?|(?:them|these|those)\s+all)\b/i;
-var ALL_BARE = /^\s*(?:delete|forget|erase)\s+(?:all|everything)\s*[.!]?\s*$/i;
+// A bulk delete is the one action whose scope cannot be recovered after the
+// fact, so the words are read by Clef rather than by a pattern list. One
+// question in English about the user's own words works in any language, needs
+// no vocabulary, and cannot be fooled by a phrase like "delete all the milk".
+var DELETE_ALL_THRESHOLD = 0.90;
+var DELETE_ALL_QUESTIONS = {
+    all_notes: {
+        type: 'noul',
+        instructions: 'Does the user want every note deleted, rather than one note? Answer yes for requests such as "delete all of them", "delete every note", or "clear all my notes". Answer no when a named note or the most recent note is meant, or when the words refer to items inside a note, as in "delete all the milk from my grocery list".'
+    }
+};
 
 /**
- * "Delete all of them" after a note list means every note. The extractor often
- * drops the optional find field for this wording, so the original prompt is
- * part of the check; without it the tool would delete only the newest note and
- * still say "Deleted".
+ * Whether the request means every note. A model failure answers no, so a
+ * failed call can never empty the store. Exported for the live eval, which
+ * checks the question against several languages without running a whole turn.
  */
-function allNotesRequested(find, prompt) {
-    var candidates = [tidy(prompt), tidy(find)];
-    for (var i = 0; i < candidates.length; i++) {
-        var text = candidates[i];
-        if (text && (ALL_BARE.test(text) || ALL_TARGET.test(text))) {
-            return true;
-        }
+function deleteScope(prompt, find, callback) {
+    var state = 'User said: ' + tidy(prompt || '');
+    if (find) {
+        state += '\nReference extracted for the note: ' + tidy(find);
     }
-    return false;
+    cloudflare.clef(state, DELETE_ALL_QUESTIONS, function(err, result) {
+        var answer = result && result.answers ? result.answers.all_notes : null;
+        var probability = answer && typeof answer.noul === 'number' ? answer.noul : null;
+        if (probability === null) {
+            log.warn('notes.delete.scope.failed', { error: err && err.message });
+            callback(false, null);
+            return;
+        }
+        log.info('notes.delete.scope', { probability: probability });
+        // The probability rides along for the live eval; the tool ignores it.
+        callback(probability > DELETE_ALL_THRESHOLD, probability);
+    });
 }
 
-function deleteNote(args, ctx, callback) {
-    var find = tidy(args.find);
-    var request = ctx && (ctx.prompt || ctx.resolvedPrompt);
-    if (allNotesRequested(find, request)) {
-        var list = notes.all();
-        if (!list.length) {
-            callback({ ok: false, error: replies.noNotes() });
-            return;
-        }
-        var count = notes.removeAll();
-        if (!count) {
-            callback({ ok: false, error: 'I couldn\'t delete your notes.' });
-            return;
-        }
-        callback({
-            ok: true,
-            text: count === 1 ? 'Deleted the note.' : 'Deleted all ' + count + ' notes.',
-            data: { deleted: list, count: count }
-        });
-        return;
-    }
-    var note = find ? resolveNote(find) : notes.mostRecent();
+function deleteOne(note, find, ctx, callback) {
     if (!note) {
         callback({
             ok: false,
@@ -952,6 +999,69 @@ function deleteNote(args, ctx, callback) {
             return;
         }
         callback({ ok: true, text: 'Kept it.', data: { cancelled: note } });
+    });
+}
+
+function deleteNote(args, ctx, callback) {
+    var find = tidy(args.find);
+    var request = ctx && (ctx.prompt || ctx.resolvedPrompt);
+    // A named reference that resolves settles the scope, and asking Clef about
+    // it would be an extra round trip for a question the reference already
+    // answered. Everything else — "that note", no reference at all, or a
+    // reference that matches nothing — may mean the whole store.
+    var named = !!find && !notes.isGeneric(find);
+    var note = named ? resolveNote(find) : notes.mostRecent();
+    var canAsk = ctx && typeof ctx.ask === 'function';
+
+    function removeAll() {
+        var list = notes.all();
+        if (!list.length) {
+            callback({ ok: false, error: replies.noNotes() });
+            return;
+        }
+        if (!canAsk) {
+            // Nothing that cannot show a dialog should empty the store.
+            callback({
+                ok: false,
+                error: 'Deleting every note needs a confirmation on the watch.'
+            });
+            return;
+        }
+        ctx.ask({
+            title: list.length === 1 ? 'Delete the note?' : 'Delete all ' + list.length + ' notes?',
+            selected: 0,
+            options: [
+                { key: 'cancel', label: 'Keep' },
+                { key: 'confirm', label: 'Delete' }
+            ]
+        }, function(answer) {
+            if (!answer || answer.key !== 'confirm') {
+                callback({ ok: true, text: 'Kept them.', data: { cancelled: list } });
+                return;
+            }
+            var count = notes.removeAll();
+            if (!count) {
+                callback({ ok: false, error: 'I couldn\'t delete your notes.' });
+                return;
+            }
+            callback({
+                ok: true,
+                text: count === 1 ? 'Deleted the note.' : 'Deleted all ' + count + ' notes.',
+                data: { deleted: list, count: count }
+            });
+        });
+    }
+
+    if (named && note) {
+        deleteOne(note, find, ctx, callback);
+        return;
+    }
+    deleteScope(request, find, function(all) {
+        if (all) {
+            removeAll();
+            return;
+        }
+        deleteOne(note, find, ctx, callback);
     });
 }
 
@@ -1010,7 +1120,7 @@ exports.saveNote = {
 exports.updateNote = {
     name: 'update_note',
     description: 'Change an existing note.',
-    criteria: 'Change a note the user already has, including adding an item to a list or removing one. Use this when they name the note, or when they say "that note" or "the note" after a note was just saved or read, and also when they simply say "add carrots" or "remove celery" after taking a note. For example "add carrots to my grocery list", "remove celery from the grocery note", or "add bread to that note". Do not use this when the user is starting a new note or list.',
+    criteria: 'Change a note the user already has, including adding an item to a list, removing one, or emptying the list while keeping the note. Use this when they name the note, or when they say "that note" or "the note" after a note was just saved or read, and also when they simply say "add carrots" or "remove celery" after taking a note. For example "add carrots to my grocery list", "remove celery from the grocery note", "clear my grocery list", or "add bread to that note". Do not use this when the user is starting a new note or list, or when they want the note itself deleted.',
     fields: {
         find: {
             type: 'text',
@@ -1027,6 +1137,17 @@ exports.updateNote = {
                 'What is the change?'
             ],
             instructions: 'The change to make, exactly as the user stated it. When the request refers to the previous reply ("add that to my list"), use the information in the assistant\'s most recent reply. For example "add carrots and remove celery". Do not include the note reference.'
+        },
+        clear: {
+            // The span is read only to know the intent; the words are not
+            // stored, and the list is emptied with no other change. `p_null`
+            // (the default 0.15 gate) is therefore the signal that the request
+            // means "empty it", and span confidence is not a gate: a correct
+            // span for a clear request scored 0.46 in Spanish, while every
+            // add/remove instruction scored p_null 1.00.
+            type: 'text',
+            minConfidence: 0,
+            instructions: 'The words in the instruction that ask to empty the note\'s items while the note itself stays, quoted exactly. Answer for "clear my list" or "empty my shopping list". Leave this empty when the instruction adds, removes or rewrites items, renames the note, deletes the note or the list itself (as in "delete my list"), or says the note is no longer wanted.'
         }
     },
     required: ['change'],
@@ -1061,7 +1182,7 @@ exports.getNotes = {
 exports.deleteNote = {
     name: 'delete_note',
     description: 'Delete one note or every note.',
-    criteria: 'Delete or forget a note, especially "that note" or the most recent one, or delete all notes. For example "delete my grocery note" or "delete all of them".',
+    criteria: 'Delete or forget a note, especially "that note" or the most recent one, or delete every note. For example "delete my grocery note" or "delete all of them". Do not use this when the user only wants a note\'s items emptied and the note kept.',
     fields: {
         find: {
             type: 'text',
@@ -1125,3 +1246,6 @@ exports.EDIT_MINIMAL_PROMPT = EDIT_MINIMAL_PROMPT;
 exports.RENAME_THRESHOLD = RENAME_THRESHOLD;
 exports.RENAME_QUESTIONS = RENAME_QUESTIONS;
 exports.RENAME_FIELDS = RENAME_FIELDS;
+exports.DELETE_ALL_THRESHOLD = DELETE_ALL_THRESHOLD;
+exports.DELETE_ALL_QUESTIONS = DELETE_ALL_QUESTIONS;
+exports.deleteScope = deleteScope;

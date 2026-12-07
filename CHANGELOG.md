@@ -10,6 +10,20 @@
   most recently changed note. The score is token coverage rather than an
   average, so a word the title was never going to contain no longer sinks a
   reference that otherwise fits.
+- **Deleting every note is a model decision with a floor and a confirmation.**
+  The `all`/`everything` patterns are gone. When the reference does not name a
+  note that resolves, `delete_note` asks Clef whether the request means every
+  note; only a probability above **0.90** takes the bulk path, which then asks
+  on the watch (“Delete all 3 notes?”, **Keep** selected). A failed call, or a
+  caller with no watch, deletes one note at most. The question is asked in
+  English about the user's own words, so “刪除所有筆記”, “すべてのメモを削除して”
+  and “borra todas las notas” take the same path as “delete all of them”.
+- **Emptying a list keeps the note.** `update_note` carries an optional `clear`
+  field, so “clear my grocery list” empties the items, leaves the title and
+  prose alone, and replies “Cleared.”; undo restores them. The decision is a
+  Clairic extraction rather than a verb list, so it works in any language, and
+  a clear that would leave an untitled note with nothing in it is refused out
+  loud instead of replying “Noted” and doing nothing.
 - **Notes work in any script.** The tokenizer no longer splits on non-ASCII
   characters. Chinese, Japanese and Korean runs are indexed as single
   characters plus overlapping character pairs, accented Latin letters fold to
@@ -20,7 +34,10 @@
   stored as one item.
 - **Tests**: the “thing with the milk” eval cases are gone, replaced by tests
   that pin title-only matching, the untitled-body fallback, and notes written
-  in Chinese, Japanese, Korean, Cyrillic and accented Latin.
+  in Chinese, Japanese, Korean, Cyrillic and accented Latin. `npm run
+  eval:notes:i18n` sends live Clef and Clairic requests in English, Traditional
+  Chinese, Japanese and Spanish for both notes decisions, positive and
+  near-miss.
 
 ## 0.4.2 — 2026-12-06
 

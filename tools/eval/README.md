@@ -59,6 +59,7 @@ npm run eval:dashboard # build a static HTML dashboard from tools/eval/out
 npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes    # note cleanup, note updates, and note routing
 npm run eval:notes:e2e # multi-turn note conversations through engine.runTurn
+npm run eval:notes:i18n # the clear-list and delete-all decisions in en, zh, ja and es
 npm run catalog       # Cloudflare model catalog (maintenance, not an eval)
 ```
 
@@ -109,7 +110,18 @@ npm run eval:notes -- --only=clean-prose-correction,edit-add-and-remove --repeat
 npm run eval:notes -- --dry
 npm run eval:notes:e2e
 npm run eval:notes:e2e -- --only=notes-append-that,notes-remove-item
+npm run eval:notes:i18n
+npm run eval:notes:i18n -- --only=clear-zh,scope-ja-all
 ```
+
+`notes-i18n-check.mjs` covers the two decisions that must survive translation
+and are dangerous when wrong: whether an edit means "empty the list and keep the
+note" (Clairic's `clear` field) and whether a delete means every note (Clef's
+scope question, bar 0.90). It sends real requests in English, Traditional
+Chinese, Japanese and Spanish and checks both the positive case and the
+near-misses — add, remove, rename, delete-the-note, and "delete all the milk
+from my list". It runs no chat model, so a full pass costs twenty-three System
+One calls.
 
 ## Evaluating context disclosure
 

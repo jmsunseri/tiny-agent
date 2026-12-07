@@ -46,8 +46,23 @@ function installClef(destination) {
 						{ notes: 0.1, shopping: 0.9 } :
 						{ notes: 0.9, shopping: 0.1 },
 				},
+				// A delete whose scope Clef has not been asked about explicitly
+				// is one note, which is the low-probability answer.
+				all_notes: { noul: 0.05 },
 			},
 		});
+	});
+}
+
+function installDeleteScope(probability) {
+	cloudflare.clef = vi.fn(function(state, questions, callback) {
+		callback(null, { answers: { all_notes: { noul: probability } } });
+	});
+}
+
+function installBrokenDeleteScope() {
+	cloudflare.clef = vi.fn(function(state, questions, callback) {
+		callback({ code: "cloudflare", message: "offline" });
 	});
 }
 
@@ -94,6 +109,17 @@ function truncate(index, text) {
 
 function run(tool, args, ctx) {
 	return new Promise(resolve => tool.run(args || {}, ctx || {}, resolve));
+}
+
+function asker(answer) {
+	const calls = [];
+	return {
+		calls,
+		ask(action, callback) {
+			calls.push(action);
+			callback(answer || { key: "cancel" });
+		},
+	};
 }
 
 function idle() {
@@ -568,22 +594,58 @@ describe("note tools", () => {
 		expect(notes.get(first.id)).toBe(null);
 	});
 
-	it("deletes every note when the request says all of them", async () => {
+	it("deletes every note only when Clef reads the request that way and the watch confirms", async () => {
 		notes.add({ title: "Groceries", items: ["milk"] }, false);
 		notes.add({ title: "Car service", content: "Friday" }, false);
 		notes.add({ title: "Ideas", content: "Blue heron" }, false);
+		installDeleteScope(0.95);
+		const ctx = asker({ key: "confirm" });
 		const result = await run(noteTools.deleteNote, { find: "all of them" },
-			{ prompt: "delete all of them" });
+			Object.assign({ prompt: "delete all of them" }, ctx));
 		expect(result.text).toBe("Deleted all 3 notes.");
+		expect(ctx.calls[0].title).toBe("Delete all 3 notes?");
+		expect(ctx.calls[0].selected).toBe(0);
 		expect(notes.all()).toEqual([]);
 	});
 
-	it("deletes every note when all is in the prompt but find is missing", async () => {
+	it("keeps every note when the confirmation is declined", async () => {
 		notes.add({ title: "Groceries", items: ["milk"] }, false);
 		notes.add({ title: "Car service", content: "Friday" }, false);
+		installDeleteScope(0.95);
+		const ctx = asker({ key: "cancel" });
+		const result = await run(noteTools.deleteNote, {},
+			Object.assign({ prompt: "delete everything" }, ctx));
+		expect(result.text).toBe("Kept them.");
+		expect(notes.all()).toHaveLength(2);
+	});
+
+	it("treats a below-the-bar scope answer as one note", async () => {
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		const newest = notes.add({ title: "Car service", content: "Friday" }, false);
+		installDeleteScope(0.60);
 		const result = await run(noteTools.deleteNote, {}, { prompt: "delete everything" });
-		expect(result.text).toBe("Deleted all 2 notes.");
-		expect(notes.all()).toEqual([]);
+		expectDeleted(result.text);
+		expect(notes.get(newest.id)).toBe(null);
+		expect(notes.all()).toHaveLength(1);
+	});
+
+	it("refuses a bulk delete when no watch can confirm it", async () => {
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		installDeleteScope(0.97);
+		const result = await run(noteTools.deleteNote, {}, { prompt: "delete everything" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toContain("confirmation");
+		expect(notes.all()).toHaveLength(1);
+	});
+
+	it("treats a failed scope question as one note", async () => {
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		const newest = notes.add({ title: "Car service", content: "Friday" }, false);
+		installBrokenDeleteScope();
+		const result = await run(noteTools.deleteNote, {}, { prompt: "delete everything" });
+		expectDeleted(result.text);
+		expect(notes.get(newest.id)).toBe(null);
+		expect(notes.all()).toHaveLength(1);
 	});
 
 	it("does not treat a note-specific all instruction as every note", async () => {
@@ -594,6 +656,37 @@ describe("note tools", () => {
 		expectDeleted(result.text);
 		expect(notes.get(groceries.id)).toBe(null);
 		expect(notes.get(car.id)).not.toBe(null);
+		// A resolved named reference settles the scope, so the question is not
+		// worth a round trip.
+		expect(cloudflare.clef).not.toHaveBeenCalled();
+	});
+
+	it("empties a list and keeps the note", async () => {
+		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
+		const result = await run(noteTools.updateNote,
+			{ find: "grocery", clear: "clear my grocery list" }, {});
+		expect(result.text).toBe("Cleared.");
+		await idle();
+		const kept = notes.get(note.id);
+		expect(kept.title).toBe("Groceries");
+		expect(kept.items).toEqual([]);
+	});
+
+	it("refuses to empty an untitled list instead of silently doing nothing", async () => {
+		const bare = notes.add({ items: ["milk", "eggs"] }, false);
+		const result = await run(noteTools.updateNote, { clear: "clear it" }, {});
+		expect(result.ok).toBe(false);
+		expect(result.error).toContain("no name");
+		await idle();
+		expect(notes.get(bare.id).items).toEqual(["milk", "eggs"]);
+	});
+
+	it("does not create a note in order to empty one", async () => {
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		const result = await run(noteTools.updateNote,
+			{ find: "dentist", clear: "clear my dentist list" }, {});
+		expect(result.ok).toBe(false);
+		expect(notes.all()).toHaveLength(1);
 	});
 
 	it("undoes the most recent change", async () => {

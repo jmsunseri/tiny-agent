@@ -57,6 +57,21 @@ describe("extraction", () => {
 		expect(extract.checkFields(tool, { change: answer }, state)).toEqual([]);
 	});
 
+	it("lets a field set its own confidence floor, including none", () => {
+		const strict = { type: "text", minConfidence: 0.90 };
+		const answer = { value: "clear my list", p_null: 0.01, confidence: 0.70 };
+		expect(extract.isUncertain(strict, answer)).toBe(true);
+		expect(extract.isUncertain(strict, Object.assign({}, answer, { confidence: 0.95 }))).toBe(false);
+		// Zero turns the confidence check off; p_null still applies.
+		const intentOnly = { type: "text", minConfidence: 0 };
+		expect(extract.isUncertain(intentOnly, answer)).toBe(false);
+		expect(extract.isUncertain(intentOnly, Object.assign({}, answer, { p_null: 0.90 }))).toBe(true);
+		const tool = { fields: { clear: strict }, required: [] };
+		expect(extract.buildArgs(tool, { clear: answer })).toEqual({});
+		expect(extract.buildArgs(tool, { clear: Object.assign({}, answer, { confidence: 0.95 }) }))
+			.toEqual({ clear: "clear my list" });
+	});
+
 	it("still flags low-confidence text that is not marked as grounded", () => {
 		const tool = {
 			fields: { query: { type: "text" } },

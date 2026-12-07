@@ -552,7 +552,7 @@ The notes tool family is:
 | --- | --- | --- | --- |
 | `save_note` | `content`, `title` optional | yes | Only optional background cleanup |
 | `update_note` | `find` optional, `change`, `clear` optional | yes | Extraction always; a clear and simple item edits are deterministic, complex edits use the chat model |
-| `get_notes` | `find` optional | no | Only if synthesis is requested |
+| `get_notes` | `find` optional, `latest` optional | no | Only if synthesis is requested |
 | `delete_note` | `find` optional | yes | Clef, when the reference does not name a note |
 | `undo_note_change` | `find` optional | yes | No |
 
@@ -738,6 +738,14 @@ Details:
   structured `title`/`content`/`items`, or lists up to four titles with a
   count. It is not marked `noSynthesis`, so the router can ask the chat model
   to answer a question about the note.
+- **Reading names no note when it says “the last note”.** `get_notes` carries a
+  `latest` field beside `find`: Clairic answers whether the user means the note
+  they edited most recently, so “read the last note” needs no verb list in any
+  language. A `find` that resolves still wins; `latest` only fills in when the
+  reference is absent or matches nothing. Neither set means “list the notes”.
+  The reply is one line — the title, the prose, then the items joined by `, ` —
+  because the watch pays a row per line. An untitled note appears in the list
+  as its first 15 characters and nowhere else, since it has no title to show.
 - **Why `noSynthesis` on the write tools**: acknowledgements are
   deterministic, and the note body does not need to be sent through the chat
   model just to say “Noted”. That saves a round trip and avoids the model

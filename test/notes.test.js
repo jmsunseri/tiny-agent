@@ -41,7 +41,16 @@ describe("notes store", () => {
 		const note = notes.add("Groceries: milk and eggs", false);
 		expect(note.title).toBe("Groceries");
 		expect(note.items).toEqual(["milk", "eggs"]);
-		expect(text(note)).toBe("Groceries:\nmilk\neggs");
+		expect(text(note)).toBe("Groceries: milk, eggs");
+	});
+
+	it("formats prose and items as one line for the watch", () => {
+		const note = notes.add({ title: "Plumber", content: "He comes Thursday", items: ["new washer", "valve"] }, false);
+		// The prose is closed before the items run on, so the reply does not
+		// read "Thursday, new washer".
+		expect(text(note)).toBe("Plumber: He comes Thursday. new washer, valve");
+		const closed = notes.add({ title: "Dinner", content: "Pizza.", items: ["wine"] }, false);
+		expect(text(closed)).toBe("Dinner: Pizza. wine");
 	});
 
 	it("treats a single prose line as content, not a title", () => {

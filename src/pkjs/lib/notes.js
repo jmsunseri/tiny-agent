@@ -274,20 +274,31 @@ function clampValue(value) {
     return { title: title, content: content, items: kept };
 }
 
+/**
+ * A note as one line of text: the title, then the prose, then the items joined
+ * by commas. The reply is shown on a watch, where a newline costs a whole row,
+ * so the items are flattened here rather than by the caller.
+ */
 function format(note) {
     var value = normalizeValue(note);
-    var lines = [];
-    var hasBody = !!value.content || value.items.length > 0;
-    if (value.title) {
-        lines.push(value.title + (hasBody ? ':' : ''));
+    var body = value.content || '';
+    if (value.items.length) {
+        var list = value.items.join(', ');
+        if (body) {
+            // Prose and items are both present: close the sentence, then run
+            // the items on as a comma-separated tail.
+            if (!/[.!?。！？]\s*$/.test(body)) {
+                body += '.';
+            }
+            body += ' ' + list;
+        } else {
+            body = list;
+        }
     }
-    if (value.content) {
-        lines.push(value.content);
+    if (!value.title) {
+        return body;
     }
-    for (var i = 0; i < value.items.length; i++) {
-        lines.push(value.items[i]);
-    }
-    return lines.join('\n');
+    return body ? value.title + ': ' + body : value.title;
 }
 
 function previousValue(previous) {

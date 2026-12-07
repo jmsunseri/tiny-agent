@@ -818,6 +818,17 @@ function label(note) {
     return preview(notes.format(note), 80);
 }
 
+// The list of every note is a menu, not a reading. An untitled note has only
+// its text, so a few characters tell them apart without wrapping the row.
+var LIST_PREVIEW = 15;
+
+function listLabel(note) {
+    if (note.title) {
+        return note.title;
+    }
+    return preview(notes.format(note), LIST_PREVIEW);
+}
+
 /**
  * The delete confirmation asks about the note by name: one sentence, no second
  * line. The watch ellipsizes what does not fit, but it would cut the question
@@ -890,12 +901,15 @@ function chooseNote(find, change, ctx, callback) {
 
 function getNotes(args, ctx, callback) {
     var find = tidy(args.find);
-    if (find) {
-        var note = resolveNote(find);
-        if (!note) {
-            callback({ ok: true, text: 'I couldn\'t find a note about that.', data: { notes: [] } });
-            return;
-        }
+    var latest = tidy(args.latest);
+    // "Read the last note" names no note: `latest` says the user means the one
+    // they edited most recently, so the reply is that note's text. A reference
+    // that resolves still wins — a name is the more specific answer.
+    var note = find ? resolveNote(find) : null;
+    if (!note && latest) {
+        note = notes.mostRecent();
+    }
+    if (note) {
         callback({
             ok: true,
             text: notes.format(note),
@@ -910,6 +924,10 @@ function getNotes(args, ctx, callback) {
         });
         return;
     }
+    if (find) {
+        callback({ ok: true, text: 'I couldn\'t find a note about that.', data: { notes: [] } });
+        return;
+    }
     var list = notes.all();
     if (!list.length) {
         callback({ ok: true, text: replies.noNotes(), data: { notes: [] } });
@@ -917,7 +935,7 @@ function getNotes(args, ctx, callback) {
     }
     var parts = [];
     for (var i = 0; i < list.length && i < 4; i++) {
-        parts.push(label(list[i]));
+        parts.push(listLabel(list[i]));
     }
     callback({
         ok: true,
@@ -1168,7 +1186,13 @@ exports.getNotes = {
         find: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'The note\'s name, or words from its title, even when the request is a question. For "what\'s on my grocery list?" use "my grocery list"; for "what did I note about the car?" use "the car note". Leave this null only when the user asks to list all notes without naming one, such as "read my notes".'
+            instructions: 'The note\'s name, or words from its title, even when the request is a question. For "what\'s on my grocery list?" use "my grocery list"; for "what did I note about the car?" use "the car note". Leave this null when the user means the note they last edited, as in "read the last note", and when they ask to list all notes without naming one, such as "read my notes".'
+        },
+        latest: {
+            type: 'text',
+            acceptGrounded: true,
+            minConfidence: 0,
+            instructions: 'The words the user used to mean the note they edited most recently, quoted exactly, such as "the last note", "my latest note" or "what I just wrote down". Leave this empty when a note is named, or when the user asks to list all notes.'
         }
     },
     required: [],

@@ -120,8 +120,9 @@ note" (Clairic's `clear` field) and whether a delete means every note (Clef's
 scope question, bar 0.90). It sends real requests in English, Traditional
 Chinese, Japanese and Spanish and checks both the positive case and the
 near-misses — add, remove, rename, delete-the-note, and "delete all the milk
-from my list". It runs no chat model, so a full pass costs twenty-three System
-One calls.
+from my list" — plus whether "the last note" means the note edited most
+recently rather than a named one. It runs no chat model, so a full pass costs
+thirty-one System One calls.
 
 ## Evaluating context disclosure
 

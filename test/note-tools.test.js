@@ -215,7 +215,7 @@ describe("note tools", () => {
 		const note = notes.all()[0];
 		expect(note.title).toBe("Groceries");
 		expect(note.items).toEqual(["milk", "eggs", "bread"]);
-		expect(notes.format(note)).toBe("Groceries:\nmilk\neggs\nbread");
+		expect(notes.format(note)).toBe("Groceries: milk, eggs, bread");
 	});
 
 	it("falls back to text when the model ignores the JSON shape", async () => {
@@ -236,7 +236,7 @@ describe("note tools", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: "00000000-0000-0000-0002-000000000003",
 			action: "create_note",
-			args: { text: "Groceries:\nmilk\neggs" },
+			args: { text: "Groceries: milk, eggs" },
 		});
 	});
 
@@ -246,7 +246,7 @@ describe("note tools", () => {
 		globalThis.Pebble.invokeAction = invoke;
 		await run(noteTools.saveNote, { content: "Groceries: milk" }, {});
 		expect(invoke).toHaveBeenCalledTimes(1);
-		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk");
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries: milk");
 	});
 
 	it("copies an update as a new note in the selected destination", async () => {
@@ -257,7 +257,7 @@ describe("note tools", () => {
 		await run(noteTools.updateNote, { find: "grocery", change: "add carrots" }, {});
 		await idle();
 		expect(invoke).toHaveBeenCalledTimes(1);
-		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk\ncarrots");
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries: milk, carrots");
 	});
 
 	it("adds shopping-note items to the Index Shopping list when Clef says so", async () => {
@@ -308,7 +308,7 @@ describe("note tools", () => {
 		await run(noteTools.undoNote, {}, {});
 		await idle();
 		expect(invoke).toHaveBeenCalledTimes(1);
-		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk");
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries: milk");
 	});
 
 	it("skips cleanup when the toggle is off", async () => {
@@ -569,12 +569,35 @@ describe("note tools", () => {
 		notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
 		notes.add({ title: "Car service", content: "Friday" }, false);
 		const one = await run(noteTools.getNotes, { find: "grocery" }, {});
-		expect(one.text).toBe("Groceries:\nmilk\neggs");
+		expect(one.text).toBe("Groceries: milk, eggs");
 		expect(one.data.items).toEqual(["milk", "eggs"]);
 		const list = await run(noteTools.getNotes, {}, {});
 		expect(list.text).toBe("2 notes: Car service; Groceries.");
 		const missing = await run(noteTools.getNotes, { find: "dentist" }, {});
 		expect(missing.text).toContain("couldn't find");
+	});
+
+	it("reads the note that was edited last when the request names none", async () => {
+		notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
+		notes.add({ title: "Car service", content: "Friday" }, false);
+		const last = await run(noteTools.getNotes, { latest: "the last note" }, {});
+		expect(last.text).toBe("Car service: Friday");
+		// A name still wins over "the last note": the reference is specific.
+		const named = await run(noteTools.getNotes, { find: "groceries", latest: "the last note" }, {});
+		expect(named.text).toBe("Groceries: milk, eggs");
+		// With nothing named and nothing edited, the reply lists the titles.
+		const list = await run(noteTools.getNotes, {}, {});
+		expect(list.text).toBe("2 notes: Car service; Groceries.");
+	});
+
+	it("shows a short preview instead of the text of an untitled note", async () => {
+		notes.add({ title: "Groceries", items: ["milk"] }, false);
+		notes.add({ content: "Passport, socks, charger, adapters" }, false);
+		const list = await run(noteTools.getNotes, {}, {});
+		expect(list.text).toBe("2 notes: Passport, so...; Groceries.");
+		// Reading the untitled note still returns all of it.
+		const one = await run(noteTools.getNotes, { latest: "the last note" }, {});
+		expect(one.text).toBe("Passport, socks, charger, adapters");
 	});
 
 	it("says when there are no notes", async () => {

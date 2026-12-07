@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Notes read back on one line, with the items separated by commas.** A watch
+  pays a row per line, so `notes.format` returns the title, the prose and then
+  the items joined by `, ` — “Groceries: milk, eggs, bread” — and the same text
+  is what the notes-app copy sends.
+- **Asking for the notes lists the titles, and an untitled note shows its first
+  15 characters.** Up to four titles keep the count honest. A note the user
+  never titled has no title to show, so the menu shows a short preview of its
+  text instead of nothing.
+- **“Read the last note” reads the note edited most recently.** `get_notes`
+  gains a `latest` field: Clairic decides that the request names no note and
+  means the most recent one, so it works in any language without a word list.
+  A name that resolves still wins over it.
 - **Notes are matched by name.** A spoken reference now resolves against the
   note's title only. The items and prose of a titled note are no longer
   searched, so “the thing with the milk” no longer reaches a note called

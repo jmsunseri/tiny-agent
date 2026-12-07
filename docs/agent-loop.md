@@ -495,15 +495,19 @@ both sources and answers with one list:
    window. A `next` window returns one item; otherwise the list is capped at
    four.
 4. Sort by start time and format deterministically. A reminder is marked in a
-   mixed list; an all-day event drops the clock time. A named venue is shown as
-   `@ Name`, a bare street address is hidden, and multiple items are separated
-   with `•`. There is deliberately no dedupe: a reminder and a calendar event
-   for the same thing both appear, so the user can clean up the duplicate.
+   mixed list; an all-day event drops the clock time. Calendar locations are
+   omitted from the list to keep it short; when the resolver identifies one
+   specific event (a reference), the reply narrows to it and shows its location
+   unedited. Multiple items are separated with `•`. There is deliberately no
+   dedupe: a reminder and a calendar event for the same thing both appear, so
+   the user can clean up the duplicate.
 5. The optional `type` field (`all`, `reminders`) narrows the query. Only an
    explicit reminders request filters; naming the calendar or events still
-   returns both sources. The fast path derives the type from the resolved
-   prompt, so an ordinary agenda query needs no extraction pass; the chat model
-   can set it explicitly.
+   returns both sources. A no-window, next, or now question can also carry a
+   `focus` field, extracted by Clairic when the user names one event; the reply
+   then narrows to that event and shows its location unedited. The fast path
+   derives `type` from the resolved prompt, so an ordinary agenda query needs
+   no extraction pass; the chat model can set either field explicitly.
 
 The calendar source covers the calendars the user enabled for Pebble sync and
 only the near future (the built-in plugin uses an eight-day window), so a date

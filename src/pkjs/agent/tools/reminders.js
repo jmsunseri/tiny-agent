@@ -238,42 +238,6 @@ function windowWord(window) {
     return window.kind;
 }
 
-var STREET_SUFFIX = /\b(?:street|st|road|rd|avenue|ave|av|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|way|highway|hwy|parkway|pkwy|square|sq|terrace|ter|circle|cir|trail|trl|route|rte|plaza|pza|alley|aly|crescent|cres|cove|cv|bend|loop|pass|path|pike|row|walk)\b\.?$/i;
-var STREET_NUMBER = /^\d+\s/;
-var PLUS_CODE = /^[23456789CFGHJMPQRVWX]{4,}\+[23456789CFGHJMPQRVWX]{2,}$/i;
-var COORDINATES = /^\s*-?\d{1,3}(?:\.\d+)?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*$/;
-var POSTAL_ONLY = /^\d{5}(?:-\d{4})?$/;
-
-/**
- * A calendar location can be a venue name, a full address, or a venue plus an
- * address. Show the venue as "@ Name"; hide a bare address. A leading house
- * number, a trailing street suffix with no venue before it, a plus code,
- * coordinates, or a postal-only value is treated as an address.
- */
-function venueName(location) {
-    var text = String(location || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-    if (!text || COORDINATES.test(text) || /^https?:\/\//i.test(text)) {
-        return '';
-    }
-    var first = text.split(',')[0].replace(/^\s+|\s+$/g, '');
-    if (!first || STREET_NUMBER.test(first) || PLUS_CODE.test(first) ||
-        POSTAL_ONLY.test(first) || /^\d+$/.test(first)) {
-        return '';
-    }
-    if (STREET_SUFFIX.test(first)) {
-        // "McDonald's 123 Main St" -> "McDonald's"; "Main St" stays hidden.
-        var beforeNumber = first.replace(/\s+\d+.*$/, '').replace(/^\s+|\s+$/g, '');
-        if (beforeNumber && beforeNumber !== first && !STREET_NUMBER.test(beforeNumber)) {
-            return beforeNumber;
-        }
-        return '';
-    }
-    if (/^[A-Z]{2}\s+\d{5}(?:-\d{4})?$/i.test(first)) {
-        return '';
-    }
-    return first;
-}
-
 function itemLabel(item, window, mixed) {
     var prefix = item.kind === 'reminder' && mixed ? 'Reminder: ' : '';
     var date = new Date(item.start);
@@ -290,14 +254,10 @@ function itemLabel(item, window, mixed) {
         text = timeTool.formatDate(date) + ' at ' + timeTool.formatTime(date) +
             ' ' + prefix + item.title;
     }
-    var venue = venueName(item.location);
-    if (venue) {
-        text += ' @ ' + venue;
-    }
     return text;
 }
 
-function singleItemText(item, window) {
+function singleItemText(item, window, showLocation) {
     var date = new Date(item.start);
     var singleDay = SINGLE_DAY[window && window.kind];
     var text;
@@ -310,20 +270,19 @@ function singleItemText(item, window) {
         text = item.title + ' on ' + timeTool.formatDate(date) + ' at ' +
             timeTool.formatTime(date);
     }
-    var venue = venueName(item.location);
-    if (venue) {
-        text += ' @ ' + venue;
+    if (showLocation && item.location) {
+        text += ' @ ' + item.location;
     }
     return text;
 }
 
-function agendaText(items, window) {
+function agendaText(items, window, showLocation) {
     var mixed = hasKind(items, 'reminder') && hasKind(items, 'calendar');
     if (items.length === 1) {
         var item = items[0];
-        var prefix = item.kind === 'calendar' && (!window || window.kind === 'next') ?
-            'Next: ' : '';
-        return prefix + singleItemText(item, window) + '.';
+        var prefix = item.kind === 'calendar' && !showLocation &&
+            (!window || window.kind === 'next') ? 'Next: ' : '';
+        return prefix + singleItemText(item, window, showLocation) + '.';
     }
     var labels = [];
     for (var i = 0; i < items.length; i++) {
@@ -332,6 +291,25 @@ function agendaText(items, window) {
     var word = windowWord(window);
     return labels.length + ' ' + nounFor(items) + (word ? ' ' + word : '') +
         ': ' + labels.join(' • ') + '.';
+}
+
+function focusFor(args, ctx) {
+    var value = (args && args.focus) ||
+        (ctx && ctx.resolvedFacts && ctx.resolvedFacts.reference) || '';
+    return String(value).replace(/^\s+|\s+$/g, '');
+}
+
+// A specific-event question names the event, so prefer the item whose title
+// matches the resolved reference. Fall back to the soonest item.
+function pickFocus(items, focus) {
+    var wanted = String(focus || '').toLowerCase();
+    for (var i = 0; i < items.length; i++) {
+        var title = String(items[i].title || '').toLowerCase();
+        if (title && wanted && (title.indexOf(wanted) !== -1 || wanted.indexOf(title) !== -1)) {
+            return items[i];
+        }
+    }
+    return items[0];
 }
 
 /**
@@ -343,6 +321,7 @@ function agendaText(items, window) {
 function getAgenda(args, ctx, callback) {
     var type = agendaType(args, ctx);
     var window = (ctx && ctx.timeWindow) || null;
+    var focus = focusFor(args, ctx);
     var reminders = reminderItems();
     var calendarAvailable = calendar.available();
     var wantCalendar = type !== 'reminders' && calendarAvailable &&
@@ -354,6 +333,9 @@ function getAgenda(args, ctx, callback) {
             items = items.concat(calendarItems(calendarResult));
         }
         var selected = select(items, window);
+        if (focus && selected.length) {
+            selected = [pickFocus(selected, focus)];
+        }
         if (!selected.length) {
             if (type === 'reminders') {
                 callback({ ok: true, text: replies.noReminders(), data: { items: [], type: type } });
@@ -376,8 +358,8 @@ function getAgenda(args, ctx, callback) {
         }
         callback({
             ok: true,
-            text: agendaText(selected, window),
-            data: { items: selected, type: type }
+            text: agendaText(selected, window, !!focus),
+            data: { items: selected, type: type, focus: focus || null }
         });
     }
 
@@ -461,22 +443,33 @@ exports.setReminder = {
 
 exports.getAgenda = {
     name: 'get_agenda',
-    description: 'List the user\'s reminders and calendar events in time order.',
-    criteria: 'The user\'s own reminders and calendar events: what is coming up, what is on today, tomorrow, or this week, what is next, and what reminders or calendar events they have. Use for "what\'s coming up?", "any events tomorrow?", "what reminders do I have?", and "what\'s on my calendar?". Not for a team, artist, or venue\'s public schedule.',
+    description: 'List the user\'s reminders and calendar events, or answer a question about one specific event.',
+    criteria: 'The user\'s own reminders and calendar events: what is coming up, what is on today, tomorrow, or this week, what is next, what reminders or calendar events they have, and the details of one specific event such as where it is. Use for "what\'s coming up?", "any events tomorrow?", "what reminders do I have?", "what\'s on my calendar?", and "where is my dentist appointment?". Not for a team, artist, or venue\'s public schedule.',
     fields: {
         type: {
             type: 'enum',
             enum: ['all', 'reminders'],
             instructions: 'Which list to read. Use "reminders" only when the user asks specifically about reminders. "all" returns reminders and calendar events together; a calendar or event request still includes reminders.'
+        },
+        focus: {
+            type: 'text',
+            instructions: 'When the user asks about one specific event, the event they name or refer to, using their words, for example "dentist appointment" or "next event". Leave empty when they ask for a list, an overview, or what is coming up.'
         }
     },
     required: [],
     requiresKeys: [],
     noSynthesis: true,
-    // The fast path can derive the scope from the resolved prompt, so an
-    // ordinary agenda query needs no extraction pass.
+    // A resolved day or week is a list request, so the scope alone is enough.
+    // A no-window or next/now question may name one event, so let Clairic fill
+    // focus (and type) for it.
     resolveArgs: function(ctx) {
-        return { args: { type: detectType(ctx && ctx.prompt) } };
+        var type = detectType(ctx && ctx.prompt);
+        var window = ctx && ctx.timeWindow;
+        if (type === 'reminders' ||
+            (window && window.kind !== 'next' && window.kind !== 'now')) {
+            return { args: { type: type } };
+        }
+        return null;
     },
     thought: function() {
         return replies.progress('Checking your agenda');
@@ -488,7 +481,6 @@ module.exports.detectType = detectType;
 module.exports.agendaType = agendaType;
 module.exports.selectAgenda = select;
 module.exports.agendaText = agendaText;
-module.exports.venueName = venueName;
 
 exports.deleteReminder = {
     name: 'delete_reminder',

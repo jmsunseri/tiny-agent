@@ -474,7 +474,7 @@ if (!probes.length) {
 console.log('credentials: ' + source);
 console.log('chat model (not called by this probe): ' + creds.model);
 console.log('clef: production routing and window resolution');
-console.log('clairic: fallback extraction only; get_agenda resolves type from the prompt');
+console.log('clairic: fills focus for a specific-event question; type is derived from the prompt');
 console.log('cases: ' + probes.map(item => item.id).join(', '));
 console.log('');
 
@@ -501,6 +501,7 @@ async function runCase(item) {
         kind: null,
         resolvedPrompt: item.prompt,
         windowKind: null,
+        reference: null,
         type: null,
         items: [],
         reply: '',
@@ -527,6 +528,7 @@ async function runCase(item) {
         row.kind = decision.kind || null;
         row.resolvedPrompt = ctx.resolvedPrompt;
         row.windowKind = ctx.timeWindow ? ctx.timeWindow.kind : null;
+        row.reference = ctx.resolvedFacts ? (ctx.resolvedFacts.reference || null) : null;
 
         if (item.control) {
             // Route-only control; no tool execution.
@@ -632,6 +634,7 @@ for (const item of probes) {
     console.log('     tool=' + (row.tool || '-') +
         ' type=' + (row.type || '-') +
         ' window=' + (row.windowKind || '-') +
+        ' ref=' + (row.reference || '-') +
         ' items=' + row.items.length +
         ' calendar=' + (row.calendarSubscribed ? 'read' : 'skipped') +
         ' calls=' + row.clef + 'c/' + row.clairicCalls + 'r' +

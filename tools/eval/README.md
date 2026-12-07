@@ -306,9 +306,10 @@ npm run eval:agenda -- --strict
 ```
 
 The JSON report is `tools/eval/out/agenda-report.json`. The eval spends Clef
-neurons; `get_agenda` derives its `type` from the prompt, so Clairic is only a
-fallback. It does not use Brave or the chat model. A transient Clef deadline or
-rate limit is retried once by default; `--retries=0` disables the retry.
+neurons; `get_agenda` derives its `type` from the prompt and asks Clairic for
+`focus` only when a single event may be named. It does not use Brave or the
+chat model. A transient Clef deadline or rate limit is retried once by default;
+`--retries=0` disables the retry.
 
 ## Evaluating Find My Phone
 

@@ -236,7 +236,7 @@ describe("note tools", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: "00000000-0000-0000-0002-000000000003",
 			action: "create_note",
-			args: { text: "Groceries: milk, eggs" },
+			args: { text: "Groceries:\nmilk\neggs" },
 		});
 	});
 
@@ -246,7 +246,7 @@ describe("note tools", () => {
 		globalThis.Pebble.invokeAction = invoke;
 		await run(noteTools.saveNote, { content: "Groceries: milk" }, {});
 		expect(invoke).toHaveBeenCalledTimes(1);
-		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries: milk");
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk");
 	});
 
 	it("copies an update as a new note in the selected destination", async () => {
@@ -257,7 +257,7 @@ describe("note tools", () => {
 		await run(noteTools.updateNote, { find: "grocery", change: "add carrots" }, {});
 		await idle();
 		expect(invoke).toHaveBeenCalledTimes(1);
-		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries: milk, carrots");
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk\ncarrots");
 	});
 
 	it("adds shopping-note items to the Index Shopping list when Clef says so", async () => {
@@ -308,7 +308,7 @@ describe("note tools", () => {
 		await run(noteTools.undoNote, {}, {});
 		await idle();
 		expect(invoke).toHaveBeenCalledTimes(1);
-		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries: milk");
+		expect(invoke.mock.calls[0][0].args.text).toBe("Groceries:\nmilk");
 	});
 
 	it("skips cleanup when the toggle is off", async () => {

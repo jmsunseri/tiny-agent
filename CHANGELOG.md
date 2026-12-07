@@ -4,8 +4,9 @@
 
 - **Notes read back on one line, with the items separated by commas.** A watch
   pays a row per line, so `notes.format` returns the title, the prose and then
-  the items joined by `, ` — “Groceries: milk, eggs, bread” — and the same text
-  is what the notes-app copy sends.
+  the items joined by `, ` — “Groceries: milk, eggs, bread”. The exported copy
+  keeps the block form instead: `notes.formatMultiline` writes the title, each
+  item on its own line, because a notes app has room for the user's lines.
 - **Asking for the notes lists the titles, and an untitled note shows its first
   15 characters.** Up to four titles keep the count honest. A note the user
   never titled has no title to show, so the menu shows a short preview of its

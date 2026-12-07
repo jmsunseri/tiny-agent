@@ -220,7 +220,9 @@ function invoke(plugin, action, args, callback) {
 }
 
 function noteText(note) {
-    return typeof note === 'string' ? note : (note ? notes.format(note) : '');
+    // An exported copy keeps the user's lines: the destination is a notes app,
+    // not the watch, so one item per line is what belongs there.
+    return typeof note === 'string' ? note : (note ? notes.formatMultiline(note) : '');
 }
 
 var REMINDER_MONTHS = [
@@ -496,7 +498,7 @@ function copy(note, callback) {
     }
     var value = notes.normalizeValue(note);
     var id = note.id || '';
-    var text = typeof note === 'string' ? note : notes.format(note);
+    var text = typeof note === 'string' ? note : notes.formatMultiline(note);
     if (!value.items.length) {
         if (id && sentNoteText(id) === text) {
             done({ ok: true, skipped: true });

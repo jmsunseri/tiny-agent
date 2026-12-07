@@ -51,6 +51,9 @@ describe("notes store", () => {
 		expect(text(note)).toBe("Plumber: He comes Thursday. new washer, valve");
 		const closed = notes.add({ title: "Dinner", content: "Pizza.", items: ["wine"] }, false);
 		expect(text(closed)).toBe("Dinner: Pizza. wine");
+		// An export keeps the block form: one item per line.
+		expect(notes.formatMultiline(closed)).toBe("Dinner:\nPizza.\nwine");
+		expect(notes.formatMultiline(note)).toBe("Plumber:\nHe comes Thursday\nnew washer\nvalve");
 	});
 
 	it("treats a single prose line as content, not a title", () => {

@@ -69,7 +69,7 @@ describe("notes destination copy", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: indexFeed.PLUGIN_UUID,
 			action: "create_note",
-			args: { text: "Packing list: passport, socks" },
+			args: { text: "Packing list:\npassport\nsocks" },
 		});
 	});
 
@@ -187,7 +187,7 @@ describe("notes destination copy", () => {
 		expect(invoke).toHaveBeenCalledWith({
 			plugin: indexFeed.PLUGIN_UUID,
 			action: "create_note",
-			args: { text: "Packing list: passport" },
+			args: { text: "Packing list:\npassport" },
 		});
 	});
 
@@ -198,7 +198,7 @@ describe("notes destination copy", () => {
 		const invoke = installInvoke();
 		await copy({ title: "Dinner", content: "Pizza", items: [] });
 		expect(clef).not.toHaveBeenCalled();
-		expect(invoke.mock.calls[0][0].args.text).toBe("Dinner: Pizza");
+		expect(invoke.mock.calls[0][0].args.text).toBe("Dinner:\nPizza");
 	});
 
 	it("skips an empty note", async () => {

@@ -746,6 +746,8 @@ Details:
   The reply is one line — the title, the prose, then the items joined by `, ` —
   because the watch pays a row per line. An untitled note appears in the list
   as its first 15 characters and nowhere else, since it has no title to show.
+  The copy sent to a notes app is the exception: `notes.formatMultiline` keeps
+  one item per line, and the send-once check compares that same block text.
 - **Why `noSynthesis` on the write tools**: acknowledgements are
   deterministic, and the note body does not need to be sent through the chat
   model just to say “Noted”. That saves a round trip and avoids the model

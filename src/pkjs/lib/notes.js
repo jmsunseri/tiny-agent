@@ -940,3 +940,23 @@ exports.parseText = parseText;
 exports.normalizeValue = normalizeValue;
 exports.normalizeItems = normalizeItems;
 exports.format = format;
+/**
+ * The block form of a note: the title, then the prose, then one item per line.
+ * A notes app keeps the lines the user wrote; only the watch reply flattens
+ * them, so an exported copy must use this rather than `format`.
+ */
+exports.formatMultiline = function(note) {
+    var value = normalizeValue(note);
+    var lines = [];
+    var hasBody = !!value.content || value.items.length > 0;
+    if (value.title) {
+        lines.push(value.title + (hasBody ? ':' : ''));
+    }
+    if (value.content) {
+        lines.push(value.content);
+    }
+    for (var i = 0; i < value.items.length; i++) {
+        lines.push(value.items[i]);
+    }
+    return lines.join('\n');
+};

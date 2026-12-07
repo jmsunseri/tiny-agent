@@ -33,7 +33,7 @@ var TOOLS = [
     messages.sendMessage,
     smartHome.smartHome,
     reminders.setReminder,
-    reminders.getReminders,
+    reminders.getAgenda,
     reminders.deleteReminder,
     notes.saveNote,
     notes.updateNote,

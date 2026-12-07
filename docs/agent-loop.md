@@ -21,6 +21,8 @@ The loop is deliberately split into five jobs:
    `p_null`.
 4. **Act and check**. The phone runs the tool. A next-event question can use
    `events` to read the official schedule page and answer deterministically.
+   An agenda question reads the local reminders and the Pebble app's built-in
+   `calendar/event` source, fuses them, and filters to the resolved window.
    For web results, a second Clef call decides which result contains the
    answer and what to do next.
 5. **Answer**. Deterministic tools reply from a template. Open-ended and
@@ -476,6 +478,40 @@ Details worth knowing:
   log `websearch.brave.failed` / `websearch.wikipedia.failed`; the registry
   logs `tool.execute` and `tool.result`.
 
+## Agenda questions
+
+“What is on tomorrow?”, “what is next?”, and “what’s coming up?” are about the
+user’s own reminders and calendar, not the web. The `get_agenda` tool reads
+both sources and answers with one list:
+
+1. Read the local reminders (always available). Unless the request is
+   reminders-only, subscribe to the Pebble app’s built-in Calendar plugin
+   through its `calendar/event` source.
+2. Take the first calendar envelope and unsubscribe; the source is
+   subscription-based, but this is a one-shot read. Time out after eight
+   seconds. If the source is missing, refused, or fails, keep the reminders.
+3. Turn both sides into `{ kind, start, end, title, location, allDay }` in
+   epoch milliseconds and keep the items that overlap the resolver’s absolute
+   window. A `next` window returns one item; otherwise the list is capped at
+   four.
+4. Sort by start time and format deterministically. A reminder is marked in a
+   mixed list; an all-day event drops the clock time. There is deliberately no
+   dedupe: a reminder and a calendar event for the same thing both appear, so
+   the user can clean up the duplicate.
+5. The optional `type` field (`all`, `reminders`) narrows the query. Only an
+   explicit reminders request filters; naming the calendar or events still
+   returns both sources. The fast path derives the type from the resolved
+   prompt, so an ordinary agenda query needs no extraction pass; the chat model
+   can set it explicitly.
+
+The calendar source covers the calendars the user enabled for Pebble sync and
+only the near future (the built-in plugin uses an eight-day window), so a date
+further out still falls back to the web tools. A missing bridge or a refused
+`Calendar` permission returns reminders alone; when there are no reminders and
+the user asked about the calendar, the tool reports the permission error.
+Public schedules for a named team, artist, or venue stay in the separate
+`events` tool.
+
 ## Next-event pages
 
 Questions like “who do they play next?” and “when is the next …?” are not
@@ -880,16 +916,17 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 | `src/pkjs/agent/tools/index.js` | Tool registry, availability, schemas, execution |
 | `src/pkjs/agent/tools/websearch.js` | Brave/Wikipedia search and synthesis projection |
 | `src/pkjs/agent/tools/events.js` | Structured next-event lookup from schema.org Event JSON-LD |
+| `src/pkjs/agent/tools/reminders.js` | Reminder actions plus the fused agenda query (reminders + calendar), with optional scope |
 | `src/pkjs/agent/tools/places.js` | Alpha current-location and nearby search, with Google Maps attribution |
 | `src/pkjs/agent/tools/directions.js` | Alpha walking/driving summary for a nearby or remembered place |
 | `src/pkjs/agent/route.js` | OSRM walking/driving distance and duration |
 | `src/pkjs/agent/tools/wikipedia.js` | Free Wikipedia search |
 | `src/pkjs/agent/geocode.js` | Shared Open-Meteo place lookup for weather |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and background edits |
-| `src/pkjs/agent/tools/reminders.js` | Reminder tool, relative-time fallback, and optional destination mirror |
 | `src/pkjs/agent/tools/alarms.js` | Timer and alarm tools with independent watch or phone destinations |
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title matching with an untitled-body fallback, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
 | `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
+| `src/pkjs/lib/calendar.js` | One-shot read of the built-in Calendar plugin's `calendar/event` source |
 | `src/pkjs/agent/history.js` | Phone-side transcript window |

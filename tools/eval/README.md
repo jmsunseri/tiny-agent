@@ -49,6 +49,7 @@ npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live av
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
+npm run eval:agenda    # fused reminders + calendar: scope, order and calendar fallback
 npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
 npm run eval:smart-home # smart-home device catalog, Clef device/action, Clairic values and plugin calls
 npm run eval:messages # messaging routing, recipient/text extraction and Beeper bridge calls
@@ -282,6 +283,32 @@ mode or `ends_at`, loses an explicit minute, computes the wrong clock target,
 uses the wrong duration, or sends the item to the wrong destination.
 The JSON report is `tools/eval/out/timer-report.json`. The eval spends Clef and
 Clairic neurons but no Brave quota.
+
+## Evaluating the agenda
+
+`agenda-check.mjs` runs the production resolver and router with live Clef, then
+executes the deterministic `get_agenda` tool against seeded local reminders and
+a stubbed Calendar plugin. It covers the scope rule (naming the calendar still
+includes reminders; only an explicit reminder request filters), the fused
+chronological order, the calendar read/no-read decision, and the fallback when
+the calendar is refused or missing. Controls keep public schedules in `events`,
+valid reminder creation in `set_reminder`, and accept `set_timer` for the
+subject-less "set a reminder for 10 minutes" phrasing.
+
+Fixture times are relative to the run: `tomorrowHour` is a local hour on the
+next day, and `inMinutes` is from now. The stub implements the same
+`calendar/event` envelope the phone sends, including an `onError` variant.
+
+```bash
+npm run eval:agenda -- --dry
+npm run eval:agenda -- --only=ag-calendar-tomorrow,ag-reminders-only
+npm run eval:agenda -- --strict
+```
+
+The JSON report is `tools/eval/out/agenda-report.json`. The eval spends Clef
+neurons; `get_agenda` derives its `type` from the prompt, so Clairic is only a
+fallback. It does not use Brave or the chat model. A transient Clef deadline or
+rate limit is retried once by default; `--retries=0` disables the retry.
 
 ## Evaluating Find My Phone
 

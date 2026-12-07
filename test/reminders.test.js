@@ -108,13 +108,6 @@ describe("reminder tools", () => {
 		expect(result.error).toBe("When should I remind you?");
 	});
 
-	it("lists reminders", async () => {
-		lib.all = () => [{ id: "1", what: "milk", time: new Date(Date.now() + 3600000).toISOString() }];
-		const result = await new Promise(resolve => reminders.getReminders.run({}, {}, resolve));
-		expect(result.ok).toBe(true);
-		expect(result.text).toContain("1 reminder");
-	});
-
 	it("deletes the most recent reminder by default", async () => {
 		let removed = null;
 		lib.last = () => ({ id: "r1", what: "milk" });
@@ -125,11 +118,5 @@ describe("reminder tools", () => {
 		const result = await new Promise(resolve => reminders.deleteReminder.run({}, {}, resolve));
 		expect(removed).toBe("r1");
 		expect(replies.lists.deleted).toContain(result.text);
-	});
-
-	it("reports an empty list", async () => {
-		lib.all = () => [];
-		const result = await new Promise(resolve => reminders.getReminders.run({}, {}, resolve));
-		expect(replies.lists.noReminders).toContain(result.text);
 	});
 });

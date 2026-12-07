@@ -17,7 +17,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OUT_DIR, REPO_ROOT, die } from './config.mjs';
 import {
-    QUESTIONS, MULTI, CONTEXT, WEATHER, CONVERT, TIMER, FIND_PHONE,
+    QUESTIONS, MULTI, CONTEXT, WEATHER, CONVERT, TIMER, AGENDA, FIND_PHONE,
     MESSAGES, SMART_HOME, PAIRS, SCOPES, CALC, NEARBY, DIRECTIONS,
 } from './cases.mjs';
 import { CLEAN, EDIT, SCENARIOS } from './notes-cases.mjs';
@@ -361,6 +361,7 @@ indexCases('context', CONTEXT);
 indexCases('weather', WEATHER);
 indexCases('convert', CONVERT);
 indexCases('timer', TIMER);
+indexCases('agenda', AGENDA);
 indexCases('find-phone', FIND_PHONE);
 indexCases('messages', MESSAGES);
 indexCases('smart-home', SMART_HOME);
@@ -387,6 +388,9 @@ function expectedKeys(item) {
         'expectProvider', 'expectAction', 'expectArgs', 'expectCalls',
         'expectNoCalls', 'expectCatalogContains', 'expectClairicCalls',
         'expectClefCalls', 'expectDeviceCountAtLeast',
+        'expectType', 'expectItems', 'expectCalendarCalls', 'expectWindow',
+        'expectReplyKind', 'expectOrder', 'expectAbsent', 'expectContains',
+        'expectErrorCode',
     ];
     for (var i = 0; i < keys.length; i++) {
         if (item[keys[i]] !== undefined) expected[keys[i]] = item[keys[i]];
@@ -528,7 +532,7 @@ function isFollowUpCase(entry, stage) {
     // Words like "that" in "text Sarah that I'm late" are grammar, not a
     // follow-up reference. Only use the pronoun cue for free-form chat cases.
     var actionKinds = {
-        messages: true, 'find-phone': true, timer: true, convert: true,
+        messages: true, 'find-phone': true, timer: true, agenda: true, convert: true,
         weather: true, nearby: true, directions: true, 'smart-home': true,
     };
     if (actionKinds[kind]) return false;
@@ -550,9 +554,9 @@ function needsUnits(entry) {
 function needsWindow(entry) {
     var kind = entry.caseKind || '';
     var tool = entry.expected && entry.expected.expectTool;
-    return kind === 'weather' || kind === 'timer' ||
+    return kind === 'weather' || kind === 'timer' || kind === 'agenda' ||
         tool === 'weather' || tool === 'set_timer' || tool === 'set_alarm' ||
-        tool === 'set_reminder';
+        tool === 'get_agenda' || tool === 'set_reminder';
 }
 
 function stateGaps(stage, entry) {
@@ -1393,6 +1397,64 @@ function findPhoneEntries(file, data) {
     return entries;
 }
 
+function agendaEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var metrics = [
+            { label: 'Tool', value: row.tool || '-' },
+            { label: 'Type', value: row.type || '-' },
+            { label: 'Items', value: String((row.items || []).length) },
+            { label: 'Calendar', value: row.calendarSubscribed ? 'read' : 'skipped' },
+            { label: 'Time', value: row.ms + ' ms' },
+        ];
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var traceText = weatherTraceText(row.traces || []);
+        var itemText = (row.items || []).map(function(item) {
+            return item.kind + ' | ' + (item.title || '') + ' | ' +
+                new Date(item.start).toISOString() +
+                (item.location ? ' | ' + item.location : '');
+        }).join('\n');
+        var callText = (row.calendarCalls || []).map(function(call) {
+            return call.kind === 'subscribe' ?
+                'subscribe(' + call.category + '/' + call.item + ')' : 'unsubscribe';
+        }).join('\n') || 'none';
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'agenda',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'agenda') + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'agenda',
+            failures: row.failures || [],
+            extracted: row.extracted || null,
+            result: row.failures && row.failures.length ? 'fail' :
+                (row.error ? 'error' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
+            responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                itemText ? { label: 'Agenda items', text: itemText } : null,
+                callText !== 'none' ? { label: 'Calendar plugin', text: callText } : null,
+                traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            stages: stagesFromTraces(row.traces),
+            executedTools: row.tool ? [row.tool] : [],
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 function proximityEntries(file, data, kind) {
     var entries = [];
     var cases = data.cases || [];
@@ -1484,6 +1546,15 @@ export function normalizeReport(file, data) {
             effort: '',
             generatedAt: data.generatedAt || '',
             entries: convertEntries(file, data),
+        };
+    }
+    if (data && data.family === 'agenda' && data.cases && data.cases.length) {
+        return {
+            kind: 'agenda',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: agendaEntries(file, data),
         };
     }
     if (data && (data.family === 'find-phone' || data.family === 'find_phone') &&
@@ -1701,7 +1772,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|nearby-report|directions-report|messages-report|find-phone-report|smart-home-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|agenda-report|nearby-report|directions-report|messages-report|find-phone-report|smart-home-report)\.json$/.test(file)) {
             var runData = readJson(full);
             if (runData && !runData.family) {
                 if (file === 'nearby-report.json') runData.family = 'nearby';
@@ -2035,6 +2106,7 @@ input:focus, select:focus { outline: 2px solid rgba(125, 211, 252, 0.35); border
 .badge.directions { color: #86efac; border-color: #166534; }
 .badge.messages { color: #fdba74; border-color: #7c2d12; }
 .badge.find-phone { color: #93c5fd; border-color: #1e40af; }
+.badge.agenda { color: #fde68a; border-color: #92400e; }
 .badge.smart-home { color: #a7f3d0; border-color: #065f46; }
 .badge.pass { color: var(--good); border-color: #276749; }
 .badge.clarification { color: var(--warn); border-color: #6b5520; }

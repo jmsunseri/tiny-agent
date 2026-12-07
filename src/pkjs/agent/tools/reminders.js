@@ -4,6 +4,8 @@
 
 var lib = require('../../lib/reminders');
 var indexFeed = require('../../lib/index-feed');
+var calendar = require('../../lib/calendar');
+var log = require('../log');
 var timeTool = require('./time');
 var replies = require('../replies');
 
@@ -86,20 +88,270 @@ function setReminder(args, ctx, callback) {
     callback({ ok: true, text: text, data: { what: args.what, when: when } });
 }
 
-function getReminders(args, ctx, callback) {
+var AGENDA_LIMIT = 4;
+// The built-in Calendar plugin serves a short window (about eight days). A
+// request beyond it is left to the reminder half and the web tools.
+var CALENDAR_HORIZON_MS = 8 * 24 * 60 * 60 * 1000;
+var SINGLE_DAY = { today: true, tomorrow: true, tonight: true, date: true, now: true };
+
+// The `type` field is optional. The fast path derives it from the resolved
+// prompt so an agenda query never spends a Clairic pass on a word the user
+// already said; the chat model can still set it explicitly when it calls the
+// tool.
+function mentionsCalendar(prompt) {
+    return /\b(?:calendar|calendars|events?|meetings?|appointments?|schedule)\b/
+        .test(String(prompt || '').toLowerCase());
+}
+
+// Only an explicit reminder request narrows the agenda. Naming the calendar
+// or events still returns both sources: a reminder is often the thing the user
+// needs to see next to the event.
+function detectType(prompt) {
+    var text = String(prompt || '').toLowerCase();
+    if (/\breminders?\b/.test(text) && !mentionsCalendar(prompt)) {
+        return 'reminders';
+    }
+    return 'all';
+}
+
+function agendaType(args, ctx) {
+    var value = String((args && args.type) || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+    if (value === 'reminder' || value === 'reminders') {
+        return 'reminders';
+    }
+    // "calendar" is accepted for compatibility but no longer filters the
+    // list; calendar questions include reminders too.
+    if (value === 'all' || value === 'calendar' || value === 'event' || value === 'events') {
+        return 'all';
+    }
+    return detectType(ctx && ctx.prompt);
+}
+
+function reminderItems() {
     var reminders = lib.all();
-    if (!reminders.length) {
-        callback({ ok: true, text: replies.noReminders(), data: { reminders: [] } });
+    var items = [];
+    for (var i = 0; i < reminders.length; i++) {
+        var start = Date.parse(reminders[i].time);
+        if (!isFinite(start)) {
+            continue;
+        }
+        items.push({
+            kind: 'reminder',
+            start: start,
+            end: start,
+            title: reminders[i].what || 'Reminder',
+            location: '',
+            allDay: false
+        });
+    }
+    return items;
+}
+
+function calendarItems(result) {
+    var events = result && result.events ? result.events : [];
+    var items = [];
+    for (var i = 0; i < events.length; i++) {
+        items.push({
+            kind: 'calendar',
+            start: events[i].start,
+            end: events[i].end,
+            title: events[i].title || 'Untitled event',
+            location: events[i].location || '',
+            allDay: !!events[i].allDay
+        });
+    }
+    return items;
+}
+
+function inWindow(item, window) {
+    if (!window) {
+        return true;
+    }
+    if (!isFinite(item.start) || item.start >= window.end) {
+        return false;
+    }
+    if (item.kind === 'reminder') {
+        return item.start >= window.start;
+    }
+    return item.start >= window.start || item.end > window.start;
+}
+
+function select(items, window) {
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+        if (inWindow(items[i], window)) {
+            out.push(items[i]);
+        }
+    }
+    out.sort(function(a, b) {
+        return a.start - b.start;
+    });
+    return out.slice(0, window && window.kind === 'next' ? 1 : AGENDA_LIMIT);
+}
+
+function withinCalendarHorizon(window) {
+    if (!window) {
+        return true;
+    }
+    var now = Date.now();
+    if (window.end <= now) {
+        return false;
+    }
+    return window.start <= now + CALENDAR_HORIZON_MS;
+}
+
+function hasKind(items, kind) {
+    for (var i = 0; i < items.length; i++) {
+        if (items[i].kind === kind) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function nounFor(items) {
+    var calendarCount = 0;
+    for (var i = 0; i < items.length; i++) {
+        if (items[i].kind === 'calendar') {
+            calendarCount++;
+        }
+    }
+    if (!calendarCount) {
+        return items.length === 1 ? 'reminder' : 'reminders';
+    }
+    return items.length === 1 ? 'event' : 'events';
+}
+
+function windowWord(window) {
+    if (!window) {
+        return '';
+    }
+    if (window.kind === 'this_week') {
+        return 'this week';
+    }
+    if (window.kind === 'next') {
+        return 'coming up';
+    }
+    if (window.kind === 'date') {
+        return 'on ' + window.label;
+    }
+    return window.kind;
+}
+
+function itemLabel(item, window, mixed) {
+    var prefix = item.kind === 'reminder' && mixed ? 'Reminder: ' : '';
+    var date = new Date(item.start);
+    var text;
+    if (item.allDay) {
+        if (SINGLE_DAY[window && window.kind]) {
+            text = prefix + item.title + ' all day';
+        } else {
+            text = timeTool.formatDate(date) + ' all day: ' + prefix + item.title;
+        }
+    } else if (SINGLE_DAY[window && window.kind]) {
+        text = timeTool.formatTime(date) + ' ' + prefix + item.title;
+    } else {
+        text = timeTool.formatDate(date) + ' at ' + timeTool.formatTime(date) +
+            ' ' + prefix + item.title;
+    }
+    if (item.location) {
+        text += ', ' + item.location;
+    }
+    return text;
+}
+
+function singleItemText(item, window) {
+    var date = new Date(item.start);
+    var singleDay = SINGLE_DAY[window && window.kind];
+    var text;
+    if (item.allDay) {
+        text = singleDay ? item.title + ' all day' :
+            item.title + ' all day on ' + timeTool.formatDate(date);
+    } else if (singleDay) {
+        text = item.title + ' at ' + timeTool.formatTime(date);
+    } else {
+        text = item.title + ' on ' + timeTool.formatDate(date) + ' at ' +
+            timeTool.formatTime(date);
+    }
+    if (item.location) {
+        text += ' at ' + item.location;
+    }
+    return text;
+}
+
+function agendaText(items, window) {
+    var mixed = hasKind(items, 'reminder') && hasKind(items, 'calendar');
+    if (items.length === 1) {
+        var item = items[0];
+        var prefix = item.kind === 'calendar' && (!window || window.kind === 'next') ?
+            'Next: ' : '';
+        return prefix + singleItemText(item, window) + '.';
+    }
+    var labels = [];
+    for (var i = 0; i < items.length; i++) {
+        labels.push(itemLabel(items[i], window, mixed));
+    }
+    var word = windowWord(window);
+    return labels.length + ' ' + nounFor(items) + (word ? ' ' + word : '') +
+        ': ' + labels.join('; ') + '.';
+}
+
+/**
+ * One query for both personal sources. Reminders are local and always read;
+ * the calendar source is optional and read only when the request covers its
+ * horizon. A calendar failure never hides reminders, and a reminder-only
+ * request never waits on the calendar.
+ */
+function getAgenda(args, ctx, callback) {
+    var type = agendaType(args, ctx);
+    var window = (ctx && ctx.timeWindow) || null;
+    var reminders = reminderItems();
+    var calendarAvailable = calendar.available();
+    var wantCalendar = type !== 'reminders' && calendarAvailable &&
+        withinCalendarHorizon(window);
+
+    function finish(calendarResult) {
+        var items = reminders.slice();
+        if (calendarResult && calendarResult.ok) {
+            items = items.concat(calendarItems(calendarResult));
+        }
+        var selected = select(items, window);
+        if (!selected.length) {
+            if (type === 'reminders') {
+                callback({ ok: true, text: replies.noReminders(), data: { items: [], type: type } });
+                return;
+            }
+            if (calendarResult && !calendarResult.ok && !reminders.length) {
+                callback(calendarResult);
+                return;
+            }
+            if (!calendarAvailable && !reminders.length && mentionsCalendar(ctx && ctx.prompt)) {
+                callback(calendar.failure({ code: 'unavailable' }));
+                return;
+            }
+            if (!calendarAvailable) {
+                callback({ ok: true, text: replies.noReminders(), data: { items: [], type: type } });
+                return;
+            }
+            callback({ ok: true, text: replies.noEvents(), data: { items: [], type: type } });
+            return;
+        }
+        callback({
+            ok: true,
+            text: agendaText(selected, window),
+            data: { items: selected, type: type }
+        });
+    }
+
+    if (!wantCalendar) {
+        finish(null);
         return;
     }
-    var parts = [];
-    for (var i = 0; i < reminders.length && i < 4; i++) {
-        parts.push(reminders[i].what + ' (' + formatWhen(reminders[i].time) + ')');
-    }
-    callback({
-        ok: true,
-        text: reminders.length + (reminders.length === 1 ? ' reminder: ' : ' reminders: ') + parts.join('; ') + '.',
-        data: { reminders: reminders }
+    calendar.read(function(result) {
+        if (!result.ok) {
+            log.warn('agenda.calendar.failed', { code: result.code });
+        }
+        finish(result);
     });
 }
 
@@ -169,18 +421,35 @@ exports.setReminder = {
     run: setReminder
 };
 
-exports.getReminders = {
-    name: 'get_reminders',
-    description: 'List current reminders.',
-    criteria: 'Ask what reminders exist, or what is coming up.',
-    fields: null,
+exports.getAgenda = {
+    name: 'get_agenda',
+    description: 'List the user\'s reminders and calendar events in time order.',
+    criteria: 'The user\'s own reminders and calendar events: what is coming up, what is on today, tomorrow, or this week, what is next, and what reminders or calendar events they have. Use for "what\'s coming up?", "any events tomorrow?", "what reminders do I have?", and "what\'s on my calendar?". Not for a team, artist, or venue\'s public schedule.',
+    fields: {
+        type: {
+            type: 'enum',
+            enum: ['all', 'reminders'],
+            instructions: 'Which list to read. Use "reminders" only when the user asks specifically about reminders. "all" returns reminders and calendar events together; a calendar or event request still includes reminders.'
+        }
+    },
     required: [],
     requiresKeys: [],
-    thought: function() {
-        return replies.progress('Checking the reminders');
+    noSynthesis: true,
+    // The fast path can derive the scope from the resolved prompt, so an
+    // ordinary agenda query needs no extraction pass.
+    resolveArgs: function(ctx) {
+        return { args: { type: detectType(ctx && ctx.prompt) } };
     },
-    run: getReminders
+    thought: function() {
+        return replies.progress('Checking your agenda');
+    },
+    run: getAgenda
 };
+
+module.exports.detectType = detectType;
+module.exports.agendaType = agendaType;
+module.exports.selectAgenda = select;
+module.exports.agendaText = agendaText;
 
 exports.deleteReminder = {
     name: 'delete_reminder',

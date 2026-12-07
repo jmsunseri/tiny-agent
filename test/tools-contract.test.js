@@ -110,7 +110,7 @@ describe("tool contract", () => {
 			expect(tool, name).toBeTruthy();
 			expect(tool.earlyFinishOnSuccess, name).toBe(true);
 		}
-		for (const name of ["get_notes", "get_reminders", "get_timers", "get_alarms", "weather", "websearch"]) {
+		for (const name of ["get_notes", "get_agenda", "get_timers", "get_alarms", "weather", "websearch"]) {
 			const tool = tools.find(name);
 			expect(tool, name).toBeTruthy();
 			expect(tool.earlyFinishOnSuccess, name).toBeUndefined();

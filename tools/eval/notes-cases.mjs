@@ -185,12 +185,6 @@ export const EDIT = [
         expect: { contains: ['carrots', 'milk', 'eggs'], excludes: ['shopping thing'] },
     },
     {
-        id: 'edit-change-with-reference-2',
-        note: 'Groceries:\nmilk\neggs',
-        change: 'put bread in the thing with the milk',
-        expect: { contains: ['bread', 'milk', 'eggs'], excludes: ['thing with'] },
-    },
-    {
         id: 'edit-near-max-note',
         note: NEAR_MAX_NOTE,
         change: 'add the plumber appointment on Thursday at 2pm and keep everything else',
@@ -303,13 +297,6 @@ export const ROUTER = [
         tool: 'update_note',
         note: 'Groceries:\nmilk\neggs',
         args: { find: ['food'], change: ['bread'] },
-    },
-    {
-        id: 'route-weird-milk-thing',
-        prompt: 'put bread in the thing with the milk',
-        tool: 'update_note',
-        note: 'Groceries:\nmilk\neggs',
-        args: { find: ['milk'], change: ['bread'] },
     },
     {
         id: 'route-weird-car-question',

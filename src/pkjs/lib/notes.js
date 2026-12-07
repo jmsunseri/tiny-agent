@@ -40,7 +40,22 @@ var STOPWORDS = {
     also: true, plus: true, new: true, thing: true, things: true,
     stuff: true, item: true, items: true, entry: true, entries: true,
     write: true, wrote: true, written: true, say: true, said: true,
-    tell: true, told: true, mention: true, mentioned: true
+    tell: true, told: true, mention: true, mentioned: true,
+    // Chinese, Japanese and Korean filler and "note" words. A wide-script
+    // reference is tokenised per character (see tokens()), so these are the
+    // single characters and the whole words that carry no meaning on their own.
+    '的': true, '了': true, '呢': true, '嗎': true, '吗': true, '吧': true,
+    '啊': true, '我': true, '你': true, '他': true, '她': true, '它': true,
+    '這': true, '这': true, '那': true, '個': true, '个': true, '是': true,
+    '在': true, '和': true, '與': true, '与': true, '請': true, '请': true,
+    '把': true, '給': true, '给': true, '幫': true, '帮': true,
+    '筆': true, '笔': true, '記': true, '记': true,
+    '筆記': true, '笔记': true, '便簽': true, '便签': true,
+    '清單': true, '清单': true, '列表': true, '東西': true, '东西': true,
+    '我的': true, '你的': true, '他的': true, '她的': true,
+    '這個': true, '这个': true, '那個': true, '那个': true,
+    'の': true, 'は': true, 'を': true, 'に': true, 'が': true,
+    'で': true, 'と': true, 'も': true, 'へ': true, 'や': true
 };
 
 // Common ways people name the same note. Matching is still deterministic; this
@@ -88,7 +103,7 @@ function tidy(text) {
 }
 
 function itemKey(item) {
-    return tidy(item).toLowerCase().replace(/[.,;:!?]+$/g, '').replace(/\s+/g, ' ');
+    return tidy(item).toLowerCase().replace(/[.,;:!?。、，；：！？]+$/g, '').replace(/\s+/g, ' ');
 }
 
 function sameItem(a, b) {
@@ -101,13 +116,14 @@ function normalizeItems(items) {
     if (Object.prototype.toString.call(items) === '[object Array]') {
         source = items;
     } else if (typeof items === 'string') {
+        var splits = /[,;，；、・]/;
         source = items.indexOf('\n') !== -1 ? items.split('\n') :
-            (items.indexOf(',') !== -1 || items.indexOf(';') !== -1 ? items.split(/,|;/) : [items]);
+            (splits.test(items) ? items.split(splits) : [items]);
     } else {
         source = [];
     }
     for (var i = 0; i < source.length; i++) {
-        var item = tidy(source[i]).replace(/^[-*\u2022]\s+/, '');
+        var item = tidy(source[i]).replace(/^[-*\u2022\u30fb]\s*/, '');
         if (!item) {
             continue;
         }
@@ -138,7 +154,7 @@ function parseText(text) {
     var lines = raw.split('\n');
     var nonEmpty = [];
     for (var i = 0; i < lines.length; i++) {
-        var line = tidy(lines[i]).replace(/^[-*\u2022]\s+/, '');
+        var line = tidy(lines[i]).replace(/^[-*\u2022\u30fb]\s*/, '');
         if (line) {
             nonEmpty.push(line);
         }
@@ -148,10 +164,10 @@ function parseText(text) {
     }
     if (nonEmpty.length === 1) {
         var single = nonEmpty[0];
-        var heading = single.match(/^([^:]{1,80}):\s*(.+)$/);
+        var heading = single.match(/^([^:：]{1,80})[:：]\s*(.+)$/);
         if (heading) {
             var rest = tidy(heading[2]);
-            var parts = rest.split(/,|;|\s+and\s+/);
+            var parts = rest.split(/,|;|，|；|、|・|\s+and\s+/);
             if (parts.length > 1) {
                 return {
                     title: tidy(heading[1]),
@@ -176,10 +192,10 @@ function parseText(text) {
             break;
         }
     }
-    if (bareList && nonEmpty[0].slice(-1) !== ':') {
+    if (bareList && nonEmpty[0].slice(-1) !== ':' && nonEmpty[0].slice(-1) !== '：') {
         return { title: '', content: '', items: normalizeItems(nonEmpty) };
     }
-    var first = nonEmpty[0].replace(/:\s*$/, '');
+    var first = nonEmpty[0].replace(/[:：]\s*$/, '');
     if (first.length <= MAX_TITLE_CHARS) {
         return {
             title: first,
@@ -207,7 +223,7 @@ function normalizeValue(value) {
         return parseText(value.text);
     }
     return {
-        title: typeof value.title === 'string' ? value.title.replace(/:\s*$/, '') : '',
+        title: typeof value.title === 'string' ? value.title.replace(/[:：]\s*$/, '') : '',
         content: typeof value.content === 'string' ? value.content : '',
         items: normalizeItems(value.items)
     };
@@ -681,16 +697,73 @@ function stem(token) {
     return token;
 }
 
+/**
+ * Characters that only separate words: whitespace, ASCII and Latin-1
+ * punctuation, general punctuation, and CJK and full-width punctuation.
+ * Letters of any script stay inside a word, so a Chinese or Cyrillic title is
+ * not erased the way an ASCII-only split erases it.
+ */
+var SEPARATORS = /[\s!-\/:-@\[-`{-~\u00a1-\u00bf\u00d7\u00f7\u2000-\u206f\u3000-\u303f\u30fb\ufe30-\ufe4f\uff00-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]+/;
+var ASCII_WORD = /^[a-z0-9]+$/;
+// Scripts written without spaces between words. A word cannot be recovered
+// without a dictionary, so these are indexed as single characters and
+// overlapping bigrams, which is enough to match a name against a reference.
+var WIDE_WORD = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+
+/**
+ * Fold accented Latin letters onto their base letters so "café" matches
+ * "cafe". normalize() is not guaranteed in the phone's JavaScript runtime, so
+ * a missing implementation leaves the word alone rather than failing the turn.
+ */
+function fold(word) {
+    if (typeof word.normalize !== 'function') {
+        return word;
+    }
+    try {
+        return word.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    } catch (error) {
+        return word;
+    }
+}
+
 function tokens(text) {
     var raw = String(text == null ? '' : text).toLowerCase().replace(/['\u2019]/g, '');
-    var parts = raw.split(/[^a-z0-9]+/);
+    var parts = raw.split(SEPARATORS);
     var out = [];
-    for (var i = 0; i < parts.length; i++) {
-        var token = stem(parts[i]);
+    function push(token) {
         if (!token || STOPWORDS[token]) {
-            continue;
+            return;
         }
         out.push(SYNONYMS[token] || token);
+    }
+    for (var i = 0; i < parts.length; i++) {
+        var part = parts[i];
+        if (!part) {
+            continue;
+        }
+        if (WIDE_WORD.test(part)) {
+            var chars = part.split('');
+            for (var c = 0; c < chars.length; c++) {
+                push(chars[c]);
+            }
+            for (var b = 0; b + 1 < chars.length; b++) {
+                // A bigram that includes a filler character is noise on both
+                // sides; skipping it keeps 「那個筆記」 as empty as "that note".
+                if (STOPWORDS[chars[b]] || STOPWORDS[chars[b + 1]]) {
+                    continue;
+                }
+                push(chars[b] + chars[b + 1]);
+            }
+            continue;
+        }
+        var word = fold(part);
+        if (ASCII_WORD.test(word)) {
+            push(stem(word));
+            continue;
+        }
+        // Cyrillic, Greek, Arabic and other spaced scripts: the word is the
+        // token, and the English plural rules do not apply to it.
+        push(word);
     }
     return out;
 }
@@ -705,27 +778,30 @@ function tokenSet(text) {
 }
 
 /**
- * Score how well a note answers a spoken reference. The title is the strongest
- * signal, items are next, and prose is the weakest. A reference made only of
- * generic words ("that note") scores zero, which lets update_note fall back to
- * the most recent note instead of creating a duplicate.
+ * Score how well a note answers a spoken reference. A note is matched by its
+ * name: the title. A note the user never titled has no name to match, so its
+ * body stands in for one. The items and prose of a titled note are deliberately
+ * not searched, because a shared item word ("the thing with the milk") reached
+ * the wrong list as often as the right one.
+ *
+ * Coverage, not an average: a word the note was never going to contain does not
+ * dilute the words that did match. Coverage is capped at three words so a long
+ * request cannot match on one incidental word. A reference made only of generic
+ * words ("that note") still scores zero, which lets the tools fall back to the
+ * most recent note.
  */
 function scoreNote(wanted, note) {
-    var title = tokenSet(note.title);
-    var items = tokenSet(note.items.join(' '));
-    var content = tokenSet(note.content);
+    var set = note.title ?
+        tokenSet(note.title) :
+        tokenSet(note.content + ' ' + note.items.join(' '));
     var total = 0;
     for (var i = 0; i < wanted.length; i++) {
-        var token = wanted[i];
-        if (title[token]) {
+        if (set[wanted[i]]) {
             total += 1;
-        } else if (items[token]) {
-            total += 0.85;
-        } else if (content[token]) {
-            total += 0.65;
         }
     }
-    return wanted.length ? total / wanted.length : 0;
+    var divisor = Math.min(wanted.length, 3);
+    return divisor ? total / divisor : 0;
 }
 
 /**

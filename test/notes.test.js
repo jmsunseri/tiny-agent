@@ -124,9 +124,18 @@ describe("notes store", () => {
 		expect(notes.find("my vacation").id).toBe(trip.id);
 	});
 
-	it("matches items when the note title is not enough", () => {
+	it("matches a note by its title, not by its items", () => {
 		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
-		expect(notes.find("the thing with the milk").id).toBe(note.id);
+		notes.add({ title: "Car service" }, false);
+		expect(notes.find("milk")).toBe(null);
+		expect(notes.find("the thing with the milk")).toBe(null);
+		expect(notes.find("groceries").id).toBe(note.id);
+	});
+
+	it("matches an untitled note by its body", () => {
+		const note = notes.add({ content: "Buy milk and eggs on the way home" }, false);
+		expect(notes.find("milk").id).toBe(note.id);
+		expect(notes.find("eggs").id).toBe(note.id);
 	});
 
 	it("does not let a synonym create a false match", () => {

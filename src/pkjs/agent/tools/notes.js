@@ -122,7 +122,7 @@ function deriveTitle(value) {
         return '';
     }
     var words = flat.split(' ').slice(0, 5).join(' ');
-    var title = words.replace(/[.,;:!?]+$/g, '');
+    var title = words.replace(/[.,;:!?。、，；：！？]+$/g, '');
     if (title.length > notes.MAX_TITLE_CHARS) {
         title = title.substring(0, notes.MAX_TITLE_CHARS);
     }
@@ -206,7 +206,7 @@ function validateRewrite(before, after, change) {
 }
 
 function titleKey(title) {
-    return tidy(title).toLowerCase().replace(/\s+/g, ' ').replace(/[.,;:!?]+$/g, '');
+    return tidy(title).toLowerCase().replace(/\s+/g, ' ').replace(/[.,;:!?。、，；：！？]+$/g, '');
 }
 
 /**
@@ -564,7 +564,7 @@ function referenceTitle(find) {
     var title = tidy(find)
         .replace(/^(?:my|our|the|a|an)\s+/i, '')
         .replace(/\s+(?:note|notes|list|lists)$/i, '')
-        .replace(/[.,;:!?]+$/g, '');
+        .replace(/[.,;:!?。、，；：！？]+$/g, '');
     if (!title) {
         return '';
     }
@@ -572,7 +572,7 @@ function referenceTitle(find) {
 }
 
 function displayTitle(title) {
-    var value = tidy(title).replace(/:\s*$/, '');
+    var value = tidy(title).replace(/[:：]\s*$/, '');
     if (!value) {
         return '';
     }
@@ -777,7 +777,7 @@ function deleteTitle(note) {
     if (!name)
         name = 'this note';
     if (name.length > 30)
-        name = name.slice(0, 27).replace(/[\s.,;:]+$/, '') + '...';
+        name = name.slice(0, 27).replace(/[\s.,;:。、，；：]+$/, '') + '...';
     return 'Delete ' + name + '?';
 }
 
@@ -1010,12 +1010,12 @@ exports.saveNote = {
 exports.updateNote = {
     name: 'update_note',
     description: 'Change an existing note.',
-    criteria: 'Change a note the user already has, including adding an item to a list or removing one. Use this when they refer to a note by name, as "that note", or by a loose description such as "the thing with the milk", and also when they simply say "add carrots" or "remove celery" after taking a note. For example "add carrots to my grocery list", "remove celery from the grocery note", or "add bread to that note". Do not use this when the user is starting a new note or list.',
+    criteria: 'Change a note the user already has, including adding an item to a list or removing one. Use this when they name the note, or when they say "that note" or "the note" after a note was just saved or read, and also when they simply say "add carrots" or "remove celery" after taking a note. For example "add carrots to my grocery list", "remove celery from the grocery note", or "add bread to that note". Do not use this when the user is starting a new note or list.',
     fields: {
         find: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'Words that identify the existing note to change, such as "grocery list" or "the note about the car". Leave this null when the user says "that note", "the note", "it", or does not name a note at all, so the most recent note is used.'
+            instructions: 'The note\'s name, or words from its title, such as "grocery list" or "the car note". Leave this null when the user says "that note", "the note", "it", or does not name a note at all, so the most recent note is used.'
         },
         change: {
             type: 'text',
@@ -1047,7 +1047,7 @@ exports.getNotes = {
         find: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'Words that identify the note to read, even when the request is a question. For "what\'s on my grocery list?" use "my grocery list"; for "what did I note about the car?" use "the car". Leave this null only when the user asks to list all notes without naming one, such as "read my notes".'
+            instructions: 'The note\'s name, or words from its title, even when the request is a question. For "what\'s on my grocery list?" use "my grocery list"; for "what did I note about the car?" use "the car note". Leave this null only when the user asks to list all notes without naming one, such as "read my notes".'
         }
     },
     required: [],

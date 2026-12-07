@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- **Notes are matched by name.** A spoken reference now resolves against the
+  note's title only. The items and prose of a titled note are no longer
+  searched, so “the thing with the milk” no longer reaches a note called
+  *Groceries* through one of its items; a note the user never titled is matched
+  on its body instead, and a reference with no content words still means the
+  most recently changed note. The score is token coverage rather than an
+  average, so a word the title was never going to contain no longer sinks a
+  reference that otherwise fits.
+- **Notes work in any script.** The tokenizer no longer splits on non-ASCII
+  characters. Chinese, Japanese and Korean runs are indexed as single
+  characters plus overlapping character pairs, accented Latin letters fold to
+  their base letters (“cafe” matches *Café*), and spaced scripts such as
+  Cyrillic stay whole words. Full-width punctuation is understood everywhere a
+  note is parsed: `：` opens a heading, `、` and `，` separate list items, and
+  `。` is trimmed before an item is compared, so a dictated Chinese list is not
+  stored as one item.
+- **Tests**: the “thing with the milk” eval cases are gone, replaced by tests
+  that pin title-only matching, the untitled-body fallback, and notes written
+  in Chinese, Japanese, Korean, Cyrillic and accented Latin.
+
 ## 0.4.2 — 2026-12-06
 
 - **Twenty-second budget for the chat model:** `cloudflare.chat` now carries a

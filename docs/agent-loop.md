@@ -626,11 +626,15 @@ Details:
   by most recently changed / created. When full, the least recently changed
   note is pruned.
 - **Note lookup does not call a model.** `notes.find()` lowercases, strips
-  apostrophes, tokenizes on non-alphanumerics, applies light stemming,
-  removes stopwords, and maps concept synonyms (grocery/shopping,
-  car/auto/vehicle, medicine/medication). A query token scores **1.0** in the
-  title, **0.85** in the items and **0.65** in prose. The best score at or above
-  **0.5** wins; ties keep the newer note.
+  apostrophes, splits on punctuation and whitespace, folds accented Latin
+  letters, applies light stemming, removes stopwords, and maps concept
+  synonyms (grocery/shopping, car/auto/vehicle, medicine/medication). Chinese,
+  Japanese and Korean have no word boundaries to split on, so a wide-script run
+  is indexed as single characters plus overlapping character pairs, which
+  matches a title without a dictionary. A title is the note's name, and only the
+  title is searched; a note the user never titled is matched on its body
+  instead. The score is token coverage, capped at three words, and the best
+  score at or above **0.5** wins; ties keep the newer note.
 - **Generic references use the most recent note.** “that note”, “the note”,
   “it”, or no reference at all tokenize to nothing and resolve to the most
   recently changed note instead of creating a duplicate. A named reference
@@ -855,7 +859,7 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and background edits |
 | `src/pkjs/agent/tools/reminders.js` | Reminder tool, relative-time fallback, and optional destination mirror |
 | `src/pkjs/agent/tools/alarms.js` | Timer and alarm tools with independent watch or phone destinations |
-| `src/pkjs/lib/notes.js` | Phone-side structured note store, title/item matching, caps, undo |
+| `src/pkjs/lib/notes.js` | Phone-side structured note store, title matching with an untitled-body fallback, caps, undo |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
 | `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |

@@ -93,21 +93,15 @@ describe("agenda tool", () => {
 		expect(reminders.agendaType({ type: "calendar" }, {})).toBe("all");
 	});
 
-	it("resolves a calendar question to the fused list", () => {
+	it("extracts focus for calendar questions and skips it for reminders", () => {
 		expect(reminders.getAgenda.resolveArgs({
 			prompt: "what's on my calendar tomorrow",
 			timeWindow: { kind: "tomorrow" },
-		})).toEqual({ args: { type: "all" } });
+		})).toBe(null);
 		expect(reminders.getAgenda.resolveArgs({ prompt: "what reminders do I have tomorrow" }))
 			.toEqual({ args: { type: "reminders" } });
-		// A specific-event question has no resolved list window, so the focus
-		// field is left to Clairic.
 		expect(reminders.getAgenda.resolveArgs({ prompt: "where is my dentist appointment" }))
 			.toBe(null);
-		expect(reminders.getAgenda.resolveArgs({
-			prompt: "what's next",
-			timeWindow: { kind: "next" },
-		})).toBe(null);
 	});
 
 	it("fuses when the request names the calendar", async () => {
@@ -254,6 +248,58 @@ describe("agenda tool", () => {
 		expect(result.data.items).toHaveLength(1);
 		expect(result.text).toContain("@ Taipei Fine Arts Museum No. 181 Zhongshan Section 3");
 		expect(result.text).not.toContain("123 Main St");
+	});
+
+	it("asks which event when the focus matches more than one", async () => {
+		lib.all = () => [];
+		const start = Date.now() + 3600000;
+		installBridge([
+			instance("Dentist", start, { id: 1, location: "Museum" }),
+			instance("Dentist checkup", start + 3600000, { id: 2, location: "Clinic" }),
+		]);
+		const ctx = {
+			resolvedFacts: { reference: "dentist" },
+			ask: (dialog, callback) => {
+				expect(dialog.title).toBe("Which event?");
+				expect(dialog.options.length).toBe(2);
+				callback({ key: "1" });
+			},
+		};
+		const result = await run({ type: "all" }, ctx);
+		expect(result.text).toContain("@ Clinic");
+		expect(result.text).not.toContain("Museum");
+	});
+
+	it("asks in text when no watch dialog is available", async () => {
+		lib.all = () => [];
+		const start = Date.now() + 3600000;
+		installBridge([
+			instance("Dentist", start, { id: 1 }),
+			instance("Dentist checkup", start + 3600000, { id: 2 }),
+		]);
+		const result = await run({ type: "all" }, {
+			resolvedFacts: { reference: "dentist" },
+		});
+		expect(result.text).toContain("Which event?");
+		expect(result.text).toContain("Dentist");
+		expect(result.data.items).toEqual([]);
+	});
+
+	it("matches an event name in several languages", async () => {
+		lib.all = () => [];
+		const start = Date.now() + 3600000;
+		const cases = [
+			{ title: "Dentista", focus: "cita con el dentista", location: "Museo de Arte" },
+			{ title: "Dentiste", focus: "rendez-vous chez le dentiste", location: "Musée d'Art" },
+			{ title: "Zahnarzt", focus: "Termin beim Zahnarzt", location: "Kunstmuseum" },
+			{ title: "歯医者", focus: "歯医者の予約", location: "美術館" },
+			{ title: "牙医", focus: "牙医预约", location: "美术馆" },
+		];
+		for (const item of cases) {
+			installBridge([instance(item.title, start, { location: item.location })]);
+			const result = await run({ type: "all", focus: item.focus }, {});
+			expect(result.text, item.focus).toContain("@ " + item.location);
+		}
 	});
 
 	it("separates multiple events with a bullet", async () => {

@@ -390,7 +390,7 @@ function expectedKeys(item) {
         'expectClefCalls', 'expectDeviceCountAtLeast',
         'expectType', 'expectItems', 'expectCalendarCalls', 'expectWindow',
         'expectReplyKind', 'expectOrder', 'expectAbsent', 'expectContains',
-        'expectErrorCode',
+        'expectErrorCode', 'expectFocus',
     ];
     for (var i = 0; i < keys.length; i++) {
         if (item[keys[i]] !== undefined) expected[keys[i]] = item[keys[i]];
@@ -1405,6 +1405,8 @@ function agendaEntries(file, data) {
         var metrics = [
             { label: 'Tool', value: row.tool || '-' },
             { label: 'Type', value: row.type || '-' },
+            { label: 'Focus', value: (row.extracted && row.extracted.args &&
+                row.extracted.args.focus) || '-' },
             { label: 'Items', value: String((row.items || []).length) },
             { label: 'Calendar', value: row.calendarSubscribed ? 'read' : 'skipped' },
             { label: 'Time', value: row.ms + ' ms' },

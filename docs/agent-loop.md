@@ -501,13 +501,19 @@ both sources and answers with one list:
    unedited. Multiple items are separated with `•`. There is deliberately no
    dedupe: a reminder and a calendar event for the same thing both appear, so
    the user can clean up the duplicate.
-5. The optional `type` field (`all`, `reminders`) narrows the query. Only an
+5. A specific-event question uses the shared matcher in `lib/match.js`: the
+   extracted `focus` is tokenized and scored against event titles, with the raw
+   location as a secondary signal. A clear match wins; a tie or weak match asks
+   on the watch which event to use. Calendar words and common fillers in
+   Spanish, French, German, and CJK are added as stopwords, so the same
+   deterministic matching works in those languages.
+6. The optional `type` field (`all`, `reminders`) narrows the query. Only an
    explicit reminders request filters; naming the calendar or events still
-   returns both sources. A no-window, next, or now question can also carry a
-   `focus` field, extracted by Clairic when the user names one event; the reply
-   then narrows to that event and shows its location unedited. The fast path
-   derives `type` from the resolved prompt, so an ordinary agenda query needs
-   no extraction pass; the chat model can set either field explicitly.
+   returns both sources. A calendar query also carries an optional `focus`
+   field, extracted by Clairic when the user names one event; the reply then
+   narrows to that event and shows its location unedited. Reminder-only queries
+   derive their scope from the prompt and skip extraction; calendar queries
+   spend one Clairic pass so focus works inside a day window too.
 
 The calendar source covers the calendars the user enabled for Pebble sync and
 only the near future (the built-in plugin uses an eight-day window), so a date
@@ -666,16 +672,18 @@ Details:
   bare list stays a list). Notes are ordered
   by most recently changed / created. When full, the least recently changed
   note is pruned.
-- **Note lookup does not call a model.** `notes.find()` lowercases, strips
-  apostrophes, splits on punctuation and whitespace, folds accented Latin
-  letters, applies light stemming, removes stopwords, and maps concept
-  synonyms (grocery/shopping, car/auto/vehicle, medicine/medication). Chinese,
-  Japanese and Korean have no word boundaries to split on, so a wide-script run
-  is indexed as single characters plus overlapping character pairs, which
-  matches a title without a dictionary. A title is the note's name, and only the
-  title is searched; a note the user never titled is matched on its body
-  instead. The score is token coverage, capped at three words, and the best
-  score at or above **0.5** wins; ties keep the newer note.
+- **Note lookup does not call a model.** The shared matcher in
+  `lib/match.js` lowercases, strips apostrophes, splits on punctuation and
+  whitespace, folds accented Latin letters, applies light stemming, removes
+  stopwords, and maps concept synonyms (grocery/shopping, car/auto/vehicle,
+  medicine/medication). Chinese, Japanese and Korean have no word boundaries to
+  split on, so a wide-script run is indexed as single characters plus
+  overlapping character pairs, which matches a title without a dictionary. A
+  title is the note's name, and only the title is searched; a note the user
+  never titled is matched on its body instead. The score is token coverage,
+  capped at three words, and the best score at or above **0.5** wins; ties keep
+  the newer note. `get_agenda` reuses the same matcher for calendar event
+  titles and locations.
 - **Generic references use the most recent note.** “that note”, “the note”,
   “it”, or no reference at all tokenize to nothing and resolve to the most
   recently changed note instead of creating a duplicate. A named reference
@@ -930,6 +938,7 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and background edits |
 | `src/pkjs/agent/tools/alarms.js` | Timer and alarm tools with independent watch or phone destinations |
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title matching with an untitled-body fallback, caps, undo |
+| `src/pkjs/lib/match.js` | Shared tokenizer, coverage scorer, and thresholds for spoken-reference matching |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
 | `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |

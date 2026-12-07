@@ -291,7 +291,9 @@ executes the deterministic `get_agenda` tool against seeded local reminders and
 a stubbed Calendar plugin. It covers the scope rule (naming the calendar still
 includes reminders; only an explicit reminder request filters), the fused
 chronological order, the calendar read/no-read decision, and the fallback when
-the calendar is refused or missing. Controls keep public schedules in `events`,
+the calendar is refused or missing. Specific-event cases cover English, Spanish,
+French, German, Japanese and Chinese, and check that the event name resolves
+and the location is shown unedited. Controls keep public schedules in `events`,
 valid reminder creation in `set_reminder`, and accept `set_timer` for the
 subject-less "set a reminder for 10 minutes" phrasing.
 
@@ -306,10 +308,11 @@ npm run eval:agenda -- --strict
 ```
 
 The JSON report is `tools/eval/out/agenda-report.json`. The eval spends Clef
-neurons; `get_agenda` derives its `type` from the prompt and asks Clairic for
-`focus` only when a single event may be named. It does not use Brave or the
-chat model. A transient Clef deadline or rate limit is retried once by default;
-`--retries=0` disables the retry.
+neurons; reminder-only queries derive their type from the prompt, while calendar
+queries ask Clairic for the optional `focus`, so a specific event can be found
+inside a day window. It does not use Brave or the chat model. A transient Clef
+deadline or rate limit is retried once by default; `--retries=0` disables the
+retry.
 
 ## Evaluating Find My Phone
 

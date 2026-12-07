@@ -412,6 +412,10 @@ function check(item, row) {
     if (item.expectType && row.type !== item.expectType) {
         failures.push('type=' + (row.type || '-'));
     }
+    if (item.expectFocus &&
+        !(row.extracted && row.extracted.args && row.extracted.args.focus)) {
+        failures.push('focus missing');
+    }
     if (Object.prototype.hasOwnProperty.call(item, 'expectWindow') &&
         row.windowKind !== item.expectWindow) {
         failures.push('window=' + (row.windowKind || '-'));
@@ -474,7 +478,7 @@ if (!probes.length) {
 console.log('credentials: ' + source);
 console.log('chat model (not called by this probe): ' + creds.model);
 console.log('clef: production routing and window resolution');
-console.log('clairic: fills focus for a specific-event question; type is derived from the prompt');
+console.log('clairic: fills type/focus for calendar questions; reminder-only queries use the prompt');
 console.log('cases: ' + probes.map(item => item.id).join(', '));
 console.log('');
 

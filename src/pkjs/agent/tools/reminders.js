@@ -5,6 +5,7 @@
 var lib = require('../../lib/reminders');
 var indexFeed = require('../../lib/index-feed');
 var calendar = require('../../lib/calendar');
+var match = require('../../lib/match');
 var log = require('../log');
 var timeTool = require('./time');
 var replies = require('../replies');
@@ -93,6 +94,39 @@ var AGENDA_LIMIT = 4;
 // request beyond it is left to the reminder half and the web tools.
 var CALENDAR_HORIZON_MS = 8 * 24 * 60 * 60 * 1000;
 var SINGLE_DAY = { today: true, tomorrow: true, tonight: true, date: true, now: true };
+
+// Extra tokens that carry no distinguishing meaning in an agenda question.
+// The shared matcher keeps the notes vocabulary; these cover calendar nouns
+// and common filler in the languages the agenda eval exercises.
+var AGENDA_STOPWORDS = {
+    event: true, events: true, appointment: true, appointments: true,
+    meeting: true, meetings: true, calendar: true, calendars: true,
+    schedule: true, schedules: true, agenda: true, reminder: true, reminders: true,
+    cita: true, citas: true, reunion: true, reuniones: true, evento: true,
+    eventos: true, calendario: true, recordatorio: true, recordatorios: true,
+    con: true, el: true, la: true, los: true, las: true, de: true, del: true,
+    mi: true, mis: true, tu: true, tus: true, su: true, sus: true, es: true,
+    son: true, esta: true, estan: true, donde: true, cuando: true, que: true,
+    como: true, y: true, o: true, en: true, por: true, para: true, al: true,
+    rendez: true, vous: true, chez: true, le: true, les: true, un: true,
+    une: true, des: true, du: true, et: true, ou: true, au: true, aux: true,
+    dans: true, sur: true, avec: true, sans: true, pour: true, par: true,
+    qui: true, quoi: true, comment: true, quand: true, mon: true, ma: true,
+    mes: true, ton: true, ta: true, tes: true, sa: true, ses: true, est: true,
+    sont: true, evenement: true, evenements: true, calendrier: true,
+    rappel: true, rappels: true,
+    termin: true, termine: true, besprechung: true, besprechungen: true,
+    veranstaltung: true, veranstaltungen: true, kalender: true,
+    erinnerung: true, erinnerungen: true, wo: true, ist: true, mein: true,
+    meine: true, beim: true, bei: true, der: true, die: true, das: true,
+    den: true, dem: true, ein: true, eine: true, und: true, oder: true,
+    im: true, am: true, an: true, auf: true, mit: true, ohne: true, fur: true,
+    von: true, zu: true, zum: true, zur: true,
+    '予約': true, '会議': true, 'イベント': true, 'カレンダー': true,
+    'スケジュール': true, 'リマインダー': true,
+    '預約': true, '预约': true, '會議': true, '会议': true, '活動': true,
+    '活动': true, '日曆': true, '日历': true, '日程': true, '提醒': true
+};
 
 // The `type` field is optional. The fast path derives it from the resolved
 // prompt so an agenda query never spends a Clairic pass on a word the user
@@ -299,17 +333,67 @@ function focusFor(args, ctx) {
     return String(value).replace(/^\s+|\s+$/g, '');
 }
 
-// A specific-event question names the event, so prefer the item whose title
-// matches the resolved reference. Fall back to the soonest item.
-function pickFocus(items, focus) {
-    var wanted = String(focus || '').toLowerCase();
-    for (var i = 0; i < items.length; i++) {
-        var title = String(items[i].title || '').toLowerCase();
-        if (title && wanted && (title.indexOf(wanted) !== -1 || wanted.indexOf(title) !== -1)) {
-            return items[i];
+function focusLabel(item) {
+    var title = item.title || 'Untitled event';
+    if (title.length > 24) {
+        title = title.substring(0, 21) + '...';
+    }
+    if (item.allDay) {
+        return title + ' all day';
+    }
+    return timeTool.formatTime(new Date(item.start)) + ' ' + title;
+}
+
+/**
+ * Resolve a specific-event reference with the shared matcher. A clear winner
+ * is used directly; a tie or a weak match returns the candidates so the tool
+ * can ask which one instead of guessing. Title is the primary signal, with the
+ * raw location as a secondary one.
+ */
+function chooseFocus(items, focus) {
+    var ranked = match.rank(focus, items, function(item) {
+        return [item.title || '', item.location || ''].join(' ');
+    }, { stopwords: AGENDA_STOPWORDS, limit: AGENDA_LIMIT });
+    if (!ranked.length) {
+        if (items.length === 1) {
+            return { item: items[0], ambiguous: false };
+        }
+        return { item: null, ambiguous: true, candidates: items };
+    }
+    var best = ranked[0];
+    var clear = best.score >= match.MATCH_THRESHOLD &&
+        (ranked.length === 1 || ranked[1].score < best.score - match.MATCH_MARGIN);
+    if (clear) {
+        return { item: best.value, ambiguous: false };
+    }
+    var ordered = [];
+    for (var i = 0; i < ranked.length; i++) {
+        ordered.push(ranked[i].value);
+    }
+    for (var j = 0; j < items.length; j++) {
+        if (ordered.indexOf(items[j]) === -1) {
+            ordered.push(items[j]);
         }
     }
-    return items[0];
+    return { item: null, ambiguous: true, candidates: ordered };
+}
+
+function askFocus(candidates, ctx, callback) {
+    var options = [];
+    var labels = [];
+    for (var i = 0; i < candidates.length && i < AGENDA_LIMIT; i++) {
+        var label = focusLabel(candidates[i]);
+        labels.push(label);
+        options.push({ key: String(i), label: label });
+    }
+    if (ctx && typeof ctx.ask === 'function' && options.length > 1) {
+        ctx.ask({ title: 'Which event?', options: options }, function(answer) {
+            var index = answer && answer.key != null ? Number(answer.key) : -1;
+            callback(index >= 0 && index < candidates.length ? candidates[index] : null, null);
+        });
+        return;
+    }
+    callback(null, 'Which event? ' + labels.join(' • '));
 }
 
 /**
@@ -333,8 +417,29 @@ function getAgenda(args, ctx, callback) {
             items = items.concat(calendarItems(calendarResult));
         }
         var selected = select(items, window);
+        var showLocation = false;
         if (focus && selected.length) {
-            selected = [pickFocus(selected, focus)];
+            var choice = chooseFocus(selected, focus);
+            if (choice.ambiguous) {
+                askFocus(choice.candidates, ctx, function(chosen, text) {
+                    if (chosen) {
+                        callback({
+                            ok: true,
+                            text: agendaText([chosen], window, true),
+                            data: { items: [chosen], type: type, focus: focus }
+                        });
+                        return;
+                    }
+                    callback({
+                        ok: true,
+                        text: text || 'Okay.',
+                        data: { items: [], type: type, cancelled: !text }
+                    });
+                });
+                return;
+            }
+            selected = [choice.item];
+            showLocation = true;
         }
         if (!selected.length) {
             if (type === 'reminders') {
@@ -358,7 +463,7 @@ function getAgenda(args, ctx, callback) {
         }
         callback({
             ok: true,
-            text: agendaText(selected, window, !!focus),
+            text: agendaText(selected, window, showLocation),
             data: { items: selected, type: type, focus: focus || null }
         });
     }
@@ -453,20 +558,18 @@ exports.getAgenda = {
         },
         focus: {
             type: 'text',
-            instructions: 'When the user asks about one specific event, the event they name or refer to, using their words, for example "dentist appointment" or "next event". Leave empty when they ask for a list, an overview, or what is coming up.'
+            instructions: 'When the user asks about one specific event, the event\'s distinguishing name in the user\'s language, using as few words as possible, for example "dentist" for "where is my dentist appointment?" or "dentista" for "¿dónde es mi cita con el dentista?". Leave empty when they ask for a list, an overview, or what is coming up.'
         }
     },
     required: [],
     requiresKeys: [],
     noSynthesis: true,
-    // A resolved day or week is a list request, so the scope alone is enough.
-    // A no-window or next/now question may name one event, so let Clairic fill
-    // focus (and type) for it.
+    // Reminders need no extraction: the scope is visible in the prompt. A
+    // calendar question may name one event, even inside a day window, so let
+    // Clairic fill the optional focus there.
     resolveArgs: function(ctx) {
         var type = detectType(ctx && ctx.prompt);
-        var window = ctx && ctx.timeWindow;
-        if (type === 'reminders' ||
-            (window && window.kind !== 'next' && window.kind !== 'now')) {
+        if (type === 'reminders') {
             return { args: { type: type } };
         }
         return null;

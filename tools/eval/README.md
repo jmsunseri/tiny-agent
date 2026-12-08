@@ -395,8 +395,15 @@ npm run eval:e2e -- --notes            # only the note scenarios
 npm run eval:e2e -- --scopes           # only the reference-depth scopes
 npm run eval:e2e -- --only=p1 --quiet  # suppress agent decision logs
 npm run eval:e2e -- --only=p1 --out=/tmp/p1.json
+npm run eval:e2e -- --wikipedia --only=q02,q03,p1  # use the free Wikipedia fallback
 npm run eval:e2e -- --strict
 ```
+
+`--wikipedia` (also `--no-brave`) omits the Brave key from the app settings, so
+websearch uses its free Wikipedia fallback. Use it when the Brave quota is
+exhausted or to inspect the keyless path. Current-value cases such as the
+exchange rate, live weather and pricing are expected to be weaker without a
+Brave key.
 
 E2E runs print the structured agent logs by default so a slow or clarified turn
 can be drilled into. The saved report also includes each turn's step trace.

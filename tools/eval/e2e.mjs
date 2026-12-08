@@ -46,6 +46,7 @@ function argValue(name, fallback) {
 
 const DRY = argv.includes('--dry');
 const STRICT = argv.includes('--strict');
+const WIKIPEDIA = argv.includes('--wikipedia') || argv.includes('--no-brave');
 const NOTES_ONLY = argv.includes('--notes');
 const SCOPES_ONLY = argv.includes('--scopes');
 const CALC_ONLY = argv.includes('--calc');
@@ -58,7 +59,7 @@ const clay = {
     CF_API_TOKEN: creds.cloudflareToken,
     CF_PAID_PLAN: creds.paid,
     CF_MODEL: creds.model,
-    BRAVE_API_KEY: creds.braveKey,
+    BRAVE_API_KEY: WIKIPEDIA ? '' : creds.braveKey,
 };
 
 const store = new Map([['clay-settings', JSON.stringify(clay)]]);
@@ -485,12 +486,17 @@ if (!selectedCases.length) {
 
 if (DRY) {
     console.log('credentials: ' + source);
+    if (WIKIPEDIA)
+        console.log('search: wikipedia (Brave disabled)');
     for (const item of selectedCases) {
         console.log('  ' + item.id + ' [' + item.kind + '] ' +
             (item.turns ? item.turns.join(' -> ') : item.prompt));
     }
     process.exit(0);
 }
+
+if (WIKIPEDIA)
+    console.log('search: wikipedia (Brave disabled)');
 
 const results = [];
 for (const item of selectedCases) {

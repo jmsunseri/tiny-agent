@@ -134,6 +134,43 @@ function coversAll(item, needs) {
     return true;
 }
 
+// A need is missing when no result even names its subject. A named subject
+// without a readable value is ambiguous, not missing, and is left to
+// synthesis rather than spending another search.
+function missingNeeds(plan, webResult) {
+    var needs = (plan && plan.needs) || [];
+    var results = (webResult && webResult.data && webResult.data.results) || [];
+    var missing = [];
+    for (var i = 0; i < needs.length; i++) {
+        if (!needs[i].subject) {
+            continue;
+        }
+        var named = false;
+        for (var j = 0; j < results.length && !named; j++) {
+            var text = (results[j].title || '') + ' ' + (results[j].description || '');
+            named = factCheck.subjectPresent(text, needs[i].subject);
+        }
+        if (!named) {
+            missing.push(needs[i]);
+        }
+    }
+    return missing;
+}
+
+function missingQuery(needs) {
+    var parts = [];
+    for (var i = 0; i < needs.length; i++) {
+        var part = needs[i].subject;
+        if (needs[i].property && needs[i].property !== needs[i].subject) {
+            part += ' ' + needs[i].property;
+        }
+        if (part) {
+            parts.push(part);
+        }
+    }
+    return parts.join(' ');
+}
+
 // A multi-need question (a comparison, a multi-hop follow-up) prefers a result
 // whose description states every side. If none does, the controller's focused
 // result and its next-ranked candidate are still the evidence set. A single
@@ -668,49 +705,73 @@ function handle(ctx, tool, result, usedArgs, deps) {
                     return;
                 }
             }
-            if (next.failed) {
-                // A slow system call is not "the result was insufficient":
-                // synthesising it would start another model call with its own
-                // thirty-second timeout. End the turn with the timeout text.
-                if (next.error && next.error.code === 'deadline') {
-                    deps.warnAndDone(next.error.message);
-                    return;
-                }
-                // A rate limit is not "the result was insufficient": searching
-                // again only spends more of the quota. Stop and say so instead
-                // of digging a deeper hole.
-                if (next.error && next.error.status === 429) {
-                    deps.warnAndDone(deps.rateLimitReply(next.error));
-                    return;
-                }
-                synthesizeResult(focusResult(webResult, 1), false, args);
-                return;
-            }
-            if (next.next === 'chat') {
-                answerFromChat();
-                return;
-            }
-            if (next.next === 'clarify' && !next.answerSource) {
-                deps.finish('Could you clarify what you are asking about?');
-                return;
-            }
-            // "search_again" means the current results do not answer it. Spend
-            // the next date query before extracting a span from a result Clef
-            // already rejected; otherwise a generic schedule page can be
-            // mistaken for the answer.
-            if (next.next === 'search_again' && ctx.searchQueries &&
-                ctx.searchIndex < ctx.searchQueries.length) {
-                log.info('controller.search-again', {
-                    query: ctx.searchQueries[ctx.searchIndex]
+            var missing = missingNeeds(ctx.factPlan, webResult);
+            if (missing.length && !ctx.missingSearchTried && !ctx.timeWindow &&
+                ctx.factPlan && ctx.factPlan.relation !== 'time' &&
+                next.next !== 'clarify' && !next.failed) {
+                ctx.missingSearchTried = true;
+                var query = missingQuery(missing);
+                log.info('websearch.missing', {
+                    subjects: missing.map(function(item) { return item.subject; }),
+                    query: query
                 });
-                nextWindowQuery(webResult, null, next, args);
+                deps.execute(tool.name, { query: query }, ctx, function(nextResult) {
+                    if (!nextResult.ok) {
+                        log.warn('websearch.missing.failed', nextResult.error);
+                        decideNext();
+                        return;
+                    }
+                    handleWebResult(nextResult, { query: query });
+                });
                 return;
             }
-            // The window fallback is a data problem, not a second opinion:
-            // every candidate was for the wrong date. Ask for the next date
-            // before giving up, even when Clef was confident about the first
-            // set.
-            answerResult(webResult, next, args, nextWindowQuery);
+
+            function decideNext() {
+                if (next.failed) {
+                    // A slow system call is not "the result was insufficient":
+                    // synthesising it would start another model call with its own
+                    // thirty-second timeout. End the turn with the timeout text.
+                    if (next.error && next.error.code === 'deadline') {
+                        deps.warnAndDone(next.error.message);
+                        return;
+                    }
+                    // A rate limit is not "the result was insufficient": searching
+                    // again only spends more of the quota. Stop and say so instead
+                    // of digging a deeper hole.
+                    if (next.error && next.error.status === 429) {
+                        deps.warnAndDone(deps.rateLimitReply(next.error));
+                        return;
+                    }
+                    synthesizeResult(focusResult(webResult, 1), false, args);
+                    return;
+                }
+                if (next.next === 'chat') {
+                    answerFromChat();
+                    return;
+                }
+                if (next.next === 'clarify' && !next.answerSource) {
+                    deps.finish('Could you clarify what you are asking about?');
+                    return;
+                }
+                // "search_again" means the current results do not answer it. Spend
+                // the next date query before extracting a span from a result Clef
+                // already rejected; otherwise a generic schedule page can be
+                // mistaken for the answer.
+                if (next.next === 'search_again' && ctx.searchQueries &&
+                    ctx.searchIndex < ctx.searchQueries.length) {
+                    log.info('controller.search-again', {
+                        query: ctx.searchQueries[ctx.searchIndex]
+                    });
+                    nextWindowQuery(webResult, null, next, args);
+                    return;
+                }
+                // The window fallback is a data problem, not a second opinion:
+                // every candidate was for the wrong date. Ask for the next date
+                // before giving up, even when Clef was confident about the first
+                // set.
+                answerResult(webResult, next, args, nextWindowQuery);
+            }
+            decideNext();
         });
     }
 
@@ -724,5 +785,7 @@ exports.focusResult = focusResult;
 exports.sourceCandidates = sourceCandidates;
 exports.factResult = factResult;
 exports.evidenceResult = evidenceResult;
+exports.missingNeeds = missingNeeds;
+exports.missingQuery = missingQuery;
 exports.usableResolvedQuery = usableResolvedQuery;
 exports.rememberEvent = rememberEvent;

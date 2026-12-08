@@ -208,6 +208,96 @@ describe("synthesis", () => {
 		expect(synthesisMessages[0].content).toContain("value for each side");
 	});
 
+	it("searches once for a comparison side no result names", async () => {
+		const searches = [];
+		let decideCalls = 0;
+		let synthesisMessages = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				queryBase: "Osaka population vs Tokyo",
+				queries: ["Osaka population vs Tokyo"],
+				context: "User: What is the population of Tokyo?\nAssistant: Tokyo has about 14 million people.",
+				reference: "Osaka",
+				attribute: "population",
+				compareTo: "Tokyo",
+				relation: "compare",
+				targetKind: "value",
+				polar: false,
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: true,
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "Osaka population vs Tokyo" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			searches.push(args.query);
+			if (searches.length === 1) {
+				callback({
+					ok: true,
+					data: {
+						results: [{
+							title: "Tokyo population",
+							description: "Tokyo has about 14 million people.",
+						}],
+					},
+					text: "Tokyo population.",
+				});
+				return;
+			}
+			callback({
+				ok: true,
+				data: {
+					results: [{
+						title: "Osaka vs Tokyo: What is the difference?",
+						description: "Tokyo: 13.18 million; Osaka: 2.6 million.",
+					}],
+				},
+				text: "Tokyo: 13.18 million; Osaka: 2.6 million.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			decideCalls++;
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				noSource: false,
+				next: decideCalls === 1 ? "chat" : "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		cloudflare.chat = vi.fn(function(model, messages, schemas, options, callback) {
+			synthesisMessages = messages;
+			callback(null, { text: "Osaka is about 10.58 million smaller than Tokyo." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "How much smaller is Osaka?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		expect(searches).toEqual(["Osaka population vs Tokyo", "Osaka population"]);
+		expect(controller.extractFacts).not.toHaveBeenCalled();
+		const userMessage = synthesisMessages[synthesisMessages.length - 1].content;
+		expect(userMessage).toContain("Osaka: 2.6 million");
+	});
+
 	it("keeps the preflight time target when no resolution is needed", async () => {
 		let extractCalls = 0;
 		resolver.resolve = function(prompt, recent, callback) {

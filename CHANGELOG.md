@@ -13,6 +13,11 @@
   snippet, so the pairs report every need satisfied without an extra model
   call. The comparison-specific result picker is gone; the generic needs
   decide.
+- **Missing fact search.** If no result even names a required subject, the web
+  flow builds a query from that need (subject plus property) and searches once,
+  then asks the controller again. A named subject without a readable value is
+  left to synthesis. Time and date questions keep their existing date-query
+  path.
 - **Web answers are read from the result, not a single extracted span.** For a
   value, news or comparison question the synthesis model now gets the focused
   result's full title and description. A comparison prefers the result whose

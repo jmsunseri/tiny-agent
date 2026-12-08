@@ -128,11 +128,11 @@ function evidenceFromFacts(facts) {
  * the subject is the plan's own text and the value is the nearest number plus
  * its following unit/scale word.
  */
-function findValue(text, subject) {
+function subjectPosition(text, subject) {
     var haystack = normalized(text);
     var wanted = normalized(subject);
     if (!haystack || !wanted) {
-        return '';
+        return null;
     }
     var lowerText = lower(haystack);
     var lowerWanted = lower(wanted);
@@ -171,9 +171,21 @@ function findValue(text, subject) {
         }
     }
     if (index === -1) {
+        return null;
+    }
+    return { text: haystack, index: index, length: matchLength };
+}
+
+function subjectPresent(text, subject) {
+    return !!subjectPosition(text, subject);
+}
+
+function findValue(text, subject) {
+    var position = subjectPosition(text, subject);
+    if (!position) {
         return '';
     }
-    var rest = haystack.slice(index + matchLength);
+    var rest = position.text.slice(position.index + position.length);
     var number = rest.match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/);
     if (!number) {
         return '';
@@ -412,6 +424,7 @@ function summarize(prompt, facts, ctx, result, found) {
 }
 
 exports.buildPlan = buildPlan;
+exports.subjectPresent = subjectPresent;
 exports.findValue = findValue;
 exports.valuesFor = valuesFor;
 exports.evidenceFromFacts = evidenceFromFacts;

@@ -6,7 +6,10 @@ description states every side now becomes the evidence set, and a complete
 result keeps the turn on the fast path instead of searching again or entering
 the chat loop. The shadow ledger also reads the value written next to each
 subject in the selected snippet, so the pair report shows every need satisfied
-without an extra model call. The single-need path is unchanged.
+without an extra model call. If no result even names a required subject, the
+web flow builds a query from that need and searches once before asking the
+controller again; a named subject without a readable value is left to
+synthesis. Time and date questions keep their existing date-query path.
 
 The comparison path is a local solution to a more general problem: before the
 agent can answer, it has to know which facts the answer depends on, which of

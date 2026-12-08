@@ -61,6 +61,40 @@ describe("evidence result", () => {
 		expect(evidence.data.results[0].title).toContain("What is the difference?");
 	});
 
+	it("finds the side that no result even names", () => {
+		const result = {
+			data: {
+				results: [{
+					title: "Tokyo population",
+					description: "Tokyo has about 14 million people.",
+				}],
+			},
+		};
+		const plan = { needs: [
+			{ subject: "Osaka", property: "population" },
+			{ subject: "Tokyo", property: "population" },
+		] };
+		const missing = webResult.missingNeeds(plan, result);
+		expect(missing.map(item => item.subject)).toEqual(["Osaka"]);
+		expect(webResult.missingQuery(missing)).toBe("Osaka population");
+	});
+
+	it("does not treat a named side without a readable value as missing", () => {
+		const result = {
+			data: {
+				results: [{
+					title: "Osaka vs Tokyo",
+					description: "Osaka and Tokyo are both large cities.",
+				}],
+			},
+		};
+		const plan = { needs: [
+			{ subject: "Osaka", property: "population" },
+			{ subject: "Tokyo", property: "population" },
+		] };
+		expect(webResult.missingNeeds(plan, result)).toEqual([]);
+	});
+
 	it("fills the evidence from the controller ranking when there is no comparison", () => {
 		const result = source();
 		const next = {

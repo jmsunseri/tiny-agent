@@ -1,7 +1,10 @@
 # Fact needs, evidence and coverage
 
-Status: shadow mode. The plan, evidence and coverage check is logged and can be
-replayed from an e2e report; it does not change an answer yet.
+Status: phase 2 in progress. The plan, evidence and coverage check is logged and
+can be replayed from an e2e report. For a multi-need web answer, a result whose
+description states every side now becomes the evidence set, and a complete
+result keeps the turn on the fast path instead of searching again or entering
+the chat loop. The single-need path is unchanged.
 
 The comparison path is a local solution to a more general problem: before the
 agent can answer, it has to know which facts the answer depends on, which of

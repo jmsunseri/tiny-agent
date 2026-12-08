@@ -42,8 +42,8 @@ describe("controller questions", () => {
 		const questions = controller.buildQuestions(payload, {
 			resolvedFacts: { reference: "Osaka", compareTo: "Tokyo" },
 		});
-		expect(questions.answer_source.instructions).toContain("comparison between Osaka and Tokyo");
-		expect(questions.answer_source.instructions).toContain("both");
+		expect(questions.answer_source.instructions).toContain("Osaka and Tokyo");
+		expect(questions.answer_source.instructions).toContain("all of them");
 	});
 
 	it("returns the chosen answer source and its ranking", () => {

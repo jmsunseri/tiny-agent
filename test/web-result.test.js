@@ -32,7 +32,10 @@ describe("evidence result", () => {
 			result,
 			focused(result, 1),
 			next,
-			{ reference: "Osaka", compareTo: "Tokyo" }
+			{ needs: [
+				{ subject: "Osaka", property: "population" },
+				{ subject: "Tokyo", property: "population" },
+			] }
 		);
 		expect(evidence.data.results).toHaveLength(1);
 		expect(evidence.data.results[0].title).toContain("What is the difference?");
@@ -49,7 +52,10 @@ describe("evidence result", () => {
 			result,
 			focused(result, 2),
 			next,
-			{ reference: "Osaka", compareTo: "Tokyo" }
+			{ needs: [
+				{ subject: "Osaka", property: "population" },
+				{ subject: "Tokyo", property: "population" },
+			] }
 		);
 		expect(evidence.data.results).toHaveLength(1);
 		expect(evidence.data.results[0].title).toContain("What is the difference?");
@@ -69,7 +75,7 @@ describe("evidence result", () => {
 			result,
 			focused(result, 1),
 			next,
-			{ reference: "Osaka" }
+			{ needs: [{ subject: "Osaka", property: "population" }] }
 		);
 		expect(evidence.data.results).toHaveLength(2);
 		expect(evidence.data.results[0].title).toContain("9.8x Bigger");

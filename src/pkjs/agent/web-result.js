@@ -105,46 +105,74 @@ function copyResult(result, results) {
     return evidence;
 }
 
-function evidenceResult(webResult, focused, next, facts) {
+function itemOrder(all, next) {
+    var order = [];
+    function add(index) {
+        var item = all[index - 1];
+        if (item && order.indexOf(item) === -1) {
+            order.push(item);
+        }
+    }
+    if (next && next.answerSource) {
+        add(next.answerSource);
+    }
+    var ranked = (next && next.answerSources) || [];
+    for (var i = 0; i < ranked.length; i++) {
+        add(ranked[i] && ranked[i].index);
+    }
+    for (var j = 0; j < all.length; j++) {
+        if (order.indexOf(all[j]) === -1) {
+            order.push(all[j]);
+        }
+    }
+    return order;
+}
+
+function countNumbers(value) {
+    var matches = String(value || '').match(/\d+(?:[.,]\d+)?/g);
+    return matches ? matches.length : 0;
+}
+
+function coversAll(item, needs) {
+    var description = item && item.description ? item.description : '';
+    for (var i = 0; i < needs.length; i++) {
+        if (needs[i].subject && !mentions(description, needs[i].subject)) {
+            return false;
+        }
+    }
+    // A title can name both cities while its description gives only one
+    // measurement. Requiring a number for each side keeps that result from
+    // becoming the comparison evidence.
+    return countNumbers(description) >= needs.length;
+}
+
+// A multi-need question (a comparison, a multi-hop follow-up) prefers a result
+// whose description states every side. If none does, the controller's focused
+// result and its next-ranked candidate are still the evidence set. A single
+// need keeps the focused result plus one runner-up, as before.
+function evidenceResult(webResult, focused, next, plan) {
     var chosen = focused && focused.data && focused.data.results;
     if (!chosen || !chosen.length) {
         return focused;
     }
-    var results = [chosen[0]];
     var all = (webResult && webResult.data && webResult.data.results) || [];
-    var i;
-    if (facts && facts.compareTo) {
-        var chosenDescription = chosen[0].description || '';
-        if (mentions(chosenDescription, facts.reference) &&
-            mentions(chosenDescription, facts.compareTo)) {
-            return focused;
+    var needs = (plan && plan.needs) || [];
+    var order = itemOrder(all, next);
+    if (needs.length > 1) {
+        var comprehensive = [];
+        for (var i = 0; i < order.length && comprehensive.length < EVIDENCE_RESULTS; i++) {
+            if (coversAll(order[i], needs)) {
+                comprehensive.push(order[i]);
+            }
         }
-        for (i = 0; i < all.length; i++) {
-            var item = all[i];
-            if (results.indexOf(item) !== -1) {
-                continue;
-            }
-            // The description must name both sides. A title like "Tokyo vs
-            // Osaka: 9.8x Bigger" names them but its description gives only
-            // one value, so it cannot supply the comparison by itself. That
-            // result is the comparison's evidence; keeping the ratio title as
-            // a second snippet pulls synthesis toward a different basis.
-            var description = item.description || '';
-            if (mentions(description, facts.reference) &&
-                mentions(description, facts.compareTo)) {
-                return copyResult(focused, [item]);
-            }
+        if (comprehensive.length) {
+            return copyResult(focused, comprehensive);
         }
     }
-    var ranked = (next && next.answerSources) || [];
-    for (i = 0; i < ranked.length && results.length < EVIDENCE_RESULTS; i++) {
-        var index = ranked[i] && ranked[i].index;
-        if (!index || index === (next && next.answerSource)) {
-            continue;
-        }
-        var candidate = all[index - 1];
-        if (candidate && results.indexOf(candidate) === -1) {
-            results.push(candidate);
+    var results = [chosen[0]];
+    for (var j = 0; j < order.length && results.length < EVIDENCE_RESULTS; j++) {
+        if (results.indexOf(order[j]) === -1) {
+            results.push(order[j]);
         }
     }
     if (results.length < 2) {
@@ -377,7 +405,11 @@ function handle(ctx, tool, result, usedArgs, deps) {
         // description keep the subject and any second operand attached.
         if (!needsTimeFacts(ctx)) {
             var focusedAnswer = evidenceResult(
-                webResult, focusResult(webResult, next.answerSource), next, ctx.resolvedFacts);
+                webResult,
+                focusResult(webResult, next.answerSource),
+                next,
+                ctx.factPlan || factCheck.buildPlan(ctx.resolvedPrompt || ctx.prompt,
+                    ctx.resolvedFacts, ctx));
             if (ctx.resolvedFacts && ctx.resolvedFacts.reference) {
                 rememberEvent(ctx, focusedAnswer, webResult, null, null);
             }
@@ -623,6 +655,30 @@ function handle(ctx, tool, result, usedArgs, deps) {
             if (controllerErr || !next) {
                 synthesizeResult(focusResult(webResult, 1), false, args);
                 return;
+            }
+            // If the current result set already states every side of a
+            // multi-need question, coverage beats the controller's next
+            // action. This is the "search only missing facts" rule; it keeps a
+            // complete comparison on the fast path instead of searching again
+            // or handing the turn to the chat loop.
+            if ((next.next === 'chat' || next.next === 'search_again') &&
+                !ctx.timeWindow && ctx.factPlan && ctx.factPlan.needs.length > 1) {
+                var covered = evidenceResult(
+                    webResult,
+                    focusResult(webResult, next.answerSource || 1),
+                    next,
+                    ctx.factPlan
+                );
+                var coveredResults = (covered && covered.data && covered.data.results) || [];
+                var complete = coveredResults.length > 0;
+                for (var c = 0; c < coveredResults.length && complete; c++) {
+                    complete = coversAll(coveredResults[c], ctx.factPlan.needs);
+                }
+                if (complete) {
+                    traceFacts(ctx, covered, null);
+                    synthesizeResult(covered, false, args);
+                    return;
+                }
             }
             if (next.failed) {
                 // A slow system call is not "the result was insufficient":

@@ -20,6 +20,7 @@ var eventTime = require('./event-time');
 var text = require('./text');
 var timeWindow = require('./time-window');
 var controller = require('./controller');
+var factCheck = require('./fact-check');
 var webResult = require('./web-result');
 var resolver = require('./resolver');
 var log = require('./log');
@@ -564,9 +565,8 @@ function synthesize(ctx, tool, result, callback, options) {
     var offset = -(new Date()).getTimezoneOffset();
     var note = absoluteTimeNote(tool, result);
     var localized = localizeResult(tool, result, offset);
-    var comparison = !!(ctx.resolvedFacts &&
-        (ctx.resolvedFacts.compareTo || ctx.resolvedFacts.compare_to));
-    var authoritative = !!result.authoritative && !comparison;
+    var multiNeed = !!(ctx.factPlan && ctx.factPlan.needs.length > 1);
+    var authoritative = !!result.authoritative && !multiNeed;
     var prior = authoritative || ctx.relevantContext ? [] : priorExchange();
     var usePrior = authoritative || ctx.relevantContext ? false : ctx.usePrior;
     var messages = synthesisMessages(ctx.resolvedPrompt || ctx.prompt, tool, localized, prior, usePrior,
@@ -594,8 +594,8 @@ function synthesize(ctx, tool, result, callback, options) {
         if (ctx.resolvedFacts.priorValue) {
             messages[0].content += ' Previous value: ' + ctx.resolvedFacts.priorValue + '.';
         }
-        if (ctx.resolvedFacts.compareTo) {
-            messages[0].content += ' This is a comparison. State the value for each side, and the difference or ratio when the values are numeric.';
+        if (multiNeed) {
+            messages[0].content += ' This answer needs more than one fact. State the value for each side, and the difference or ratio when the values are numeric.';
         }
     }
     if (note) {
@@ -901,6 +901,7 @@ exports.runTurn = function(opts) {
             // skips the date/time extraction.
             ctx.targetKind = facts ? facts.targetKind || '' :
                 (preflight && preflight.targetKind) || '';
+            ctx.factPlan = factCheck.buildPlan(question, ctx.resolvedFacts, ctx);
             var state = buildTurnState(question, routerContext, ctx);
             // The extractor may need the selected exchange for a genuine
             // follow-up, but it never needs the full recent window, and a

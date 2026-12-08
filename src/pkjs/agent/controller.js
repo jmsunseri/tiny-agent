@@ -12,6 +12,7 @@ var cloudflare = require('./cloudflare');
 var timeConvert = require('./time-convert');
 var timeWindow = require('./time-window');
 var extract = require('./extract');
+var factCheck = require('./fact-check');
 var log = require('./log');
 
 var ACTIONS = {
@@ -42,14 +43,16 @@ function buildQuestions(payload, ctx) {
     // noul was computed but never read by the engine, so it only lengthened
     // the prompt and competed for the model's attention.
     var answerInstructions = 'Which result directly answers the user\'s question? Choose the result that states the requested value (a time, date, number, price, name, or a clear yes/no), not background or a page about the topic. Choose none when no result answers it.';
-    var facts = ctx && ctx.resolvedFacts;
-    if (facts && facts.compareTo) {
-        // A ratio title such as "Tokyo vs Osaka: 9.8x Bigger" looks like an
-        // answer but has no second value to compare. Ask for the result that
-        // states both sides.
-        answerInstructions += ' This is a comparison between ' +
-            (facts.reference || 'the reference') + ' and ' + facts.compareTo +
-            '. Choose the result that states the values for both, not a result that gives only a ratio or one value.';
+    var plan = ctx && (ctx.factPlan || factCheck.buildPlan('', ctx.resolvedFacts, ctx));
+    if (plan && plan.needs.length > 1) {
+        // One answer needs more than one fact. A ratio title can look like an
+        // answer while carrying only one measurement, so ask for the result
+        // that states every side.
+        var wanted = plan.needs.map(function(item) {
+            return item.subject + (item.property ? ' (' + item.property + ')' : '');
+        }).join(' and ');
+        answerInstructions += ' This answer needs values for more than one thing: ' +
+            wanted + '. Choose the result that states the values for all of them, not a result that gives only a ratio or one value.';
     }
     return {
         answer_source: {

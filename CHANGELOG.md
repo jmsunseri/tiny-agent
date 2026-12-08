@@ -2,11 +2,14 @@
 
 ## Unreleased
 
-- **Fact coverage runs in shadow mode.** `fact-check.js` turns the resolved
-  facts into needs, collects history and web evidence, and logs whether each
-  need is satisfied, ambiguous, missing or conflicting. `npm run eval:facts`
-  replays an e2e report through the same check, so the gap between an answer
-  and the facts behind it is visible without changing any reply.
+- **Fact coverage runs in shadow mode and picks multi-need evidence.**
+  `fact-check.js` turns the resolved facts into needs, collects history and web
+  evidence, and logs whether each need is satisfied, ambiguous, missing or
+  conflicting. `npm run eval:facts` replays an e2e report through the same
+  check. For a multi-need web answer, a result whose description states every
+  side becomes the evidence set, and a complete result keeps the turn on the
+  fast path instead of searching again or entering the chat loop. The
+  comparison-specific result picker is gone; the generic needs decide.
 - **Web answers are read from the result, not a single extracted span.** For a
   value, news or comparison question the synthesis model now gets the focused
   result's full title and description. A comparison prefers the result whose

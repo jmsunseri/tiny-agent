@@ -104,16 +104,11 @@ function evidenceFromFacts(facts, plan, previousPlan) {
     var out = [];
     var priorValue = normalized(facts.priorValue || facts.prior_value);
     var priorSubject = normalized(facts.priorSubject || facts.prior_subject);
-    var against = normalized(facts.compareTo || facts.compare_to);
     var needs = plan.needs || [];
     var previousNeeds = (previousPlan && previousPlan.needs) || [];
     var target = null;
     if (priorValue && priorValue !== priorSubject) {
         for (var i = 0; i < needs.length && !target; i++) {
-            if (against && subjectsMatch(against, needs[i].subject)) {
-                target = needs[i];
-                break;
-            }
             for (var j = 0; j < previousNeeds.length; j++) {
                 var previous = previousNeeds[j];
                 if (!subjectsMatch(previous.subject, needs[i].subject)) {

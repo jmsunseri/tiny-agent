@@ -316,6 +316,31 @@ describe("web search provider fallback", () => {
 		expect(calls).toHaveLength(1);
 	});
 
+	it("falls back to Wikipedia when Brave is rate limited", async () => {
+		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		const calls = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			calls.push(url);
+			if (url.indexOf("api.search.brave.com") !== -1) {
+				callback(null, 429, "{}", { error: { status: 429, meta: { quota_limit: 2000, quota_current: 2001 } } });
+				return;
+			}
+			callback(null, 200, "{}", wikiResponse({
+				1: { index: 1, title: "Paris", extract: "Paris is the capital of France." },
+			}));
+		});
+
+		const found = await runSearch("capital of France");
+		expect(found.ok).toBe(true);
+		expect(found.data.source).toBe("wikipedia");
+		expect(found.text).toContain("Wikipedia: Paris");
+		expect(calls.some(url => url.indexOf("en.wikipedia.org") !== -1)).toBe(true);
+
+		const second = await runSearch("another question");
+		expect(second.ok).toBe(true);
+		expect(calls.filter(url => url.indexOf("api.search.brave.com") !== -1)).toHaveLength(1);
+	});
+
 	it("tells the user Wikipedia was searched when it has nothing", async () => {
 		http.getJson = reply(200, { batchcomplete: "" });
 		const found = await runSearch("some impossible topic");

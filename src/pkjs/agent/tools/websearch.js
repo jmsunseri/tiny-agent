@@ -67,7 +67,9 @@ function queryFor(args, ctx) {
 // process on a single queue rather than relying on the caller to be serial.
 // A slightly longer gap avoids a boundary race at exactly one second.
 var BRAVE_MIN_GAP_MS = 1100;
+var BRAVE_COOLDOWN_MS = 60 * 1000;
 var braveNextAt = 0;
+var braveCooldownUntil = 0;
 
 function scheduleBrave(callback) {
     var now = Date.now();
@@ -83,12 +85,21 @@ function scheduleBrave(callback) {
 
 function resetBraveRateLimit() {
     braveNextAt = 0;
+    braveCooldownUntil = 0;
 }
 
 function braveSearch(query, callback) {
     var key = settings.getBraveKey();
     var url = 'https://api.search.brave.com/res/v1/web/search?q=' +
         encodeURIComponent(query) + '&count=10&text_decorations=false&result_filter=web&extra_snippets=true';
+    if (braveCooldownUntil > Date.now()) {
+        callback({
+            code: 'brave-cooldown',
+            status: 429,
+            message: 'Brave is cooling down after a rate limit.'
+        });
+        return;
+    }
     scheduleBrave(function() {
         http.getJson(url, {
             'Accept': 'application/json',
@@ -100,6 +111,11 @@ function braveSearch(query, callback) {
         }
         if (status === 401 || status === 403) {
             callback({ code: 'brave-auth', status: status, message: 'Brave rejected the API key.' });
+            return;
+        }
+        if (status === 429) {
+            braveCooldownUntil = Date.now() + BRAVE_COOLDOWN_MS;
+            callback({ code: 'brave-rate', status: 429, message: 'Brave is rate limited.' });
             return;
         }
         if (status !== 200 || !json) {
@@ -180,9 +196,11 @@ function run(args, ctx, callback) {
         return;
     }
 
-    // Wikipedia is the free search option only when no Brave key is present.
-    // With a key, Brave is the sole provider: a failed or empty Brave search
-    // is reported as such rather than quietly answered from Wikipedia.
+    // Wikipedia is the free search option when no Brave key is present. With a
+    // key, Brave is normally the sole provider: a rejected key or an empty
+    // result is reported as such rather than quietly answered from Wikipedia.
+    // A 429 is the exception: the turn falls back to Wikipedia so a rate limit
+    // or an exhausted quota does not end the loop.
     if (!settings.getBraveKey()) {
         wikipediaSearch(query, callback);
         return;
@@ -191,6 +209,11 @@ function run(args, ctx, callback) {
     braveSearch(query, function(err, results) {
         if (err) {
             log.warn('websearch.brave.failed', err);
+            if (err.status === 429) {
+                log.info('websearch.brave.fallback', { code: err.code || 'brave-rate' });
+                wikipediaSearch(query, callback);
+                return;
+            }
             callback({ ok: false, error: err.message || 'Web search failed.' });
             return;
         }
@@ -228,6 +251,17 @@ exports.websearch = {
             ],
             instructions: 'A complete web search query that preserves every important term and qualifier from the request, including names, numbers, currencies, dates, and locations. Do not shorten the request to a keyword or drop words that change the question. For exchange-rate questions, include both currencies and the words "exchange rate".',
             acceptGrounded: true
+        },
+        // The same extraction call that builds the query also supplies the
+        // plan's subject and property. This gives a clean web turn a fact plan
+        // without a second model call.
+        subject: {
+            type: 'text',
+            instructions: 'The main person, thing, or event the question is about, using the user\'s words. Do not use a number, date, clock time, or location. Leave empty when the question names no subject.'
+        },
+        property: {
+            type: 'text',
+            instructions: 'The property or relation the question asks about, using a word from the request, for example population, height, price, release date, or status. Do not repeat the subject. Leave empty when there is no property.'
         }
     },
     required: ['query'],

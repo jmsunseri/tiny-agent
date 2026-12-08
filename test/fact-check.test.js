@@ -31,7 +31,7 @@ describe("fact check shadow", () => {
 			attribute: "population",
 			compareTo: "Tokyo",
 			priorValue: "14 million",
-		}, plan);
+		}, plan, { needs: [{ subject: "Tokyo", property: "population" }] });
 		expect(evidence).toHaveLength(1);
 		expect(evidence[0].subject).toBe("Tokyo");
 		expect(evidence[0].value).toBe("14 million");

@@ -32,6 +32,15 @@
   gate spaces every Brave call, including the missing-fact search and the e2e
   harness, so a turn cannot burst past the free plan's one-request-per-second
   rate. The 1.1 s gap leaves a margin at the one-second boundary.
+- **A Brave 429 falls back to Wikipedia.** An exhausted quota or a rate limit
+  no longer ends the turn. A 60-second cooldown skips further Brave attempts
+  and sends them straight to Wikipedia; a rejected key or an empty Brave result
+  is still reported. The keyless answer is weaker, but the loop continues.
+- **A clean web turn builds its fact plan from the search extraction.** The
+  same Clairic call that builds the query also names the subject and property,
+  so the plan is stored even when the resolver was not needed. The last
+  comparison-only fallback in evidence binding is gone; the previous plan is
+  the source of truth for a prior value.
 - **Web answers are read from the result, not a single extracted span.** For a
   value, news or comparison question the synthesis model now gets the focused
   result's full title and description. A comparison prefers the result whose

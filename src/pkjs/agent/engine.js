@@ -699,6 +699,28 @@ function isDeadline(err) {
     return !!(err && err.code === 'deadline');
 }
 
+// A clean web turn did not go through the resolver, so the same Clairic call
+// that builds the search query also supplies the subject and property. Merge
+// those with any resolver facts and keep the resulting plan for the next turn.
+function upgradePlanFromExtraction(ctx, args) {
+    if (!args || (!args.subject && !args.property)) {
+        return;
+    }
+    var facts = ctx.resolvedFacts || {};
+    var planFacts = {
+        reference: facts.reference || args.subject || '',
+        attribute: facts.attribute || args.property || '',
+        topic: facts.topic || args.subject || '',
+        compareTo: facts.compareTo || '',
+        priorValue: facts.priorValue || '',
+        priorSubject: facts.priorSubject || '',
+        place: facts.place || '',
+        relation: facts.relation || ''
+    };
+    ctx.factPlan = factCheck.buildPlan(ctx.resolvedPrompt || ctx.prompt, planFacts, ctx);
+    history.setFactPlan(ctx.factPlan);
+}
+
 function runFastPath(ctx, decision, state, callback) {
     var tool = tools.get(decision.tool);
     if (!tool) {
@@ -841,12 +863,18 @@ function runFastPath(ctx, decision, state, callback) {
                 if (typeof tool.onExtractIssue === 'function') {
                     var recovered = tool.onExtractIssue(extraction.issues, ctx);
                     if (recovered && recovered.args) {
+                        if (tool.name === 'websearch') {
+                            upgradePlanFromExtraction(ctx, recovered.args);
+                        }
                         execute(recovered.args);
                         return;
                     }
                 }
                 finish(templates.clarification(tool, extraction.issues), callback);
                 return;
+            }
+            if (tool.name === 'websearch') {
+                upgradePlanFromExtraction(ctx, extraction.args);
             }
             execute(extraction.args);
         });

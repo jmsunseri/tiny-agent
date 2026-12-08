@@ -121,6 +121,74 @@ describe("synthesis", () => {
 		expect(cloudflare.chat).toHaveBeenCalled();
 	});
 
+	it("builds a fact plan from the websearch extraction on a clean turn", async () => {
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: false,
+				needsContext: false,
+				decision: {
+					kind: "tool",
+					tool: "websearch",
+					needsSynthesis: true,
+					usesPrior: false,
+					reason: "confident",
+					targetKind: "value",
+					polar: false,
+				},
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, {
+				args: {
+					query: "Tokyo population",
+					subject: "Tokyo",
+					property: "population",
+				},
+				issues: [],
+			});
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [{
+						title: "Tokyo",
+						description: "Tokyo has about 14 million people.",
+					}],
+				},
+				text: "Tokyo.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				noSource: false,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		cloudflare.chat = vi.fn(function(model, messages, schemas, options, callback) {
+			callback(null, { text: "Tokyo has about 14 million people." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "What is the population of Tokyo?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		expect(controller.extractFacts).not.toHaveBeenCalled();
+		const plan = history.getFactPlan();
+		expect(plan.needs[0].subject).toBe("Tokyo");
+		expect(plan.needs[0].property).toBe("population");
+	});
+
 	it("gives synthesis the full focused result for a comparison", async () => {
 		let controllerState = null;
 		let synthesisMessages = null;
@@ -1387,8 +1455,13 @@ describe("synthesis", () => {
 			}
 			callback({
 				ok: true,
-				data: { results: [{ title: "Schedule", description: "Next game is December 6." }] },
-				text: "Schedule",
+				data: {
+					results: [{
+						title: "New Orleans Saints schedule",
+						description: "Next game is December 6.",
+					}],
+				},
+				text: "New Orleans Saints schedule",
 			});
 		};
 		controller.decide = function(ctx, tool, result, callback) {

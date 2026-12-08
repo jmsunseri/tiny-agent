@@ -4,7 +4,9 @@ Status: phase 2 in progress. The plan, evidence and coverage check is logged and
 can be replayed from an e2e report. For a multi-need web answer, a result whose
 description states every side now becomes the evidence set, and a complete
 result keeps the turn on the fast path instead of searching again or entering
-the chat loop. The single-need path is unchanged.
+the chat loop. The shadow ledger also reads the value written next to each
+subject in the selected snippet, so the pair report shows every need satisfied
+without an extra model call. The single-need path is unchanged.
 
 The comparison path is a local solution to a more general problem: before the
 agent can answer, it has to know which facts the answer depends on, which of

@@ -8,8 +8,11 @@
   conflicting. `npm run eval:facts` replays an e2e report through the same
   check. For a multi-need web answer, a result whose description states every
   side becomes the evidence set, and a complete result keeps the turn on the
-  fast path instead of searching again or entering the chat loop. The
-  comparison-specific result picker is gone; the generic needs decide.
+  fast path instead of searching again or entering the chat loop. The shadow
+  ledger also reads the value written next to each subject in the selected
+  snippet, so the pairs report every need satisfied without an extra model
+  call. The comparison-specific result picker is gone; the generic needs
+  decide.
 - **Web answers are read from the result, not a single extracted span.** For a
   value, news or comparison question the synthesis model now gets the focused
   result's full title and description. A comparison prefers the result whose

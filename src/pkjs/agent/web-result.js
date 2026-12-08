@@ -73,12 +73,6 @@ function sourceCandidates(answerSource, answerSources) {
     return out;
 }
 
-function mentions(value, needle) {
-    var text = String(value || '').toLowerCase();
-    var wanted = String(needle || '').toLowerCase();
-    return !!wanted && text.indexOf(wanted) !== -1;
-}
-
 // A comparison needs both sides. Clef's source choice can be a ratio-shaped
 // title that names the cities but gives only one measurement ("Tokyo vs Osaka:
 // 9.8x Bigger"), while another result states both values ("Tokyo: 13.18
@@ -128,22 +122,16 @@ function itemOrder(all, next) {
     return order;
 }
 
-function countNumbers(value) {
-    var matches = String(value || '').match(/\d+(?:[.,]\d+)?/g);
-    return matches ? matches.length : 0;
-}
-
 function coversAll(item, needs) {
-    var description = item && item.description ? item.description : '';
-    for (var i = 0; i < needs.length; i++) {
-        if (needs[i].subject && !mentions(description, needs[i].subject)) {
+    // The snippet must name each side and state a value for it. A title can
+    // name both cities while its description gives only one measurement.
+    var values = factCheck.valuesFor(item, needs);
+    for (var i = 0; i < values.length; i++) {
+        if (!values[i]) {
             return false;
         }
     }
-    // A title can name both cities while its description gives only one
-    // measurement. Requiring a number for each side keeps that result from
-    // becoming the comparison evidence.
-    return countNumbers(description) >= needs.length;
+    return true;
 }
 
 // A multi-need question (a comparison, a multi-hop follow-up) prefers a result

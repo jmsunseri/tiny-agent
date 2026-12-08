@@ -67,6 +67,41 @@ describe("fact check shadow", () => {
 		expect(extracted.satisfied).toContain("need-subject");
 	});
 
+	it("reads the value written next to each subject", () => {
+		const text = "Osaka vs Tokyo: Population - Tokyo: 13.18 million; Osaka: 2.6 million.";
+		expect(factCheck.findValue(text, "Osaka")).toBe("2.6 million");
+		expect(factCheck.findValue(text, "Tokyo")).toBe("13.18 million");
+	});
+
+	it("creates structured evidence from the result for each need", () => {
+		const result = {
+			data: {
+				source: "brave",
+				results: [{
+					title: "Osaka vs Tokyo",
+					description: "Tokyo: 13.18 million; Osaka: 2.6 million.",
+				}],
+			},
+		};
+		const plan = factCheck.buildPlan("How much smaller is Osaka?", {
+			reference: "Osaka",
+			attribute: "population",
+			compareTo: "Tokyo",
+			relation: "compare",
+			priorValue: "14 million",
+		}, {});
+		const evidence = factCheck.evidenceFromResult(result, plan);
+		expect(evidence.some(item => item.subject === "Osaka" && item.value === "2.6 million")).toBe(true);
+		expect(evidence.some(item => item.subject === "Tokyo" && item.value === "13.18 million")).toBe(true);
+		const coverage = factCheck.coverage(plan, factCheck.evidenceFromFacts({
+			reference: "Osaka",
+			attribute: "population",
+			compareTo: "Tokyo",
+			priorValue: "14 million",
+		}).concat(evidence));
+		expect(coverage.satisfied).toEqual(expect.arrayContaining(["need-subject", "need-against"]));
+	});
+
 	it("reports a missing need when no evidence names the subject", () => {
 		const plan = factCheck.buildPlan("When was the Pebble released?", {
 			reference: "Pebble",
@@ -95,6 +130,12 @@ describe("fact check shadow", () => {
 	it("agrees on rounded measurements but not on whole-number changes", () => {
 		expect(factCheck.valuesAgree("14 million", "13.18 million")).toBe(true);
 		expect(factCheck.valuesAgree("2.6 million", "2.8 million")).toBe(true);
+		expect(factCheck.valuesAgree("2,808,624", "2,828,297")).toBe(true);
 		expect(factCheck.valuesAgree("2009", "2019")).toBe(false);
+	});
+
+	it("reads thousands separators as one number", () => {
+		expect(factCheck.findValue("Population: 2,808,624 people", "Population"))
+			.toBe("2,808,624 people");
 	});
 });

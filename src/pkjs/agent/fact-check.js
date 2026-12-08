@@ -121,6 +121,77 @@ function evidenceFromFacts(facts) {
     return out;
 }
 
+/**
+ * Find the value written for a subject in a snippet. The last occurrence is
+ * used because a title often names both sides while the description carries
+ * the measurements ("Osaka vs Tokyo: ... Osaka: 2.6 million"). No word list:
+ * the subject is the plan's own text and the value is the nearest number plus
+ * its following unit/scale word.
+ */
+function findValue(text, subject) {
+    var haystack = normalized(text);
+    var wanted = normalized(subject);
+    if (!haystack || !wanted) {
+        return '';
+    }
+    var lowerText = lower(haystack);
+    var lowerWanted = lower(wanted);
+    var index = -1;
+    var matchLength = 0;
+    var from = 0;
+    while (from <= lowerText.length) {
+        var at = lowerText.indexOf(lowerWanted, from);
+        if (at === -1) {
+            break;
+        }
+        index = at;
+        matchLength = lowerWanted.length;
+        from = at + lowerWanted.length;
+    }
+    if (index === -1 && wanted.indexOf(' ') !== -1) {
+        var words = wanted.split(' ');
+        for (var i = words.length - 1; i >= 0; i--) {
+            if (words[i].length < 2) {
+                continue;
+            }
+            var word = lower(words[i]);
+            from = 0;
+            while (from <= lowerText.length) {
+                var found = lowerText.indexOf(word, from);
+                if (found === -1) {
+                    break;
+                }
+                index = found;
+                matchLength = word.length;
+                from = found + word.length;
+            }
+            if (index !== -1) {
+                break;
+            }
+        }
+    }
+    if (index === -1) {
+        return '';
+    }
+    var rest = haystack.slice(index + matchLength);
+    var number = rest.match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/);
+    if (!number) {
+        return '';
+    }
+    var after = rest.slice(number.index + String(number[0]).length);
+    var suffix = after.match(/^\s*([^\s,.;:()\[\]{}·•]+)/);
+    return normalized(number[0] + (suffix ? ' ' + suffix[1] : ''));
+}
+
+function valuesFor(item, needs) {
+    var text = item && item.description ? item.description : '';
+    var out = [];
+    for (var i = 0; i < (needs || []).length; i++) {
+        out.push(findValue(text, needs[i].subject));
+    }
+    return out;
+}
+
 function firstResult(result) {
     var data = result && result.data ? result.data : {};
     var results = data.results || [];
@@ -134,26 +205,45 @@ function firstResult(result) {
  * Evidence from a focused or full web result. The raw text is enough to show
  * that a subject is present; a structured value comes from an extraction.
  */
-function evidenceFromResult(result) {
+function evidenceFromResult(result, plan) {
     var data = result && result.data ? result.data : {};
     var results = data.results || [];
+    var needs = (plan && plan.needs) || [];
     var out = [];
     for (var i = 0; i < results.length && i < 3; i++) {
         var item = results[i] || {};
+        var source = {
+            kind: data.source === 'page' ? 'page' : 'snippet',
+            title: normalized(item.title),
+            url: item.url || '',
+            query: normalized(data.query)
+        };
         out.push({
             id: 'result-' + (i + 1),
             subject: '',
             property: '',
             value: '',
-            source: {
-                kind: data.source === 'page' ? 'page' : 'snippet',
-                title: normalized(item.title),
-                url: item.url || '',
-                query: normalized(data.query)
-            },
+            source: source,
             raw: normalized((item.title || '') + ': ' + (item.description || '')),
             asOf: ''
         });
+        // The same snippet can carry a structured value for each need. Keep
+        // the raw result too: a bad extraction must not remove the evidence.
+        var values = valuesFor(item, needs);
+        for (var n = 0; n < needs.length; n++) {
+            if (!values[n]) {
+                continue;
+            }
+            out.push({
+                id: 'result-' + (i + 1) + '-need-' + (n + 1),
+                subject: needs[n].subject,
+                property: needs[n].property,
+                value: values[n],
+                source: source,
+                raw: normalized(item.description),
+                asOf: ''
+            });
+        }
     }
     if (!out.length && result && result.text) {
         out.push({
@@ -197,16 +287,22 @@ function subjectMatches(needValue, evidence) {
     if (!needValue.subject) {
         return true;
     }
-    var text = [evidence.subject, evidence.raw].join(' ');
-    return contains(text, needValue.subject);
+    if (evidence.subject) {
+        return contains(evidence.subject, needValue.subject) ||
+            contains(needValue.subject, evidence.subject);
+    }
+    return contains(evidence.raw, needValue.subject);
 }
 
 function propertyMatches(needValue, evidence) {
     if (!needValue.property) {
         return true;
     }
-    var text = [evidence.property, evidence.raw].join(' ');
-    return contains(text, needValue.property);
+    if (evidence.property) {
+        return contains(evidence.property, needValue.property) ||
+            contains(needValue.property, evidence.property);
+    }
+    return contains(evidence.raw, needValue.property);
 }
 
 function scaleSuffix(value) {
@@ -222,15 +318,15 @@ function valuesAgree(left, right) {
             return true;
         }
         // The same scale word or unit ("million", "meters", and so on) lets a
-        // rounded measurement differ a little. A bare whole number, such as a
-        // year, must match exactly.
+        // rounded measurement differ a little. A large whole number is usually
+        // a population or another measurement, so the same tolerance applies.
+        // A small bare whole number, such as a year, must match exactly.
         var suffixA = scaleSuffix(left);
         var suffixB = scaleSuffix(right);
-        if (!suffixA || suffixA !== suffixB) {
-            return false;
-        }
         var high = Math.max(Math.abs(a), Math.abs(b));
-        return high > 0 && Math.abs(a - b) / high <= 0.10;
+        var measured = (suffixA && suffixA === suffixB) ||
+            (Math.abs(a) >= 10000 && Math.abs(b) >= 10000);
+        return measured && high > 0 && Math.abs(a - b) / high <= 0.10;
     }
     var x = lower(left);
     var y = lower(right);
@@ -295,7 +391,7 @@ function summarize(prompt, facts, ctx, result, found) {
     var plan = buildPlan(prompt, facts, ctx);
     var evidence = evidenceFromFacts(facts)
         .concat(evidenceFromExtraction(facts, found, result))
-        .concat(evidenceFromResult(result));
+        .concat(evidenceFromResult(result, plan));
     return {
         prompt: normalized(prompt),
         relation: plan.relation,
@@ -316,6 +412,8 @@ function summarize(prompt, facts, ctx, result, found) {
 }
 
 exports.buildPlan = buildPlan;
+exports.findValue = findValue;
+exports.valuesFor = valuesFor;
 exports.evidenceFromFacts = evidenceFromFacts;
 exports.evidenceFromResult = evidenceFromResult;
 exports.evidenceFromExtraction = evidenceFromExtraction;

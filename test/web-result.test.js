@@ -61,6 +61,27 @@ describe("evidence result", () => {
 		expect(evidence.data.results[0].title).toContain("What is the difference?");
 	});
 
+	it("attaches the values for both sides to the selected result", () => {
+		const result = source();
+		const plan = {
+			needs: [
+				{ subject: "Osaka", property: "population" },
+				{ subject: "Tokyo", property: "population" },
+			],
+		};
+		const selected = webResult.evidenceResult(
+			result,
+			focused(result, 1),
+			{ answerSource: 1, answerSources: [{ index: 1, probability: 0.5 }] },
+			plan
+		);
+		webResult.attachEvidence(selected, plan);
+		expect(selected.data.evidence).toEqual([
+			{ subject: "Osaka", property: "population", value: "2.6 million" },
+			{ subject: "Tokyo", property: "population", value: "13.18 million" },
+		]);
+	});
+
 	it("finds the side that no result even names", () => {
 		const result = {
 			data: {

@@ -70,6 +70,24 @@ describe("web search synthesis payload", () => {
 		expect(payload.results[0].description).toBe("Gulf Coast Sports & Entertainment Network");
 	});
 
+	it("carries the structured evidence list into synthesis", () => {
+		const payload = websearch.synthesisData({
+			data: {
+				results: [{ title: "Osaka vs Tokyo", description: "Tokyo: 13.18 million; Osaka: 2.6 million." }],
+				evidence: [
+					{ subject: "Osaka", property: "population", value: "2.6 million" },
+					{ subject: "Tokyo", property: "population", value: "13.18 million" },
+				],
+			},
+		});
+		expect(payload.evidence).toHaveLength(2);
+		expect(payload.evidence[0].value).toBe("2.6 million");
+		const note = websearch.synthesisNote({
+			data: { evidence: payload.evidence },
+		});
+		expect(note).toContain("evidence list");
+	});
+
 	it("feeds the projection to the synthesis prompt", () => {
 		const messages = engine.synthesisMessages("what is the Moddable SDK?", websearch, result);
 		const user = messages[1].content;

@@ -23,6 +23,11 @@
   has the same subject and property (a comparison carries the same property
   even when the request words differ). A release date from p4 no longer
   masquerades as the company's later status in the shadow ledger.
+- **Multi-need evidence reaches synthesis.** When a result states every side of
+  the plan, the selected result now carries a compact `evidence` list into the
+  synthesis payload. The raw title and description stay alongside it; the list
+  only restates the values the generic extractor found, so a bad extraction
+  cannot remove the source text.
 - **Web answers are read from the result, not a single extracted span.** For a
   value, news or comparison question the synthesis model now gets the focused
   result's full title and description. A comparison prefers the result whose

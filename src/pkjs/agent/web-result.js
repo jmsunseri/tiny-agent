@@ -137,6 +137,52 @@ function coversAll(item, needs) {
 // A need is missing when no result even names its subject. A named subject
 // without a readable value is ambiguous, not missing, and is left to
 // synthesis rather than spending another search.
+// A multi-need result can carry a compact evidence list into synthesis. The
+// raw title and description stay in the payload; this only restates the values
+// the generic extractor found for the plan's needles.
+function attachEvidence(result, plan) {
+    if (!result || !result.data || !plan || plan.needs.length < 2) {
+        return result;
+    }
+    var items = factCheck.evidenceFromResult(result, plan);
+    var evidence = [];
+    var seen = {};
+    for (var i = 0; i < items.length; i++) {
+        var item = items[i];
+        if (!item.subject || !item.value) {
+            continue;
+        }
+        var key = item.subject.toLowerCase() + '\n' +
+            (item.property || '').toLowerCase() + '\n' + item.value.toLowerCase();
+        if (seen[key]) {
+            continue;
+        }
+        seen[key] = true;
+        evidence.push({
+            subject: item.subject,
+            property: item.property,
+            value: item.value
+        });
+    }
+    var complete = plan.needs.length > 0;
+    for (var n = 0; n < plan.needs.length && complete; n++) {
+        var need = plan.needs[n];
+        var found = false;
+        for (var e = 0; e < evidence.length; e++) {
+            if (evidence[e].subject === need.subject &&
+                evidence[e].property === need.property) {
+                found = true;
+                break;
+            }
+        }
+        complete = found;
+    }
+    if (complete) {
+        result.data.evidence = evidence;
+    }
+    return result;
+}
+
 function missingNeeds(plan, webResult) {
     var needs = (plan && plan.needs) || [];
     var results = (webResult && webResult.data && webResult.data.results) || [];
@@ -435,6 +481,7 @@ function handle(ctx, tool, result, usedArgs, deps) {
                 next,
                 ctx.factPlan || factCheck.buildPlan(ctx.resolvedPrompt || ctx.prompt,
                     ctx.resolvedFacts, ctx));
+            attachEvidence(focusedAnswer, ctx.factPlan);
             if (ctx.resolvedFacts && ctx.resolvedFacts.reference) {
                 rememberEvent(ctx, focusedAnswer, webResult, null, null);
             }
@@ -700,6 +747,7 @@ function handle(ctx, tool, result, usedArgs, deps) {
                     complete = coversAll(coveredResults[c], ctx.factPlan.needs);
                 }
                 if (complete) {
+                    attachEvidence(covered, ctx.factPlan);
                     traceFacts(ctx, covered, null);
                     synthesizeResult(covered, false, args);
                     return;
@@ -785,6 +833,7 @@ exports.focusResult = focusResult;
 exports.sourceCandidates = sourceCandidates;
 exports.factResult = factResult;
 exports.evidenceResult = evidenceResult;
+exports.attachEvidence = attachEvidence;
 exports.missingNeeds = missingNeeds;
 exports.missingQuery = missingQuery;
 exports.usableResolvedQuery = usableResolvedQuery;

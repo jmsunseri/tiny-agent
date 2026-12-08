@@ -203,6 +203,7 @@ describe("synthesis", () => {
 		const userMessage = synthesisMessages[synthesisMessages.length - 1].content;
 		expect(userMessage).toContain("Osaka vs Tokyo: What is the difference?");
 		expect(userMessage).toContain("Tokyo: 13.18 million; Osaka: 2.6 million");
+		expect(userMessage).toContain('"evidence"');
 		expect(userMessage).not.toContain("9.8x Bigger");
 		expect(synthesisMessages[0].content).toContain("Compared with: Tokyo");
 		expect(synthesisMessages[0].content).toContain("value for each side");

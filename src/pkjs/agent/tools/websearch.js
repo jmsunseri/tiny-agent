@@ -224,12 +224,19 @@ exports.websearch = {
                 description: resultText(raw[i], limit)
             });
         }
-        return { results: results };
+        var payload = { results: results };
+        if (data.evidence && data.evidence.length) {
+            payload.evidence = data.evidence;
+        }
+        return payload;
     },
     synthesisNote: function(result) {
         var source = result && result.data && result.data.source;
         if (source === 'wikipedia') {
             return 'If the article text does not answer the question, reply exactly: "I searched Wikipedia but nothing came up." Do not guess.';
+        }
+        if (result && result.data && result.data.evidence && result.data.evidence.length) {
+            return 'The result includes an evidence list restating the values for each side. Use it to compare those values; do not invent a value that is not in the result. If no result gives the requested value, say you could not find an answer instead of guessing.';
         }
         return 'If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing.';
     },

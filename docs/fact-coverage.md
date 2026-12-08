@@ -12,7 +12,9 @@ controller again; a named subject without a readable value is left to
 synthesis. Time and date questions keep their existing date-query path. The
 last web plan is stored in history, so a previous value binds to a need only
 when its subject and property agree; a comparison carries the same property
-across both sides even when the request words differ.
+across both sides even when the request words differ. When a multi-need result
+states every side, a compact `evidence` list is attached to the synthesis
+payload next to the raw title and description.
 
 The comparison path is a local solution to a more general problem: before the
 agent can answer, it has to know which facts the answer depends on, which of

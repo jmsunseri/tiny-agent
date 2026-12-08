@@ -14,6 +14,7 @@ var timeConvert = require('./time-convert');
 var timeWindow = require('./time-window');
 var history = require('./history');
 var eventTime = require('./event-time');
+var factCheck = require('./fact-check');
 var text = require('./text');
 var log = require('./log');
 
@@ -316,6 +317,22 @@ function needsTimeFacts(ctx) {
     return !!ctx && (ctx.targetKind === 'time' || (ctx.polar && !!ctx.timeWindow));
 }
 
+// Shadow measurement for docs/fact-coverage.md. It only logs; the answer path
+// above is unchanged.
+function traceFacts(ctx, result, found) {
+    try {
+        log.info('facts.shadow', factCheck.summarize(
+            ctx.resolvedPrompt || ctx.prompt,
+            ctx.resolvedFacts,
+            ctx,
+            result,
+            found
+        ));
+    } catch (error) {
+        log.warn('facts.shadow.failed', error);
+    }
+}
+
 function onExtractIssue(issues, ctx) {
     for (var i = 0; i < issues.length; i++) {
         if (issues[i].field === 'query') {
@@ -364,6 +381,7 @@ function handle(ctx, tool, result, usedArgs, deps) {
             if (ctx.resolvedFacts && ctx.resolvedFacts.reference) {
                 rememberEvent(ctx, focusedAnswer, webResult, null, null);
             }
+            traceFacts(ctx, focusedAnswer, null);
             synthesizeResult(focusedAnswer, false, args);
             return;
         }
@@ -482,7 +500,9 @@ function handle(ctx, tool, result, usedArgs, deps) {
                     converted: converted ? converted.text : '',
                     position: position
                 });
-                synthesizeResult(factResult(focused, found, converted, false), false, args);
+                var answer = factResult(focused, found, converted, false);
+                traceFacts(ctx, answer, found);
+                synthesizeResult(answer, false, args);
             });
         }
 

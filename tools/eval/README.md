@@ -54,6 +54,7 @@ npm run eval:find-phone # Find My Phone routing, action extraction and phone bri
 npm run eval:smart-home # smart-home device catalog, Clef device/action, Clairic values and plugin calls
 npm run eval:messages # messaging routing, recipient/text extraction and Beeper bridge calls
 npm run eval:context  # context disclosure: history leakage and controller payload size
+npm run eval:facts    # replay an e2e report through shadow fact plan/evidence/coverage
 npm run eval:e2e      # full agent turns with start-to-final-reply timing
 npm run eval:score    # one model across the chat-dependent families (score card)
 npm run eval:dashboard # build a static HTML dashboard from tools/eval/out

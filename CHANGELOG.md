@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fact coverage runs in shadow mode.** `fact-check.js` turns the resolved
+  facts into needs, collects history and web evidence, and logs whether each
+  need is satisfied, ambiguous, missing or conflicting. `npm run eval:facts`
+  replays an e2e report through the same check, so the gap between an answer
+  and the facts behind it is visible without changing any reply.
 - **Web answers are read from the result, not a single extracted span.** For a
   value, news or comparison question the synthesis model now gets the focused
   result's full title and description. A comparison prefers the result whose

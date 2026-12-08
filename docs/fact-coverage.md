@@ -1,6 +1,7 @@
 # Fact needs, evidence and coverage
 
-Status: design note. No runtime behaviour changes yet.
+Status: shadow mode. The plan, evidence and coverage check is logged and can be
+replayed from an e2e report; it does not change an answer yet.
 
 The comparison path is a local solution to a more general problem: before the
 agent can answer, it has to know which facts the answer depends on, which of

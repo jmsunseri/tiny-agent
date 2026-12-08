@@ -25,6 +25,7 @@
     "eval:smart-home": "node tools/eval/smart-home-check.mjs",
     "eval:context": "node tools/eval/context-check.mjs",
     "eval:e2e": "node tools/eval/e2e.mjs",
+    "eval:facts": "node tools/eval/fact-check.mjs",
     "eval:scopes": "node tools/eval/e2e.mjs --scopes",
     "eval:calc": "node tools/eval/e2e.mjs --calc",
     "eval:notes:e2e": "node tools/eval/e2e.mjs --notes",

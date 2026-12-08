@@ -60,19 +60,35 @@ function resolvedFromRouter(trace) {
 
 function factsFromTrace(trace) {
     const resolver = trace.find(step => step.step === 'clairic' && step.stage === 'resolver');
-    if (!resolver) {
+    if (resolver) {
+        const router = resolvedFromRouter(trace);
+        return {
+            reference: router.reference,
+            attribute: router.attribute,
+            compareTo: router.compareTo,
+            priorValue: router.priorValue,
+            priorSubject: traceValue(resolver, 'prior_subject'),
+            topic: router.topic,
+            place: router.place,
+            relation: traceValue(resolver, 'relation')
+        };
+    }
+    // A clean web turn gets its plan from the websearch extraction, not the
+    // resolver. Read that same call so the replay covers clean turns too.
+    const extraction = trace.find(step => step.step === 'clairic' && step.stage === 'extract' &&
+        step.answers && (step.answers.subject || step.answers.property));
+    if (!extraction) {
         return null;
     }
-    const router = resolvedFromRouter(trace);
     return {
-        reference: router.reference,
-        attribute: router.attribute,
-        compareTo: router.compareTo,
-        priorValue: router.priorValue,
-        priorSubject: traceValue(resolver, 'prior_subject'),
-        topic: router.topic,
-        place: router.place,
-        relation: traceValue(resolver, 'relation')
+        reference: traceValue(extraction, 'subject'),
+        attribute: traceValue(extraction, 'property'),
+        compareTo: '',
+        priorValue: '',
+        priorSubject: '',
+        topic: traceValue(extraction, 'subject'),
+        place: '',
+        relation: ''
     };
 }
 
@@ -109,38 +125,37 @@ function toolResult(trace) {
     return null;
 }
 
-function webTurn(item) {
-    const turns = item.turns || [];
-    for (let i = turns.length - 1; i >= 0; i--) {
-        const trace = turns[i].trace || [];
-        const result = toolResult(trace);
-        if (result) {
-            return { turn: turns[i], trace, result };
-        }
-    }
-    return null;
-}
-
 const rows = [];
 for (const item of report.cases || []) {
-    const web = webTurn(item);
-    if (!web) continue;
-    const facts = factsFromTrace(web.trace);
-    if (!facts) continue;
-    const ctx = preflightContext(web.trace);
-    const summary = factCheck.summarize(
-        web.turn.prompt,
-        facts,
-        ctx,
-        web.result,
-        foundFromTrace(web.trace)
-    );
-    rows.push({
-        caseId: item.id,
-        prompt: web.turn.prompt,
-        reply: web.turn.reply,
-        summary
-    });
+    let previousPlan = null;
+    for (const turn of item.turns || []) {
+        const trace = turn.trace || [];
+        const result = toolResult(trace);
+        if (!result) continue;
+        const facts = factsFromTrace(trace);
+        if (!facts) continue;
+        const ctx = preflightContext(trace);
+        // The runtime keeps the last web plan across intervening turns; replay
+        // does the same so a prior value binds to the need it answered.
+        ctx.previousPlan = previousPlan;
+        const summary = factCheck.summarize(
+            turn.prompt,
+            facts,
+            ctx,
+            result,
+            foundFromTrace(trace)
+        );
+        previousPlan = {
+            needs: summary.needs,
+            relation: summary.relation
+        };
+        rows.push({
+            caseId: item.id,
+            prompt: turn.prompt,
+            reply: turn.reply,
+            summary
+        });
+    }
 }
 
 if (JSON_OUT) {
@@ -149,7 +164,7 @@ if (JSON_OUT) {
 }
 
 console.log('report: ' + reportPath);
-console.log('web turns with resolver facts: ' + rows.length);
+console.log('web turns with a fact plan: ' + rows.length);
 console.log('');
 
 for (const row of rows) {

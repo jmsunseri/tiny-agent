@@ -12,9 +12,11 @@ var log = require('../log');
 var text = require('../text');
 
 var API_BASE = 'https://en.wikipedia.org/w/api.php';
-var MAX_RESULTS = 3;
+var MAX_RESULTS = 2;
 var MAX_QUERY_CHARS = 300;
-var MAX_EXTRACT_CHARS = 1000;
+// The plain-text extract must reach the infobox-adjacent prose: a player's
+// height often appears well after the intro. Keep a page-sized budget.
+var MAX_EXTRACT_CHARS = 5000;
 
 var OPENERS = [
     /^\s*(?:please\s+)?(?:can you\s+)?(?:tell me(?:\s+about)?|search(?:\s+for)?|look up)\s+(?:the\s+)?/i,
@@ -52,7 +54,7 @@ function resultUrl(query) {
     return API_BASE +
         '?action=query&generator=search&gsrsearch=' + encodeURIComponent(query) +
         '&gsrlimit=' + MAX_RESULTS +
-        '&prop=extracts&exintro=1&explaintext=1&exsentences=6' +
+        '&prop=extracts&explaintext=1' +
         '&exlimit=' + MAX_RESULTS +
         '&format=json&utf8=1&redirects=1&origin=*';
 }
@@ -115,7 +117,73 @@ function search(query, callback) {
     });
 }
 
+function opensearch(query, callback) {
+    var url = API_BASE +
+        '?action=opensearch&search=' + encodeURIComponent(query) +
+        '&limit=1&format=json&origin=*';
+    http.getJson(url, null, 20000, function(err, status, body, json) {
+        if (err) {
+            callback(err);
+            return;
+        }
+        if (status !== 200 || !json || !json[1] || !json[1].length) {
+            callback({ code: 'wikipedia-empty', message: 'Wikipedia found no matching articles.' });
+            return;
+        }
+        callback(null, String(json[1][0]));
+    });
+}
+
+function page(title, callback) {
+    var url = API_BASE +
+        '?action=query&titles=' + encodeURIComponent(title) +
+        '&prop=extracts&explaintext=1&exlimit=1' +
+        '&format=json&utf8=1&redirects=1&origin=*';
+    http.getJson(url, null, 20000, function(err, status, body, json) {
+        if (err) {
+            callback(err);
+            return;
+        }
+        if (status !== 200 || !json) {
+            callback({
+                code: 'wikipedia-http',
+                status: status,
+                message: 'Wikipedia did not answer (HTTP ' + status + ').'
+            });
+            return;
+        }
+        var results = parseResults(json);
+        if (!results.length) {
+            callback({ code: 'wikipedia-empty', message: 'Wikipedia found no matching articles.' });
+            return;
+        }
+        callback(null, results[0]);
+    });
+}
+
+// Resolve a spoken subject to the exact article title before reading it. A
+// search for "Trey Murphy" ranks the Pelicans team page above the player;
+// opensearch returns "Trey Murphy III" directly.
+function subjectSearch(subject, callback) {
+    opensearch(subject, function(err, title) {
+        if (err || !title) {
+            search(subject, callback);
+            return;
+        }
+        page(title, function(pageErr, result) {
+            if (pageErr || !result) {
+                search(subject, callback);
+                return;
+            }
+            callback(null, { query: subject, results: [result] });
+        });
+    });
+}
+
 exports.search = search;
+exports.subjectSearch = subjectSearch;
+exports.opensearch = opensearch;
+exports.page = page;
 exports.searchText = searchText;
 exports.clean = clean;
 exports.parseResults = parseResults;

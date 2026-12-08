@@ -167,32 +167,92 @@ function firstResultText(source, results) {
     return prefix + first.title + '. ' + resultText(first);
 }
 
-function wikipediaSearch(query, callback) {
-    wikipedia.search(query, function(err, data) {
-        if (!err && data && data.results && data.results.length) {
-            var results = data.results;
+function wikipediaQueries(args, ctx) {
+    var subject = String(args && args.subject || '').replace(/^\s+|\s+$/g, '');
+    var against = String(args && args.against || '').replace(/^\s+|\s+$/g, '');
+    if (against && against.toLowerCase() === subject.toLowerCase()) {
+        against = '';
+    }
+    if (subject && against) {
+        // One page per side. A combined query often returns the team or an
+        // unrelated event instead of the two player articles.
+        return [subject, against];
+    }
+    return [wikipediaQuery(args, ctx)];
+}
+
+function wikipediaSearch(args, ctx, callback) {
+    var queries = wikipediaQueries(args, ctx);
+    var results = [];
+    var failures = [];
+    var index = 0;
+    var perQuery = queries.length > 1 ? 1 : 2;
+    var useSubject = queries.length > 1 ||
+        !!(args && args.subject && queries[0] === args.subject);
+    var fetcher = useSubject ? wikipedia.subjectSearch : wikipedia.search;
+
+    function finish() {
+        if (results.length) {
             log.info('websearch.result', {
-                query: query,
+                query: queries.join(' | '),
                 source: 'wikipedia',
                 count: results.length
             });
             callback({
                 ok: true,
-                data: { query: query, source: 'wikipedia', results: results },
+                data: {
+                    query: queries.join(' | '),
+                    source: 'wikipedia',
+                    results: results
+                },
                 text: firstResultText('wikipedia', results)
             });
             return;
         }
-
-        log.warn('websearch.wikipedia.failed', err || { code: 'wikipedia-empty' });
-        var empty = !err || err.code === 'wikipedia-empty';
+        log.warn('websearch.wikipedia.failed', failures);
+        var empty = failures.length && failures.every(function(item) {
+            return !item || item.code === 'wikipedia-empty';
+        });
         callback({
             ok: false,
             error: empty ?
                 'I searched Wikipedia but nothing came up. Add a Brave Search API key in settings for better results.' :
                 'I couldn\'t reach Wikipedia. Add a Brave Search API key in settings for better results.'
         });
-    });
+    }
+
+    function next() {
+        if (index >= queries.length || results.length >= 2) {
+            finish();
+            return;
+        }
+        var query = queries[index++];
+        fetcher(query, function(err, data) {
+            if (err) {
+                failures.push(err);
+            } else if (data && data.results) {
+                var list = data.results;
+                var added = 0;
+                for (var i = 0; i < list.length && added < perQuery && results.length < 2; i++) {
+                    var item = list[i];
+                    var seen = false;
+                    for (var j = 0; j < results.length; j++) {
+                        if (results[j].title === item.title) {
+                            seen = true;
+                            break;
+                        }
+                    }
+                    if (!seen) {
+                        results.push(item);
+                        added++;
+                    }
+                }
+            }
+            next();
+        });
+    }
+
+    next();
 }
 
 function run(args, ctx, callback) {
@@ -208,7 +268,7 @@ function run(args, ctx, callback) {
     // A 429 is the exception: the turn falls back to Wikipedia so a rate limit
     // or an exhausted quota does not end the loop.
     if (!settings.getBraveKey()) {
-        wikipediaSearch(wikipediaQuery(args, ctx), callback);
+        wikipediaSearch(args, ctx, callback);
         return;
     }
 
@@ -217,7 +277,7 @@ function run(args, ctx, callback) {
             log.warn('websearch.brave.failed', err);
             if (err.status === 429) {
                 log.info('websearch.brave.fallback', { code: err.code || 'brave-rate' });
-                wikipediaSearch(wikipediaQuery(args, ctx), callback);
+                wikipediaSearch(args, ctx, callback);
                 return;
             }
             callback({ ok: false, error: err.message || 'Web search failed.' });
@@ -284,7 +344,8 @@ exports.websearch = {
     synthesisData: function(result) {
         var data = result.data || {};
         var raw = data.results || [];
-        var limit = data.source === 'page' ? MAX_PAGE_TEXT : MAX_RESULT_TEXT;
+        var limit = data.source === 'page' || data.source === 'wikipedia' ?
+            MAX_PAGE_TEXT : MAX_RESULT_TEXT;
         var results = [];
         for (var i = 0; i < raw.length; i++) {
             results.push({
@@ -324,6 +385,7 @@ exports.websearch = {
 
 exports.queryFor = queryFor;
 exports.wikipediaQuery = wikipediaQuery;
+exports.wikipediaQueries = wikipediaQueries;
 exports.braveSearch = braveSearch;
 exports.firstResultText = firstResultText;
 exports.resetBraveCooldown = resetBraveCooldown;

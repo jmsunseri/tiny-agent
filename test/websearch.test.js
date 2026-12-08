@@ -171,6 +171,19 @@ describe("Wikipedia query", () => {
 			query: "capital of France",
 		}, {})).toBe("capital of France");
 	});
+
+	it("searches each side of a comparison separately", () => {
+		expect(websearchModule.wikipediaQueries({
+			subject: "Trey Murphy",
+			property: "taller",
+			against: "Zion Williamson",
+		}, {})).toEqual(["Trey Murphy", "Zion Williamson"]);
+		expect(websearchModule.wikipediaQueries({
+			subject: "Trey Murphy",
+			property: "taller",
+			against: "Trey Murphy",
+		}, {})).toEqual(["Trey Murphy taller"]);
+	});
 });
 
 describe("Wikipedia search", () => {
@@ -232,6 +245,48 @@ describe("web search provider fallback", () => {
 		expect(found.data.source).toBe("wikipedia");
 		expect(found.data.results[0].title).toBe("Paris");
 		expect(found.text).toContain("Wikipedia: Paris");
+	});
+
+	it("resolves and reads both sides of a comparison on Wikipedia", async () => {
+		const calls = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			calls.push(url);
+			if (url.indexOf("action=opensearch") !== -1) {
+				const query = decodeURIComponent((url.match(/search=([^&]+)/) || [])[1] || "");
+				const title = query.indexOf("Trey") !== -1 ? "Trey Murphy III" : "Zion Williamson";
+				const json = [query, [title], [""], [""]];
+				callback(null, 200, JSON.stringify(json), json);
+				return;
+			}
+			if (url.indexOf("titles=Trey") !== -1) {
+				callback(null, 200, "{}", wikiResponse({
+					1: { index: 1, title: "Trey Murphy III", extract: "Trey Murphy III is 6-8 (203 cm) tall." },
+				}));
+				return;
+			}
+			callback(null, 200, "{}", wikiResponse({
+				1: { index: 1, title: "Zion Williamson", extract: "Zion Williamson is 6-6 (198 cm) tall." },
+			}));
+		});
+
+		const found = await new Promise(resolve => websearch.run({
+			query: "Who is taller Trey Murphy or Zion Williamson",
+			subject: "Trey Murphy",
+			property: "taller",
+			against: "Zion Williamson",
+		}, { prompt: "Who is taller Trey Murphy or Zion Williamson" }, resolve));
+
+		expect(found.ok).toBe(true);
+		expect(found.data.source).toBe("wikipedia");
+		expect(found.data.results.map(item => item.title)).toEqual([
+			"Trey Murphy III",
+			"Zion Williamson",
+		]);
+		expect(calls).toHaveLength(4);
+		expect(calls[0]).toContain("action=opensearch");
+		expect(calls[1]).toContain("titles=Trey%20Murphy%20III");
+		expect(calls[2]).toContain("action=opensearch");
+		expect(calls[3]).toContain("titles=Zion%20Williamson");
 	});
 
 	it("prefers Brave when a key is configured", async () => {

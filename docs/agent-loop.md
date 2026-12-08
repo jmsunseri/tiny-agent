@@ -337,7 +337,10 @@ Details worth knowing:
   allows bursts. A 429 falls back to the Wikipedia search so an exhausted quota
   or rate limit does not end the turn; a 60 s cooldown skips further Brave
   attempts during that window. A rejected key or an empty Brave result is still
-  reported rather than silently replaced.
+  reported rather than silently replaced. The keyless Wikipedia path resolves
+  a spoken subject through `opensearch` before reading it, then takes the full
+  plain-text extract (up to 5,000 characters); a comparison reads one page per
+  side.
 - **The controller ranks the snippets.** There is no separate ranking pass.
   Brave's ten results go straight to the post-tool controller, whose
   `answer_source` question sees the user's question and picks the result that

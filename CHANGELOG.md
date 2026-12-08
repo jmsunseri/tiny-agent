@@ -43,6 +43,12 @@
   websearch plan also extracts the other side of a comparison, and the
   Wikipedia fallback searches those plan keywords instead of the dictated
   sentence.
+- **The Wikipedia fallback resolves the page before reading it.** A spoken
+  subject such as “Trey Murphy” is resolved through `opensearch` to the exact
+  article title (“Trey Murphy III”), then the full plain-text extract is read
+  (up to 5,000 characters), so a fact that sits past the intro—such as a
+  player’s height—is visible. A comparison searches each side separately, and
+  the Wikipedia synthesis budget is page-sized rather than snippet-sized.
 - **A clean web turn builds its fact plan from the search extraction.** The
   same Clairic call that builds the query also names the subject and property,
   so the plan is stored even when the resolver was not needed. The last

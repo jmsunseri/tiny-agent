@@ -249,7 +249,10 @@ function runEdit(note, change, polish) {
             resolve({
                 err,
                 value: value || null,
-                text: value ? notesStore.format(value) : '',
+                // This suite checks the stored note, not the one-line watch
+                // reply. Keep the block form so a list edit is measured as a
+                // list (format() flattens titles and items for the watch).
+                text: value ? notesStore.formatMultiline(value) : '',
                 ms: Date.now() - started,
             });
         });

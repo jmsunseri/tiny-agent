@@ -39,11 +39,13 @@ function runSearch(query, prompt) {
 
 afterEach(() => {
 	http.getJson = originalGet;
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
 beforeEach(() => {
 	localStorage.clear();
+	websearchModule.resetBraveRateLimit();
 });
 
 describe("web search synthesis payload", () => {
@@ -194,6 +196,29 @@ describe("Wikipedia search", () => {
 		http.getJson = reply(200, { batchcomplete: "" });
 		const err = await new Promise(resolve => wikipedia.search("nothing here", error => resolve(error)));
 		expect(err.code).toBe("wikipedia-empty");
+	});
+});
+
+describe("Brave rate limit", () => {
+	it("spaces requests by at least one second", async () => {
+		vi.useFakeTimers();
+		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		const calls = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			calls.push(url);
+			callback(null, 200, "{}", {
+				web: { results: [{ title: "Result", url: "https://example.com", description: "Answer." }] },
+			});
+		});
+
+		const first = new Promise(resolve => websearchModule.braveSearch("first", resolve));
+		const second = new Promise(resolve => websearchModule.braveSearch("second", resolve));
+		expect(calls).toHaveLength(1);
+		vi.advanceTimersByTime(1099);
+		expect(calls).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(calls).toHaveLength(2);
+		await Promise.all([first, second]);
 	});
 });
 

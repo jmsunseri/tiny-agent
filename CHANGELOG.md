@@ -28,6 +28,10 @@
   synthesis payload. The raw title and description stay alongside it; the list
   only restates the values the generic extractor found, so a bad extraction
   cannot remove the source text.
+- **Brave searches are paced at one request per 1.1 seconds.** A process-wide
+  gate spaces every Brave call, including the missing-fact search and the e2e
+  harness, so a turn cannot burst past the free plan's one-request-per-second
+  rate. The 1.1 s gap leaves a margin at the one-second boundary.
 - **Web answers are read from the result, not a single extracted span.** For a
   value, news or comparison question the synthesis model now gets the focused
   result's full title and description. A comparison prefers the result whose

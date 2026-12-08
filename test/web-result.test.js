@@ -82,6 +82,35 @@ describe("evidence result", () => {
 		]);
 	});
 
+	it("covers three sides in one multi-need result", () => {
+		const result = {
+			data: {
+				results: [{
+					title: "City populations",
+					description: "Tokyo: 14 million; Osaka: 2.8 million; Kyoto: 1.5 million.",
+				}],
+			},
+		};
+		const plan = { needs: [
+			{ subject: "Tokyo", property: "population" },
+			{ subject: "Osaka", property: "population" },
+			{ subject: "Kyoto", property: "population" },
+		] };
+		const selected = webResult.evidenceResult(
+			result,
+			focused(result, 1),
+			{ answerSource: 1, answerSources: [{ index: 1, probability: 0.9 }] },
+			plan
+		);
+		webResult.attachEvidence(selected, plan);
+		expect(selected.data.evidence).toHaveLength(3);
+		expect(selected.data.evidence.map(item => item.value)).toEqual([
+			"14 million",
+			"2.8 million",
+			"1.5 million",
+		]);
+	});
+
 	it("finds the side that no result even names", () => {
 		const result = {
 			data: {

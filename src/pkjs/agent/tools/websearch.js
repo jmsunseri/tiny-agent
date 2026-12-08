@@ -63,14 +63,37 @@ function queryFor(args, ctx) {
     return query;
 }
 
+// Brave's free plan allows one request per second. Keep every search in this
+// process on a single queue rather than relying on the caller to be serial.
+// A slightly longer gap avoids a boundary race at exactly one second.
+var BRAVE_MIN_GAP_MS = 1100;
+var braveNextAt = 0;
+
+function scheduleBrave(callback) {
+    var now = Date.now();
+    var at = Math.max(now, braveNextAt);
+    braveNextAt = at + BRAVE_MIN_GAP_MS;
+    var wait = at - now;
+    if (wait <= 0) {
+        callback();
+        return;
+    }
+    setTimeout(callback, wait);
+}
+
+function resetBraveRateLimit() {
+    braveNextAt = 0;
+}
+
 function braveSearch(query, callback) {
     var key = settings.getBraveKey();
     var url = 'https://api.search.brave.com/res/v1/web/search?q=' +
         encodeURIComponent(query) + '&count=10&text_decorations=false&result_filter=web&extra_snippets=true';
-    http.getJson(url, {
-        'Accept': 'application/json',
-        'X-Subscription-Token': key
-    }, 20000, function(err, status, text, json) {
+    scheduleBrave(function() {
+        http.getJson(url, {
+            'Accept': 'application/json',
+            'X-Subscription-Token': key
+        }, 20000, function(err, status, text, json) {
         if (err) {
             callback(err);
             return;
@@ -112,6 +135,7 @@ function braveSearch(query, callback) {
             return;
         }
         callback(null, results);
+        });
     });
 }
 
@@ -257,3 +281,4 @@ exports.websearch = {
 exports.queryFor = queryFor;
 exports.braveSearch = braveSearch;
 exports.firstResultText = firstResultText;
+exports.resetBraveRateLimit = resetBraveRateLimit;

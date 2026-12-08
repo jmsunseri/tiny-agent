@@ -34,6 +34,19 @@ describe("history", () => {
 		expect(history.load().turns).toEqual([]);
 	});
 
+	it("remembers the last fact plan and clears it with the thread", () => {
+		history.begin();
+		history.setFactPlan({
+			needs: [{ subject: "Tokyo", property: "population", role: "subject" }],
+			relation: "value",
+		});
+		expect(history.getFactPlan().needs[0].subject).toBe("Tokyo");
+		history.setFactPlan({ needs: [] });
+		expect(history.getFactPlan().needs[0].subject).toBe("Tokyo");
+		history.clear();
+		expect(history.getFactPlan()).toBe(null);
+	});
+
 	it("remembers the event a reply was read from", () => {
 		history.begin();
 		history.setEventFact({

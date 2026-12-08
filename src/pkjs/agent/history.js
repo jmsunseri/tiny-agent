@@ -9,6 +9,7 @@ var STORAGE_KEY = 'ta.transcript';
 var TIME_FACT_KEY = 'ta.timefact';
 var EVENT_FACT_KEY = 'ta.eventfact';
 var PLACE_FACT_KEY = 'ta.placefact';
+var FACT_PLAN_KEY = 'ta.factplan';
 var SCHEMA_VERSION = 2;
 var MAX_TURNS = 500;
 var MAX_TOTAL_CHARS = 200000;
@@ -99,6 +100,7 @@ function clearFacts() {
     store.removeItem(TIME_FACT_KEY);
     store.removeItem(EVENT_FACT_KEY);
     store.removeItem(PLACE_FACT_KEY);
+    store.removeItem(FACT_PLAN_KEY);
 }
 
 function begin(preferredThreadId) {
@@ -244,6 +246,37 @@ function getEventFact() {
     }
 }
 
+// The needs plan for the last web question. A later follow-up uses it to tell
+// whether last turn's value belongs to the property being asked now, instead
+// of binding the value to whatever subject is current.
+function setFactPlan(plan) {
+    var store = storage();
+    if (!store || !plan || !plan.needs || !plan.needs.length) {
+        return;
+    }
+    store.setItem(FACT_PLAN_KEY, JSON.stringify({
+        needs: plan.needs,
+        relation: plan.relation || '',
+        at: (new Date()).getTime()
+    }));
+}
+
+function getFactPlan() {
+    var store = storage();
+    if (!store) {
+        return null;
+    }
+    var raw = store.getItem(FACT_PLAN_KEY);
+    if (!raw) {
+        return null;
+    }
+    try {
+        return JSON.parse(raw);
+    } catch (error) {
+        return null;
+    }
+}
+
 // The place the user was just shown. A follow-up such as "what about driving"
 // can route to it without another search, and a new thread clears it with the
 // other facts.
@@ -289,6 +322,8 @@ exports.setTimeFact = setTimeFact;
 exports.getTimeFact = getTimeFact;
 exports.setEventFact = setEventFact;
 exports.getEventFact = getEventFact;
+exports.setFactPlan = setFactPlan;
+exports.getFactPlan = getFactPlan;
 
 exports.setPlaceFact = setPlaceFact;
 exports.getPlaceFact = getPlaceFact;

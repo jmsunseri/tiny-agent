@@ -9,7 +9,10 @@ subject in the selected snippet, so the pair report shows every need satisfied
 without an extra model call. If no result even names a required subject, the
 web flow builds a query from that need and searches once before asking the
 controller again; a named subject without a readable value is left to
-synthesis. Time and date questions keep their existing date-query path.
+synthesis. Time and date questions keep their existing date-query path. The
+last web plan is stored in history, so a previous value binds to a need only
+when its subject and property agree; a comparison carries the same property
+across both sides even when the request words differ.
 
 The comparison path is a local solution to a more general problem: before the
 agent can answer, it has to know which facts the answer depends on, which of

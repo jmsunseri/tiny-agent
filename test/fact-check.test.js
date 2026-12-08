@@ -20,23 +20,48 @@ describe("fact check shadow", () => {
 	});
 
 	it("puts a prior value on the comparison side, not the new subject", () => {
+		const plan = factCheck.buildPlan("How much smaller is Osaka?", {
+			reference: "Osaka",
+			attribute: "population",
+			compareTo: "Tokyo",
+			relation: "compare",
+		}, {});
 		const evidence = factCheck.evidenceFromFacts({
 			reference: "Osaka",
 			attribute: "population",
 			compareTo: "Tokyo",
 			priorValue: "14 million",
-		});
+		}, plan);
 		expect(evidence).toHaveLength(1);
 		expect(evidence[0].subject).toBe("Tokyo");
 		expect(evidence[0].value).toBe("14 million");
 	});
 
+	it("binds a prior value when the previous property matches", () => {
+		const plan = factCheck.buildPlan("What is the population?", {
+			reference: "Tokyo",
+			attribute: "population",
+		}, {});
+		const evidence = factCheck.evidenceFromFacts({
+			reference: "Tokyo",
+			attribute: "population",
+			priorValue: "14 million",
+		}, plan, { needs: [{ subject: "Tokyo", property: "population" }] });
+		expect(evidence).toHaveLength(1);
+		expect(evidence[0].subject).toBe("Tokyo");
+	});
+
 	it("does not bind last turn's value to a new property", () => {
+		const plan = factCheck.buildPlan("What eventually happened to the company?", {
+			reference: "Pebble",
+			attribute: "company",
+			relation: "news",
+		}, {});
 		const evidence = factCheck.evidenceFromFacts({
 			reference: "Pebble",
 			attribute: "company",
 			priorValue: "January 23, 2013",
-		});
+		}, plan, { needs: [{ subject: "Pebble", property: "release date" }] });
 		expect(evidence).toEqual([]);
 	});
 
@@ -98,7 +123,7 @@ describe("fact check shadow", () => {
 			attribute: "population",
 			compareTo: "Tokyo",
 			priorValue: "14 million",
-		}).concat(evidence));
+		}, plan).concat(evidence));
 		expect(coverage.satisfied).toEqual(expect.arrayContaining(["need-subject", "need-against"]));
 	});
 

@@ -901,7 +901,11 @@ exports.runTurn = function(opts) {
             // skips the date/time extraction.
             ctx.targetKind = facts ? facts.targetKind || '' :
                 (preflight && preflight.targetKind) || '';
+            ctx.previousPlan = history.getFactPlan();
             ctx.factPlan = factCheck.buildPlan(question, ctx.resolvedFacts, ctx);
+            // Keep the plan for the next follow-up. A turn with no needs does
+            // not erase the last web plan.
+            history.setFactPlan(ctx.factPlan);
             var state = buildTurnState(question, routerContext, ctx);
             // The extractor may need the selected exchange for a genuine
             // follow-up, but it never needs the full recent window, and a

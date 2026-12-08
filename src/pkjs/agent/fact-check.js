@@ -86,26 +86,57 @@ function buildPlan(prompt, facts, ctx) {
  * was said about: in a comparison that is the `compare_to` side, while the
  * prior subject is a name, not a value.
  */
-function evidenceFromFacts(facts) {
+function subjectsMatch(left, right) {
+    return !!left && !!right && (contains(left, right) || contains(right, left));
+}
+
+function propertiesMatch(left, right) {
+    return !left || !right || contains(left, right) || contains(right, left);
+}
+
+// Bind the previous answer's value to a need only when the subject and the
+// property agree with what that answer was about. A comparison carries the
+// same property for both sides even when the request words differ ("taller"
+// versus "height"); other follow-ups must name the same property.
+function evidenceFromFacts(facts, plan, previousPlan) {
     facts = facts || {};
+    plan = plan || {};
     var out = [];
-    var property = normalized(facts.attribute) || normalized(facts.topic);
     var priorValue = normalized(facts.priorValue || facts.prior_value);
     var priorSubject = normalized(facts.priorSubject || facts.prior_subject);
-    // A prior value only belongs to the current need when it is the other side
-    // of a comparison. In a non-comparison follow-up it is usually the value of
-    // the property answered last turn, not of the property asked now.
     var against = normalized(facts.compareTo || facts.compare_to);
-    if (priorValue && priorValue !== priorSubject && against) {
-        out.push({
-            id: 'history-value',
-            subject: against,
-            property: property,
-            value: priorValue,
-            source: { kind: 'history' },
-            raw: priorValue,
-            asOf: ''
-        });
+    var needs = plan.needs || [];
+    var previousNeeds = (previousPlan && previousPlan.needs) || [];
+    var target = null;
+    if (priorValue && priorValue !== priorSubject) {
+        for (var i = 0; i < needs.length && !target; i++) {
+            if (against && subjectsMatch(against, needs[i].subject)) {
+                target = needs[i];
+                break;
+            }
+            for (var j = 0; j < previousNeeds.length; j++) {
+                var previous = previousNeeds[j];
+                if (!subjectsMatch(previous.subject, needs[i].subject)) {
+                    continue;
+                }
+                if (plan.relation === 'compare' ||
+                    propertiesMatch(previous.property, needs[i].property)) {
+                    target = needs[i];
+                    break;
+                }
+            }
+        }
+        if (target) {
+            out.push({
+                id: 'history-value',
+                subject: target.subject,
+                property: target.property,
+                value: priorValue,
+                source: { kind: 'history' },
+                raw: priorValue,
+                asOf: ''
+            });
+        }
     }
     if (priorSubject) {
         out.push({
@@ -401,7 +432,7 @@ function coverage(plan, evidence) {
 
 function summarize(prompt, facts, ctx, result, found) {
     var plan = buildPlan(prompt, facts, ctx);
-    var evidence = evidenceFromFacts(facts)
+    var evidence = evidenceFromFacts(facts, plan, ctx.previousPlan)
         .concat(evidenceFromExtraction(facts, found, result))
         .concat(evidenceFromResult(result, plan));
     return {

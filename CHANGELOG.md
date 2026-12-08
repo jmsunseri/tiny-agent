@@ -22,7 +22,11 @@
   in history. A prior value now becomes evidence only when its previous need
   has the same subject and property (a comparison carries the same property
   even when the request words differ). A release date from p4 no longer
-  masquerades as the company's later status in the shadow ledger.
+  masquerades as the company's later status, and the search query uses the
+  prior subject, not the prior value: “What eventually happened to the
+  company?” searches “Pebble smartwatch company”, not “January 23, 2013
+  company”. A single-need answer keeps up to three ranked results, so an
+  outcome snippet is not left behind a profile page.
 - **Multi-need evidence reaches synthesis.** When a result states every side of
   the plan, the selected result now carries a compact `evidence` list into the
   synthesis payload. The raw title and description stay alongside it; the list

@@ -327,6 +327,16 @@ describe("resolver", () => {
 		expect(result.queryBase).toContain("Matthew Prince");
 	});
 
+	it("does not turn the previous answer's value into a query word", () => {
+		expect(resolver.queryBase({
+			reference: "",
+			priorSubject: "Pebble smartwatch",
+			priorValue: "January 23, 2013",
+			topic: "company",
+		}, "What eventually happened to the company?", "value"))
+			.toBe("Pebble smartwatch company");
+	});
+
 	it("does not fall back when the request names its own subject", () => {
 		const messages = [
 			{ role: "user", content: "Who is the current CEO of Cloudflare?" },

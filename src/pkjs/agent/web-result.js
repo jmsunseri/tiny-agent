@@ -79,7 +79,7 @@ function sourceCandidates(answerSource, answerSources) {
 // million; Osaka: 2.6 million"). Prefer that result when one exists. For other
 // questions keep the focused result and add the next ranked candidate, so a
 // close runner-up can supply an answer the chosen snippet only implies.
-var EVIDENCE_RESULTS = 2;
+var EVIDENCE_RESULTS = 3;
 
 function copyResult(result, results) {
     var evidence = {};
@@ -219,8 +219,9 @@ function missingQuery(needs) {
 
 // A multi-need question (a comparison, a multi-hop follow-up) prefers a result
 // whose description states every side. If none does, the controller's focused
-// result and its next-ranked candidate are still the evidence set. A single
-// need keeps the focused result plus one runner-up, as before.
+// result and its next-ranked candidates are still the evidence set. A single
+// need keeps the focused result and up to two runner-ups, so a result that
+// states the outcome is not left out because a profile page ranked higher.
 function evidenceResult(webResult, focused, next, plan) {
     var chosen = focused && focused.data && focused.data.results;
     if (!chosen || !chosen.length) {

@@ -12,9 +12,11 @@ controller again; a named subject without a readable value is left to
 synthesis. Time and date questions keep their existing date-query path. The
 last web plan is stored in history, so a previous value binds to a need only
 when its subject and property agree; a comparison carries the same property
-across both sides even when the request words differ. A clean web turn gets
-that plan from the same Clairic call that builds the search query: the
-extractor also names the subject and property, so no resolver pass is needed.
+across both sides even when the request words differ. The search query uses
+the prior subject, not the prior value, so a release date cannot become the
+query for a later status question. A clean web turn gets that plan from the
+same Clairic call that builds the search query: the extractor also names the
+subject and property, so no resolver pass is needed.
 When a multi-need result states every side, a compact `evidence` list is
 attached to the synthesis payload next to the raw title and description.
 

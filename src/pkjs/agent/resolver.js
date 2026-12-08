@@ -278,26 +278,23 @@ function queryBase(values, prompt, target) {
     var attribute = normalized(values.attribute);
     var topic = normalized(values.topic);
     var compareTo = normalized(values.compare_to) || normalized(values.compareTo);
-    var priorValue = normalized(values.prior_value) || normalized(values.priorValue);
+    var priorSubject = normalized(values.prior_subject) || normalized(values.priorSubject);
     if (/^(supported|support|supported until|support ends)$/i.test(attribute)) {
         attribute = 'end of life';
     }
     // A junk reference such as Clairic's "21" span must not become the search
-    // subject. A pronoun follow-up carries the named prior value instead.
+    // subject. A pronoun follow-up carries the named prior subject instead;
+    // the previous answer's *value* is evidence, not a query word.
     var replacedReference = false;
-    if ((!base || !text.hasLetter(base)) && priorValue) {
-        base = priorValue;
+    if ((!base || !text.hasLetter(base)) && priorSubject) {
+        base = priorSubject;
         replacedReference = true;
-    } else if (!compareTo && priorValue &&
-        (base.toLowerCase().indexOf(priorValue.toLowerCase()) !== -1 ||
-            priorValue.toLowerCase().indexOf(base.toLowerCase()) !== -1)) {
-        base = priorValue;
     }
     var property = attribute || topic;
     if (property && !overlaps(base, property)) {
         base += (base ? ' ' : '') + property;
     }
-    // When the reference was junk and the prior value supplied the subject,
+    // When the reference was junk and the prior subject supplied the subject,
     // the topic is the other named thing ("Matthew Prince" + "co-found" +
     // "Cloudflare"). A generic topic such as "peak" is not appended when the
     // reference was already a real name.
@@ -442,6 +439,7 @@ function build(prompt, messages, signal, values) {
         attribute: attribute,
         compareTo: compareTo,
         priorValue: priorValue,
+        priorSubject: priorSubject,
         relation: relation,
         topic: topic,
         place: place
@@ -461,6 +459,7 @@ function build(prompt, messages, signal, values) {
         attribute: attribute,
         compareTo: compareTo,
         priorValue: priorValue,
+        priorSubject: priorSubject,
         relation: relation,
         topic: topic,
         place: place,

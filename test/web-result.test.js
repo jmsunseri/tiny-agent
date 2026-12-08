@@ -161,8 +161,9 @@ describe("evidence result", () => {
 			next,
 			{ needs: [{ subject: "Osaka", property: "population" }] }
 		);
-		expect(evidence.data.results).toHaveLength(2);
+		expect(evidence.data.results).toHaveLength(3);
 		expect(evidence.data.results[0].title).toContain("9.8x Bigger");
 		expect(evidence.data.results[1].title).toContain("Living in Tokyo vs Osaka");
+		expect(evidence.data.results[2].title).toContain("Osaka vs Tokyo");
 	});
 });

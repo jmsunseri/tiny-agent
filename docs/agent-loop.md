@@ -333,12 +333,11 @@ Details worth knowing:
   descriptions and extra snippets. Returns up to 10
   `{title, url, description, extra_snippets}`. Extra snippets are a Brave
   AI-plan feature; the free plan returns an empty array, so the description
-  must still carry the answer. Brave calls are serialized process-wide with a
-  1.1 s gap, so a turn that searches for a missing fact cannot exceed the free
-  plan's one-request-per-second rate. A 429 falls back to the Wikipedia search
-  so an exhausted quota or rate limit does not end the turn; a 60 s cooldown
-  skips further Brave attempts during that window. A rejected key or an empty
-  Brave result is still reported rather than silently replaced.
+  must still carry the answer. Brave calls are not serialized; the current plan
+  allows bursts. A 429 falls back to the Wikipedia search so an exhausted quota
+  or rate limit does not end the turn; a 60 s cooldown skips further Brave
+  attempts during that window. A rejected key or an empty Brave result is still
+  reported rather than silently replaced.
 - **The controller ranks the snippets.** There is no separate ranking pass.
   Brave's ten results go straight to the post-tool controller, whose
   `answer_source` question sees the user's question and picks the result that

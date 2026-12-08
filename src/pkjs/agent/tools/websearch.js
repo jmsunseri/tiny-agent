@@ -63,28 +63,13 @@ function queryFor(args, ctx) {
     return query;
 }
 
-// Brave's free plan allows one request per second. Keep every search in this
-// process on a single queue rather than relying on the caller to be serial.
-// A slightly longer gap avoids a boundary race at exactly one second.
-var BRAVE_MIN_GAP_MS = 1100;
+// Brave's plan may allow bursts, so calls are not serialized. A 429 is still
+// handled: the turn falls back to Wikipedia and a 60 s cooldown avoids
+// hammering the same limit.
 var BRAVE_COOLDOWN_MS = 60 * 1000;
-var braveNextAt = 0;
 var braveCooldownUntil = 0;
 
-function scheduleBrave(callback) {
-    var now = Date.now();
-    var at = Math.max(now, braveNextAt);
-    braveNextAt = at + BRAVE_MIN_GAP_MS;
-    var wait = at - now;
-    if (wait <= 0) {
-        callback();
-        return;
-    }
-    setTimeout(callback, wait);
-}
-
-function resetBraveRateLimit() {
-    braveNextAt = 0;
+function resetBraveCooldown() {
     braveCooldownUntil = 0;
 }
 
@@ -100,11 +85,10 @@ function braveSearch(query, callback) {
         });
         return;
     }
-    scheduleBrave(function() {
-        http.getJson(url, {
-            'Accept': 'application/json',
-            'X-Subscription-Token': key
-        }, 20000, function(err, status, text, json) {
+    http.getJson(url, {
+        'Accept': 'application/json',
+        'X-Subscription-Token': key
+    }, 20000, function(err, status, text, json) {
         if (err) {
             callback(err);
             return;
@@ -151,7 +135,6 @@ function braveSearch(query, callback) {
             return;
         }
         callback(null, results);
-        });
     });
 }
 
@@ -315,4 +298,4 @@ exports.websearch = {
 exports.queryFor = queryFor;
 exports.braveSearch = braveSearch;
 exports.firstResultText = firstResultText;
-exports.resetBraveRateLimit = resetBraveRateLimit;
+exports.resetBraveCooldown = resetBraveCooldown;

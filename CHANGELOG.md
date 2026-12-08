@@ -28,14 +28,11 @@
   synthesis payload. The raw title and description stay alongside it; the list
   only restates the values the generic extractor found, so a bad extraction
   cannot remove the source text.
-- **Brave searches are paced at one request per 1.1 seconds.** A process-wide
-  gate spaces every Brave call, including the missing-fact search and the e2e
-  harness, so a turn cannot burst past the free plan's one-request-per-second
-  rate. The 1.1 s gap leaves a margin at the one-second boundary.
-- **A Brave 429 falls back to Wikipedia.** An exhausted quota or a rate limit
-  no longer ends the turn. A 60-second cooldown skips further Brave attempts
-  and sends them straight to Wikipedia; a rejected key or an empty Brave result
-  is still reported. The keyless answer is weaker, but the loop continues.
+- **A Brave 429 falls back to Wikipedia.** Calls are no longer serialized now
+  that the plan allows bursts. An exhausted quota or a rate limit does not end
+  the turn: a 60-second cooldown skips further Brave attempts and sends them
+  straight to Wikipedia; a rejected key or an empty Brave result is still
+  reported. The keyless answer is weaker, but the loop continues.
 - **A clean web turn builds its fact plan from the search extraction.** The
   same Clairic call that builds the query also names the subject and property,
   so the plan is stored even when the resolver was not needed. The last

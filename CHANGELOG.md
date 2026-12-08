@@ -37,6 +37,12 @@
   the turn: a 60-second cooldown skips further Brave attempts and sends them
   straight to Wikipedia; a rejected key or an empty Brave result is still
   reported. The keyless answer is weaker, but the loop continues.
+- **A raw tool payload never reaches the watch.** If a model echoes the result
+  JSON instead of answering, synthesis and chat replace it with the tool's
+  readable summary or a short “could not put it into an answer” fallback. The
+  websearch plan also extracts the other side of a comparison, and the
+  Wikipedia fallback searches those plan keywords instead of the dictated
+  sentence.
 - **A clean web turn builds its fact plan from the search extraction.** The
   same Clairic call that builds the query also names the subject and property,
   so the plan is stored even when the resolver was not needed. The last

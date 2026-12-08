@@ -19,6 +19,16 @@ describe("fact check shadow", () => {
 		expect(plan.needs[1].role).toBe("against");
 	});
 
+	it("does not make a comparison from a repeated subject", () => {
+		const plan = factCheck.buildPlan("Who is taller Trey Murphy or Zion Williamson?", {
+			reference: "Trey Murphy",
+			attribute: "taller",
+			compareTo: "Trey Murphy",
+		}, { targetKind: "value" });
+		expect(plan.needs).toHaveLength(1);
+		expect(plan.relation).toBe("value");
+	});
+
 	it("puts a prior value on the comparison side, not the new subject", () => {
 		const plan = factCheck.buildPlan("How much smaller is Osaka?", {
 			reference: "Osaka",

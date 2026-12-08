@@ -155,6 +155,24 @@ describe("web search query", () => {
 	});
 });
 
+describe("Wikipedia query", () => {
+	it("builds keywords from the plan instead of the dictated sentence", () => {
+		expect(websearchModule.wikipediaQuery({
+			subject: "Trey Murphy",
+			property: "taller",
+			against: "Zion Williamson",
+		}, {})).toBe("Trey Murphy taller Zion Williamson");
+		expect(websearchModule.wikipediaQuery({
+			subject: "Trey Murphy",
+			property: "taller",
+			against: "Trey Murphy",
+		}, {})).toBe("Trey Murphy taller");
+		expect(websearchModule.wikipediaQuery({
+			query: "capital of France",
+		}, {})).toBe("capital of France");
+	});
+});
+
 describe("Wikipedia search", () => {
 	it("turns a dictated question into a keyword query", () => {
 		expect(wikipedia.searchText("what is the capital of France?")).toBe("capital of France");

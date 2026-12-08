@@ -73,6 +73,29 @@ function resetBraveCooldown() {
     braveCooldownUntil = 0;
 }
 
+// Wikipedia's index works better with keywords than with a dictated question.
+// Build them from the plan when the same extraction supplied a subject and a
+// property; otherwise keep the normal query.
+function wikipediaQuery(args, ctx) {
+    var subject = String(args && args.subject || '').replace(/^\s+|\s+$/g, '');
+    var property = String(args && args.property || '').replace(/^\s+|\s+$/g, '');
+    var against = String(args && args.against || '').replace(/^\s+|\s+$/g, '');
+    if (against && against.toLowerCase() === subject.toLowerCase()) {
+        against = '';
+    }
+    if (subject && (property || against)) {
+        var parts = [subject];
+        if (property) {
+            parts.push(property);
+        }
+        if (against) {
+            parts.push(against);
+        }
+        return parts.join(' ');
+    }
+    return queryFor(args, ctx);
+}
+
 function braveSearch(query, callback) {
     var key = settings.getBraveKey();
     var url = 'https://api.search.brave.com/res/v1/web/search?q=' +
@@ -185,7 +208,7 @@ function run(args, ctx, callback) {
     // A 429 is the exception: the turn falls back to Wikipedia so a rate limit
     // or an exhausted quota does not end the loop.
     if (!settings.getBraveKey()) {
-        wikipediaSearch(query, callback);
+        wikipediaSearch(wikipediaQuery(args, ctx), callback);
         return;
     }
 
@@ -194,7 +217,7 @@ function run(args, ctx, callback) {
             log.warn('websearch.brave.failed', err);
             if (err.status === 429) {
                 log.info('websearch.brave.fallback', { code: err.code || 'brave-rate' });
-                wikipediaSearch(query, callback);
+                wikipediaSearch(wikipediaQuery(args, ctx), callback);
                 return;
             }
             callback({ ok: false, error: err.message || 'Web search failed.' });
@@ -245,6 +268,10 @@ exports.websearch = {
         property: {
             type: 'text',
             instructions: 'The property or relation the question asks about, using a word from the request, for example population, height, price, release date, or status. Do not repeat the subject. Leave empty when there is no property.'
+        },
+        against: {
+            type: 'text',
+            instructions: 'Only for a comparison: the other person, thing, or value the question compares the subject with. Do not repeat the subject. For example, for "Who is taller Trey Murphy or Zion Williamson?" use Zion Williamson. Leave empty when this is not a comparison.'
         }
     },
     required: ['query'],
@@ -296,6 +323,7 @@ exports.websearch = {
 };
 
 exports.queryFor = queryFor;
+exports.wikipediaQuery = wikipediaQuery;
 exports.braveSearch = braveSearch;
 exports.firstResultText = firstResultText;
 exports.resetBraveCooldown = resetBraveCooldown;

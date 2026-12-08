@@ -331,7 +331,12 @@ function runChat(ctx, options, callback) {
                             callback(null, 'I could not find an answer.');
                             return;
                         }
-                        callback(null, finalResponse.text);
+                        var finalText = finalResponse.text;
+                        if (looksLikeToolPayload(finalText)) {
+                            log.warn('chat.json-reply', { round: round });
+                            finalText = 'I found some information but could not put it into an answer. Try asking in a simpler way.';
+                        }
+                        callback(null, finalText);
                     });
                     return;
                 }
@@ -409,6 +414,10 @@ function runChat(ctx, options, callback) {
             }
             if (!replyText) {
                 replyText = 'I\'m not sure how to answer that.';
+            }
+            if (looksLikeToolPayload(replyText)) {
+                log.warn('chat.json-reply', { round: round });
+                replyText = 'I found some information but could not put it into an answer. Try asking in a simpler way.';
             }
             callback(null, replyText);
         });
@@ -678,8 +687,23 @@ function synthesize(ctx, tool, result, callback, options) {
     step(0, true);
 }
 
+// A small model can occasionally echo the tool payload instead of answering.
+// The watch must never read raw JSON, so a final reply that looks like our
+// result envelope is replaced with a short readable fallback.
+function looksLikeToolPayload(value) {
+    var text = String(value || '').replace(/^\s+|\s+$/g, '');
+    if (!text || (text.charAt(0) !== '{' && text.charAt(0) !== '[')) {
+        return false;
+    }
+    return /"(?:results|evidence|error|query|description|title)"\s*:/.test(text);
+}
+
 function finish(text, callback, attribution) {
     var clean = truncate(text);
+    if (looksLikeToolPayload(clean)) {
+        log.warn('reply.json', { length: clean.length });
+        clean = 'I found some information but could not put it into an answer. Try asking in a simpler way.';
+    }
     var credit = String(attribution || '').replace(/^\s+|\s+$/g, '');
     history.append('assistant', clean, credit);
     callback(null, clean, credit);
@@ -707,11 +731,16 @@ function upgradePlanFromExtraction(ctx, args) {
         return;
     }
     var facts = ctx.resolvedFacts || {};
+    var against = facts.compareTo || args.against || '';
+    var reference = facts.reference || args.subject || '';
+    if (against && String(against).toLowerCase() === String(reference).toLowerCase()) {
+        against = '';
+    }
     var planFacts = {
-        reference: facts.reference || args.subject || '',
+        reference: reference,
         attribute: facts.attribute || args.property || '',
         topic: facts.topic || args.subject || '',
-        compareTo: facts.compareTo || '',
+        compareTo: against,
         priorValue: facts.priorValue || '',
         priorSubject: facts.priorSubject || '',
         place: facts.place || '',
@@ -792,6 +821,10 @@ function runFastPath(ctx, decision, state, callback) {
                         }
                         finish(template.text, callback, template.attribution);
                         return;
+                    }
+                    if (looksLikeToolPayload(text)) {
+                        log.warn('synthesis.json-reply', { tool: tool.name });
+                        text = template.text;
                     }
                     finish(text, callback, synthResult && synthResult.data && synthResult.data.attribution);
                 }, { forceTool: forceTool });

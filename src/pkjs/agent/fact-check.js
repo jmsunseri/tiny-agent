@@ -60,19 +60,21 @@ function buildPlan(prompt, facts, ctx) {
     var relation = normalized(facts.relation);
     var target = normalized(ctx.targetKind);
 
+    var comparison = !!against && lower(against) !== lower(subject);
     var needs = [];
     if (subject) {
         needs.push(need(subject, property, 'subject'));
     }
-    if (against && against !== subject) {
+    if (comparison) {
         needs.push(need(against, property, 'against'));
     }
 
     return {
         prompt: normalized(prompt),
         needs: needs,
-        relation: relation === 'compare' ? 'compare' :
-            (target === 'time' ? 'time' : (target || relation || 'value')),
+        relation: comparison ? 'compare' :
+            (relation === 'compare' ? 'compare' :
+                (target === 'time' ? 'time' : (target || relation || 'value'))),
         constraints: {
             time: ctx.timeWindow ? normalized(ctx.timeWindow.label) : '',
             timeKind: ctx.timeWindow ? normalized(ctx.timeWindow.kind) : '',
@@ -426,7 +428,7 @@ function coverage(plan, evidence) {
 }
 
 function summarize(prompt, facts, ctx, result, found) {
-    var plan = buildPlan(prompt, facts, ctx);
+    var plan = (ctx && ctx.factPlan) || buildPlan(prompt, facts, ctx);
     var evidence = evidenceFromFacts(facts, plan, ctx.previousPlan)
         .concat(evidenceFromExtraction(facts, found, result))
         .concat(evidenceFromResult(result, plan));

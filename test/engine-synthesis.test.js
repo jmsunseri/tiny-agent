@@ -121,6 +121,133 @@ describe("synthesis", () => {
 		expect(cloudflare.chat).toHaveBeenCalled();
 	});
 
+	it("builds a two-need plan for a clean comparison", async () => {
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: false,
+				needsContext: false,
+				decision: {
+					kind: "tool",
+					tool: "websearch",
+					needsSynthesis: true,
+					usesPrior: false,
+					reason: "confident",
+					targetKind: "value",
+					polar: false,
+				},
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, {
+				args: {
+					query: "Trey Murphy Zion Williamson height",
+					subject: "Trey Murphy",
+					property: "taller",
+					against: "Zion Williamson",
+				},
+				issues: [],
+			});
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [
+						{ title: "Trey Murphy III", description: "Trey Murphy III is 6-8 (203 cm) tall." },
+						{ title: "Zion Williamson", description: "Zion Williamson is 6-6 (198 cm) tall." },
+					],
+				},
+				text: "Trey Murphy III is 6-8; Zion Williamson is 6-6.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }, { index: 2, probability: 0.2 }],
+				noSource: false,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		cloudflare.chat = vi.fn(function(model, messages, schemas, options, callback) {
+			callback(null, { text: "Trey Murphy is taller." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Who is taller Trey Murphy or Zion Williamson",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		const plan = history.getFactPlan();
+		expect(plan.relation).toBe("compare");
+		expect(plan.needs.map(need => need.subject)).toEqual(["Trey Murphy", "Zion Williamson"]);
+	});
+
+	it("replaces a JSON-shaped synthesis reply with the tool fallback", async () => {
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: false,
+				needsContext: false,
+				decision: {
+					kind: "tool",
+					tool: "websearch",
+					needsSynthesis: true,
+					usesPrior: false,
+					reason: "confident",
+					targetKind: "value",
+					polar: false,
+				},
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "Trey Murphy height" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [{
+						title: "Trey Murphy III",
+						description: "Trey Murphy III is 6-8 (203 cm) tall.",
+					}],
+				},
+				text: "Trey Murphy III is 6-8 (203 cm) tall.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				noSource: false,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		cloudflare.chat = vi.fn(function(model, messages, schemas, options, callback) {
+			callback(null, { text: '{"results":[{"title":"Trey Murphy III"}]}' });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "Who is taller Trey Murphy or Zion Williamson",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		expect(result.text).not.toContain('"results"');
+		expect(result.text).toContain("Trey Murphy III is 6-8");
+	});
+
 	it("builds a fact plan from the websearch extraction on a clean turn", async () => {
 		resolver.resolve = function(prompt, recent, callback) {
 			callback(null, {

@@ -207,7 +207,15 @@ and never makes a second router call.
    prompt stays in history. No chat model is called in this step. A `next`
    window starts at the current instant and runs forward; its search dates are
    the current local date and the following days, so “next game” does not
-   return a stale “next” page from last week.
+   return a stale “next” page from last week. A pronoun follow-up whose
+   `reference` is a junk numeric span falls back to a grounded `prior_value`
+   copied from the previous assistant answer, or to the Clairic
+   `prior_subject` (the thing that answer is about), and keeps a distinct
+   topic, so “When did he co-found it?” searches the named person instead of
+   the unresolved sentence. Both fallbacks are verified against an assistant
+   turn, and a subject must contain a letter in any script, so a coordinate or
+   clock time cannot become the subject. No English word list or capitalization
+   test is involved.
 The fields are generic: `window`, `date`, `place`, `reference`, `topic`, and `target` (`time`, `value`, `news`, `other`). Nothing is specific to sports; the same path works for a concert, a rally, a flight, or any other scheduled thing.
 
 5. When the controller points at a time-bearing result, Clairic extracts the
@@ -331,11 +339,16 @@ Details worth knowing:
   `answer_source` question sees the user's question and picks the result that
   states the answer. Running a second, question-blind ranker before it doubled
   the Clef calls per search and helped push a burst of questions into a 429.
-  Only the focused result reaches synthesis.
+  For a value, news or comparison answer, synthesis reads the focused result in
+  full rather than a single extracted span. For a comparison, the result whose
+  description names both values is preferred, so a ratio-shaped title cannot
+  replace the result that states both sides.
 - **The controller sees each result once.** The `answer_source` choice labels
   carry the result text, capped at 190 characters. `stateFor()` names the tool
   and the candidate count instead of repeating the descriptions, which used to
-  double the controller prompt.
+  double the controller prompt. `stateFor()` also carries the resolved
+  reference, attribute, comparison entity and previous value, and a comparison
+  tells Clef to choose the result that states both values.
 - **Clef decides what happens after the tool returns.** A second Clef call
   answers two questions: which result contains the
   answer (`answer_source`, with `none` as an option), and
@@ -353,14 +366,19 @@ Details worth knowing:
   falls back to conversation. `chat` hands the turn to conversation; `clarify`
   asks the user. No date-word, clock-time, or network-name patterns are
   involved.
-- **Low-confidence spans are rejected.** Clairic returns `p_null` and
-  `confidence` for each field. A span is only used when `p_null` is at most
-  `0.03` (or, if `p_null` is absent, confidence is at least `0.10`).
+- **Low-confidence spans are rejected.** On the time path, Clairic returns
+  `p_null` and `confidence` for each field. A span is only used when `p_null`
+  is at most `0.03` (or, if `p_null` is absent, confidence is at least `0.10`).
   Otherwise the result is treated as not answering, and the engine moves to
   the next date query or the next candidate. Without this, a generic “Saints
   Home” blurb became “playing against the Cincinnati Bengals in Week 12” for
   a next-game question, and that wrong event was then remembered for the
   follow-up.
+- **Answer spans are only for time.** A value, news or comparison question
+  hands the full focused result to synthesis. Clairic's single `answer` span
+  is used only when the turn is about a time (or a polar question over a
+  resolved window); for other questions the span lost the subject, and p2
+  was told only “9.8x Bigger” with no city attached.
 - **Time extraction is structured.** When Clef points at a time-bearing
   result, Clairic reads that one result and returns a generic `answer` span
   plus optional `time`, `zone` and `date` values. The engine converts them with `timeConvert`, checks the UTC

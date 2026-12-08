@@ -121,6 +121,161 @@ describe("synthesis", () => {
 		expect(cloudflare.chat).toHaveBeenCalled();
 	});
 
+	it("gives synthesis the full focused result for a comparison", async () => {
+		let controllerState = null;
+		let synthesisMessages = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				queryBase: "Osaka population vs Tokyo",
+				queries: ["Osaka population vs Tokyo 2026"],
+				context: "User: What is the population of Tokyo?\nAssistant: The population of Tokyo is over 14 million.",
+				reference: "Osaka",
+				attribute: "population",
+				compareTo: "Tokyo",
+				priorValue: "14 million",
+				topic: "Osaka",
+				place: "",
+				targetKind: "value",
+				polar: false,
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			callback(null, {
+				kind: "tool",
+				tool: "websearch",
+				needsSynthesis: true,
+				reason: "confident",
+				usesPrior: true,
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "Osaka population vs Tokyo" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [
+						{
+							title: "Tokyo vs Osaka: 9.8x Bigger | City Map Compare",
+							description: "Population 13.96M · The Tokyo metro area is also more populous.",
+						},
+						{
+							title: "Osaka vs Tokyo: What is the difference?",
+							description: "Fact: Population#f0; Tokyo: 13.18 million; Osaka: 2.6 million · 94 specifications.",
+						},
+					],
+				},
+				text: "Tokyo and Osaka populations.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			controllerState = controller.stateFor(ctx, tool, result);
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.5 }, { index: 2, probability: 0.2 }],
+				noSource: false,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.8,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		cloudflare.chat = vi.fn(function(model, messages, schemas, options, callback) {
+			synthesisMessages = messages;
+			callback(null, { text: "Osaka is about 10.58 million smaller than Tokyo." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "How much smaller is Osaka?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		expect(controllerState).toContain("Compared with: Tokyo");
+		expect(controller.extractFacts).not.toHaveBeenCalled();
+		const userMessage = synthesisMessages[synthesisMessages.length - 1].content;
+		expect(userMessage).toContain("Osaka vs Tokyo: What is the difference?");
+		expect(userMessage).toContain("Tokyo: 13.18 million; Osaka: 2.6 million");
+		expect(userMessage).not.toContain("9.8x Bigger");
+		expect(synthesisMessages[0].content).toContain("Compared with: Tokyo");
+		expect(synthesisMessages[0].content).toContain("value for each side");
+	});
+
+	it("keeps the preflight time target when no resolution is needed", async () => {
+		let extractCalls = 0;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: false,
+				needsContext: false,
+				decision: {
+					kind: "tool",
+					tool: "websearch",
+					needsSynthesis: true,
+					usesPrior: false,
+					reason: "confident",
+					targetKind: "time",
+					polar: false,
+				},
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { query: "Pebble smartwatch release date" }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			callback({
+				ok: true,
+				data: {
+					results: [{
+						title: "Pebble (watch) - Wikipedia",
+						description: "Pebble was first released on January 23, 2013.",
+					}],
+				},
+				text: "Pebble was first released on January 23, 2013.",
+			});
+		};
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				noSource: false,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			extractCalls++;
+			callback(null, {
+				answer: "January 23, 2013",
+				time: "",
+				zone: "",
+				date: "2013-01-23",
+			});
+		};
+		cloudflare.chat = vi.fn(function(model, messages, schemas, options, callback) {
+			callback(null, { text: "The Pebble was released on January 23, 2013." });
+		});
+		location.isReady = function() {
+			return true;
+		};
+
+		const result = await new Promise(resolve => engine.runTurn({
+			prompt: "When was the Pebble smartwatch first released?",
+			done: (error, text) => resolve({ error, text }),
+		}));
+
+		expect(result.error).toBe(null);
+		expect(extractCalls).toBe(1);
+		expect(result.text).toContain("January 23, 2013");
+	});
+
 	it("uses the low effort level in production", async () => {
 		let options = null;
 		let messages = null;
@@ -321,6 +476,21 @@ describe("synthesis", () => {
 		let synthesisMessages = null;
 		let decideCalls = 0;
 		let extractCalls = 0;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: false,
+				prompt: prompt,
+				queryBase: "New Orleans Pelicans game",
+				queries: ["pelicans game today"],
+				context: "",
+				reference: "New Orleans Pelicans",
+				topic: "game",
+				place: "",
+				targetKind: "time",
+				polar: false,
+			});
+		};
 		router.decide = function(state, criteria, callback) {
 			callback(null, {
 				kind: "tool",
@@ -373,13 +543,8 @@ describe("synthesis", () => {
 			done: (error, text) => resolve({ error, text }),
 		}));
 
-		expect(result).toEqual({ error: null, text: "Yes, they play today at 7:00 AM." });
-		const question = synthesisMessages[synthesisMessages.length - 1].content;
-		expect(question).toContain("Time");
-		expect(question).toContain("7:00 AM");
-		expect(question).toContain("Source time: 3:00pm Pacific");
-		expect(question).not.toContain("Sunday, November 29");
-		expect(question).toContain("Monday, November 30 at 7:00 AM");
+		expect(result).toEqual({ error: null, text: "It was Monday, November 30 at 7:00 AM." });
+		expect(cloudflare.chat).not.toHaveBeenCalled();
 		expect(decideCalls).toBe(1);
 		expect(extractCalls).toBe(1);
 	});
@@ -419,7 +584,7 @@ describe("synthesis", () => {
 				reference: "New Orleans Pelicans",
 				topic: "game",
 				place: "",
-				target: "time",
+				targetKind: "time",
 			});
 		};
 		extract.run = vi.fn();
@@ -458,7 +623,7 @@ describe("synthesis", () => {
 			done: (error, text) => resolve({ error, text }),
 		}));
 
-		expect(result).toEqual({ error: null, text: "They play today at 7:00 AM." });
+		expect(result).toEqual({ error: null, text: "It was Monday, November 30 at 7:00 AM." });
 		expect(extract.run).not.toHaveBeenCalled();
 		expect(searchArgs).toEqual({ query: "New Orleans Pelicans game start time November 29 2026" });
 		expect(routerState).toContain("Do the Pelicans have a game today?");
@@ -466,11 +631,8 @@ describe("synthesis", () => {
 		expect(routerState).toContain("Resolved reference: New Orleans Pelicans");
 		expect(routerState).toContain("Resolved topic: game");
 		expect(controllerCtx.timeWindow.start).toBe(Date.parse("2026-11-29T16:00:00Z"));
-		expect(synthesisMessages[0].content).toContain("authoritative current answer");
-		expect(synthesisMessages[0].content).not.toContain("It's 3:24 AM");
-		expect(synthesisMessages[0].content).toContain("Resolved reference: New Orleans Pelicans");
-		expect(synthesisMessages[synthesisMessages.length - 1].content)
-			.toContain("Do the Pelicans have a game today?");
+		expect(cloudflare.chat).not.toHaveBeenCalled();
+		expect(synthesisMessages).toBe(null);
 	});
 
 	it("answers a polar time question deterministically from the local fact", async () => {
@@ -989,7 +1151,7 @@ describe("synthesis", () => {
 				reference: "New Orleans Saints",
 				topic: "New Orleans Saints",
 				place: "",
-				targetKind: "value",
+				targetKind: "time",
 				polar: false,
 			});
 		};

@@ -16,6 +16,7 @@ var router = require('./router');
 var tools = require('./tools');
 var location = require('../location');
 var settings = require('./settings');
+var text = require('./text');
 var log = require('./log');
 
 var FACTS = {
@@ -46,6 +47,10 @@ var FACTS = {
     prior_value: {
         type: 'text',
         instructions: 'For a follow-up that refers to a specific value from the previous answer, copy that exact value here, for example Node.js 26.13.0 or 14.27 million people. Leave empty when the current request does not refer to a specific previous value.'
+    },
+    prior_subject: {
+        type: 'text',
+        instructions: 'When the current request refers back to the previous answer with a pronoun or a short reference, copy the person, thing, or event that answer is about, using the exact words from that answer. Never use a number, date, clock time, or location. Leave empty when the request does not refer back.'
     },
     relation: {
         type: 'enum',
@@ -120,11 +125,15 @@ function facts(prompt, context, callback) {
             date: date,
             place: usable(answers.place),
             reference: usable(answers.reference),
-            attribute: usable(answers.attribute),
+            // Attribute and topic are query words, not the answer. A slightly
+            // lower floor keeps a grounded "co-found" or "Cloudflare" without
+            // admitting the sub-0.4 noise the last resolver test pins.
+            attribute: usable(answers.attribute, 0.4),
             compareTo: usable(answers.compare_to),
-            priorValue: usable(answers.prior_value),
+            priorValue: usablePrior(answers.prior_value),
+            priorSubject: usablePrior(answers.prior_subject),
             relation: normalizeRelation(answers.relation && answers.relation.value),
-            topic: usable(answers.topic),
+            topic: usable(answers.topic, 0.4),
             window: timeWindow.build(kind, date, Date.now(), offset)
         });
     });
@@ -149,12 +158,31 @@ function overlaps(haystack, needle) {
 // A resolver field is only usable when its own answer is confident. Clairic
 // reports p_null and confidence for every field, but facts() used to copy the
 // raw value, so a low-confidence guess still steered the search.
-function usable(answer) {
+function usable(answer, minConfidence) {
     if (!answer || answer.value === null || typeof answer.value === 'undefined') {
         return '';
     }
-    if (extract.isUncertain({ type: 'text' }, answer)) {
+    if (extract.isUncertain({
+        type: 'text',
+        minConfidence: typeof minConfidence === 'number' ? minConfidence : undefined
+    }, answer)) {
         return '';
+    }
+    return normalized(answer.value);
+}
+
+// A prior value is a copy, not a guess: when Clairic grounds it to a literal
+// span, keep it even if it is unsure whether the request refers back to it.
+// build() still checks that the span came from an assistant answer, which is
+// what stops a number scraped from the user's location or the clock.
+function usablePrior(answer) {
+    if (!answer || answer.value === null || typeof answer.value === 'undefined') {
+        return '';
+    }
+    var grounded = answer.grounding_method === 'literal_source' ||
+        (Object.prototype.toString.call(answer.span) === '[object Array]');
+    if (!grounded) {
+        return usable(answer);
     }
     return normalized(answer.value);
 }
@@ -247,19 +275,35 @@ function dedupeWords(value) {
 // into a search for the new name alone.
 function queryBase(values, prompt, target) {
     var base = normalized(values.reference);
-    var attribute = normalized(values.attribute) || normalized(values.topic);
+    var attribute = normalized(values.attribute);
+    var topic = normalized(values.topic);
     var compareTo = normalized(values.compare_to) || normalized(values.compareTo);
     var priorValue = normalized(values.prior_value) || normalized(values.priorValue);
     if (/^(supported|support|supported until|support ends)$/i.test(attribute)) {
         attribute = 'end of life';
     }
-    if (!compareTo && priorValue &&
+    // A junk reference such as Clairic's "21" span must not become the search
+    // subject. A pronoun follow-up carries the named prior value instead.
+    var replacedReference = false;
+    if ((!base || !text.hasLetter(base)) && priorValue) {
+        base = priorValue;
+        replacedReference = true;
+    } else if (!compareTo && priorValue &&
         (base.toLowerCase().indexOf(priorValue.toLowerCase()) !== -1 ||
             priorValue.toLowerCase().indexOf(base.toLowerCase()) !== -1)) {
         base = priorValue;
     }
-    if (attribute && !overlaps(base, attribute)) {
-        base += (base ? ' ' : '') + attribute;
+    var property = attribute || topic;
+    if (property && !overlaps(base, property)) {
+        base += (base ? ' ' : '') + property;
+    }
+    // When the reference was junk and the prior value supplied the subject,
+    // the topic is the other named thing ("Matthew Prince" + "co-found" +
+    // "Cloudflare"). A generic topic such as "peak" is not appended when the
+    // reference was already a real name.
+    if (replacedReference && topic && !overlaps(base, topic) &&
+        !(property && overlaps(property, topic))) {
+        base += (base ? ' ' : '') + topic;
     }
     if (compareTo && !overlaps(base, compareTo)) {
         base += (base ? ' ' : '') + 'vs ' + compareTo;
@@ -384,6 +428,13 @@ function build(prompt, messages, signal, values) {
     // accepts any matching text, including a GPS coordinate or the clock.
     if (priorValue && !fromAssistant(priorValue, messages)) {
         priorValue = '';
+    }
+    var priorSubject = normalized(values.priorSubject || values.prior_subject);
+    if (!priorValue && signal.needsContext &&
+        (!reference || !text.hasLetter(reference)) &&
+        priorSubject && text.hasLetter(priorSubject) &&
+        fromAssistant(priorSubject, messages)) {
+        priorValue = priorSubject;
     }
     var inconsistent = comparisonRequested(relation) && !compareTo;
     var clean = {

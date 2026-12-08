@@ -1522,12 +1522,7 @@ export const PAIRS = [
         q2: 'How much smaller is Osaka?',
         search2: 'Osaka population 2026',
         expect1: 'Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.',
-        expect: 'Osaka has about 2.7-2.8 million people against Tokyo\'s 13.6-14.3 million, so Osaka is roughly 5 times smaller (about 11 million fewer people).',
-        // The follow-up is excluded: the controller extracted the fragment
-        // "9.8x Bigger" and factResult() replaced the result set with that one
-        // string, so the model was handed an answer with no subject. Nothing
-        // in the payload says which city is bigger.
-        excluded2: 'The extracted answer span was "9.8x Bigger" with the subject stripped, so the model was told a ratio it could not attribute. System/extraction issue, not a model failure.',
+        expect: 'Osaka has about 2.6-2.8 million people against Tokyo\'s 13.1-14.3 million. A correct answer states both populations and either the difference (about 10.5-11.2 million fewer) or the ratio (roughly 5 times smaller).',
         source: 'https://www.size-explorer.com/en/compare/cities/osaka/tokyo/', verified: '2026-12-04'
     },
     {

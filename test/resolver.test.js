@@ -234,6 +234,116 @@ describe("resolver", () => {
 
 
 
+	it("uses a grounded prior subject when the pronoun reference is junk", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback(null, {
+				answers: {
+					tool: {
+						choice: "websearch",
+						probabilities: { websearch: 0.9, chat: 0.02 },
+						confidence: 0.9,
+					},
+					needs_resolution: { noul: 0.9 },
+					needs_context: { noul: 0.9 },
+					target: { choice: "time" },
+					polar: { noul: 0.1 },
+				},
+			});
+		});
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					window: { value: "y", p_null: 0.000004, confidence: 0.998 },
+					date: { value: null },
+					place: { value: null },
+					reference: {
+						value: "21",
+						p_null: 0.000158,
+						confidence: 0.201,
+						span: [369, 371],
+						grounding_method: "literal_source",
+					},
+					attribute: {
+						value: "co-found",
+						p_null: 0.0389,
+						confidence: 0.427,
+						grounding_method: "literal_source",
+					},
+					compare_to: { value: null },
+					prior_value: {
+						value: "21",
+						p_null: 0.200,
+						confidence: 0.155,
+						span: [291, 293],
+						grounding_method: "literal_source",
+					},
+					prior_subject: {
+						value: "Matthew Prince",
+						p_null: 0.200,
+						confidence: 0.293,
+						span: [78, 92],
+						grounding_method: "literal_source",
+					},
+					relation: { type: "enum", value: "time" },
+					topic: {
+						value: "Cloudflare",
+						p_null: 0.000000087,
+						confidence: 0.490,
+						grounding_method: "literal_source",
+					},
+				},
+			});
+		});
+		const messages = [
+			{ role: "user", content: "Who is the current CEO of Cloudflare?" },
+			{ role: "assistant", content: "Matthew Prince is the current CEO of Cloudflare." },
+		];
+		const result = await new Promise(resolve => {
+			resolver.preflight("When did he co-found it?", messages, (err, value) => resolve(value));
+		});
+		expect(result.reference).toBe("");
+		expect(result.attribute).toBe("co-found");
+		expect(result.topic).toBe("Cloudflare");
+		expect(result.priorValue).toBe("Matthew Prince");
+		expect(result.queries[0]).toContain("Matthew Prince");
+		expect(result.queries[0]).toContain("Cloudflare");
+	});
+
+	it("recovers the previous answer's name when the reference and prior value fail", () => {
+		const messages = [
+			{ role: "user", content: "Who is the current CEO of Cloudflare?" },
+			{ role: "assistant", content: "Matthew Prince is the current CEO of Cloudflare." },
+		];
+		const signal = { target: "time", polar: false, needsContext: true, needsResolution: true };
+		const result = resolver.build("When did he co-found it?", messages, signal, {
+			reference: "",
+			attribute: "co-found",
+			topic: "co-found",
+			priorSubject: "Matthew Prince",
+			relation: "time",
+			window: null,
+		});
+		expect(result.priorValue).toBe("Matthew Prince");
+		expect(result.queryBase).toContain("Matthew Prince");
+	});
+
+	it("does not fall back when the request names its own subject", () => {
+		const messages = [
+			{ role: "user", content: "Who is the current CEO of Cloudflare?" },
+			{ role: "assistant", content: "Matthew Prince is the current CEO of Cloudflare." },
+		];
+		const signal = { target: "value", polar: false, needsContext: true, needsResolution: true };
+		const result = resolver.build("What about Osaka?", messages, signal, {
+			reference: "Osaka",
+			topic: "food",
+			priorSubject: "Matthew Prince",
+			window: null,
+		});
+		expect(result.priorValue).toBe("");
+		expect(result.queryBase).toContain("Osaka");
+		expect(result.queryBase).not.toContain("Matthew Prince");
+	});
+
 	it("builds an end-of-life query instead of a start time", () => {
 		expect(resolver.queryBase({
 			reference: "Node.js version",
@@ -356,6 +466,12 @@ describe("resolver", () => {
 			window: null,
 		});
 		expect(scraped.priorValue).toBe("");
+		const scrapedSubject = resolver.build("How much taller is it?", messages, signal, {
+			reference: "",
+			priorSubject: "21.565",
+			window: null,
+		});
+		expect(scrapedSubject.priorValue).toBe("");
 		const copied = resolver.build("How much taller is it?", messages, signal, {
 			reference: "Mount Kilimanjaro",
 			compareTo: "Mount Denali",

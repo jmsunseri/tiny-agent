@@ -96,6 +96,21 @@ function cleanTime(value, zone) {
     return out;
 }
 
+// A value is a worded reference, not only a number or punctuation, when it
+// contains a Latin letter or any non-ASCII code unit. Treating non-ASCII as a
+// letter keeps CJK, Cyrillic, accented Latin and other scripts on the same
+// path; this is a text check, not an English word list.
+function hasLetter(value) {
+    var text = String(value || '');
+    for (var i = 0; i < text.length; i++) {
+        var code = text.charCodeAt(i);
+        if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code > 127) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Drop the local-offset parenthetical from a converted time so a reply does
 // not read the offset aloud.
 function withoutOffset(value) {
@@ -116,4 +131,5 @@ exports.stripTags = stripTags;
 exports.clean = clean;
 exports.placeLabel = placeLabel;
 exports.cleanTime = cleanTime;
+exports.hasLetter = hasLetter;
 exports.withoutOffset = withoutOffset;

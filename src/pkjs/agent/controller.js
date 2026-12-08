@@ -36,15 +36,25 @@ function resultCriteria(payload) {
     return criteria;
 }
 
-function buildQuestions(payload) {
+function buildQuestions(payload, ctx) {
     // `answer_source` already carries the sufficiency signal: an explicit
     // result choice is an answer, and `none` is not. A separate `sufficient`
     // noul was computed but never read by the engine, so it only lengthened
     // the prompt and competed for the model's attention.
+    var answerInstructions = 'Which result directly answers the user\'s question? Choose the result that states the requested value (a time, date, number, price, name, or a clear yes/no), not background or a page about the topic. Choose none when no result answers it.';
+    var facts = ctx && ctx.resolvedFacts;
+    if (facts && facts.compareTo) {
+        // A ratio title such as "Tokyo vs Osaka: 9.8x Bigger" looks like an
+        // answer but has no second value to compare. Ask for the result that
+        // states both sides.
+        answerInstructions += ' This is a comparison between ' +
+            (facts.reference || 'the reference') + ' and ' + facts.compareTo +
+            '. Choose the result that states the values for both, not a result that gives only a ratio or one value.';
+    }
     return {
         answer_source: {
             type: 'choice',
-            instructions: 'Which result directly answers the user\'s question? Choose the result that states the requested value (a time, date, number, price, name, or a clear yes/no), not background or a page about the topic. Choose none when no result answers it.',
+            instructions: answerInstructions,
             criteria: resultCriteria(payload)
         },
         next: {
@@ -115,6 +125,25 @@ function evaluate(result) {
 function stateFor(ctx, tool, result) {
     var state = 'Current local time: ' + timeConvert.localNow() +
         '\nQuestion: ' + String(ctx.resolvedPrompt || ctx.prompt || '');
+    // The source choice for a comparison needs the other entity and the
+    // property being compared. Without them the controller can prefer a
+    // ratio-shaped title over the result that states both values.
+    var facts = ctx.resolvedFacts || {};
+    if (facts.reference) {
+        state += '\nResolved reference: ' + facts.reference + '.';
+    }
+    if (facts.attribute) {
+        state += '\nResolved attribute: ' + facts.attribute + '.';
+    }
+    if (facts.compareTo) {
+        state += '\nCompared with: ' + facts.compareTo + '.';
+    }
+    if (facts.priorValue) {
+        state += '\nPrevious value: ' + facts.priorValue + '.';
+    }
+    if (facts.place) {
+        state += '\nResolved place: ' + facts.place + '.';
+    }
     if (ctx.timeWindow) {
         state += '\nTime window: ' + ctx.timeWindow.label +
             ' (' + timeWindow.rangeText(ctx.timeWindow) + ')';
@@ -132,7 +161,7 @@ function stateFor(ctx, tool, result) {
 }
 
 exports.decide = function(ctx, tool, result, callback) {
-    var questions = buildQuestions(result);
+    var questions = buildQuestions(result, ctx);
     cloudflare.clef(stateFor(ctx, tool, result), questions, function(err, response) {
         if (err) {
             log.warn('controller.failed', err);

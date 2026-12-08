@@ -97,7 +97,7 @@ describe("page escalation", () => {
 				reference: "Example FC",
 				topic: "match",
 				place: "",
-				targetKind: "value",
+				targetKind: "time",
 				polar: false,
 			});
 		};

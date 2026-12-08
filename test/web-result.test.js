@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const webResult = require("../src/pkjs/agent/web-result.js");
+
+function source() {
+	return {
+		ok: true,
+		data: {
+			results: [
+				{ title: "Tokyo vs Osaka: 9.8x Bigger", description: "Population 13.96M · The Tokyo metro area is also more populous, with 37.4 million people compared to 19.3 million." },
+				{ title: "Osaka vs Tokyo: What is the difference?", description: "Tokyo: 13.18 million; Osaka: 2.6 million." },
+				{ title: "Living in Tokyo vs Osaka", description: "Osaka is considerably smaller than Tokyo." },
+			],
+		},
+	};
+}
+
+function focused(result, index) {
+	return webResult.focusResult(result, index);
+}
+
+describe("evidence result", () => {
+	it("adds the candidate that states both sides of a comparison", () => {
+		const result = source();
+		const next = {
+			answerSource: 1,
+			answerSources: [{ index: 1, probability: 0.5 }, { index: 3, probability: 0.1 }],
+		};
+		const evidence = webResult.evidenceResult(
+			result,
+			focused(result, 1),
+			next,
+			{ reference: "Osaka", compareTo: "Tokyo" }
+		);
+		expect(evidence.data.results).toHaveLength(1);
+		expect(evidence.data.results[0].title).toContain("What is the difference?");
+		expect(evidence.data.results[0].description).toContain("Osaka: 2.6 million");
+	});
+
+	it("keeps the focused result when it already states both sides", () => {
+		const result = source();
+		const next = {
+			answerSource: 2,
+			answerSources: [{ index: 2, probability: 0.8 }, { index: 1, probability: 0.1 }],
+		};
+		const evidence = webResult.evidenceResult(
+			result,
+			focused(result, 2),
+			next,
+			{ reference: "Osaka", compareTo: "Tokyo" }
+		);
+		expect(evidence.data.results).toHaveLength(1);
+		expect(evidence.data.results[0].title).toContain("What is the difference?");
+	});
+
+	it("fills the evidence from the controller ranking when there is no comparison", () => {
+		const result = source();
+		const next = {
+			answerSource: 1,
+			answerSources: [
+				{ index: 1, probability: 0.4 },
+				{ index: 3, probability: 0.3 },
+				{ index: 2, probability: 0.2 },
+			],
+		};
+		const evidence = webResult.evidenceResult(
+			result,
+			focused(result, 1),
+			next,
+			{ reference: "Osaka" }
+		);
+		expect(evidence.data.results).toHaveLength(2);
+		expect(evidence.data.results[0].title).toContain("9.8x Bigger");
+		expect(evidence.data.results[1].title).toContain("Living in Tokyo vs Osaka");
+	});
+});

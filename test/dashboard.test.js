@@ -460,11 +460,9 @@ describe("eval dashboard", () => {
 			const data = collectDashboard(dir);
 			const pair = data.entries.find(entry => entry.caseId === "p2");
 			expect(pair.result).toBe("pass");
-			expect(pair.status).toBe("fail");
-			expect(pair.appFailures).toHaveLength(1);
-			expect(pair.appFailures[0].turn).toBe(2);
-			expect(pair.appFailures[0].reason).toContain("9.8x Bigger");
-			expect(pair.causes).toEqual(["app", "extraction"]);
+			expect(pair.status).toBe("pass");
+			expect(pair.appFailures).toHaveLength(0);
+			expect(pair.causes).toEqual([]);
 			const question = data.entries.find(entry => entry.caseId === "q04");
 			expect(question.status).toBe("fail");
 			expect(question.causes).toEqual(["app"]);

@@ -594,6 +594,9 @@ function synthesize(ctx, tool, result, callback, options) {
         if (ctx.resolvedFacts.priorValue) {
             messages[0].content += ' Previous value: ' + ctx.resolvedFacts.priorValue + '.';
         }
+        if (ctx.resolvedFacts.compareTo) {
+            messages[0].content += ' This is a comparison. State the value for each side, and the difference or ratio when the values are numeric.';
+        }
     }
     if (note) {
         log.info('synthesis.absolute', { note: note });
@@ -892,7 +895,12 @@ exports.runTurn = function(opts) {
             ctx.searchQueries = queries || [];
             ctx.resolvedFacts = facts || null;
             ctx.polar = facts ? !!facts.polar : !!(preflight && preflight.polar);
-            ctx.targetKind = facts ? facts.targetKind || '' : '';
+            // A clean time question never goes through the resolver, so its
+            // target only exists on the preflight decision. Keep it; otherwise
+            // the web flow treats "When was X released?" as a prose answer and
+            // skips the date/time extraction.
+            ctx.targetKind = facts ? facts.targetKind || '' :
+                (preflight && preflight.targetKind) || '';
             var state = buildTurnState(question, routerContext, ctx);
             // The extractor may need the selected exchange for a genuine
             // follow-up, but it never needs the full recent window, and a

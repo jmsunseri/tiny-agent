@@ -38,6 +38,14 @@ describe("controller questions", () => {
 		expect(questions.answer_source.criteria.none).toContain("None");
 	});
 
+	it("asks the source choice for both sides of a comparison", () => {
+		const questions = controller.buildQuestions(payload, {
+			resolvedFacts: { reference: "Osaka", compareTo: "Tokyo" },
+		});
+		expect(questions.answer_source.instructions).toContain("comparison between Osaka and Tokyo");
+		expect(questions.answer_source.instructions).toContain("both");
+	});
+
 	it("returns the chosen answer source and its ranking", () => {
 		const decision = controller.evaluate({
 			answers: {
@@ -84,6 +92,26 @@ describe("controller questions", () => {
 		expect(state).toContain("Question: Do they play today?");
 		expect(state).toContain("Result: 2 candidate results are listed in the choice options.");
 		expect(state).not.toContain("Schedule");
+	});
+
+	it("gives the source choice the resolved comparison facts", () => {
+		const state = controller.stateFor(
+			{
+				prompt: "How much smaller is Osaka?",
+				resolvedFacts: {
+					reference: "Osaka",
+					attribute: "population",
+					compareTo: "Tokyo",
+					priorValue: "14 million",
+				},
+			},
+			{ name: "websearch" },
+			payload
+		);
+		expect(state).toContain("Resolved reference: Osaka.");
+		expect(state).toContain("Resolved attribute: population.");
+		expect(state).toContain("Compared with: Tokyo.");
+		expect(state).toContain("Previous value: 14 million.");
 	});
 });
 

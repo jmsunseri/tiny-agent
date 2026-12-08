@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- **Web answers are read from the result, not a single extracted span.** For a
+  value, news or comparison question the synthesis model now gets the focused
+  result's full title and description. A comparison prefers the result whose
+  description names both sides; when there is none, the runner-up from the
+  controller's ranking is included. Clairic still supplies `time`, `zone` and
+  `date` for time questions, where the deterministic conversion and window
+  check need them. The controller also sees the resolved comparison facts and
+  is told to prefer the result with both values. In the pair eval p2 changed
+  from “Osaka is considerably smaller” to “Osaka is 10.58 million smaller than
+  Tokyo's 13.18 million”, p4's follow-up went from a failed turn to the Fitbit
+  acquisition, and the judged pairs went from 7/10 to 10/10.
+- **A pronoun follow-up keeps a usable subject when Clairic's reference is
+  junk.** Clairic sometimes grounds `reference` or `prior_value` to a numeric
+  span such as “21” from the longitude. The resolver now keeps a prior value
+  grounded to a literal span (the `build()` step still verifies it came from an
+  assistant answer), ignores a non-word reference and uses that prior value as
+  the query subject, and appends a distinct resolved topic. It also adds a
+  `prior_subject` field: the person, thing, or event the previous answer is
+  about, copied from that answer and used only when the reference and prior
+  value fail. A subject is accepted only when its text contains a letter in any
+  script and it appears in an assistant turn, so this needs no English word
+  list or capitalization heuristic. That restores the p3 follow-up (“He
+  co-founded it in 2009.”). The attribute/topic confidence floor stays at 0.4,
+  and the preflight `targetKind` survives a clean request so “When was X
+  released?” still takes the structured time path.
 - **Notes read back on one line, with the items separated by commas.** A watch
   pays a row per line, so `notes.format` returns the title, the prose and then
   the items joined by `, ` — “Groceries: milk, eggs, bread”. The exported copy

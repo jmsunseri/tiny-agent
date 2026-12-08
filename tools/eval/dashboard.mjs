@@ -3043,7 +3043,7 @@ details.block[open] summary::after { content: "close"; }
       'Judged cases score 0.5 + (p(correct) - 0.5) * confidence, so an unsure verdict lands near 0.5 instead of counting as a pass. Cases under 0.85 confidence are marked for review. ' +
       'Reference = graded multi-turn web-search chains. Math = graded calculate cases. Notes = graded clean + edit tidy-up. ' +
       'Effort low, production prompt. Median turn is the median wall clock per turn including live search; indicative, not a benchmark. Cost per 1K turns prices the recorded prompt and completion tokens for one full run. ' +
-      'A case is still a failure when the app cannot supply the answer, but it is not counted against the model in the index: q04 asks for a website and the payload strips result URLs, and p2 turn 2 was handed the span "9.8x Bigger" with no subject. ' +
+      'A case is still a failure when the app cannot supply the answer, but it is not counted against the model in the index: q04 asks for a website and the payload strips result URLs. ' +
       'Each pair is graded twice, on the initial answer and on the follow-up.' +
       (hiddenRows ? ' ' + hiddenRows + ' other catalog rows are hidden here; <code>npm run catalog -- --all</code> lists them.' : '') +
       '</p>';

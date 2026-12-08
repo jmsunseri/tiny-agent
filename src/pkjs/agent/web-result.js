@@ -72,6 +72,86 @@ function sourceCandidates(answerSource, answerSources) {
     return out;
 }
 
+function mentions(value, needle) {
+    var text = String(value || '').toLowerCase();
+    var wanted = String(needle || '').toLowerCase();
+    return !!wanted && text.indexOf(wanted) !== -1;
+}
+
+// A comparison needs both sides. Clef's source choice can be a ratio-shaped
+// title that names the cities but gives only one measurement ("Tokyo vs Osaka:
+// 9.8x Bigger"), while another result states both values ("Tokyo: 13.18
+// million; Osaka: 2.6 million"). Prefer that result when one exists. For other
+// questions keep the focused result and add the next ranked candidate, so a
+// close runner-up can supply an answer the chosen snippet only implies.
+var EVIDENCE_RESULTS = 2;
+
+function copyResult(result, results) {
+    var evidence = {};
+    for (var key in result) {
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+            evidence[key] = result[key];
+        }
+    }
+    var data = result.data || {};
+    evidence.data = {};
+    for (var dataKey in data) {
+        if (Object.prototype.hasOwnProperty.call(data, dataKey)) {
+            evidence.data[dataKey] = data[dataKey];
+        }
+    }
+    evidence.data.results = results;
+    return evidence;
+}
+
+function evidenceResult(webResult, focused, next, facts) {
+    var chosen = focused && focused.data && focused.data.results;
+    if (!chosen || !chosen.length) {
+        return focused;
+    }
+    var results = [chosen[0]];
+    var all = (webResult && webResult.data && webResult.data.results) || [];
+    var i;
+    if (facts && facts.compareTo) {
+        var chosenDescription = chosen[0].description || '';
+        if (mentions(chosenDescription, facts.reference) &&
+            mentions(chosenDescription, facts.compareTo)) {
+            return focused;
+        }
+        for (i = 0; i < all.length; i++) {
+            var item = all[i];
+            if (results.indexOf(item) !== -1) {
+                continue;
+            }
+            // The description must name both sides. A title like "Tokyo vs
+            // Osaka: 9.8x Bigger" names them but its description gives only
+            // one value, so it cannot supply the comparison by itself. That
+            // result is the comparison's evidence; keeping the ratio title as
+            // a second snippet pulls synthesis toward a different basis.
+            var description = item.description || '';
+            if (mentions(description, facts.reference) &&
+                mentions(description, facts.compareTo)) {
+                return copyResult(focused, [item]);
+            }
+        }
+    }
+    var ranked = (next && next.answerSources) || [];
+    for (i = 0; i < ranked.length && results.length < EVIDENCE_RESULTS; i++) {
+        var index = ranked[i] && ranked[i].index;
+        if (!index || index === (next && next.answerSource)) {
+            continue;
+        }
+        var candidate = all[index - 1];
+        if (candidate && results.indexOf(candidate) === -1) {
+            results.push(candidate);
+        }
+    }
+    if (results.length < 2) {
+        return focused;
+    }
+    return copyResult(focused, results);
+}
+
 function factResult(result, found, converted, outside) {
     var focused = {};
     for (var key in result) {
@@ -187,7 +267,7 @@ function usableResolvedQuery(ctx, query) {
     if (value.split(/\s+/).length < 2) return '';
     var facts = ctx.resolvedFacts || {};
     var reference = String(facts.reference || '').replace(/^\s+|\s+$/g, '');
-    if (reference && !/[a-zA-Z]/.test(reference)) {
+    if (reference && !text.hasLetter(reference)) {
         return '';
     }
     var compareTo = facts.compareTo || facts.compare_to || '';
@@ -225,6 +305,15 @@ function resolveArgs(ctx) {
         facts: ctx.resolvedFacts
     });
     return { chat: true };
+}
+
+// Only questions about a time need Clairic's structured time facts. For any
+// other web answer the synthesis model reads the focused result in full: a
+// single extracted span loses the subject and, on a comparison, the other
+// operand. Polar window questions keep the structured path because the engine
+// answers those from a converted date/time without synthesis.
+function needsTimeFacts(ctx) {
+    return !!ctx && (ctx.targetKind === 'time' || (ctx.polar && !!ctx.timeWindow));
 }
 
 function onExtractIssue(issues, ctx) {
@@ -265,6 +354,20 @@ function handle(ctx, tool, result, usedArgs, deps) {
             synthesizeResult(focusResult(webResult, next.answerSource), false, args);
             return;
         }
+        // A value, news or comparison answer is prose the chat model should
+        // read. Send it the focused result, not a span extracted from it. The
+        // controller already decided which result answers; the full title and
+        // description keep the subject and any second operand attached.
+        if (!needsTimeFacts(ctx)) {
+            var focusedAnswer = evidenceResult(
+                webResult, focusResult(webResult, next.answerSource), next, ctx.resolvedFacts);
+            if (ctx.resolvedFacts && ctx.resolvedFacts.reference) {
+                rememberEvent(ctx, focusedAnswer, webResult, null, null);
+            }
+            synthesizeResult(focusedAnswer, false, args);
+            return;
+        }
+
         var limit = Math.min(candidates.length, 5);
         var lastOutside = null;
 
@@ -556,5 +659,6 @@ exports.onExtractIssue = onExtractIssue;
 exports.focusResult = focusResult;
 exports.sourceCandidates = sourceCandidates;
 exports.factResult = factResult;
+exports.evidenceResult = evidenceResult;
 exports.usableResolvedQuery = usableResolvedQuery;
 exports.rememberEvent = rememberEvent;

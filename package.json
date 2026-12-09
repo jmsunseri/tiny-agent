@@ -20,6 +20,7 @@
     "eval:convert": "node tools/eval/convert-check.mjs",
     "eval:timer": "node tools/eval/timer-check.mjs",
     "eval:agenda": "node tools/eval/agenda-check.mjs",
+    "eval:events": "node tools/eval/events-check.mjs",
     "eval:find-phone": "node tools/eval/find-phone-check.mjs",
     "eval:messages": "node tools/eval/messages-check.mjs",
     "eval:smart-home": "node tools/eval/smart-home-check.mjs",

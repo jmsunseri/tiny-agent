@@ -1546,8 +1546,7 @@ describe("synthesis", () => {
 		expect(tools.execute).toHaveBeenCalledTimes(1);
 	});
 
-	it("falls back to websearch when the schedule page cannot be read", async () => {
-		const executed = [];
+	it("finishes a structured event without a synthesis round", async () => {
 		localStorage.setItem("clay-settings", JSON.stringify({
 			CF_ACCOUNT_ID: "account",
 			CF_API_TOKEN: "token",
@@ -1559,7 +1558,7 @@ describe("synthesis", () => {
 		router.decide = function(state, criteria, callback) {
 			callback(null, {
 				kind: "tool",
-				tool: "events",
+				tool: "websearch",
 				needsSynthesis: true,
 				reason: "confident",
 				usesPrior: false,
@@ -1567,46 +1566,31 @@ describe("synthesis", () => {
 		};
 		extract.run = function(tool, state, callback) {
 			callback(null, {
-				args: {
-					subject: "New Orleans Saints",
-					query: "New Orleans Saints next game",
-				},
+				args: { query: "New Orleans Saints next game" },
 				issues: [],
 			});
 		};
 		tools.execute = function(name, args, ctx, callback) {
-			executed.push(name);
-			if (name === "events") {
-				callback({ ok: false, error: "I could not read a schedule page." });
-				return;
-			}
 			callback({
 				ok: true,
+				authoritative: true,
 				data: {
+					source: "event",
+					event: {
+						name: "New Orleans Saints vs Green Bay Packers",
+						other: "Green Bay Packers",
+						when: Date.now() + 86400000,
+						venue: "Caesars Superdome",
+					},
 					results: [{
-						title: "New Orleans Saints schedule",
-						description: "Next game is December 6.",
+						title: "New Orleans Saints vs Green Bay Packers",
+						description: "Next: Green Bay Packers.",
 					}],
 				},
-				text: "New Orleans Saints schedule",
+				text: "Next: Green Bay Packers, Monday at 2:00 AM at Caesars Superdome.",
 			});
 		};
-		controller.decide = function(ctx, tool, result, callback) {
-			callback(null, {
-				sufficient: true,
-				answerSource: 1,
-				answerSources: [{ index: 1, probability: 0.9 }],
-				next: "answer",
-				probabilities: {},
-				confidence: 0.9,
-			});
-		};
-		controller.extractFacts = function(payload, question, callback) {
-			callback(null, { answer: "Green Bay Packers", time: "", zone: "", date: "" });
-		};
-		cloudflare.chat = vi.fn(function(model, messages, chatTools, chatOptions, callback) {
-			callback(null, { text: "They play the Green Bay Packers." });
-		});
+		cloudflare.chat = vi.fn();
 		location.isReady = function() {
 			return true;
 		};
@@ -1616,8 +1600,8 @@ describe("synthesis", () => {
 			done: (error, text) => resolve({ error, text }),
 		}));
 
-		expect(result.text).toBe("They play the Green Bay Packers.");
-		expect(executed).toEqual(["events", "websearch"]);
+		expect(result.text).toBe("Next: Green Bay Packers, Monday at 2:00 AM at Caesars Superdome.");
+		expect(cloudflare.chat).not.toHaveBeenCalled();
 	});
 
 	it("reports when the daily allowance resets, not just 'wait a minute'", async () => {

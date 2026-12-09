@@ -9,7 +9,10 @@ catalog. The comparison below is against Tiny Agent's current search path:
 Implementation status: P1 (bounded one-page evidence escalation) is now
 implemented in `src/pkjs/agent/tools/pageextract.js` and the web-search path
 in `src/pkjs/agent/engine.js`. P0 was intentionally skipped: the watch's
-search volume does not justify a cache/single-flight layer.
+search volume does not justify a cache/single-flight layer. Event lookup has
+since moved into that same pipeline (`event-lookup.js` and web search's event
+mode); references below to `tools/events.js` describe the path this review was
+written against, before the merge.
 
 The short version:
 

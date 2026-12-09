@@ -8,6 +8,7 @@ var http = require('../http');
 var settings = require('../settings');
 var log = require('../log');
 var webResult = require('../web-result');
+var eventLookup = require('../event-lookup');
 var wikipedia = require('./wikipedia');
 var text = require('../text');
 var replies = require('../replies');
@@ -255,12 +256,42 @@ function wikipediaSearch(args, ctx, callback) {
     next();
 }
 
+function eventMode(args, ctx) {
+    var prompt = ctx && (ctx.resolvedPrompt || ctx.prompt);
+    return eventLookup.isEventPrompt(prompt, ctx) ||
+        eventLookup.isEventPrompt(args && args.query, ctx);
+}
+
+function eventResult(query, found) {
+    return {
+        ok: true,
+        authoritative: true,
+        data: {
+            query: query,
+            source: 'event',
+            sourceUrl: found.sourceUrl,
+            event: found.event,
+            results: [{
+                title: found.event.name || found.pageTitle || 'Event',
+                description: eventLookup.eventText(found.event),
+                url: found.sourceUrl
+            }]
+        },
+        text: eventLookup.eventText(found.event)
+    };
+}
+
 function run(args, ctx, callback) {
     var query = queryFor(args, ctx);
     if (!query) {
         callback({ ok: false, error: 'What should I search for?' });
         return;
     }
+    if (eventMode(args, ctx)) {
+        ctx.eventMode = true;
+    }
+    var searchQuery = ctx.eventMode ?
+        (eventLookup.eventQuery(args, ctx) || query) : query;
 
     // Wikipedia is the free search option when no Brave key is present. With a
     // key, Brave is normally the sole provider: a rejected key or an empty
@@ -272,7 +303,7 @@ function run(args, ctx, callback) {
         return;
     }
 
-    braveSearch(query, function(err, results) {
+    braveSearch(searchQuery, function(err, results) {
         if (err) {
             log.warn('websearch.brave.failed', err);
             if (err.status === 429) {
@@ -283,29 +314,66 @@ function run(args, ctx, callback) {
             callback({ ok: false, error: err.message || 'Web search failed.' });
             return;
         }
-        // The controller already chooses the one result that answers the
-        // question, and it sees the question while this ranker did not. Running
-        // both doubled the Cloudflare calls per search and was the call that
-        // tipped a burst of questions into a 429. Keep all candidates for the
-        // controller; only the focused result reaches synthesis.
-        log.info('websearch.result', {
-            query: query,
-            source: 'brave',
-            candidates: results.length,
-            count: results.length
-        });
-        callback({
-            ok: true,
-            data: { query: query, source: 'brave', results: results },
-            text: firstResultText('brave', results)
+
+        function deliver(event) {
+            if (event) {
+                callback(event);
+                return;
+            }
+            // The controller already chooses the one result that answers the
+            // question, and it sees the question while this ranker did not.
+            // Running both doubled the Cloudflare calls per search and was the
+            // call that tipped a burst of questions into a 429. Keep all
+            // candidates for the controller; only the focused result reaches
+            // synthesis.
+            log.info('websearch.result', {
+                query: query,
+                searchQuery: searchQuery,
+                source: 'brave',
+                candidates: results.length,
+                count: results.length,
+                eventMode: !!ctx.eventMode
+            });
+            callback({
+                ok: true,
+                data: { query: query, searchQuery: searchQuery, source: 'brave', results: results },
+                text: firstResultText('brave', results)
+            });
+        }
+
+        if (!ctx.eventMode) {
+            deliver(null);
+            return;
+        }
+
+        // Event questions are different from fact questions: a schedule page
+        // with JSON-LD is evidence, not a candidate. Read the top pages before
+        // handing snippets to the controller, and answer directly when a future
+        // event is found.
+        var subject = eventLookup.subjectFor(args, ctx);
+        eventLookup.lookup(results, subject, function(lookupErr, found) {
+            if (lookupErr || !found) {
+                deliver(null);
+                return;
+            }
+            eventLookup.remember(found.event, ctx, found.sourceUrl, subject);
+            log.info('event.result', {
+                subject: subject,
+                source: found.sourceUrl,
+                name: found.event.name,
+                other: found.event.other,
+                when: new Date(found.event.when).toISOString(),
+                venue: found.event.venue
+            });
+            deliver(eventResult(query, found));
         });
     });
 }
 
 exports.websearch = {
     name: 'websearch',
-    description: 'Search the web for current facts, news, or anything that needs an up-to-date source. Uses Brave when an API key is configured, otherwise free Wikipedia search.',
-    criteria: 'Look something up on the web, current events, facts that need a source, or anything not covered by another tool.',
+    description: 'Search the web for current facts, news, or anything that needs an up-to-date source. Also finds the next scheduled game, concert, show, conference, or other event. Uses Brave when an API key is configured, otherwise free Wikipedia search.',
+    criteria: 'Look something up on the web, current events, facts that need a source, or anything not covered by another tool. Also the next scheduled game, concert, show, conference, or other event for a named team, artist, venue, or event, including the opponent or participant and when it happens.',
     fields: {
         query: {
             type: 'text',
@@ -343,6 +411,14 @@ exports.websearch = {
     // tokens with no change in answer correctness across four models.
     synthesisData: function(result) {
         var data = result.data || {};
+        if (data.event) {
+            return {
+                results: [{
+                    title: data.event.name || 'Event',
+                    description: eventLookup.eventText(data.event)
+                }]
+            };
+        }
         var raw = data.results || [];
         var limit = data.source === 'page' || data.source === 'wikipedia' ?
             MAX_PAGE_TEXT : MAX_RESULT_TEXT;
@@ -361,6 +437,9 @@ exports.websearch = {
     },
     synthesisNote: function(result) {
         var source = result && result.data && result.data.source;
+        if (result && result.data && result.data.eventMode) {
+            return 'This is an upcoming event. Answer with the event or opponent and the time in the user\'s local time. Do not give the source timezone instead of the local time, and do not use an event that has already happened.';
+        }
         if (source === 'wikipedia') {
             return 'If the article text does not answer the question, reply exactly: "I searched Wikipedia but nothing came up." Do not guess.';
         }
@@ -384,6 +463,7 @@ exports.websearch = {
 };
 
 exports.queryFor = queryFor;
+exports.eventMode = eventMode;
 exports.wikipediaQuery = wikipediaQuery;
 exports.wikipediaQueries = wikipediaQueries;
 exports.braveSearch = braveSearch;

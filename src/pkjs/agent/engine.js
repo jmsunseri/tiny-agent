@@ -601,9 +601,11 @@ function synthesize(ctx, tool, result, callback, options) {
     if (authoritative) {
         messages[0].content += ' The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it.';
     }
-    if (ctx.timeWindow) {
+    if (ctx.timeWindow && !(ctx.eventMode && ctx.timeWindow.kind === 'next')) {
         messages[0].content += ' Time window: ' + ctx.timeWindow.label +
             ' (' + timeWindow.rangeText(ctx.timeWindow) + ').';
+    } else if (ctx.eventMode && ctx.timeWindow && ctx.timeWindow.kind === 'next') {
+        messages[0].content += ' This is the next upcoming event; it may be more than 30 days away.';
     }
     if (ctx.resolvedFacts) {
         if (ctx.resolvedFacts.reference) {

@@ -50,6 +50,7 @@ npm run eval:directions # alpha walking/driving route summaries and follow-up tr
 npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
 npm run eval:agenda    # fused reminders + calendar: scope, order and calendar fallback
+npm run eval:events    # event lookup: routing, future-only, local time, follow-ups
 npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
 npm run eval:smart-home # smart-home device catalog, Clef device/action, Clairic values and plugin calls
 npm run eval:messages # messaging routing, recipient/text extraction and Beeper bridge calls
@@ -294,9 +295,9 @@ includes reminders; only an explicit reminder request filters), the fused
 chronological order, the calendar read/no-read decision, and the fallback when
 the calendar is refused or missing. Specific-event cases cover English, Spanish,
 French, German, Japanese and Chinese, and check that the event name resolves
-and the location is shown unedited. Controls keep public schedules in `events`,
-valid reminder creation in `set_reminder`, and accept `set_timer` for the
-subject-less "set a reminder for 10 minutes" phrasing.
+and the location is shown unedited. Controls keep public schedules in
+`websearch`, valid reminder creation in `set_reminder`, and accept `set_timer`
+for the subject-less "set a reminder for 10 minutes" phrasing.
 
 Fixture times are relative to the run: `tomorrowHour` is a local hour on the
 next day, and `inMinutes` is from now. The stub implements the same
@@ -314,6 +315,27 @@ queries ask Clairic for the optional `focus`, so a specific event can be found
 inside a day window. It does not use Brave or the chat model. A transient Clef
 deadline or rate limit is retried once by default; `--retries=0` disables the
 retry.
+
+## Evaluating event lookup
+
+`events-check.mjs` runs the production agent turn with live Clef, Clairic,
+Brave and the web-search pipeline. Event questions must route to `websearch`
+(there is no separate `events` tool). A structured schedule page must produce a
+future event and remember it so a follow-up can answer with the venue. A snippet
+fallback must never answer "next" with a date that has already passed.
+
+The probes cover a team with a readable JSON-LD schedule, a team whose schedule
+page may fall back to snippets, an artist, and a calendar control. `--strict`
+fails on a wrong route, a clarification reply, a missing future event where the
+case requires one, or any parsed past date in a "next" answer.
+
+```bash
+npm run eval:events -- --dry
+npm run eval:events -- --only=ev-saints-next,ev-pearl-jam
+npm run eval:events -- --strict
+```
+
+The JSON report is `tools/eval/out/events-report.json`.
 
 ## Evaluating Find My Phone
 

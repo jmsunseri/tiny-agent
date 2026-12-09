@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Event lookup is a mode of web search.** The standalone `events` tool is
+  gone. Brave finds the schedule, `pageextract` reads its `schema.org` Event
+  data with the same cache, byte cap and URL checks as every other web page,
+  and the first future event answers directly with the opponent or performer
+  and the local time. Event answers now remember their source, so “where is
+  that game?” works without another search. If no page publishes event data,
+  the normal snippet path runs with an event policy: it extracts time facts,
+  rejects timestamps that have already passed, and localises the time instead
+  of returning the source timezone. `npm run eval:events` covers a structured
+  schedule, a snippet fallback, an artist, a past-date guard and the calendar
+  control.
 - **A running request can be cancelled from the watch.** While the phone is
   working, the sidebar microphone becomes an X. Select sends `Cancel`, drops
   the unanswered prompt from the watch cache and restores the microphone, so a

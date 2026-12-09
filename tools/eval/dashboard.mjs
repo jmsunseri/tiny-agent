@@ -1457,6 +1457,78 @@ function agendaEntries(file, data) {
     return entries;
 }
 
+function eventEntries(file, data) {
+    var entries = [];
+    var cases = data.cases || [];
+    for (var i = 0; i < cases.length; i++) {
+        var row = cases[i];
+        var turns = row.turns || [];
+        var first = turns[0] || {};
+        var calls = first.calls || {};
+        var tools = calls.tools || [];
+        var event = null;
+        for (var t = 0; t < (first.trace || []).length; t++) {
+            var step = first.trace[t];
+            if (step.step === 'tool' && step.data && step.data.event) {
+                event = step.data.event;
+                break;
+            }
+        }
+        var metrics = [
+            { label: 'Tools', value: tools.join(', ') || '-' },
+            { label: 'Calls', value: (calls.clef || 0) + ' Clef / ' + (calls.clairic || 0) +
+                ' Clairic / ' + (calls.chat || 0) + ' chat' },
+            { label: 'Event', value: event ? (event.other || event.name || '-') : '-' },
+            { label: 'When', value: event && event.when ? new Date(event.when).toISOString() : '-' },
+            { label: 'Time', value: (first.ms || 0) + ' ms' },
+        ];
+        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
+        var responseBlocks = [{
+            label: 'Reply',
+            text: first.reply || first.error || '',
+            meta: {},
+        }];
+        if (turns[1]) {
+            responseBlocks.push({
+                label: 'Follow-up',
+                text: turns[1].reply || turns[1].error || '',
+                meta: {},
+            });
+        }
+        entries.push({
+            key: file + ':' + row.id,
+            kind: 'events',
+            source: file,
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            title: (row.id || 'events') + ' — ' + (row.prompt || ''),
+            subtitle: row.expect || '',
+            prompt: row.prompt || '',
+            caseId: row.id,
+            caseKind: 'events',
+            failures: row.failures || [],
+            result: row.failures && row.failures.length ? 'fail' :
+                (first.error ? 'error' : 'pass'),
+            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }].concat(
+                row.followUp ? [{ label: 'Follow-up prompt', text: row.followUp }] : []
+            ),
+            responseBlocks: responseBlocks,
+            extraBlocks: [
+                row.expect ? { label: 'Expected', text: row.expect } : null,
+                failureText ? { label: 'Failures', text: failureText } : null,
+                event ? { label: 'Structured event', text: JSON.stringify(event, null, 2) } : null,
+            ].filter(Boolean),
+            metrics: metrics,
+            stages: [],
+            executedTools: tools,
+            trace: null,
+            raw: null,
+        });
+    }
+    return entries;
+}
+
 function proximityEntries(file, data, kind) {
     var entries = [];
     var cases = data.cases || [];
@@ -1557,6 +1629,15 @@ export function normalizeReport(file, data) {
             effort: '',
             generatedAt: data.generatedAt || '',
             entries: agendaEntries(file, data),
+        };
+    }
+    if (data && data.family === 'events' && data.cases && data.cases.length) {
+        return {
+            kind: 'events',
+            model: '',
+            effort: '',
+            generatedAt: data.generatedAt || '',
+            entries: eventEntries(file, data),
         };
     }
     if (data && (data.family === 'find-phone' || data.family === 'find_phone') &&
@@ -1774,11 +1855,12 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|agenda-report|nearby-report|directions-report|messages-report|find-phone-report|smart-home-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|agenda-report|events-report|nearby-report|directions-report|messages-report|find-phone-report|smart-home-report)\.json$/.test(file)) {
             var runData = readJson(full);
             if (runData && !runData.family) {
                 if (file === 'nearby-report.json') runData.family = 'nearby';
                 if (file === 'directions-report.json') runData.family = 'directions';
+                if (file === 'events-report.json') runData.family = 'events';
             }
             var runNormalized = runData ? normalizeReport(file, runData) : null;
             if (runNormalized) {

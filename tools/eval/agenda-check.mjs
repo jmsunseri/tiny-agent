@@ -8,7 +8,7 @@
  * still include reminders; only an explicit reminder request filters), the
  * fused order, the calendar read/no-read decision, the calendar-failure
  * fallback, and the controls that keep public schedules and reminder creation
- * out of get_agenda.
+ * out of get_agenda (public schedules belong to web search).
  *
  * Usage:
  *   npm run eval:agenda

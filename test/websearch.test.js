@@ -326,7 +326,7 @@ describe("web search provider fallback", () => {
 			});
 		});
 
-		const found = await runSearch("Saints game time today");
+		const found = await runSearch("Saints game time");
 		expect(requested).toContain("extra_snippets=true");
 		expect(found.data.results[0].extra_snippets).toEqual([
 			"Kickoff is at 1:00 PM ET.",

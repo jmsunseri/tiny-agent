@@ -16,7 +16,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Short replies vary: acknowledgements, deletions, refusals and failures each pick one of ten one-liners by the last digit of the millisecond timestamp, so the same action does not always read the same way.
 - Search snippets and final replies are sanitized: HTML entities such as `&amp;`, tags, and repeated whitespace never reach the watch.
 - Ambiguous language is resolved before a tool is chosen. “Today” becomes the user’s local day as an absolute UTC window, not a date string, and only the prior turns that matter are carried forward.
-- Next-event questions read the official schedule page’s `schema.org` Event data when the page allows CORS, then answer with the opponent or performer and the local time. Pages that block CORS fall back to the search-snippet path.
+- Next-event questions are a mode of web search, not a separate tool: Brave finds the schedule, the shared page reader reads its `schema.org` Event data, and the answer names the opponent or performer in local time. Pages that block CORS or publish no event data fall back to the search-snippet path, which rejects event times that have already passed.
 - “What’s coming up?” reads one fused agenda: the reminders Tiny keeps, plus the events the Pebble app already syncs through its built-in Calendar plugin, merged in time order. Naming the calendar still includes reminders; only an explicit “reminders” request narrows the list to reminders. Calendar locations are omitted from the list to keep it short; a question about one specific event shows its location unedited. A specific event is matched against calendar titles with the same token matcher used for notes, in any script; if more than one matches, the watch asks which one. Multiple items are separated by “•”. The calendar source covers the near future (about a week).
 - The **Location services (Alpha)** option on Setup tells you where you are and finds businesses near you, with walk or drive times, such as “Starbucks is 131 m away @ 123 Main St, 2 min walk.” A current-location answer uses the nearest Google Maps business address within 100 m, then falls back to that address’s city. It uses your current location only; places and addresses use Google and routes use OSRM/OpenStreetMap. It may break or become unavailable at any time.
 - Follow-ups reuse the event that was just answered. “Who are they playing?” and “Where is it?” are read from the stored search results with one extraction — no second search and no chat model. If Cloudflare is rate limiting, the turn stops with a short message instead of spending more calls.
@@ -38,7 +38,7 @@ Most assistants send every request to a large language model and wait for it to 
 
 Clef and Clairic are **System One** models: they read the input once and answer in a single parallel pass, instead of generating one token at a time like a System Two LLM. That is what makes “set a timer for ten minutes” or “what’s the weather in Paris?” feel immediate. The core idea is that a tool call is a decision plus a typed extraction, not a generation — so the expensive model is reserved for the cases that actually need reasoning or prose.
 
-The extraction is deliberately generic: `answer` is an answer span, and `time`/`zone`/`date` are optional time facts. Nothing in the loop knows what a “game”, “opponent”, or “venue” is, so the same path works for a concert, a rally, a flight, or a sports fixture.
+The extraction is deliberately generic: `answer` is an answer span, and `time`/`zone`/`date` are optional time facts. Web search has one event-specific mode on top of that extraction — a schedule page, a future-only rule and local time — so the same path works for a concert, a rally, a flight, or a sports fixture.
 
 The Clef gate and the post-tool controller are System One decisions. The resolver uses Clairic and deterministic date arithmetic, not the chat model. The chat model is reserved for the final answer, the time follow-up, and note cleanup.
 
@@ -135,6 +135,7 @@ npm run eval:nearby    # alpha nearby routing, extraction, live availability and
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:convert   # unit conversion extraction, routing and deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and deterministic seconds
+npm run eval:events    # event lookup: routing, future-only, local time, follow-ups
 npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
 npm run eval:smart-home # smart-home device catalog, Clef device/action, Clairic values and plugin calls
 npm run eval:context   # context disclosure and payload budgets

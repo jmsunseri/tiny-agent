@@ -1,9 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const webResult = require("../src/pkjs/agent/web-result.js");
 const history = require("../src/pkjs/agent/history.js");
+const controller = require("../src/pkjs/agent/controller.js");
+const replies = require("../src/pkjs/agent/replies.js");
+
+const originals = {
+	decide: controller.decide,
+	extractFacts: controller.extractFacts,
+};
+
+afterEach(() => {
+	controller.decide = originals.decide;
+	controller.extractFacts = originals.extractFacts;
+});
 
 function source() {
 	return {
@@ -196,5 +208,58 @@ describe("remembered event", () => {
 		}, focused(result, 0), result, { answer: "Tokyo is larger." }, null);
 
 		expect(history.getEventFact()).toBe(null);
+	});
+});
+
+describe("event mode", () => {
+	it("answers no upcoming event when the snippet time has already passed", () => {
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: 1,
+				answerSources: [{ index: 1, probability: 0.9 }],
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, {
+				answer: "Pearl Jam",
+				time: "7:00 PM",
+				zone: "ET",
+				date: "2020-09-27",
+			});
+		};
+		const finish = vi.fn();
+		const synthesize = vi.fn();
+		webResult.handle({
+			eventMode: true,
+			prompt: "when is the next Pearl Jam concert?",
+			resolvedPrompt: "when is the next Pearl Jam concert?",
+		}, {
+			name: "websearch",
+		}, {
+			ok: true,
+			data: {
+				source: "brave",
+				results: [{
+					title: "Pearl Jam tour dates",
+					description: "September 27, 2020 at 7:00 PM ET.",
+				}],
+			},
+		}, { query: "Pearl Jam schedule" }, {
+			execute: vi.fn(),
+			synthesizeResult: synthesize,
+			answerFromChat: vi.fn(),
+			synthesisPayload: function(tool, result) { return result.data; },
+			finish: finish,
+			warnAndDone: vi.fn(),
+			rateLimitReply: function() { return "rate limited"; },
+			offsetLabel: function() { return "+00:00"; },
+		});
+
+		expect(finish).toHaveBeenCalledTimes(1);
+		expect(replies.lists.noEvents).toContain(finish.mock.calls[0][0]);
+		expect(synthesize).not.toHaveBeenCalled();
 	});
 });

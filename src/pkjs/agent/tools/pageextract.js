@@ -78,6 +78,7 @@ function getCached(url) {
         url: key,
         title: entry.title || '',
         text: entry.text || '',
+        events: entry.events || [],
         cached: true
     };
 }
@@ -91,7 +92,8 @@ function putCached(url, page) {
     entries[key] = {
         at: Date.now(),
         title: page.title || '',
-        text: page.text
+        text: page.text,
+        events: page.events || []
     };
     var keys = Object.keys(entries);
     if (keys.length > MAX_CACHE_ENTRIES) {
@@ -394,6 +396,69 @@ function structuredText(html) {
     return clip(lines.join('\n\n'), MAX_STRUCTURED_CHARS);
 }
 
+function isEventType(value) {
+    var type = typeText(value);
+    return /Event|Festival/i.test(type);
+}
+
+function eventNames(value) {
+    if (!value) {
+        return [];
+    }
+    var items = Object.prototype.toString.call(value) === '[object Array]' ?
+        value : [value];
+    var names = [];
+    for (var i = 0; i < items.length; i++) {
+        var item = items[i];
+        if (!item) {
+            continue;
+        }
+        var name = typeof item === 'string' ? item : (item.name || item.headline || '');
+        if (name) {
+            names.push(short(name, 120));
+        }
+    }
+    return names;
+}
+
+// Schema.org Event data is the one structured source a phone can read without
+// a model. Keep the raw fields here; the event lookup decides which one is
+// "next" and which participant is the opponent.
+function collectEvents(html) {
+    var objects = jsonLd(html);
+    var out = [];
+    for (var i = 0; i < objects.length && out.length < 100; i++) {
+        var item = objects[i] || {};
+        if (!isEventType(item['@type'])) {
+            continue;
+        }
+        var teams = [];
+        if (item.homeTeam) {
+            teams = teams.concat(eventNames(item.homeTeam));
+        }
+        if (item.awayTeam) {
+            teams = teams.concat(eventNames(item.awayTeam));
+        }
+        var performers = [];
+        if (item.performer) {
+            performers = eventNames(item.performer);
+        }
+        out.push({
+            type: typeText(item['@type']),
+            name: item.name ? short(item.name, 160) : '',
+            startDate: item.startDate ? String(item.startDate) : '',
+            endDate: item.endDate ? String(item.endDate) : '',
+            when: dateValue(item.startDate),
+            venue: item.location ? nested(item.location) : '',
+            teams: teams,
+            performers: performers,
+            url: item.url ? String(item.url) : '',
+            description: item.description ? short(item.description, 300) : ''
+        });
+    }
+    return out;
+}
+
 function readable(html) {
     var structured = structuredText(html);
     var body = visibleText(html);
@@ -406,7 +471,10 @@ function readable(html) {
     return clip(combined, MAX_TEXT_CHARS);
 }
 
-function extract(url, callback) {
+function extract(url, callback, options) {
+    options = options || {};
+    var timeout = typeof options.timeout === 'number' && options.timeout > 0 ?
+        options.timeout : TIMEOUT_MS;
     if (!isSafeUrl(url)) {
         callback({
             code: 'page-unsafe',
@@ -421,7 +489,7 @@ function extract(url, callback) {
         return;
     }
     log.info('pageextract.fetch', { url: cacheKey(url) });
-    http.getText(url, { 'Accept': 'text/html,application/xhtml+xml' }, TIMEOUT_MS, function(err, status, body) {
+    http.getText(url, { 'Accept': 'text/html,application/xhtml+xml' }, timeout, function(err, status, body) {
         if (err) {
             log.warn('pageextract.failed', err);
             callback(err);
@@ -445,7 +513,8 @@ function extract(url, callback) {
         var page = {
             url: cacheKey(url),
             title: titleOf(body),
-            text: readable(body)
+            text: readable(body),
+            events: collectEvents(body)
         };
         if (!page.text) {
             callback({
@@ -469,5 +538,6 @@ exports.isSafeUrl = isSafeUrl;
 exports.readable = readable;
 exports.visibleText = visibleText;
 exports.structuredText = structuredText;
+exports.collectEvents = collectEvents;
 exports.titleOf = titleOf;
 exports.MAX_TEXT_CHARS = MAX_TEXT_CHARS;

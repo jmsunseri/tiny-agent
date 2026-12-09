@@ -909,9 +909,9 @@ export const AGENDA = [
     {
         id: 'ag-control-saints',
         prompt: 'who do the Saints play next?',
-        expectTool: 'events',
+        expectTool: 'websearch',
         control: true,
-        expect: 'the public schedule stays in the events tool',
+        expect: 'the public schedule stays in websearch, not the calendar tool',
     },
     {
         id: 'ag-control-timer-reminder',
@@ -1840,6 +1840,46 @@ export const NEARBY = [
 // the nearby tool stores, and pass the previous exchange to the resolver.
 // Directions are deterministic once the route provider answers; a live OSRM
 // failure is accepted unless --require-live is set.
+// Event lookup. These probes exercise the web-search pipeline's event mode:
+// the router must choose websearch (there is no separate events tool), a
+// structured schedule page should produce a future event, and a fallback
+// snippet must never answer with a past date.
+export const EVENTS = [
+    {
+        id: 'ev-saints-next',
+        prompt: 'who do the Saints play next?',
+        expectTool: 'websearch',
+        expectEvent: true,
+        expectReplyAny: ['Panthers', 'Saints', 'New Orleans'],
+        followUp: 'where is that game?',
+        expectFollowupAny: ['Stadium', 'Arena', 'at'],
+        expect: 'a structured schedule produces a future opponent and venue follow-up',
+    },
+    {
+        id: 'ev-lakers-next',
+        prompt: 'when do the Lakers play next?',
+        expectTool: 'websearch',
+        expectReplyAny: ['Lakers', 'December', 'January'],
+        followUp: 'where is that game?',
+        expectFollowupAny: ['Stadium', 'Arena', 'at', 'Los Angeles'],
+        expect: 'a team without a readable schedule page still answers from snippets',
+    },
+    {
+        id: 'ev-pearl-jam',
+        prompt: 'when is the next Pearl Jam concert?',
+        expectTool: 'websearch',
+        expectNoPastDate: true,
+        expectReplyAny: ['Pearl Jam', 'concert'],
+        expect: 'a next-event answer must not use a date that has already passed',
+    },
+    {
+        id: 'ev-calendar-control',
+        prompt: 'any events tomorrow?',
+        expectTool: 'get_agenda',
+        expect: 'the user\'s own calendar stays in get_agenda, not websearch',
+    },
+];
+
 export const DIRECTIONS = [
     {
         id: 'd-coffee-walk',

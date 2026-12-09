@@ -14,9 +14,11 @@ var timeConvert = require('./time-convert');
 var timeWindow = require('./time-window');
 var history = require('./history');
 var eventTime = require('./event-time');
+var eventLookup = require('./event-lookup');
 var factCheck = require('./fact-check');
 var text = require('./text');
 var log = require('./log');
+var replies = require('./replies');
 
 function cancelled(ctx) {
     return !!(ctx && typeof ctx.cancelled === 'function' && ctx.cancelled());
@@ -257,6 +259,50 @@ function evidenceResult(webResult, focused, next, plan) {
     return copyResult(focused, results);
 }
 
+function localDay(ms) {
+    var date = new Date(ms);
+    var month = date.getMonth() + 1;
+    var day = date.getDate();
+    return date.getFullYear() + '-' + (month < 10 ? '0' : '') + month +
+        '-' + (day < 10 ? '0' : '') + day;
+}
+
+function eventDatePassed(date) {
+    // A source date can be one local day behind the wearer (a US evening game
+    // is already tomorrow in Taipei). Keep that grace day; a date from last
+    // week is still clearly past.
+    return !!date && String(date) < localDay(Date.now() - 86400000);
+}
+
+// An event answer needs the source's name/venue and the converted local time
+// in the same payload. factResult() deliberately replaces the source with the
+// answer span, which is right for a value question but drops the opponent on
+// "who do they play next?".
+function eventFactResult(focused, found, converted) {
+    var source = focused && focused.data && focused.data.results && focused.data.results[0];
+    var results = [];
+    if (source) {
+        results.push(source);
+    }
+    var parts = [];
+    if (converted) {
+        parts.push(converted.text + ' (' + converted.relative + ').');
+    }
+    if (found && found.answer) {
+        parts.push(found.answer);
+    }
+    if (parts.length) {
+        results.push({ title: 'Event', description: parts.join(' ') });
+    }
+    if (!results.length) {
+        return focused;
+    }
+    var out = copyResult(focused, results);
+    out.authoritative = true;
+    out.data.eventMode = true;
+    return out;
+}
+
 function factResult(result, found, converted, outside) {
     var focused = {};
     for (var key in result) {
@@ -421,7 +467,8 @@ function resolveArgs(ctx) {
 // operand. Polar window questions keep the structured path because the engine
 // answers those from a converted date/time without synthesis.
 function needsTimeFacts(ctx) {
-    return !!ctx && (ctx.targetKind === 'time' || (ctx.polar && !!ctx.timeWindow));
+    return !!ctx && (ctx.eventMode || ctx.targetKind === 'time' ||
+        (ctx.polar && !!ctx.timeWindow));
 }
 
 // Shadow measurement for docs/fact-coverage.md. It only logs; the answer path
@@ -450,6 +497,14 @@ function onExtractIssue(issues, ctx) {
 }
 
 function handle(ctx, tool, result, usedArgs, deps) {
+    // A structured schedule page already gave the one answer this flow would
+    // otherwise spend a controller call and a synthesis pass to read. The
+    // event was remembered in websearch.run, so follow-ups can use it too.
+    if (result && result.data && result.data.event) {
+        deps.finish(result.text || eventLookup.eventText(result.data.event));
+        return;
+    }
+
     function synthesizeResult(synthResult, forceTool, args) {
         deps.synthesizeResult(synthResult, forceTool, args || usedArgs);
     }
@@ -500,9 +555,19 @@ function handle(ctx, tool, result, usedArgs, deps) {
 
         var limit = Math.min(candidates.length, 5);
         var lastOutside = null;
+        var lastPast = null;
+        // "Next" is a future rule, not a 30-day window. A resolver window of
+        // tomorrow still applies; a resolver window of "next" must not hide a
+        // concert six weeks out.
+        var eventNext = !!ctx.eventMode &&
+            (!ctx.timeWindow || ctx.timeWindow.kind === 'next');
 
         function attempt(position) {
             if (position >= limit) {
+                if (lastPast) {
+                    deps.finish(replies.noEvents());
+                    return;
+                }
                 if (lastOutside) {
                     if (noFit) {
                         noFit(webResult, lastOutside, next, args);
@@ -551,13 +616,23 @@ function handle(ctx, tool, result, usedArgs, deps) {
                         attempt(position + 1);
                         return;
                     }
-                    if (ctx.timeWindow && !timeWindow.contains(ctx.timeWindow, converted.timestamp)) {
+                    if (ctx.timeWindow && !eventNext &&
+                        !timeWindow.contains(ctx.timeWindow, converted.timestamp)) {
                         log.info('controller.outside-window', {
                             window: ctx.timeWindow,
                             converted: converted,
                             position: position
                         });
                         lastOutside = { focused: focused, found: found, converted: converted };
+                        attempt(position + 1);
+                        return;
+                    }
+                    if (eventNext && converted.timestamp <= Date.now()) {
+                        log.info('controller.event-past', {
+                            converted: converted,
+                            position: position
+                        });
+                        lastPast = { focused: focused, found: found, converted: converted };
                         attempt(position + 1);
                         return;
                     }
@@ -585,6 +660,15 @@ function handle(ctx, tool, result, usedArgs, deps) {
                         deps.finish(tense + text.withoutOffset(converted.text) + '.');
                         return;
                     }
+                }
+                if (eventNext && !converted && eventDatePassed(found.date)) {
+                    log.info('controller.event-date-past', {
+                        date: found.date,
+                        position: position
+                    });
+                    lastPast = { focused: focused, found: found, converted: null };
+                    attempt(position + 1);
+                    return;
                 }
                 // "Did they play today?" needs only the event date when the
                 // snippet gives no kickoff time. A date inside the user's
@@ -614,7 +698,9 @@ function handle(ctx, tool, result, usedArgs, deps) {
                     converted: converted ? converted.text : '',
                     position: position
                 });
-                var answer = factResult(focused, found, converted, false);
+                var answer = ctx.eventMode ?
+                    eventFactResult(focused, found, converted) :
+                    factResult(focused, found, converted, false);
                 traceFacts(ctx, answer, found);
                 synthesizeResult(answer, false, args);
             });

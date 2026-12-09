@@ -325,9 +325,10 @@ future event and remember it so a follow-up can answer with the venue. A snippet
 fallback must never answer "next" with a date that has already passed.
 
 The probes cover a team with a readable JSON-LD schedule, a team whose schedule
-page may fall back to snippets, an artist, and a calendar control. `--strict`
-fails on a wrong route, a clarification reply, a missing future event where the
-case requires one, or any parsed past date in a "next" answer.
+is published only as a table (the Pelicans case), a team that may fall back to
+snippets, an artist, and a calendar control. `--strict` fails on a wrong route,
+a clarification reply, a missing future event where the case requires one, or
+any parsed past date in a "next" answer.
 
 ```bash
 npm run eval:events -- --dry

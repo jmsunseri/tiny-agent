@@ -328,6 +328,9 @@ function check(item, turns) {
     if (item.expectReplyAny && !containsAny(first.reply, item.expectReplyAny)) {
         failures.push('reply missing any of ' + item.expectReplyAny.join(', '));
     }
+    if (item.expectReplyAbsent && containsAny(first.reply, item.expectReplyAbsent)) {
+        failures.push('reply contains a later event: ' + item.expectReplyAbsent.join(', '));
+    }
     if (item.expectReplyAny && /could you clarify|not sure which/i.test(first.reply || '')) {
         failures.push('reply asked for clarification');
     }

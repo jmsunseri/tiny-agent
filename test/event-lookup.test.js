@@ -142,6 +142,60 @@ describe("event JSON-LD", () => {
 	});
 });
 
+describe("schedule table text", () => {
+	it("reads an ESPN row and uses Eastern time when the page prints none", () => {
+		const events = eventLookup.scheduleEvents(
+			"Thu, Dec 10 @ Brooklyn 7:30 PM Tickets as low as $11 Sun, Dec 13 @ Sacramento 9:00 PM",
+			"https://www.espn.com/nba/team/schedule/_/name/no/new-orleans-pelicans",
+			"New Orleans Pelicans",
+			Date.parse("2026-12-09T00:00:00Z")
+		);
+		expect(events).toHaveLength(2);
+		expect(events[0].other).toBe("Brooklyn");
+		expect(events[0].sourceKind).toBe("text");
+		expect(events[0].when).toBe(Date.parse("2026-12-11T00:30:00Z"));
+		expect(events[1].other).toBe("Sacramento");
+	});
+
+	it("keeps the printed CBS zone and picks the other team", () => {
+		const events = eventLookup.scheduleEvents(
+			"Mon. Dec 7, 7:00 PM CST Mon. Dec 7 Final Warriors 120 Pelicans 119 " +
+			"Thu. Dec 10, 6:30 PM CST Away Pelicans ( 7 - 17 ) Nets ( 7 - 15 )",
+			"https://www.cbssports.com/nba/teams/no/new-orleans-pelicans/schedule/",
+			"New Orleans Pelicans",
+			Date.parse("2026-12-09T00:00:00Z")
+		);
+		expect(events).toHaveLength(1);
+		expect(events[0].other).toBe("Nets");
+		expect(events[0].when).toBe(Date.parse("2026-12-11T00:30:00Z"));
+	});
+
+	it("reads the NBA.com row without record parentheses", () => {
+		const events = eventLookup.scheduleEvents(
+			"Mon , Dec 7 7:00 PM Home Warriors Smoothie King Center " +
+			"Thu , Dec 10 7:30 PM Away Brooklyn Nets Barclays Center",
+			"https://www.nba.com/pelicans/schedule",
+			"New Orleans Pelicans",
+			Date.parse("2026-12-09T00:00:00Z")
+		);
+		expect(events).toHaveLength(1);
+		expect(events[0].other).toBe("Brooklyn Nets");
+		expect(events[0].when).toBe(Date.parse("2026-12-11T00:30:00Z"));
+	});
+
+	it("reads a later row when it is the only future game", () => {
+		const events = eventLookup.scheduleEvents(
+			"Sun. Dec 13, 8:00 PM CST Away Pelicans ( 7 - 17 ) Kings ( 2 - 20 )",
+			"https://www.cbssports.com/nba/teams/no/new-orleans-pelicans/schedule/",
+			"New Orleans Pelicans",
+			Date.parse("2026-12-09T00:00:00Z")
+		);
+		expect(events).toHaveLength(1);
+		expect(events[0].other).toBe("Kings");
+		expect(events[0].when).toBe(Date.parse("2026-12-14T02:00:00Z"));
+	});
+});
+
 describe("event lookup", () => {
 	it("skips a page it cannot read and uses the next one", async () => {
 		const urls = ["https://a.example", "https://b.example"];
@@ -164,6 +218,25 @@ describe("event lookup", () => {
 		));
 		expect(found.sourceUrl).toBe("https://b.example");
 		expect(found.event.other).toBe("Green Bay Packers");
+	});
+
+	it("reads a schedule table when the page has no Event JSON-LD", async () => {
+		pageextract.extract = vi.fn(function(url, callback) {
+			callback(null, {
+				title: "Pelicans schedule",
+				text: "Thu, Dec 10 @ Brooklyn 7:30 PM Sun, Dec 13 @ Sacramento 9:00 PM",
+				events: [],
+			});
+		});
+
+		const found = await new Promise(resolve => eventLookup.lookup(
+			[{ url: "https://www.espn.com/nba/team/schedule/_/name/no/new-orleans-pelicans" }],
+			"New Orleans Pelicans",
+			(err, value) => resolve(value)
+		));
+		expect(found.event.other).toBe("Brooklyn");
+		expect(found.event.sourceKind).toBe("text");
+		expect(found.event.when).toBe(Date.parse("2026-12-11T00:30:00Z"));
 	});
 
 	it("remembers the event so a follow-up can read the venue", () => {

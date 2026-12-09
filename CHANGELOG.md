@@ -6,11 +6,15 @@
   gone. Brave finds the schedule, `pageextract` reads its `schema.org` Event
   data with the same cache, byte cap and URL checks as every other web page,
   and the first future event answers directly with the opponent or performer
-  and the local time. Event answers now remember their source, so “where is
-  that game?” works without another search. If no page publishes event data,
-  the normal snippet path runs with an event policy: it extracts time facts,
-  rejects timestamps that have already passed, and localises the time instead
-  of returning the source timezone. `npm run eval:events` covers a structured
+  and the local time. When a league page publishes no Event JSON-LD, the event
+  reader now parses its visible schedule table too, using the printed timezone
+  or the league site's Eastern-time default; this fixes the Pelicans page
+  choosing a later December 13 homepage game over the December 10 game. Event
+  answers now remember their source, so “where is that game?” works without
+  another search. If no page publishes a readable schedule, the normal snippet
+  path runs with an event policy: it extracts time facts, rejects timestamps
+  that have already passed, and localises the time instead of returning the
+  source timezone. `npm run eval:events` covers a structured schedule, a table
   schedule, a snippet fallback, an artist, a past-date guard and the calendar
   control.
 - **A running request can be cancelled from the watch.** While the phone is

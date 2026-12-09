@@ -1856,6 +1856,14 @@ export const EVENTS = [
         expect: 'a structured schedule produces a future opponent and venue follow-up',
     },
     {
+        id: 'ev-pelicans-next',
+        prompt: 'when is the next New Orleans Pelicans game?',
+        expectTool: 'websearch',
+        expectEvent: true,
+        expectNoPastDate: true,
+        expect: 'a schedule table must produce a future event even without JSON-LD',
+    },
+    {
         id: 'ev-lakers-next',
         prompt: 'when do the Lakers play next?',
         expectTool: 'websearch',

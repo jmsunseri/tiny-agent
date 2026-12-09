@@ -391,15 +391,18 @@ exports.websearch = {
         // without a second model call.
         subject: {
             type: 'text',
-            instructions: 'The main person, thing, or event the question is about, using the user\'s words. Do not use a number, date, clock time, or location. Leave empty when the question names no subject.'
+            instructions: 'The main person, thing, or event the question is about, using the user\'s words. Do not use a number, date, clock time, or location. Leave empty when the question names no subject.',
+            acceptGrounded: true
         },
         property: {
             type: 'text',
-            instructions: 'The property or relation the question asks about, using a word from the request, for example population, height, price, release date, or status. Do not repeat the subject. Leave empty when there is no property.'
+            instructions: 'The property or relation the question asks about, using a word from the request, for example population, height, price, release date, or status. Do not repeat the subject. Leave empty when there is no property.',
+            acceptGrounded: true
         },
         against: {
             type: 'text',
-            instructions: 'Only for a comparison: the other person, thing, or value the question compares the subject with. Do not repeat the subject. For example, for "Who is taller Trey Murphy or Zion Williamson?" use Zion Williamson. Leave empty when this is not a comparison.'
+            instructions: 'Only for a comparison: the other person, thing, or value the question compares the subject with. Do not repeat the subject. For example, for "Who is taller Trey Murphy or Zion Williamson?" use Zion Williamson. Leave empty when this is not a comparison.',
+            acceptGrounded: true
         }
     },
     required: ['query'],

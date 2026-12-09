@@ -69,6 +69,10 @@ describe("app manifest", () => {
 		expect(pkg.pebble.messageKeys).toContain("ActionResult");
 	});
 
+	it("declares the request cancellation key", () => {
+		expect(pkg.pebble.messageKeys).toContain("Cancel");
+	});
+
 	it("discloses the alpha location-services use of location and internet", () => {
 		const location = pkg.pebble.usesPermissions.find(entry => entry.name === "Location");
 		expect(location.reason).toContain("location services");

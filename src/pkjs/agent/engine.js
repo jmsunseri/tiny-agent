@@ -299,6 +299,9 @@ function runChat(ctx, options, callback) {
     var lastCall = '';
 
     function step(round) {
+        if (cancelled(callback)) {
+            return;
+        }
         if (round >= MAX_CHAT_ROUNDS) {
             callback(null, 'I couldn\'t finish that. Try asking in a simpler way.');
             return;
@@ -308,6 +311,9 @@ function runChat(ctx, options, callback) {
             effort: 'low',
             toolChoice: toolChoice
         }, function(err, response) {
+            if (cancelled(callback)) {
+                return;
+            }
             if (err) {
                 callback(err);
                 return;
@@ -327,6 +333,9 @@ function runChat(ctx, options, callback) {
                         content: 'Answer the question from the tool results already above. Do not call another tool.'
                     });
                     cloudflare.chat(model, messages, [], { effort: 'low' }, function(finalErr, finalResponse) {
+                        if (cancelled(callback)) {
+                            return;
+                        }
                         if (finalErr || !finalResponse || !finalResponse.text) {
                             callback(null, 'I could not find an answer.');
                             return;
@@ -375,7 +384,13 @@ function runChat(ctx, options, callback) {
                     return;
                 }
                 var tool = tools.get(call.name);
+                if (cancelled(callback)) {
+                    return;
+                }
                 tools.execute(call.name, args, ctx, function(result) {
+                    if (cancelled(callback)) {
+                        return;
+                    }
                     // Some tools have a deterministic acknowledgement that is
                     // already the complete reply. Use it even when the router
                     // explicitly chose chat, instead of spending another model
@@ -517,6 +532,9 @@ function recallEvent(event, question, callback) {
         text: question,
         context: context
     }, function(err, found) {
+        if (cancelled(callback)) {
+            return;
+        }
         if (err) {
             callback('', err);
             return;
@@ -614,6 +632,9 @@ function synthesize(ctx, tool, result, callback, options) {
     }
     var questionIndex = messages.length - 1;
     function step(round, allowTools) {
+        if (cancelled(callback)) {
+            return;
+        }
         allowTools = allowTools !== false;
         var forceTool = round === 0 && !note && options.forceTool;
         var toolChoice = forceTool ? 'required' : 'auto';
@@ -622,6 +643,9 @@ function synthesize(ctx, tool, result, callback, options) {
             effort: 'low',
             toolChoice: toolChoice
         }, function(err, response) {
+            if (cancelled(callback)) {
+                return;
+            }
             if (err) {
                 callback(err);
                 return;
@@ -698,7 +722,27 @@ function looksLikeToolPayload(value) {
     return /"(?:results|evidence|error|query|description|title)"\s*:/.test(text);
 }
 
+// A cancelled turn keeps running only until the request it already started
+// returns, but it must not append a late answer or run another tool. The
+// guarded callback that runTurn hands every stage carries the flag.
+function cancelled(callback) {
+    return !!(callback && typeof callback.cancelled === 'function' && callback.cancelled());
+}
+
+// Internal stages often hand their result to a small wrapper instead of the
+// guarded callback. The wrapper must carry the same cancellation flag or the
+// stage would keep going after the watch cancels.
+function linkCancelled(callback, wrapper) {
+    if (callback && typeof callback.cancelled === 'function') {
+        wrapper.cancelled = callback.cancelled;
+    }
+    return wrapper;
+}
+
 function finish(text, callback, attribution) {
+    if (cancelled(callback)) {
+        return;
+    }
     var clean = truncate(text);
     if (looksLikeToolPayload(clean)) {
         log.warn('reply.json', { length: clean.length });
@@ -710,6 +754,9 @@ function finish(text, callback, attribution) {
 }
 
 function warnAndDone(message, callback) {
+    if (cancelled(callback)) {
+        return;
+    }
     var clean = truncate(message);
     history.append('assistant', clean);
     callback(null, clean);
@@ -751,30 +798,39 @@ function upgradePlanFromExtraction(ctx, args) {
 }
 
 function runFastPath(ctx, decision, state, callback) {
+    if (cancelled(callback)) {
+        return;
+    }
     var tool = tools.get(decision.tool);
     if (!tool) {
-        runChat(ctx, { allowEarlyFinish: !decision.needsSynthesis }, function(err, text) {
+        runChat(ctx, { allowEarlyFinish: !decision.needsSynthesis }, linkCancelled(callback, function(err, text) {
             if (err) {
                 warnAndDone(err.message || 'That tool is not available.', callback);
                 return;
             }
             finish(text, callback);
-        });
+        }));
         return;
     }
 
     function chatFallback(allowEarlyFinish, failureText) {
-        runChat(ctx, { allowEarlyFinish: allowEarlyFinish }, function(err, text) {
+        runChat(ctx, { allowEarlyFinish: allowEarlyFinish }, linkCancelled(callback, function(err, text) {
             if (err) {
                 warnAndDone(failureText || err.message || 'The assistant failed.', callback);
                 return;
             }
             finish(text, callback);
-        });
+        }));
     }
 
     function execute(args) {
+        if (cancelled(callback)) {
+            return;
+        }
         tools.execute(tool.name, args, ctx, function(result) {
+            if (cancelled(callback)) {
+                return;
+            }
             if (!result.ok && typeof tool.onFailure === 'function') {
                 var fallback = tool.onFailure(result, ctx, args);
                 if (fallback && fallback.tool) {
@@ -800,7 +856,7 @@ function runFastPath(ctx, decision, state, callback) {
 
             function synthesizeResult(synthResult, forceTool, usedArgs) {
                 usedArgs = usedArgs || args;
-                synthesize(ctx, tool, synthResult, function(synthErr, text) {
+                synthesize(ctx, tool, synthResult, linkCancelled(callback, function(synthErr, text) {
                     var template = templates.forTool(tool, usedArgs, synthResult, ctx);
                     if (synthErr || !text) {
                         if (synthErr) {
@@ -827,7 +883,7 @@ function runFastPath(ctx, decision, state, callback) {
                         text = template.text;
                     }
                     finish(text, callback, synthResult && synthResult.data && synthResult.data.attribution);
-                }, { forceTool: forceTool });
+                }), { forceTool: forceTool });
             }
 
             function answerFromChat() {
@@ -844,7 +900,17 @@ function runFastPath(ctx, decision, state, callback) {
                 // it needs. The engine does not know which tool this is.
                 if (typeof tool.resultFlow === 'function') {
                     tool.resultFlow(ctx, tool, result, args, {
-                        execute: tools.execute,
+                        execute: function(name, toolArgs, toolCtx, next) {
+                            if (cancelled(callback)) {
+                                return;
+                            }
+                            tools.execute(name, toolArgs, toolCtx, function(value) {
+                                if (cancelled(callback)) {
+                                    return;
+                                }
+                                next(value);
+                            });
+                        },
                         synthesizeResult: synthesizeResult,
                         answerFromChat: answerFromChat,
                         synthesisPayload: synthesisPayload,
@@ -883,6 +949,9 @@ function runFastPath(ctx, decision, state, callback) {
         var extractState = decision.usesPrior ?
             (ctx.extractState || state) : (ctx.cleanState || state);
         extract.run(tool, extractState, function(err, extraction) {
+            if (cancelled(callback)) {
+                return;
+            }
             if (err) {
                 log.warn('extract.failed', err);
                 if (isDeadline(err)) {
@@ -918,27 +987,77 @@ function runFastPath(ctx, decision, state, callback) {
 }
 
 exports.runTurn = function(opts) {
-    var callback = opts.done || function() {};
+    var done = opts.done || function() {};
     var prompt = String(opts.prompt || '');
+    var cancelledTurn = false;
+    var completed = false;
+    var userAppended = false;
+    var factsBefore = null;
+
+    // Every stage gets this guarded callback. Cancelling flips the flag, so a
+    // late reply is dropped and no later stage can append a turn or run a tool.
+    function callback(err, text, attribution) {
+        if (cancelledTurn || completed) {
+            return;
+        }
+        completed = true;
+        done(err, text, attribution);
+    }
+    callback.cancelled = function() {
+        return cancelledTurn;
+    };
+
+    function cancel() {
+        if (cancelledTurn || completed) {
+            return;
+        }
+        cancelledTurn = true;
+        if (userAppended) {
+            try {
+                history.removeUser(prompt);
+            } catch (error) {}
+        }
+        try {
+            history.restoreFacts(factsBefore);
+        } catch (error) {}
+    }
+
+    var ask = typeof opts.ask === 'function' ? opts.ask : null;
     var ctx = {
         units: settings.getUnits(),
         language: settings.getLanguage(),
         prompt: prompt,
         notify: typeof opts.notify === 'function' ? opts.notify : function() {},
         // Optional watch dialog. Tools check for it, so a headless caller (the
-        // evals, unit tests) keeps the no-dialog behaviour.
-        ask: typeof opts.ask === 'function' ? opts.ask : null
+        // evals, unit tests) keeps the no-dialog behaviour. A cancelled turn
+        // answers its own question as declined instead of opening one.
+        ask: ask ? function(action, reply) {
+            if (cancelled(callback)) {
+                reply({ key: 'cancel' });
+                return;
+            }
+            ask(action, reply);
+        } : null,
+        // Stages that write remembered facts can check this before finishing
+        // late, so a stopped turn never leaves facts behind for the next one.
+        cancelled: function() {
+            return cancelled(callback);
+        }
     };
 
     log.info('turn.start', { prompt: prompt });
     if (!settings.hasCloudflareCredentials()) {
         warnAndDone('Add your Cloudflare account ID and API token in the Pebble app settings.', callback);
-        return;
+        return { cancel: cancel };
     }
 
     function continueTurn(locationError) {
+        if (cancelled(callback)) {
+            return;
+        }
         ctx.locationError = locationError || null;
         history.begin(opts.threadId);
+        factsBefore = history.snapshotFacts();
         var priorContext = history.recentContext();
         var recent = history.recentMessages(8, history.RESOLVER_CONTEXT_CHARS);
         // The wider fallback context is the same eight-turn window the
@@ -947,9 +1066,13 @@ exports.runTurn = function(opts) {
         // fact in a four- or five-turn chain.
         var fallbackContext = resolver.transcript(recent);
         history.append('user', prompt);
+        userAppended = true;
         var criteria = tools.criteria();
 
         function proceed(question, routerContext, selectedContext, window, queries, facts, preflight) {
+            if (cancelled(callback)) {
+                return;
+            }
             ctx.resolvedPrompt = question;
             ctx.relevantContext = selectedContext || '';
             ctx.timeWindow = window || null;
@@ -974,6 +1097,9 @@ exports.runTurn = function(opts) {
             ctx.extractState = buildTurnState(question, routerContext, ctx);
             ctx.cleanState = buildTurnState(question, '', ctx);
             function applyDecision(decision) {
+                if (cancelled(callback)) {
+                    return;
+                }
                 ctx.usePrior = !!decision.usesPrior;
                 // The resolution signal and the routing decision both answer
                 // `polar`; keep the template's copy if the resolver failed.
@@ -989,13 +1115,13 @@ exports.runTurn = function(opts) {
                     // watch's clock. A referential time question belongs in chat,
                     // where the previous exchange and convert_time are available.
                     log.info('router.followup', { tool: 'time', to: 'chat' });
-                    runChat(ctx, { allowEarlyFinish: false, timeFollowup: true }, function(chatErr, text) {
+                    runChat(ctx, { allowEarlyFinish: false, timeFollowup: true }, linkCancelled(callback, function(chatErr, text) {
                         if (chatErr) {
                             warnAndDone(chatErr.message || 'The assistant failed.', callback);
                             return;
                         }
                         finish(text, callback);
-                    });
+                    }));
                     return;
                 }
                 if (decision.kind === 'tool') {
@@ -1004,13 +1130,13 @@ exports.runTurn = function(opts) {
                 }
                 runChat(ctx, {
                     allowEarlyFinish: decision.reason === 'low-confidence' && !decision.needsSynthesis
-                }, function(chatErr, text) {
+                }, linkCancelled(callback, function(chatErr, text) {
                     if (chatErr) {
                         warnAndDone(chatErr.message || 'The assistant failed.', callback);
                         return;
                     }
                     finish(text, callback);
-                });
+                }));
             }
 
             // A clean request already has its routing decision from the
@@ -1027,19 +1153,22 @@ exports.runTurn = function(opts) {
                 return;
             }
             router.decide(state, criteria, function(err, decision) {
+                if (cancelled(callback)) {
+                    return;
+                }
                 if (err) {
                     log.warn('router.failed', err);
                     if (isDeadline(err)) {
                         warnAndDone(err.message, callback);
                         return;
                     }
-                    runChat(ctx, { allowEarlyFinish: false }, function(chatErr, text) {
+                    runChat(ctx, { allowEarlyFinish: false }, linkCancelled(callback, function(chatErr, text) {
                         if (chatErr) {
                             warnAndDone(chatErr.message || 'The assistant failed.', callback);
                             return;
                         }
                         finish(text, callback);
-                    });
+                    }));
                     return;
                 }
                 applyDecision(decision);
@@ -1047,6 +1176,9 @@ exports.runTurn = function(opts) {
         }
 
         resolver.resolve(prompt, recent, function(resolveErr, resolution) {
+            if (cancelled(callback)) {
+                return;
+            }
             if (resolveErr) {
                 log.warn('resolver.failed', resolveErr);
                 if (isDeadline(resolveErr)) {
@@ -1099,7 +1231,7 @@ exports.runTurn = function(opts) {
                     reference: event.reference,
                     title: event.title
                 });
-                recallEvent(event, prompt, function(answer, recallErr) {
+                recallEvent(event, prompt, linkCancelled(callback, function(answer, recallErr) {
                     if (answer) {
                         finish(answer, callback);
                         return;
@@ -1110,7 +1242,7 @@ exports.runTurn = function(opts) {
                     }
                     proceed(resolution.prompt || prompt, routerContext, selected,
                         resolution.window, resolution.queries, resolution);
-                });
+                }));
                 return;
             }
             proceed(resolution.prompt || prompt, routerContext, selected, resolution.window, resolution.queries, resolution);
@@ -1119,11 +1251,12 @@ exports.runTurn = function(opts) {
 
     if (location.isReady()) {
         continueTurn(null);
-        return;
+        return { cancel: cancel };
     }
     location.request(function(error) {
         continueTurn(error || null);
     });
+    return { cancel: cancel };
 };
 
 exports.MAX_CHAT_ROUNDS = MAX_CHAT_ROUNDS;

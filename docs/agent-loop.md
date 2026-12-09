@@ -32,6 +32,17 @@ The loop is deliberately split into five jobs:
 The watch is a thin client: it sends the dictation transcript as `Prompt` and
 renders `Reply`. The phone owns routing, tools, history, and storage.
 
+While a turn is running the watch replaces the sidebar microphone with an X.
+Pressing Select then sends `Cancel` instead of starting dictation. The watch
+clears its pending state, drops the unanswered prompt from its cache and
+returns the microphone, so the next Select starts a new request. On the phone,
+`index.js` cancels the active `runTurn` handle and starts the next prompt with a
+clean transcript. The engine's guarded callback drops the cancelled turn's
+late reply, and the stage checks follow through internal wrapper callbacks so a
+cancelled turn cannot run another tool, start a result-flow search, open a
+dialog, append an assistant turn, or leave the facts it wrote behind. Network
+calls already in flight are not aborted, but their results are ignored.
+
 The watch waits `COMMAND_TIMEOUT` (30 seconds) for a reply. If the phone is
 still working, the watch shows “That took too long. Try again.” and clears
 its pending state. A reply that arrives after that is dropped rather than
@@ -859,9 +870,10 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
   treats all three as “do nothing”, so a broken watch can never complete the
   destructive action.
 - **One sidebar.** `drawSidebar(mode)` is the only implementation of the accent
-  rail. The conversation draws the mic and the page chevrons; a dialog switches
-  the same rail to up, right and down, so the controls are shown on the bar
-  rather than spelled out in a hint line. Dialog rows use the text size from
+  rail. The conversation draws the mic and the page chevrons, and swaps the mic
+  for an X while a turn is pending; a dialog switches the same rail to up, right
+  and down, so the controls are shown on the bar rather than spelled out in a
+  hint line. Dialog rows use the text size from
   the Clay font setting, are left-aligned in the conversation column, and mark
   the selected row with a stripe the height of its capitals, in the row's own
   colour. Only the title is centred on a round screen; on Emery it aligns with

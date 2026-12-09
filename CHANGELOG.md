@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A running request can be cancelled from the watch.** While the phone is
+  working, the sidebar microphone becomes an X. Select sends `Cancel`, drops
+  the unanswered prompt from the watch cache and restores the microphone, so a
+  new request can start immediately. The phone cancels the active turn's
+  guarded callback, removes its prompt from the transcript, restores the facts
+  from before the turn, and ignores late replies; the cancelled turn cannot run
+  another tool, start a result-flow search, open a dialog, or append an
+  assistant turn.
 - **Fact coverage runs in shadow mode and picks multi-need evidence.**
   `fact-check.js` turns the resolved facts into needs, collects history and web
   evidence, and logs whether each need is satisfied, ambiguous, missing or

@@ -407,7 +407,10 @@ function resolveOrigin(ctx, callback) {
     });
 }
 
-function rememberPlace(query, places) {
+function rememberPlace(ctx, query, places) {
+    if (ctx && typeof ctx.cancelled === 'function' && ctx.cancelled()) {
+        return;
+    }
     var place = places && places[0];
     if (!place || typeof place.lat !== 'number' || typeof place.lng !== 'number') {
         history.clearPlaceFact();
@@ -516,7 +519,7 @@ function run(args, ctx, callback) {
         var cached = readCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units);
         if (cached) {
             log.info('places.cache-hit', { query: query, count: cached.length });
-            rememberPlace(query, cached);
+            rememberPlace(ctx, query, cached);
             callback({ ok: true, data: buildResult(query, origin, cached), text: null });
             return;
         }
@@ -527,7 +530,7 @@ function run(args, ctx, callback) {
             }
             var measured = measure(places, origin.lat, origin.lon, ctx && ctx.units);
             writeCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units, measured);
-            rememberPlace(query, measured);
+            rememberPlace(ctx, query, measured);
             log.info('places.result', { query: query, count: measured.length });
             callback({ ok: true, data: buildResult(query, origin, measured), text: null });
         });

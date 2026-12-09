@@ -15,6 +15,7 @@ const COMMAND_TIMEOUT = 30000;
 const CONFIG_HOLD_MS = 15 * 60 * 1000;
 const MESSAGE_KEYS = [
 	"Prompt",
+	"Cancel",
 	"Reply",
 	"Error",
 	"HistoryRequest",
@@ -511,15 +512,21 @@ function drawSidebar(mode) {
 		drawChevron(cx, CHEVRON_BOTTOM, "down");
 		return;
 	}
-	render.drawBitmap(
-		mic,
-		W - BAR_W + ((BAR_W - MIC_SIZE) >> 1),
-		(H - MIC_SIZE) >> 1,
-		0,
-		0,
-		MIC_SIZE,
-		MIC_SIZE
-	);
+	if (pending) {
+		render.drawLine(cx - 5, (H >> 1) - 5, cx + 5, (H >> 1) + 5, whiteColor, 2);
+		render.drawLine(cx - 5, (H >> 1) + 5, cx + 5, (H >> 1) - 5, whiteColor, 2);
+	}
+	else {
+		render.drawBitmap(
+			mic,
+			W - BAR_W + ((BAR_W - MIC_SIZE) >> 1),
+			(H - MIC_SIZE) >> 1,
+			0,
+			0,
+			MIC_SIZE,
+			MIC_SIZE
+		);
+	}
 	if (mode !== "pages")
 		return;
 	if (pageIndex > 0)
@@ -534,7 +541,7 @@ function dotsX(y) {
 		const bounds = safeBounds(y, DOTS_HEIGHT);
 		return bounds.left + Math.max(0, ((bounds.width - width) >> 1));
 	}
-	return 10;
+	return (CONTENT_W - width) >> 1;
 }
 
 function drawDots(y) {
@@ -1360,6 +1367,22 @@ function sendPrompt(text) {
 	saveCachedHistory();
 }
 
+function cancelPending() {
+	if (!pending)
+		return;
+	responseTimer = stopTO(responseTimer);
+	pending = false;
+	stopDots();
+	// The cancelled prompt is the last turn: drop it so it cannot steer the
+	// next request or sit in the transcript with no answer.
+	const last = history[history.length - 1];
+	if (last && last.role === "user")
+		history.pop();
+	saveCachedHistory();
+	send("Cancel", 1);
+	refreshHistory(true);
+}
+
 function queuePrompt(text) {
 	// Dictation can start while history is still syncing. Hold the transcript
 	// until the sync finishes so it does not get replaced by the loaded turns.
@@ -1550,7 +1573,10 @@ new Button({
 				selectDown = true;
 			else if (type === "select" && selectDown) {
 				selectDown = false;
-				startDictation();
+				if (pending)
+					cancelPending();
+				else
+					startDictation();
 			}
 			else if (type === "back" && down)
 				watch.exit();

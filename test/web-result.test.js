@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const webResult = require("../src/pkjs/agent/web-result.js");
+const history = require("../src/pkjs/agent/history.js");
 
 function source() {
 	return {
@@ -165,5 +166,35 @@ describe("evidence result", () => {
 		expect(evidence.data.results[0].title).toContain("9.8x Bigger");
 		expect(evidence.data.results[1].title).toContain("Living in Tokyo vs Osaka");
 		expect(evidence.data.results[2].title).toContain("Osaka vs Tokyo");
+	});
+});
+
+describe("remembered event", () => {
+	it("writes the event fact for a live turn", () => {
+		localStorage.clear();
+		history.begin();
+		const result = source();
+		webResult.rememberEvent({
+			resolvedFacts: { reference: "Tokyo" },
+			prompt: "compare Tokyo and Osaka",
+		}, focused(result, 0), result, { answer: "Tokyo is larger." }, null);
+
+		expect(history.getEventFact()).toMatchObject({
+			reference: "Tokyo",
+			title: "Tokyo vs Osaka: 9.8x Bigger",
+		});
+	});
+
+	it("does not write the event fact after cancellation", () => {
+		localStorage.clear();
+		history.begin();
+		const result = source();
+		webResult.rememberEvent({
+			cancelled: () => true,
+			resolvedFacts: { reference: "Tokyo" },
+			prompt: "compare Tokyo and Osaka",
+		}, focused(result, 0), result, { answer: "Tokyo is larger." }, null);
+
+		expect(history.getEventFact()).toBe(null);
 	});
 });

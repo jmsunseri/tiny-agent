@@ -72,6 +72,10 @@ const SCENARIOS = {
 	// the phone never answered, so the first-run hint is on screen
 	error: { wait: 8500 },
 	conversation: { history: HISTORY },
+	// the phone is working: the mic is an X and the thinking dots are running
+	pending: { history: HISTORY, prompt: "Set a timer for ten minutes" },
+	// Select on the X has stopped the turn, so the mic is back
+	cancelled: { history: HISTORY, prompt: "Set a timer for ten minutes", cancel: true },
 	// a deletion waiting for an answer
 	dialog: { action: DELETE },
 	// more notes than fit: the list scrolls under a fixed title
@@ -162,6 +166,17 @@ if (scenario.history) {
 
 if (scenario.action) {
 	deliver({ Action: JSON.stringify(scenario.action) });
+	await tick();
+}
+
+if (scenario.prompt) {
+	__dictation.options.onReadable.call({ read: () => scenario.prompt });
+	await tick();
+}
+
+if (scenario.cancel) {
+	__button.options.onPush(true, "select", "raw");
+	__button.options.onPush(false, "select", "raw");
 	await tick();
 }
 

@@ -25,6 +25,75 @@ describe("history", () => {
 		expect(context).not.toContain("message 7");
 	});
 
+	it("removes a cancelled prompt without touching earlier turns", () => {
+		history.begin();
+		history.append("user", "earlier question");
+		history.append("assistant", "earlier answer");
+		history.append("user", "cancelled question");
+		expect(history.removeUser("cancelled question")).toBe(true);
+		expect(history.load().turns.map(turn => turn.text)).toEqual([
+			"earlier question",
+			"earlier answer",
+		]);
+		expect(history.removeUser("missing question")).toBe(false);
+	});
+
+	it("removes a cancelled prompt even after a background error", () => {
+		history.begin();
+		history.append("user", "cancelled question");
+		history.append("assistant", "A background note copy failed.");
+		expect(history.removeUser("cancelled question")).toBe(true);
+		expect(history.load().turns.map(turn => turn.text)).toEqual([
+			"A background note copy failed.",
+		]);
+	});
+
+	it("restores the fact snapshot from before a cancelled turn", () => {
+		history.begin();
+		history.setTimeFact({ time: "1:00 PM", zone: "ET", local: "10:00 AM PT" });
+		history.setEventFact({ reference: "Pelicans", description: "Kings" });
+		history.setPlaceFact({ name: "Coffee", address: "123 Main St" });
+		history.setFactPlan({
+			needs: [{ subject: "prior", property: "value", role: "subject" }],
+			relation: "value",
+		});
+		const snapshot = history.snapshotFacts();
+
+		history.setTimeFact({ time: "2:00 PM", zone: "ET", local: "11:00 AM PT" });
+		history.setEventFact({ reference: "Lakers", description: "Warriors" });
+		history.setPlaceFact({ name: "Tea", address: "456 Side St" });
+		history.setFactPlan({
+			needs: [{ subject: "cancelled", property: "value", role: "subject" }],
+			relation: "value",
+		});
+
+		history.restoreFacts(snapshot);
+
+		expect(history.getTimeFact().time).toBe("1:00 PM");
+		expect(history.getEventFact().reference).toBe("Pelicans");
+		expect(history.getPlaceFact().name).toBe("Coffee");
+		expect(history.getFactPlan().needs[0].subject).toBe("prior");
+	});
+
+	it("restores an empty snapshot to empty facts", () => {
+		history.begin();
+		const snapshot = history.snapshotFacts();
+		history.setTimeFact({ time: "1:00 PM", zone: "ET", local: "10:00 AM PT" });
+		history.setEventFact({ reference: "Pelicans", description: "Kings" });
+		history.setPlaceFact({ name: "Coffee", address: "123 Main St" });
+		history.setFactPlan({
+			needs: [{ subject: "cancelled", property: "value", role: "subject" }],
+			relation: "value",
+		});
+
+		history.restoreFacts(snapshot);
+
+		expect(history.getTimeFact()).toBe(null);
+		expect(history.getEventFact()).toBe(null);
+		expect(history.getPlaceFact()).toBe(null);
+		expect(history.getFactPlan()).toBe(null);
+	});
+
 	it("clears and starts a new thread", () => {
 		history.begin();
 		history.append("user", "hello");

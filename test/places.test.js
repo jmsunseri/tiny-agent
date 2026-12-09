@@ -372,6 +372,20 @@ describe("location request", () => {
 		expect(second.data.places).toHaveLength(first.data.places.length);
 	});
 
+	it("does not remember a cached place when the turn is cancelled", async () => {
+		location.request = callback => callback(null, HERE);
+		http.getText = (url, headers, timeout, callback) => {
+			callback(null, 200, PREFIXED);
+		};
+		const first = await runTool({ query: "coffee" });
+		expect(first.ok).toBe(true);
+		history.clearPlaceFact();
+
+		const second = await runTool({ query: "coffee" }, { cancelled: () => true });
+		expect(second.ok).toBe(true);
+		expect(history.getPlaceFact()).toBe(null);
+	});
+
 	it("expires cached results after ten minutes", async () => {
 		location.request = callback => callback(null, HERE);
 		let now = 1000000;

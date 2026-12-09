@@ -9,7 +9,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 ## Features
 
 - Conversation is the whole UI: no home screen, no menus, no cards.
-- Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits.
+- Right-hand accent bar with a microphone. **Select** starts dictation, **up/down** scrolls, **back** exits. While the phone is answering, the microphone becomes an **X**; **Select** cancels that request and restores the microphone for a new one.
 - Dictation auto-sends; an optional Clay toggle adds the system confirmation screen.
 - Timers and alarms can run on the watch with wakeups or, independently for each kind, in the phone's clock app. The Clay toggles choose the default for each kind, and saying "on my watch" or "on my phone" overrides that default for one timer or alarm. Reminders are timeline pins inserted by the phone, with an optional copy to the reminder destination chosen in the Pebble app's Index Agent.
 - Tool results are plain text: no timer widgets, weather cards, maps, or images.
@@ -173,7 +173,7 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 └──────────────────────┘             └─────────────────────────────────────────┘
 ```
 
-- The watch is a thin client. It sends the dictation transcript as `Prompt` and renders `Reply`.
+- The watch is a thin client. It sends the dictation transcript as `Prompt` and renders `Reply`. If the user presses the X while the phone is working, it sends `Cancel` and drops the unanswered prompt.
 - The phone keeps the authoritative transcript. The preflight reads the last eight turns within a 3,000-character budget, always keeping the newest exchange, to decide whether a request is relative or referential. When it is, the resolver selects the relevant exchange; only that selection reaches the router, extractor and chat. Clean and relative-only requests send no earlier turns downstream. The extractor gets the selected exchange only when the router marks the turn as a follow-up.
 - Relative times are resolved before routing. “Today” becomes the user’s local day as a UTC range, so an event in another timezone is compared by instant, not by date string.
 - Timer and alarm commands go from phone to watch over `Command`/`CommandResult`; the watch owns the wakeup.

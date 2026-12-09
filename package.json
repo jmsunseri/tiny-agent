@@ -153,6 +153,7 @@
     },
     "messageKeys": [
       "Prompt",
+      "Cancel",
       "Reply",
       "Error",
       "HistoryRequest",

@@ -136,6 +136,22 @@ function append(role, text, attribution) {
     save(data);
 }
 
+// A cancelled turn never answered its prompt, so the question is removed from
+// the transcript rather than left to steer the next request. Search from the
+// end because an asynchronous note error may have been appended after it.
+function removeUser(prompt) {
+    var data = load();
+    for (var i = data.turns.length - 1; i >= 0; i--) {
+        var turn = data.turns[i];
+        if (turn.role === 'user' && turn.text === prompt) {
+            data.turns.splice(i, 1);
+            save(data);
+            return true;
+        }
+    }
+    return false;
+}
+
 function recentContext() {
     var data = load();
     var turns = data.turns;
@@ -311,8 +327,41 @@ function clearPlaceFact() {
     }
 }
 
+var FACT_KEYS = [TIME_FACT_KEY, EVENT_FACT_KEY, PLACE_FACT_KEY, FACT_PLAN_KEY];
+
+// A cancelled turn may have written a time, event or plan while it was
+// resolving. Keep the facts as they were before the turn so a quick follow-up
+// does not inherit context from a request the user stopped.
+function snapshotFacts() {
+    var store = storage();
+    var snapshot = {};
+    if (!store) {
+        return snapshot;
+    }
+    for (var i = 0; i < FACT_KEYS.length; i++) {
+        snapshot[FACT_KEYS[i]] = store.getItem(FACT_KEYS[i]);
+    }
+    return snapshot;
+}
+
+function restoreFacts(snapshot) {
+    var store = storage();
+    if (!store || !snapshot) {
+        return;
+    }
+    for (var i = 0; i < FACT_KEYS.length; i++) {
+        var key = FACT_KEYS[i];
+        if (snapshot[key] == null) {
+            store.removeItem(key);
+        } else {
+            store.setItem(key, snapshot[key]);
+        }
+    }
+}
+
 exports.begin = begin;
 exports.append = append;
+exports.removeUser = removeUser;
 exports.recentContext = recentContext;
 exports.recentMessages = recentMessages;
 exports.clear = clear;
@@ -324,6 +373,8 @@ exports.setEventFact = setEventFact;
 exports.getEventFact = getEventFact;
 exports.setFactPlan = setFactPlan;
 exports.getFactPlan = getFactPlan;
+exports.snapshotFacts = snapshotFacts;
+exports.restoreFacts = restoreFacts;
 
 exports.setPlaceFact = setPlaceFact;
 exports.getPlaceFact = getPlaceFact;

@@ -108,16 +108,43 @@ function sendSettings() {
 	send({ Settings: JSON.stringify(settingsLib.getWatchSettings()) });
 }
 
+// The watch shows an X while a turn is running and sends Cancel instead of a
+// new Prompt. Keeping the handle here lets an interrupted turn stop before it
+// runs another stage or appends a late answer.
+let activeTurn = null;
+
+function cancelTurn() {
+	const turn = activeTurn;
+	if (!turn)
+		return;
+	activeTurn = null;
+	try {
+		if (turn.handle)
+			turn.handle.cancel();
+	}
+	catch (error) {
+		log.error("agent.cancel", error);
+	}
+}
+
 function handlePrompt(text) {
 	const prompt = String(text || "").trim();
 	if (!prompt)
 		return;
+	// The watch serialises turns, so an old one can only be here if a Cancel
+	// was lost. Drop it so the new prompt starts from a clean transcript.
+	cancelTurn();
+	const token = { handle: null };
+	activeTurn = token;
 	try {
-		engine.runTurn({
+		token.handle = engine.runTurn({
 			prompt: prompt,
 			notify: notify,
 			ask: actionDialog.ask,
 			done: function(error, reply, attribution) {
+				if (activeTurn !== token)
+					return;
+				activeTurn = null;
 				if (error) {
 					sendReply(error.message || "The assistant failed.");
 					return;
@@ -126,8 +153,10 @@ function handlePrompt(text) {
 			}
 		});
 	}
-	catch (error) {
-		log.error("agent.turn", error);
+	catch (turnError) {
+		if (activeTurn === token)
+			activeTurn = null;
+		log.error("agent.turn", turnError);
 		sendReply(replies.error());
 	}
 }
@@ -182,6 +211,8 @@ Pebble.addEventListener("appmessage", function(event) {
 	if (moddableProxy.appMessageReceived(event))
 		return;
 	const payload = event.payload || {};
+	if (payload.Cancel)
+		cancelTurn();
 	if (typeof payload.Prompt === "string")
 		handlePrompt(payload.Prompt);
 	if (payload.HistoryRequest)

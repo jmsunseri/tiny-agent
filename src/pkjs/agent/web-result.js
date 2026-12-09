@@ -18,6 +18,10 @@ var factCheck = require('./fact-check');
 var text = require('./text');
 var log = require('./log');
 
+function cancelled(ctx) {
+    return !!(ctx && typeof ctx.cancelled === 'function' && ctx.cancelled());
+}
+
 // Clef can point at the one result that states the answer. Synthesis then sees
 // that result rather than the whole noisy set, so the answer, its subject, and
 // its time cannot come from three different snippets.
@@ -327,6 +331,9 @@ function eventResults(focused, source) {
 }
 
 function rememberEvent(ctx, focused, source, found, converted) {
+    if (cancelled(ctx)) {
+        return;
+    }
     var facts = ctx.resolvedFacts || {};
     var results = eventResults(focused, source);
     if (!results.length || !facts.reference) {
@@ -554,12 +561,14 @@ function handle(ctx, tool, result, usedArgs, deps) {
                         attempt(position + 1);
                         return;
                     }
-                    history.setTimeFact({
-                        time: text.cleanTime(found.time, found.zone),
-                        zone: found.zone,
-                        date: found.date || '',
-                        local: converted.text
-                    });
+                    if (!cancelled(ctx)) {
+                        history.setTimeFact({
+                            time: text.cleanTime(found.time, found.zone),
+                            zone: found.zone,
+                            date: found.date || '',
+                            local: converted.text
+                        });
+                    }
                 }
                 if (converted || found.answer) {
                     rememberEvent(ctx, focused, webResult, found, converted);

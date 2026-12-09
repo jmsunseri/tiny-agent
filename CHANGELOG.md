@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **A reply flashes the backlight, using the watch's own settings.** The turn's
+  answer lights the screen the way an incoming notification does, through a new
+  `tiny_light_flash` FFI call to `light_enable_interaction()`. The firmware owns
+  the whole decision: it stays dark while the user has the backlight switched
+  off, the ambient light sensor keeps it dark in a bright room, and the flash
+  uses the user's brightness and their backlight timeout. The Pebble JS runtime's
+  own `watch.light()` cannot be used for this — it passes one argument through
+  `Function.prototype.call` even when called with none, so it always lands on
+  `app_light_enable(false)` and never reaches the interaction flash. The
+  notification backlight toggle under Settings → Notifications is not readable by
+  apps, so a reply flashes whenever the backlight master switch allows it. The
+  feature costs 97 B of archive, 112 B of app virtual size and two mapper
+  symbols, which took the modelled startup margin from 2,090 B to 1,863 B — under
+  the gate's 2,048 B floor, on a build that only had 42 B of headroom. It is paid
+  for out of the XS chunk pool (30,464 → 30,208 B), leaving slot alone because
+  slot grows with every module record; the margin reads 2,119 B, and a full
+  ten-message history of 700-character messages plus a dialog and a reply on the
+  emulator drew without a chunk abort.
 - **Event lookup is a mode of web search.** The standalone `events` tool is
   gone. Brave finds the schedule, `pageextract` reads its `schema.org` Event
   data with the same cache, byte cap and URL checks as every other web page,

@@ -14,6 +14,10 @@
       "tiny_content_size": {
         "arguments": [],
         "returns": "int32_t"
+      },
+      "tiny_light_flash": {
+        "arguments": [],
+        "returns": "void"
       }
     }
   }

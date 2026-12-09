@@ -76,6 +76,8 @@ const SCENARIOS = {
 	pending: { history: HISTORY, prompt: "Set a timer for ten minutes" },
 	// Select on the X has stopped the turn, so the mic is back
 	cancelled: { history: HISTORY, prompt: "Set a timer for ten minutes", cancel: true },
+	// the phone answered the prompt, so the reply is on screen
+	reply: { history: HISTORY, prompt: "Set a timer for ten minutes", reply: "Timer set for 10 minutes." },
 	// a deletion waiting for an answer
 	dialog: { action: DELETE },
 	// more notes than fit: the list scrolls under a fixed title
@@ -144,7 +146,11 @@ store.set("ta.settings", JSON.stringify(settings));
 if (scenario.timers)
 	store.set("ta.timers", JSON.stringify(scenario.timers));
 globalThis.screen = { width: platform.width, height: platform.height, round: platform.round };
+globalThis.__lights = 0;
 globalThis.watch = { addEventListener() {}, exit() {} };
+// The FFI bridge back into the watch app's C half. Only the backlight is faked
+// with a counter; the text-size read is left out, as it is on a build without it.
+globalThis.Natives = { tiny_light_flash() { __lights++; } };
 globalThis.__sent = [];
 
 await import(pathToFileURL(path.join(RUN, "main.js")).href);
@@ -174,6 +180,11 @@ if (scenario.prompt) {
 	await tick();
 }
 
+if (scenario.reply) {
+	deliver({ Reply: scenario.reply });
+	await tick();
+}
+
 if (scenario.cancel) {
 	__button.options.onPush(true, "select", "raw");
 	__button.options.onPush(false, "select", "raw");
@@ -197,9 +208,10 @@ await writeFile(jsonPath, JSON.stringify({
 	height: platform.height,
 	round: platform.round,
 	scenario: scenarioName,
+	lights: __lights,
 	calls: __drawCalls.slice(),
 }));
-console.log(`captured ${__drawCalls.length} calls -> ${path.relative(ROOT, jsonPath)}`);
+console.log(`captured ${__drawCalls.length} calls, ${__lights} backlight call(s) -> ${path.relative(ROOT, jsonPath)}`);
 
 if (!values["no-render"]) {
 	await new Promise((resolve, reject) => {

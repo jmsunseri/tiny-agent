@@ -95,9 +95,14 @@ function validColor(value, fallback) {
 }
 
 let systemContentSize = 1;
+let flashBacklight = null;
 try {
-	if (typeof Natives !== "undefined" && Natives.tiny_content_size)
-		systemContentSize = Natives.tiny_content_size();
+	if (typeof Natives !== "undefined") {
+		if (Natives.tiny_content_size)
+			systemContentSize = Natives.tiny_content_size();
+		if (Natives.tiny_light_flash)
+			flashBacklight = Natives.tiny_light_flash;
+	}
 }
 catch (error) {
 }
@@ -1196,6 +1201,11 @@ function handleReply(text, isError, attribution) {
 	dialog = null;
 	resetAutoClose();
 	appendMessage("assistant", String(text || (isError ? "Something went wrong." : "")), attribution);
+	// A reply lands like a notification, so flash the backlight the way one does.
+	// The firmware decides whether it is allowed at all (the user's backlight
+	// switch, and its ambient gate), how bright, and for how long.
+	if (flashBacklight)
+		flashBacklight();
 	if (!isError && settings.vibration)
 		Vibes.shortPulse();
 	flushQueuedPrompts();

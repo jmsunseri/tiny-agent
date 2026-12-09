@@ -25,6 +25,7 @@ A voice-first AI assistant for Pebble, built with [Alloy](https://developer.repe
 - Send messages through the Pebble app’s built-in **Beeper (Index)** plugin. Tiny remembers the contact name last used for each person. Approve contacts in the plugin’s settings first; unapproved recipients are refused rather than guessed. Beeper (Index) cannot send from the watch on iPhone yet.
 - Control lights, locks, thermostats, speakers, scenes, and routines through installed **Hue**, **Google Home**, or **Home Assistant Bridge** plugins. Tiny builds a catalog from the plugins’ device sources, then uses Clef to choose the device and action and Clairic to extract values.
 - Theme colours and a font-size override in Clay, an Index Integration section with the optional notes and reminder copies plus the phone timer/alarm toggles, an inactivity auto-close dropdown (Never, 1, 5, 15, or 60 minutes), plus a Notes tab with structured notes — a title, optional prose, and a list of items — most recently changed first, per-note and per-item deletion, and an optional AI cleanup toggle.
+- A reply flashes the backlight the way an incoming notification does. The watch's own settings decide everything: nothing lights while the backlight is switched off, the ambient light sensor keeps it dark in a bright room, and the flash uses your brightness and lasts your timeout.
 
 ## A faster agent loop: resolve, route, extract, act, answer
 

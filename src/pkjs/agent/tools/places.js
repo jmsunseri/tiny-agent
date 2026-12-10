@@ -535,7 +535,7 @@ function placesText(result) {
     if (!parts.length) {
         return replies.noPlaces(what);
     }
-    return parts.join('; ') + '.';
+    return parts.join(' • ') + '.';
 }
 
 function currentLocationText(result) {

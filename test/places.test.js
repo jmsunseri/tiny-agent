@@ -505,7 +505,7 @@ describe("location reply", () => {
 				],
 			},
 		});
-		expect(reply.text).toBe("Twin Brothers Coffee, 240 m @ No. 77, Huayin St; SOALSO.Cafe, 237 m @ No. 12, Lane 8; NOTCH Coffee, 310 m @ No. 35, Section 1.");
+		expect(reply.text).toBe("Twin Brothers Coffee, 240 m @ No. 77, Huayin St • SOALSO.Cafe, 237 m @ No. 12, Lane 8 • NOTCH Coffee, 310 m @ No. 35, Section 1.");
 		expect(reply.attribution).toBe("courtesy Google Maps");
 		expect(reply.text).not.toContain("Fourth Place");
 	});

@@ -15,10 +15,13 @@ tree where the tests and the size gate both passed. `pnpm test:boot` is required
 before every commit. It takes about three minutes because it launches two
 emulators.
 
-GitHub CI (`.github/workflows/ci.yml`) gates merges on `npm test` and on
-`pebble build` + `check-memory`. Boot smoke stays a local gate: it launches
-two emulators with `--vnc`, which is slow and flaky on hosted runners, so a
-green CI run does not replace it.
+GitHub CI (`.github/workflows/ci.yml`) gates merges on `npm test` only.
+There is no Pebble build job: nothing in GitHub consumes the `.pbw` (no
+artifact, release, or deploy), so `pebble build` + `check-memory` stay
+local pre-commit gates — building in CI would just re-download
+pebble-tool and the SDK toolchain on every push to duplicate them. Boot
+smoke also stays local: it launches two emulators with `--vnc`, which is
+slow and flaky on hosted runners, so a green CI run does not replace it.
 
 ## Memory: what the gate sees, and what it cannot
 

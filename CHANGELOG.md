@@ -2,29 +2,25 @@
 
 ## Unreleased
 
-- **Watch layout measures each word once, and the watch re-bounds what the
-  phone sends.** `consumeLine` used to slice and re-measure a growing
-  candidate for every character, and `layoutPage` rebuilt each message's
-  full text on every line, so one full-history layout spent ~9k text measures
-  and ~500k copied characters. It now accumulates word widths (in short
-  chunks, so spaceless runs still break by binary search), builds each item's
-  text and bold-prefix width once per layout, and shares one bounds object
-  instead of allocating per line; `fitText` binary-searches its cut instead
-  of trimming a character at a time. The drawing is unchanged — verified by
-  diffing recorded draw calls before and after across both screens, every
-  font step, and prose, wide-glyph, long-word, CJK, and multi-space histories
-  — while a maximum-history rebuild measures ~2–4× fewer times. The same pass
-  removes three redundancies (the history cache was saved twice per prompt,
-  an unchanged settings sync rebuilt all fonts and re-laid-out the whole
-  conversation, and the loading wave repainted the full screen — sidebar
-  scanlines included — ten times a second; it now repaints only its own box,
-  and the round sidebar merges equal-edge rows into taller rectangles),
-  raises the silent 200-page pagination guard that wide-glyph text at 28 pt
-  on Emery could actually reach, and bounds the phone-supplied strings and
-  history indices at the watch boundary (`handleHistoryItem` now requires a
-  whole-number index inside the declared total and caps text/attribution like
-  the append path; dialog titles/labels and timer text are capped), which
-  the phone-side code already guarantees but the watch no longer trusts.
+- **The watch re-bounds what the phone sends, and an unchanged settings sync
+  no longer re-lays-out.** `handleHistoryItem` now requires a whole-number
+  index inside the declared total (a huge phone-supplied index previously
+  left a sparse array whose length the done handler then iterated) and caps
+  text/attribution exactly like the append path; dialog titles/labels and
+  timer texts are capped at the display side too. The phone-side code
+  already guarantees these bounds; the watch no longer trusts them, at a
+  cost of a few dozen archive bytes. The same pass removes the duplicate
+  history-cache save in `sendPrompt`, raises the silent 200-page pagination
+  guard to a 1000-page backstop (wide-glyph text at 28 pt on Emery could
+  actually reach 200), and makes a settings sync whose effective font size,
+  theme colours and hint visibility are unchanged skip the font rebuild and
+  full relayout it used to pay on every launch and config-page close. A
+  faster measuring layout was tried and reverted before release: it grew
+  the XS archive by ~3.1 KB and pushed the modelled hardware startup margin
+  below its floor — the drawing was proven identical, but on a watch with
+  this little heap, archive bytes are worth more than measuring speed. The
+  before/after draw-call harness built for that comparison ships as
+  `tools/ui-preview/layout-check.mjs` (`pnpm test:watch`).
 
 
 - **Web fact extraction is bounded per turn.** The time-facts path walked up to

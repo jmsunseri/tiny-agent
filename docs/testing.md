@@ -135,9 +135,14 @@ that is the point: read the listed steps, confirm the new frames are the
 intended ones, then re-record. Goldens stay in `build/` (gitignored); they
 are not committed.
 
-`pnpm test:watch` runs the assertion mode (~20 s): page count and measuring
-budget for a maximum history at 28 pt, dialog redraw, identical-settings
-no-op, partial loading repaint, and abusive-payload bounds. Record/compare
+`pnpm test:watch` runs the assertion mode (~20 s): page count and a sanity
+measuring budget for a maximum history at 28 pt, dialog redraw,
+identical-settings no-op, and abusive-payload bounds. The budget is set at
+the shipped layout's level to catch blowups; spending archive bytes to
+measure faster must first be paid for in the memory gate below — **always
+run `pebble build` before `pnpm check-memory`**, which reads the build
+artifacts and will happily report a stale archive's margin as a pass.
+Record/compare
 traverse every page with real sleeps pacing the flip animation, so they are
 before/after tools to run by hand, not gates in `pnpm test`.
 

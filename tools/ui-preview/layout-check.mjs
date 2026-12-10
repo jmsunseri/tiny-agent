@@ -23,9 +23,9 @@
  *       are compared by covered pixels, so splitting/merging the round
  *       sidebar's scanlines is not a diff, but any text, position, colour,
  *       or geometry change is. Scenarios whose behaviour changed on purpose
- *       (settings dedupe, partial loading repaint, the >200-page case) are
- *       not in the equivalence set; they are covered by the assertions in
- *       the default mode instead.
+ *       (settings dedupe, the >200-page case) are not in the equivalence
+ *       set; they are covered by the assertions in the default mode
+ *       instead.
  *
  * Record/compare are manual before/after tools, not CI gates: traversals
  * pace the page-flip animation with real sleeps. Goldens live in build/
@@ -118,9 +118,12 @@ async function checkMode() {
 	};
 
 	// Maximum bounded history at 28 pt on Emery: pagination stays in the
-	// expected range and the full-layout measuring stays in budget. The
-	// budgets sit well below the pre-optimisation layout (~8.9k measures,
-	// ~60k measured chars for this history).
+	// expected range and the full-layout measuring stays within a sanity
+	// budget. The budget is set at the shipped layout's level (~8.9k
+	// measures, ~60k measured chars for this history) to catch blowups, not
+	// to demand a particular algorithm: archive space is worth more here
+	// than measuring speed, and a faster layout must pay for its archive
+	// growth in the memory gate first (see docs/testing.md).
 	const prose = stepMap(await runOne(
 		{ platform: "emery", font: "3", scenario: "traverse-prose" },
 		path.join(TMP, "prose.json")));
@@ -129,9 +132,9 @@ async function checkMode() {
 		.map(name => Number(name.slice(4)));
 	const lastPage = pageNumbers.length ? Math.max(...pageNumbers) : 0;
 	assert("prose page count", lastPage >= 106 && lastPage <= 114, `pages=${lastPage}`);
-	assert("prose rebuild measures", prose.historyDone.measureCalls <= 5500,
+	assert("prose rebuild measures", prose.historyDone.measureCalls <= 10000,
 		`measures=${prose.historyDone.measureCalls}`);
-	assert("prose rebuild measured chars", prose.historyDone.measureChars <= 25000,
+	assert("prose rebuild measured chars", prose.historyDone.measureChars <= 70000,
 		`chars=${prose.historyDone.measureChars}`);
 
 	// Dialog redraws when the selection moves.
@@ -149,20 +152,18 @@ async function checkMode() {
 		settings.settingsSame.calls.length === 0 && settings.settingsSame.measureCalls === 0);
 	assert("font change redraws", settings.settingsFontChange.calls.length > 0);
 
-	// Loading ticks repaint only the wave box, never the full screen.
+	// Loading ticks animate the wave (full redraws, as shipped).
 	const loading = stepMap(await runOne(
 		{ platform: "gabbro", font: "1", scenario: "loading" },
 		path.join(TMP, "loading.json")));
-	const fillRects = loading.loadingTicks.calls.filter(call => call[0] === "fillRectangle");
-	assert("loading ticks partial-repaint",
-		fillRects.length <= 9 && fillRects.every(call => call[4] <= 48 && call[5] <= 21),
-		`fillRects=${fillRects.length}`);
+	const circles = loading.loadingTicks.calls.filter(call => call[0] === "drawCircle");
+	assert("loading wave animates", circles.length >= 9, `circles=${circles.length}`);
 
 	// Abusive phone payloads are rejected/capped and stay cheap to draw.
 	const abuse = stepMap(await runOne(
 		{ platform: "emery", font: "1", scenario: "abuse" },
 		path.join(TMP, "abuse.json")));
-	assert("abusive dialog stays cheap", abuse.abuseDialog.measureCalls <= 500,
+	assert("abusive dialog stays cheap", abuse.abuseDialog.measureCalls <= 1000,
 		`measures=${abuse.abuseDialog.measureCalls}`);
 	assert("abusive history keeps the legit turn",
 		abuse.abuseDone.calls.some(call => call[0] === "drawText" && call[1] === "legit two"));

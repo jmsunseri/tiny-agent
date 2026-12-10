@@ -104,7 +104,7 @@ describe("context disclosure", () => {
 			callback({ ok: true, text: "Timer set.", data: {} });
 		};
 
-		const result = await runTurn("Set a timer until 8 am.");
+		const result = await runTurn("Set a timer for ten minutes.");
 
 		expect(result.error).toBe(null);
 		expect(routerStates).toHaveLength(1);
@@ -137,7 +137,7 @@ describe("context disclosure", () => {
 			callback({ ok: true, text: "Timer set.", data: {} });
 		};
 
-		const result = await runTurn("Set a timer until 8 am.");
+		const result = await runTurn("Set a timer for ten minutes.");
 
 		expect(result.error).toBe(null);
 		expect(extractStates).toHaveLength(1);
@@ -169,7 +169,7 @@ describe("context disclosure", () => {
 			callback({ ok: true, text: "Timer set.", data: {} });
 		};
 
-		const result = await runTurn("Set a timer until 8 am.", newThread);
+		const result = await runTurn("Set a timer for ten minutes.", newThread);
 
 		expect(result.error).toBe(null);
 		expect(extractStates).toHaveLength(1);
@@ -369,7 +369,7 @@ describe("context disclosure", () => {
 			callback({ ok: true, text: "Timer set.", data: {} });
 		};
 
-		const result = await runTurn("Set a timer until 8 am.");
+		const result = await runTurn("Set a timer for ten minutes.");
 
 		expect(result.error).toBe(null);
 		expect(routerCalls).toBe(0);

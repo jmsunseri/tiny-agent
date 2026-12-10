@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 describe("convert fast path", () => {
-	it("builds the amount and units from the prompt, then computes locally", async () => {
+	it("extracts the amount and units with Clairic, then computes locally", async () => {
 		router.decide = function(state, criteria, callback) {
 			callback(null, {
 				kind: "tool",
@@ -60,7 +60,6 @@ describe("convert fast path", () => {
 		}));
 
 		expect(result).toEqual({ error: null, text: "5 mi is 8.047 km." });
-		// The prompt states amount and both units, so no extraction pass runs.
-		expect(cloudflare.clairic).not.toHaveBeenCalled();
+		expect(cloudflare.clairic).toHaveBeenCalledTimes(1);
 	});
 });

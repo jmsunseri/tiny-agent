@@ -103,11 +103,11 @@ describe("weather resolveArgs", () => {
 		})).toEqual({ args: { location: "Paris" } });
 	});
 
-	it("treats an empty resolved place as here when the prompt names none", () => {
+	it("does not shortcut an empty resolved place; the extractor decides", () => {
 		expect(weather.weather.resolveArgs({
 			prompt: "will it rain tomorrow",
 			resolvedFacts: { place: "", needsContext: false },
-		})).toEqual({ args: { location: "" } });
+		})).toBe(null);
 	});
 
 	it("treats a coordinates place as here instead of geocoding it", () => {

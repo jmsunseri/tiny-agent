@@ -435,91 +435,6 @@ function convert(args) {
     };
 }
 
-// Amount words the deterministic shortcut will not guess at. Clairic owns
-// spoken numbers ("two gallons"); bailing keeps their normalization.
-var SPOKEN_AMOUNT_WORDS = {
-    two: true, three: true, four: true, five: true, six: true, seven: true,
-    eight: true, nine: true, ten: true, eleven: true, twelve: true,
-    thirteen: true, fourteen: true, fifteen: true, sixteen: true,
-    seventeen: true, eighteen: true, nineteen: true, twenty: true,
-    thirty: true, forty: true, fifty: true, sixty: true, seventy: true,
-    eighty: true, ninety: true, hundred: true, half: true, quarter: true,
-    few: true, several: true, couple: true
-};
-
-// The preposition "in" is also the inches alias. Between two unit matches it
-// is a separator ("72 fahrenheit in celsius"), not a third unit.
-function dropSeparatorIn(units) {
-    var kept = [];
-    for (var i = 0; i < units.length; i++) {
-        var unit = units[i];
-        if (unit.unit === 'in' && kept.length && i < units.length - 1) {
-            continue;
-        }
-        kept.push(unit);
-    }
-    return kept;
-}
-
-// The amount directly before a unit span, as digits/fraction/a/an/one. A
-// spoken amount word returns null (bail to the extractor); no amount word at
-// all means the implicit one the tool already defaults to.
-function amountBefore(text, start) {
-    var prefix = text.slice(0, start);
-    var match = /(?:^|[^a-z0-9])(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?|a|an|one)\s*$/.exec(prefix);
-    if (match) {
-        return match[1].replace(/\s+/g, ' ');
-    }
-    var word = /([a-z]+)\s*$/.exec(prefix);
-    if (word && SPOKEN_AMOUNT_WORDS[word[1]]) {
-        return null;
-    }
-    return '';
-}
-
-// An explicit conversion in the prompt ("5 miles to km", "how many cups in a
-// gallon") already states both units and the amount, so it needs no Clairic
-// pass. Anything the parser cannot pin down - one unit, three units, spoken
-// amounts, mixed dimensions, "and" targets - returns null for the extractor.
-function convertResolveArgs(ctx) {
-    var prompt = String((ctx && (ctx.prompt || ctx.resolvedPrompt)) || '');
-    var text = normalize(prompt);
-    var units = dropSeparatorIn(findUnits(text));
-    if (units.length !== 2) {
-        return null;
-    }
-    var first = UNITS[units[0].unit];
-    var second = UNITS[units[1].unit];
-    if (!first || !second) {
-        return null;
-    }
-    var cupOrTemp = (units[0].unit === 'c' || units[1].unit === 'c') &&
-        (first.dim === 'volume' || second.dim === 'volume');
-    if (first.dim !== second.dim && !cupOrTemp) {
-        return null;
-    }
-    var beforeFirst = text.slice(0, units[0].start);
-    var between = text.slice(units[0].end, units[1].start);
-    if (/\band\b/.test(between)) {
-        return null;
-    }
-    var reversed = /\bhow many\b/.test(beforeFirst) && /\bin\b/.test(between);
-    var fromUnit = reversed ? units[1] : units[0];
-    var toUnit = reversed ? units[0] : units[1];
-    var amount = amountBefore(text, fromUnit.start);
-    if (amount === null) {
-        return null;
-    }
-    if (amount && parseAmount(amount) === null) {
-        return null;
-    }
-    var args = { from: fromUnit.unit, to: toUnit.unit };
-    if (amount) {
-        args.amount = amount;
-    }
-    return { args: args };
-}
-
 module.exports = {
     name: 'convert',
     description: 'Convert a measurement from one unit to another. Not for timezones or clock times.',
@@ -557,7 +472,6 @@ module.exports = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    resolveArgs: convertResolveArgs,
     thought: function() {
         return replies.progress('Converting units');
     },

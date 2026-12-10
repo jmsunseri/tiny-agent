@@ -381,40 +381,39 @@ function isHerePlace(place) {
 }
 
 // The resolver resolves "here" against the GPS line in its state, so a
-// coordinates-shaped place means the user's own position, not a city to
-// geocode. Sending it to the geocoder would fail; "here" takes the GPS path.
+// "lat, lon" place means the user's own position, not a city to geocode.
+// Sending it to the geocoder would fail; "here" takes the GPS path. The
+// check is split-and-parse, not a pattern: the value is machine-formatted
+// by the resolver, never user text.
 function isCoordinates(place) {
-    return /^-?\d{1,3}(?:\.\d+)?\s*,\s*-?\d{1,3}(?:\.\d+)?$/.test(String(place || ''));
-}
-
-// A prompt that names a place after in/at/for is not proof the resolver
-// missed it, but it is cheap insurance: when the resolved place is empty and
-// the words are right there, let the extractor take its own look.
-function promptNamesPlace(prompt) {
-    return /\b(?:in|at|for)\s+(?!today\b|tomorrow\b|tonight\b|now\b|the\b|my\b|night\b|morning\b|afternoon\b|evening\b)[a-z]/i
-        .test(String(prompt || ''));
+    var parts = String(place || '').split(',');
+    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
+        return false;
+    }
+    var lat = Number(parts[0]);
+    var lon = Number(parts[1]);
+    return isFinite(lat) && isFinite(lon) &&
+        lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
 }
 
 // The resolver's Clairic pass already extracted the place (with the selected
 // exchange when the turn needs context), so weather's single location field
-// needs no second extraction on a resolved turn. Returning null keeps the
-// normal extractor for clean turns, which never ran the resolver facts.
+// needs no second extraction on a resolved turn that produced one. An empty
+// resolved place still goes to the extractor: only an actually-found place
+// (or an explicit here/coordinates) is reused, never an absence.
 function resolveArgs(ctx) {
     var facts = ctx && ctx.resolvedFacts;
     if (!facts) {
         return null;
     }
-    var place = String(facts.place || '').replace(/^\s+|\s+$/g, '');
-    if (place && !isCoordinates(place) && !isHerePlace(place)) {
-        return { args: { location: place } };
-    }
-    if (!place && facts.needsContext) {
+    var place = String(facts.place || '').trim();
+    if (!place) {
         return null;
     }
-    if (promptNamesPlace(ctx.prompt || ctx.resolvedPrompt)) {
-        return null;
+    if (isCoordinates(place) || isHerePlace(place)) {
+        return { args: { location: '' } };
     }
-    return { args: { location: '' } };
+    return { args: { location: place } };
 }
 
 exports.weather = {

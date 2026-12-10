@@ -126,9 +126,7 @@ describe("cancelling a turn", () => {
 		};
 		tools.execute = vi.fn();
 
-		// A clock-time timer keeps the extraction stage this test cancels;
-		// a spoken duration is built from the prompt without extraction.
-		const { turn, done } = start("set a timer until 8 am");
+		const { turn, done } = start("set a timer for ten minutes");
 		turn.cancel();
 		extracted(null, { args: { minutes: 10 }, issues: [] });
 

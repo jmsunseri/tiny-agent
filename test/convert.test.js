@@ -99,36 +99,6 @@ describe("amount parsing", () => {
 	});
 });
 
-describe("convert resolveArgs", () => {
-	it("builds explicit conversions from the prompt without extraction", () => {
-		const resolveArgs = tool.resolveArgs;
-		expect(resolveArgs({ prompt: "5 miles to km" }))
-			.toEqual({ args: { amount: "5", from: "mi", to: "km" } });
-		expect(resolveArgs({ prompt: "72 fahrenheit in celsius" }))
-			.toEqual({ args: { amount: "72", from: "f", to: "c" } });
-		expect(resolveArgs({ prompt: "1 c to fl oz" }))
-			.toEqual({ args: { amount: "1", from: "c", to: "floz" } });
-	});
-
-	it("keeps the source after 'in' for how-many questions", () => {
-		const resolveArgs = tool.resolveArgs;
-		expect(resolveArgs({ prompt: "how many centimeters are in 6 feet" }))
-			.toEqual({ args: { amount: "6", from: "ft", to: "cm" } });
-		expect(resolveArgs({ prompt: "how many cups in a gallon" }))
-			.toEqual({ args: { amount: "a", from: "gal", to: "cup" } });
-		expect(resolveArgs({ prompt: "6 feet equals how many cm" }))
-			.toEqual({ args: { amount: "6", from: "ft", to: "cm" } });
-	});
-
-	it("leaves missing, spoken, multi, and mixed conversions to the extractor", () => {
-		const resolveArgs = tool.resolveArgs;
-		expect(resolveArgs({ prompt: "convert 5 miles" })).toBe(null);
-		expect(resolveArgs({ prompt: "how many cups in two gallons" })).toBe(null);
-		expect(resolveArgs({ prompt: "5 kg in lbs and oz" })).toBe(null);
-		expect(resolveArgs({ prompt: "5 miles to kilograms" })).toBe(null);
-	});
-});
-
 describe("convert registration", () => {
 	it("is available to the router and chat", () => {
 		expect(tools.get("convert")).toBe(tool);

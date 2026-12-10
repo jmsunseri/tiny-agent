@@ -6,15 +6,18 @@ const webResult = require("../src/pkjs/agent/web-result.js");
 const history = require("../src/pkjs/agent/history.js");
 const controller = require("../src/pkjs/agent/controller.js");
 const replies = require("../src/pkjs/agent/replies.js");
+const pageextract = require("../src/pkjs/agent/tools/pageextract.js");
 
 const originals = {
 	decide: controller.decide,
 	extractFacts: controller.extractFacts,
+	pageExtract: pageextract.extract,
 };
 
 afterEach(() => {
 	controller.decide = originals.decide;
 	controller.extractFacts = originals.extractFacts;
+	pageextract.extract = originals.pageExtract;
 });
 
 function source() {
@@ -261,5 +264,126 @@ describe("event mode", () => {
 		expect(finish).toHaveBeenCalledTimes(1);
 		expect(replies.lists.noEvents).toContain(finish.mock.calls[0][0]);
 		expect(synthesize).not.toHaveBeenCalled();
+	});
+});
+
+describe("fact extraction budget", () => {
+	function cycleResult(label, count) {
+		const results = [];
+		for (let i = 0; i < count; i++) {
+			results.push({ title: label + " " + (i + 1), description: "Snippet " + label + " " + (i + 1) + "." });
+		}
+		return { ok: true, data: { source: "brave", results } };
+	}
+
+	function deps(execute) {
+		return {
+			execute: execute || vi.fn(),
+			synthesizeResult: vi.fn(),
+			answerFromChat: vi.fn(),
+			synthesisPayload: function(tool, result) { return result.data; },
+			finish: vi.fn(),
+			warnAndDone: vi.fn(),
+			rateLimitReply: function() { return "rate limited"; },
+			offsetLabel: function() { return "+00:00"; },
+		};
+	}
+
+	function answeringDecide(count) {
+		const sources = [];
+		for (let i = 1; i <= count; i++) {
+			sources.push({ index: i, probability: 1 / i });
+		}
+		return function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: 1,
+				answerSources: sources,
+				noSource: false,
+				next: "answer",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+	}
+
+	it("attempts only the top two candidates per cycle, then synthesizes the best", () => {
+		let extractCalls = 0;
+		controller.decide = answeringDecide(5);
+		controller.extractFacts = function(payload, question, callback) {
+			extractCalls++;
+			callback(null, null);
+		};
+		const theDeps = deps();
+		webResult.handle({
+			targetKind: "time",
+			prompt: "when is the game?",
+			resolvedPrompt: "when is the game?",
+		}, { name: "websearch" }, cycleResult("game", 5), { query: "game" }, theDeps);
+
+		expect(extractCalls).toBe(webResult.MAX_CANDIDATE_ATTEMPTS);
+		expect(theDeps.synthesizeResult).toHaveBeenCalledTimes(1);
+		expect(theDeps.finish).not.toHaveBeenCalled();
+	});
+
+	it("shares one extraction budget across search cycles", () => {
+		let extractCalls = 0;
+		const searched = [];
+		controller.decide = answeringDecide(3);
+		controller.extractFacts = function(payload, question, callback) {
+			extractCalls++;
+			callback(null, null);
+		};
+		const theDeps = deps(function(name, args, ctx, callback) {
+			searched.push(args.query);
+			callback(cycleResult(args.query, 3));
+		});
+		webResult.handle({
+			targetKind: "time",
+			prompt: "when is the game?",
+			resolvedPrompt: "when is the game?",
+			searchQueries: ["game day one", "game day two", "game day three"],
+			searchIndex: 1,
+		}, { name: "websearch" }, cycleResult("one", 3), { query: "game day one" }, theDeps);
+
+		// Two attempts in each of the first two cycles spend the budget; the
+		// third cycle extracts nothing and falls through to synthesis.
+		expect(searched).toEqual(["game day two", "game day three"]);
+		expect(extractCalls).toBe(webResult.MAX_FACT_EXTRACTIONS);
+		expect(theDeps.synthesizeResult).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not fetch the escalation page when the budget is spent", () => {
+		pageextract.extract = vi.fn();
+		controller.decide = function(ctx, tool, result, callback) {
+			callback(null, {
+				answerSource: null,
+				answerSources: [],
+				noSource: true,
+				next: "search_again",
+				probabilities: {},
+				confidence: 0.9,
+			});
+		};
+		controller.extractFacts = vi.fn();
+		const theDeps = deps();
+		webResult.handle({
+			targetKind: "time",
+			prompt: "when is the game?",
+			resolvedPrompt: "when is the game?",
+			factExtractAttempts: webResult.MAX_FACT_EXTRACTIONS,
+		}, { name: "websearch" }, {
+			ok: true,
+			data: {
+				source: "brave",
+				results: [{ title: "Schedule", description: "Generic.", url: "https://example.com/schedule" }],
+			},
+		}, { query: "game" }, theDeps);
+
+		expect(pageextract.extract).not.toHaveBeenCalled();
+		expect(controller.extractFacts).not.toHaveBeenCalled();
+		expect(theDeps.answerFromChat).toHaveBeenCalledTimes(1);
+		expect(webResult.factExtractionAffordable({})).toBe(true);
+		expect(webResult.factExtractionAffordable(
+			{ factExtractAttempts: webResult.MAX_FACT_EXTRACTIONS })).toBe(false);
 	});
 });

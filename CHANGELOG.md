@@ -2,14 +2,21 @@
 
 ## Unreleased
 
+- **Web fact extraction is bounded per turn.** The time-facts path walked up to
+  five controller-ranked candidates per search cycle, each a serial Clairic
+  call, and re-searches and the page read spent the same again. It now attempts
+  only the top two candidates per cycle and at most four fact extractions in
+  the whole turn, page read included; past that the existing fallbacks take
+  over (next date query, the page, then synthesis from the focused result,
+  whose payload still contains every candidate). The common case is unchanged:
+  the first acceptable candidate still ends the loop after one call.
+
 - **Resolved turns no longer pay for the router twice.** The resolver's Clef
   call already chose the tool, so the engine now reuses that decision after
   the Clairic facts pass and re-routes only when the facts contradict it (a
   low-confidence chat verdict, a context need the router said was unused, or
-  a place on a clock-time question). Weather reuses the resolver's place
-  instead of re-extracting its one field, and explicit duration timers and
-  conversions are built from the prompt when every value is stated there;
-  anything ambiguous still goes through Clairic extraction unchanged.
+  a place on a clock-time question). Weather reuses a place the resolver
+  actually found instead of re-extracting its one field.
 
 - **A reply flashes the backlight, using the watch's own settings.** The turn's
   answer lights the screen the way an incoming notification does, through a new

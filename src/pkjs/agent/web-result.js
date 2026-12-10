@@ -87,6 +87,23 @@ function sourceCandidates(answerSource, answerSources) {
 // close runner-up can supply an answer the chosen snippet only implies.
 var EVIDENCE_RESULTS = 3;
 
+// Serial fact extraction is the expensive way to walk candidates: each
+// attempt is a Clairic call, and a turn can run several search cycles (the
+// next date query, a missing-fact search, then the page read). Bound both
+// levels. Per cycle only the controller's top two candidates are attempted -
+// the explicit choice and its runner-up; past that the existing fallbacks
+// (next date query, page read, synthesis from the focused/whole result set,
+// which still contains every candidate) take over. Across the whole turn at
+// most four extractions run, page included, so a failing search cannot spend
+// five Clairic calls per cycle indefinitely. The common case is untouched:
+// the first acceptable candidate still ends the loop after one call.
+var MAX_CANDIDATE_ATTEMPTS = 2;
+var MAX_FACT_EXTRACTIONS = 4;
+
+function factExtractionAffordable(ctx) {
+    return ((ctx && ctx.factExtractAttempts) || 0) < MAX_FACT_EXTRACTIONS;
+}
+
 function copyResult(result, results) {
     var evidence = {};
     for (var key in result) {
@@ -553,7 +570,7 @@ function handle(ctx, tool, result, usedArgs, deps) {
             return;
         }
 
-        var limit = Math.min(candidates.length, 5);
+        var limit = Math.min(candidates.length, MAX_CANDIDATE_ATTEMPTS);
         var lastOutside = null;
         var lastPast = null;
         // "Next" is a future rule, not a 30-day window. A resolver window of
@@ -562,28 +579,45 @@ function handle(ctx, tool, result, usedArgs, deps) {
         var eventNext = !!ctx.eventMode &&
             (!ctx.timeWindow || ctx.timeWindow.kind === 'next');
 
-        function attempt(position) {
-            if (position >= limit) {
-                if (lastPast) {
-                    deps.finish(replies.noEvents());
-                    return;
-                }
-                if (lastOutside) {
-                    if (noFit) {
-                        noFit(webResult, lastOutside, next, args);
-                        return;
-                    }
-                    synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
-                        lastOutside.converted, true), false, args);
-                    return;
-                }
-                if (noFit) {
-                    noFit(webResult, null, next, args);
-                    return;
-                }
-                synthesizeResult(focusResult(webResult, candidates[0].index), false, args);
+        // Every candidate worth attempting was rejected, or the turn's
+        // extraction budget is spent. The recorded outside/past candidates
+        // and the noFit hook (next date query, then the page) still apply;
+        // with neither, synthesis reads the best focused result.
+        function finishAttempts() {
+            if (lastPast) {
+                deps.finish(replies.noEvents());
                 return;
             }
+            if (lastOutside) {
+                if (noFit) {
+                    noFit(webResult, lastOutside, next, args);
+                    return;
+                }
+                synthesizeResult(factResult(lastOutside.focused, lastOutside.found,
+                    lastOutside.converted, true), false, args);
+                return;
+            }
+            if (noFit) {
+                noFit(webResult, null, next, args);
+                return;
+            }
+            synthesizeResult(focusResult(webResult, candidates[0].index), false, args);
+        }
+
+        function attempt(position) {
+            if (position >= limit) {
+                finishAttempts();
+                return;
+            }
+            if (!factExtractionAffordable(ctx)) {
+                log.info('controller.extract.budget', {
+                    attempts: ctx.factExtractAttempts || 0,
+                    position: position
+                });
+                finishAttempts();
+                return;
+            }
+            ctx.factExtractAttempts = (ctx.factExtractAttempts || 0) + 1;
             var focused = focusResult(webResult, candidates[position].index);
             controller.extractFacts(deps.synthesisPayload(tool, focused), ctx.resolvedPrompt || ctx.prompt,
                 function(extractErr, found) {
@@ -733,6 +767,13 @@ function handle(ctx, tool, result, usedArgs, deps) {
 
     function escalateToPage(webResult, next, args, done) {
         if (ctx.pageTried) {
+            done();
+            return;
+        }
+        // The page read ends in its own extraction; do not fetch a page the
+        // turn can no longer afford to read.
+        if (!factExtractionAffordable(ctx)) {
+            log.info('websearch.page.budget', { attempts: ctx.factExtractAttempts || 0 });
             done();
             return;
         }
@@ -934,3 +975,6 @@ exports.missingNeeds = missingNeeds;
 exports.missingQuery = missingQuery;
 exports.usableResolvedQuery = usableResolvedQuery;
 exports.rememberEvent = rememberEvent;
+exports.MAX_CANDIDATE_ATTEMPTS = MAX_CANDIDATE_ATTEMPTS;
+exports.MAX_FACT_EXTRACTIONS = MAX_FACT_EXTRACTIONS;
+exports.factExtractionAffordable = factExtractionAffordable;

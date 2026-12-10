@@ -7,8 +7,9 @@
   ],
   "private": true,
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run && node tools/ui-preview/layout-check.mjs",
     "check-memory": "node tools/memory-budget.mjs --check",
+    "eval": "node tools/eval/run.mjs",
     "eval:pairs": "node tools/eval/pairs.mjs",
     "eval:analyze": "node tools/eval/analyze.mjs",
     "eval:router": "node tools/eval/router-check.mjs",
@@ -33,10 +34,12 @@
     "eval:score": "node tools/eval/model-score.mjs",
     "eval:judge": "node tools/eval/clef-judge.mjs",
     "eval:archive": "node tools/eval/archive-old.mjs",
+    "eval:clean": "node tools/eval/clean.mjs",
     "eval:notes": "node tools/eval/notes.mjs",
     "eval:notes:i18n": "node tools/eval/notes-i18n-check.mjs",
     "catalog": "node tools/eval/catalog.mjs",
     "test:boot": "bash tools/boot-smoke.sh",
+    "test:watch": "node tools/ui-preview/layout-check.mjs",
     "ui:preview": "node tools/ui-preview/capture.mjs"
   },
   "dependencies": {

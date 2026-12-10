@@ -8,6 +8,8 @@ import Wakeup from "pebble/wakeup";
 
 const MAX_MESSAGES = 10;
 const MAX_TEXT = 700;
+const MAX_ATTRIBUTION = 200;
+const MAX_TIMER_TEXT = 128;
 const PROMPT_MAX = 512;
 const COMMAND_TIMEOUT = 30000;
 // How long the settings page may hold the app open when the phone never
@@ -452,7 +454,10 @@ function rebuildPages(goNewest) {
 	pages = [];
 	let start = { item: 0, offset: 0 };
 	let guard = 0;
-	while (start && guard++ < 200) {
+	// Backstop only: bounded history at the largest font on Emery passes 200
+	// pages with wide glyphs, so the same-start break below is the real stop
+	// and this just bounds a layout that somehow fails to progress.
+	while (start && guard++ < 1000) {
 		pages.push(start);
 		const page = layoutPage(start, false);
 		if (!page.next)
@@ -718,6 +723,12 @@ function dismissAlert() {
 // reads as the same app rather than a second screen.
 
 const DIALOG_MAX_OPTIONS = 8;
+// The phone already clips to 40/28 (see pkjs action-dialog.js); these watch
+// caps are the same bound again at the display side, so a buggy phone payload
+// cannot make fitText measure an unbounded label on every redraw. Keys and
+// the dialog id are left alone: they are never measured, only echoed back.
+const DIALOG_MAX_TITLE = 128;
+const DIALOG_MAX_LABEL = 128;
 const DIALOG_GAP = 5;
 
 // Dialog geometry lives in module state: a fresh object per redraw costs more
@@ -807,7 +818,7 @@ function showDialog(raw) {
 	for (const option of action.options) {
 		if (!option || typeof option.key !== "string" || typeof option.label !== "string")
 			continue;
-		options.push({ key: option.key, label: option.label });
+		options.push({ key: option.key, label: option.label.slice(0, DIALOG_MAX_LABEL) });
 		if (options.length === DIALOG_MAX_OPTIONS)
 			break;
 	}
@@ -826,7 +837,7 @@ function showDialog(raw) {
 		Vibes.shortPulse();
 	dialog = {
 		id: action.id,
-		title: String(action.title || ""),
+		title: String(action.title || "").slice(0, DIALOG_MAX_TITLE),
 		options,
 		selected: Math.max(0, Math.min(Number(action.selected) || 0, options.length - 1)),
 		top: 0,
@@ -1071,7 +1082,7 @@ function appendMessage(role, text, attribution) {
 		at: Date.now(),
 	};
 	if (attribution)
-		entry.attribution = String(attribution).slice(0, 200);
+		entry.attribution = String(attribution).slice(0, MAX_ATTRIBUTION);
 	pushHistory(entry);
 	refreshHistory(true);
 }
@@ -1211,17 +1222,28 @@ function handleReply(text, isError, attribution) {
 	flushQueuedPrompts();
 }
 
+function isWholeNumber(value) {
+	return typeof value === "number" && Math.floor(value) === value;
+}
+
+// The phone sends sequential indices for the one turn it syncs, but the
+// index is still phone-supplied: an out-of-range one would leave a sparse
+// array whose length handleHistoryDone then iterates. Bound it against the
+// declared total and the number of messages this watch retains, and cap the
+// strings exactly as the append path does.
 function handleHistoryItem(raw) {
 	const item = parseObj(raw);
-	if (!item || typeof item.i !== "number" || typeof item.n !== "number")
+	if (!item || !isWholeNumber(item.i) || !isWholeNumber(item.n))
+		return;
+	if (item.n < 1 || item.n > MAX_MESSAGES || item.i < 0 || item.i >= item.n)
 		return;
 	if (!incomingHistory || incomingHistory.total !== item.n)
 		incomingHistory = { total: item.n, items: [] };
 	incomingHistory.items[item.i] = {
 		role: item.role === "user" ? "user" : "assistant",
-		text: String(item.text || ""),
-		attribution: String(item.attribution || ""),
-		at: item.at || 0,
+		text: String(item.text || "").slice(0, MAX_TEXT),
+		attribution: String(item.attribution || "").slice(0, MAX_ATTRIBUTION),
+		at: typeof item.at === "number" && isFinite(item.at) ? item.at : 0,
 	};
 }
 
@@ -1248,6 +1270,15 @@ function handleSettings(raw) {
 	const incoming = parseObj(raw);
 	if (!incoming)
 		return;
+	// The phone re-sends the same settings on every launch and config-page
+	// close. Rebuilding fonts and re-laying-out the whole conversation for
+	// an identical sync is the most expensive thing this handler can do, so
+	// compare first: only an effective font-size, theme-colour, or hint
+	// change earns the relayout. Behaviour-only fields (vibration, confirm,
+	// autoClose, configOpen) update in place regardless.
+	const previous = settings;
+	const previousFontSize = fontSize();
+	const previousHint = hintVisible();
 	settings = Object.assign({}, DEFAULTS, incoming);
 	for (const key of THEME_KEYS)
 		settings[key] = validColor(settings[key], DEFAULTS[key]);
@@ -1261,7 +1292,13 @@ function handleSettings(raw) {
 	saveJson(SETTINGS_KEY, settings);
 	if (!settings.configured && !history.length)
 		setupHintShown = true;
-	applyTheme();
+	let viewChanged = previousFontSize !== fontSize() || previousHint !== hintVisible();
+	for (const key of THEME_KEYS) {
+		if (validColor(previous[key], DEFAULTS[key]) !== settings[key])
+			viewChanged = true;
+	}
+	if (viewChanged)
+		applyTheme();
 	// A settings sync is not activity, so it must not push the idle clock out.
 	// It refreshes the settings-page hold while that page is open, and replaces
 	// the hold with the real clock once the page reports itself closed.
@@ -1374,7 +1411,6 @@ function sendPrompt(text) {
 	startDots();
 	expectReply();
 	send("Prompt", text);
-	saveCachedHistory();
 }
 
 function cancelPending() {
@@ -1435,8 +1471,8 @@ function scheduleItem(command, target) {
 	const timer = {
 		kind: kindOf(command),
 		target,
-		title: command.title || "",
-		sub: command.sub || "",
+		title: String(command.title || "").slice(0, MAX_TIMER_TEXT),
+		sub: String(command.sub || "").slice(0, MAX_TIMER_TEXT),
 		wakeupId,
 	};
 	timers.push(timer);

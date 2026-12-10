@@ -21,25 +21,13 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CLEAN, EDIT, ROUTER } from './notes-cases.mjs';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime } from './harness.mjs';
 import { writeJsonReport, writeTextReport } from './reports.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-// The production logger is chatty on purpose; keep the report output readable.
-const rawLog = console.log;
-console.log = function() {
-    const first = String(arguments[0] || '');
-    if (first.indexOf('[agent] ') === 0)
-        return;
-    rawLog.apply(console, arguments);
-};
 
-function argValue(name, fallback) {
-    const prefix = '--' + name + '=';
-    const found = argv.find(arg => arg.startsWith(prefix));
-    return found ? found.slice(prefix.length) : fallback;
-}
 
 const EFFORT = argValue('effort', 'low');
 const REPEATS = Math.max(1, Number(argValue('repeats', '1')) || 1);
@@ -64,87 +52,13 @@ const model = models.find(wanted) || { id: wanted, paid: false };
 // silently fall back to the free model. Let the API reject it instead.
 const paid = !!(creds.paid || model.paid);
 
-const clay = {
-    CF_ACCOUNT_ID: creds.cloudflareAccountId,
-    CF_API_TOKEN: creds.cloudflareToken,
-    CF_PAID_PLAN: paid,
-    CF_MODEL: model.id,
-    NOTE_AI_CLEAN: true,
-    BRAVE_API_KEY: creds.braveKey || '',
-};
-
-const store = new Map([['clay-settings', JSON.stringify(clay)]]);
-globalThis.localStorage = {
-    getItem(key) {
-        return store.has(key) ? store.get(key) : null;
-    },
-    setItem(key, value) {
-        store.set(key, String(value));
-    },
-    removeItem(key) {
-        store.delete(key);
-    },
-    clear() {
-        store.clear();
-        store.set('clay-settings', JSON.stringify(clay));
-    },
-};
-
-// http.js uses XMLHttpRequest; back it with fetch so the app code runs as-is.
-globalThis.XMLHttpRequest = class {
-    constructor() {
-        this.headers = {};
-        this.status = 0;
-        this.responseText = '';
-        this.timeout = 0;
-    }
-    open(method, url) {
-        this.method = method;
-        this.url = url;
-    }
-    setRequestHeader(name, value) {
-        this.headers[name] = value;
-    }
-    send(body) {
-        const controller = new AbortController();
-        this.controller = controller;
-        if (this.timeout) {
-            this.timer = setTimeout(() => {
-                controller.abort();
-                if (this.ontimeout) this.ontimeout();
-            }, this.timeout);
-        }
-        fetch(this.url, { method: this.method, headers: this.headers, body, signal: controller.signal })
-            .then(async response => {
-                this.status = response.status;
-                this.responseText = await response.text();
-                if (this.timer) clearTimeout(this.timer);
-                if (this.onload) this.onload();
-            })
-            .catch(error => {
-                if (this.timer) clearTimeout(this.timer);
-                if (error.name === 'AbortError') {
-                    if (this.ontimeout) this.ontimeout();
-                } else if (this.onerror) {
-                    this.onerror();
-                }
-            });
-    }
-    abort() {
-        if (this.controller) this.controller.abort();
-    }
-};
-
-globalThis.Pebble = {
-    listeners: {},
-    sent: [],
-    addEventListener() {},
-    sendAppMessage() {},
-    showSimpleNotificationOnPebble() {},
-    getActiveWatchInfo() {
-        return { platform: 'emery', model: 'emery', language: 'en-US' };
-    },
-};
+const clay = clayFromCreds(creds, { CF_PAID_PLAN: paid, CF_MODEL: model.id, NOTE_AI_CLEAN: true, BRAVE_API_KEY: creds.braveKey || '' });
+installEvalRuntime({
+    clay,
+    persistent: true,
+    reseedOnClear: true,
+    quiet: true,
+});
 
 const noteTools = require('../../src/pkjs/agent/tools/notes.js');
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');

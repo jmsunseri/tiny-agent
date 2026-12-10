@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings, snapshot } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
 const history = require("../src/pkjs/agent/history.js");
 const router = require("../src/pkjs/agent/router.js");
@@ -14,16 +12,7 @@ const location = require("../src/pkjs/location.js");
 
 const SENTINEL = "TINY-CTX-SENTINEL";
 
-const originals = {
-	decide: router.decide,
-	extract: extract.run,
-	chat: cloudflare.chat,
-	clef: cloudflare.clef,
-	clairic: cloudflare.clairic,
-	execute: tools.execute,
-	isReady: location.isReady,
-	resolve: resolver.resolve,
-};
+const restoreModules = snapshot(router, extract, cloudflare, tools, location, resolver);
 
 function seedHistory() {
 	history.clear();
@@ -32,10 +21,10 @@ function seedHistory() {
 }
 
 function credentials() {
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-	}));
+	});
 }
 
 function runTurn(prompt, threadId) {
@@ -56,14 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	router.decide = originals.decide;
-	extract.run = originals.extract;
-	cloudflare.chat = originals.chat;
-	cloudflare.clef = originals.clef;
-	cloudflare.clairic = originals.clairic;
-	tools.execute = originals.execute;
-	location.isReady = originals.isReady;
-	resolver.resolve = originals.resolve;
+	restoreModules();
 });
 
 describe("context disclosure", () => {
@@ -324,6 +306,150 @@ describe("context disclosure", () => {
 
 		expect(result.error).toBe(null);
 		expect(JSON.stringify(messages)).not.toContain(SENTINEL);
+	});
+
+	it("reuses the preflight decision on a resolved turn instead of routing again", async () => {
+		let routerCalls = 0;
+		let executed = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: false,
+				prompt: prompt,
+				context: "",
+				window: null,
+				queries: [],
+				reference: "",
+				topic: "",
+				place: "",
+				targetKind: "other",
+				polar: false,
+				decision: {
+					kind: "tool",
+					tool: "set_timer",
+					needsSynthesis: false,
+					usesPrior: false,
+					reason: "confident",
+				},
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			routerCalls++;
+			callback(null, {
+				kind: "tool",
+				tool: "get_timers",
+				needsSynthesis: false,
+				usesPrior: false,
+				reason: "confident",
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { duration_seconds: 600 }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			executed = name;
+			callback({ ok: true, text: "Timer set.", data: {} });
+		};
+
+		const result = await runTurn("Set a timer for ten minutes.");
+
+		expect(result.error).toBe(null);
+		expect(routerCalls).toBe(0);
+		expect(executed).toBe("set_timer");
+	});
+
+	it("routes again when the preflight verdict was low-confidence chat", async () => {
+		let routerCalls = 0;
+		let executed = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				context: "User: Set a timer.\nAssistant: Okay.",
+				window: null,
+				queries: [],
+				reference: "",
+				topic: "",
+				place: "",
+				targetKind: "other",
+				polar: false,
+				decision: {
+					kind: "chat",
+					tool: "set_timer",
+					needsSynthesis: false,
+					usesPrior: true,
+					reason: "low-confidence",
+				},
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			routerCalls++;
+			callback(null, {
+				kind: "tool",
+				tool: "get_timers",
+				needsSynthesis: false,
+				usesPrior: true,
+				reason: "confident",
+			});
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			executed = name;
+			callback({ ok: true, text: "No timers.", data: { timers: [] } });
+		};
+
+		const result = await runTurn("How long is left on it?");
+
+		expect(result.error).toBe(null);
+		expect(routerCalls).toBe(1);
+		expect(executed).toBe("get_timers");
+	});
+
+	it("routes again when the facts need context the decision said was unused", async () => {
+		let routerCalls = 0;
+		let executed = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				context: "User: Set a timer.\nAssistant: Okay.",
+				window: null,
+				queries: [],
+				reference: "",
+				topic: "",
+				place: "",
+				targetKind: "other",
+				polar: false,
+				decision: {
+					kind: "tool",
+					tool: "set_timer",
+					needsSynthesis: false,
+					usesPrior: false,
+					reason: "confident",
+				},
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			routerCalls++;
+			callback(null, {
+				kind: "tool",
+				tool: "get_timers",
+				needsSynthesis: false,
+				usesPrior: true,
+				reason: "confident",
+			});
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			executed = name;
+			callback({ ok: true, text: "No timers.", data: { timers: [] } });
+		};
+
+		const result = await runTurn("How long is left on it?");
+
+		expect(result.error).toBe(null);
+		expect(routerCalls).toBe(1);
+		expect(executed).toBe("get_timers");
 	});
 });
 

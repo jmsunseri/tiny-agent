@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings, snapshot } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
 const resolver = require("../src/pkjs/agent/resolver.js");
 const router = require("../src/pkjs/agent/router.js");
@@ -13,18 +11,7 @@ const history = require("../src/pkjs/agent/history.js");
 const location = require("../src/pkjs/location.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
 
-const originals = {
-	resolve: resolver.resolve,
-	decide: router.decide,
-	extract: extract.run,
-	extractFacts: controller.extractFacts,
-	buildPlan: factCheck.buildPlan,
-	chat: cloudflare.chat,
-	isReady: location.isReady,
-	request: location.request,
-	execute: tools.execute,
-	get: tools.get,
-};
+const restoreModules = snapshot(resolver, router, extract, controller, factCheck, cloudflare, location, tools);
 
 function chatDecision() {
 	return {
@@ -53,26 +40,17 @@ function start(prompt, opts) {
 
 beforeEach(() => {
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-	}));
+	});
 	location.isReady = function() {
 		return true;
 	};
 });
 
 afterEach(() => {
-	resolver.resolve = originals.resolve;
-	router.decide = originals.decide;
-	extract.run = originals.extract;
-	controller.extractFacts = originals.extractFacts;
-	factCheck.buildPlan = originals.buildPlan;
-	cloudflare.chat = originals.chat;
-	location.isReady = originals.isReady;
-	location.request = originals.request;
-	tools.execute = originals.execute;
-	tools.get = originals.get;
+	restoreModules();
 	vi.restoreAllMocks();
 });
 
@@ -275,7 +253,7 @@ describe("cancelling a turn", () => {
 		expect(done).not.toHaveBeenCalled();
 	});
 
-	it("does not remove an earlier identical prompt when cancelled before the turn starts", () => {
+	it("does not remove an earlier identical prompt when cancelled before the fix lands", () => {
 		history.begin();
 		history.append("user", "hello");
 		history.append("assistant", "Hi.");
@@ -286,12 +264,22 @@ describe("cancelling a turn", () => {
 		location.request = function(callback) {
 			requested = callback;
 		};
+		// Park the turn at the resolver so no model call is attempted; the
+		// point under test is cancellation, not routing.
+		resolver.resolve = function() {};
 
 		const { turn, done } = start("hello");
-		expect(history.load().turns).toHaveLength(2);
+		// The turn starts around the pending fix: its own prompt is appended
+		// at once, ahead of the earlier identical one.
+		expect(history.load().turns).toHaveLength(3);
 
 		turn.cancel();
-		expect(history.load().turns).toHaveLength(2);
+		// Cancelling removes this turn's prompt only; the earlier identical
+		// "hello" and its answer stay.
+		expect(history.load().turns).toMatchObject([
+			{ role: "user", text: "hello" },
+			{ role: "assistant", text: "Hi." },
+		]);
 
 		requested(null);
 		expect(history.load().turns).toHaveLength(2);

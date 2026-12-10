@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const actionDialog = require("../src/pkjs/lib/action-dialog.js");
 
 function answer(payload) {

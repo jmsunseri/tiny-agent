@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const eventLookup = require("../src/pkjs/agent/event-lookup.js");
 const pageextract = require("../src/pkjs/agent/tools/pageextract.js");
 const websearchModule = require("../src/pkjs/agent/tools/websearch.js");
@@ -46,7 +44,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date("2026-11-30T07:30:00Z"));
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+	setClaySettings({ BRAVE_API_KEY: "key" });
 	websearchModule.resetBraveCooldown();
 	history.clear();
 });
@@ -220,6 +218,38 @@ describe("event lookup", () => {
 		expect(found.event.other).toBe("Green Bay Packers");
 	});
 
+	it("reads both candidate pages in parallel and picks the earliest event", async () => {
+		const started = [];
+		const pendingCallbacks = {};
+		pageextract.extract = vi.fn(function(url, callback) {
+			started.push(url);
+			pendingCallbacks[url] = callback;
+		});
+
+		const foundPromise = new Promise(resolve => eventLookup.lookup(
+			[{ url: "https://a.example" }, { url: "https://b.example" }],
+			"New Orleans Saints",
+			(err, value) => resolve(value)
+		));
+		// Both fetches are in flight before either page completes.
+		expect(started).toEqual(["https://a.example", "https://b.example"]);
+
+		pendingCallbacks["https://b.example"](null, {
+			title: "B schedule",
+			text: "",
+			events: pageextract.collectEvents(jsonld(game({ startDate: "2026-12-08T18:00:00" }))),
+		});
+		pendingCallbacks["https://a.example"](null, {
+			title: "A schedule",
+			text: "",
+			events: pageextract.collectEvents(jsonld(game({ startDate: "2026-12-20T18:00:00" }))),
+		});
+
+		const found = await foundPromise;
+		expect(found.sourceUrl).toBe("https://b.example");
+		expect(found.event.when).toBeLessThan(Date.parse("2026-12-20T18:00:00"));
+	});
+
 	it("reads a schedule table when the page has no Event JSON-LD", async () => {
 		pageextract.extract = vi.fn(function(url, callback) {
 			callback(null, {
@@ -312,7 +342,9 @@ describe("web search event mode", () => {
 		));
 		expect(result.ok).toBe(true);
 		expect(result.data.source).toBe("brave");
-		expect(ctx.eventMode).toBe(true);
+		// Event mode travels on the result, not on the shared turn ctx.
+		expect(result.data.eventMode).toBe(true);
+		expect(ctx.eventMode).toBeUndefined();
 	});
 });
 

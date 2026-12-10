@@ -1,24 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, restoreStubs, setClaySettings, stub, turn } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
+const router = require("../src/pkjs/agent/router.js");
+const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const location = require("../src/pkjs/location.js");
+const history = require("../src/pkjs/agent/history.js");
+const replies = require("../src/pkjs/agent/replies.js");
 
 beforeEach(() => {
 	localStorage.clear();
 });
 
 afterEach(() => {
+	restoreStubs();
 	vi.restoreAllMocks();
 });
 
 describe("agent engine", () => {
 	it("asks for credentials before calling a model", async () => {
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "hello",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "hello" });
 		expect(result.error).toBe(null);
 		expect(result.text).toContain("Cloudflare account ID");
 	});
@@ -109,9 +109,133 @@ describe("agent engine", () => {
 		expect(system).toContain("User location (latitude, longitude): 25.0330, 121.5654.");
 	});
 
+	it("stands by a preflight decision unless the resolved facts contradict it", () => {
+		const tool = { kind: "tool", tool: "websearch", reason: "confident", usesPrior: true };
+		expect(engine.preflightStands(tool, { needsContext: true, place: "" })).toBe(true);
+		expect(engine.preflightStands({ kind: "multi", reason: "model-choice" }, {})).toBe(true);
+		expect(engine.preflightStands(null, {})).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "chat", reason: "low-confidence" }, { needsContext: false })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "chat", reason: "unknown-tool" }, { needsContext: false })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "tool", tool: "websearch", reason: "confident", usesPrior: false },
+			{ needsContext: true })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "tool", tool: "time", reason: "confident", usesPrior: false },
+			{ needsContext: false, place: "Taipei" })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "tool", tool: "time", reason: "confident", usesPrior: true },
+			{ needsContext: true, place: "Taipei" })).toBe(true);
+	});
+
 	it("marks the synthesis location unavailable without a position", () => {
 		const messages = engine.synthesisMessages("when is the game?", { name: "websearch" }, { ok: true, data: {} });
 		expect(messages[0].content).toContain("User location: unavailable.");
 	});
 
+});
+
+describe("convert fast path", () => {
+	it("extracts the amount and units with Clairic, then computes locally", async () => {
+		setClaySettings({ CF_ACCOUNT_ID: "account", CF_API_TOKEN: "token" });
+		history.clear();
+		stub(router, {
+			decide: function(state, criteria, callback) {
+				callback(null, {
+					kind: "tool",
+					tool: "convert",
+					reason: "confident",
+					needsSynthesis: false,
+					usesPrior: false,
+				});
+			},
+		});
+		const clairic = vi.fn((state, fields, referenceDate, callback) => {
+			callback(null, {
+				answers: {
+					amount: { value: "5", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+					from: { value: "miles", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+					to: { value: "km", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+				},
+			});
+		});
+		stub(cloudflare, { clairic });
+		stub(location, { isReady: () => true });
+
+		const result = await turn(engine, { prompt: "5 miles to km" });
+
+		expect(result).toEqual({ error: null, text: "5 mi is 8.047 km." });
+		expect(clairic).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("location concurrency", () => {
+	it("does not block a turn on a pending position fix", async () => {
+		setClaySettings({ CF_ACCOUNT_ID: "account", CF_API_TOKEN: "token" });
+		history.clear();
+		stub(router, {
+			decide: function(state, criteria, callback) {
+				callback(null, {
+					kind: "tool",
+					tool: "convert",
+					reason: "confident",
+					needsSynthesis: false,
+					usesPrior: false,
+				});
+			},
+		});
+		const clairic = vi.fn((state, fields, referenceDate, callback) => {
+			callback(null, {
+				answers: {
+					amount: { value: "5", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+					from: { value: "miles", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+					to: { value: "km", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+				},
+			});
+		});
+		stub(cloudflare, { clairic });
+		// The fix starts at turn start and never lands during the test; the
+		// turn must still complete because convert needs no position.
+		const request = vi.fn(() => {});
+		stub(location, { isReady: () => false, request });
+
+		const result = await turn(engine, { prompt: "5 miles to km" });
+
+		expect(result).toEqual({ error: null, text: "5 mi is 8.047 km." });
+		expect(request).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("multi turns", () => {
+	it("fails fast without calling the chat model or a tool", async () => {
+		setClaySettings({ CF_ACCOUNT_ID: "account", CF_API_TOKEN: "token" });
+		history.clear();
+		stub(router, {
+			decide: function(state, criteria, callback) {
+				callback(null, {
+					kind: "multi",
+					tool: "multi",
+					reason: "model-choice",
+					needsSynthesis: false,
+				});
+			},
+		});
+		const chat = vi.fn();
+		stub(cloudflare, { chat });
+		stub(location, { isReady: () => true });
+
+		const result = await turn(engine, {
+			prompt: "Set a timer for 10 minutes and tell me the weather in Paris.",
+		});
+
+		expect(result.error).toBeNull();
+		expect(replies.lists.multi).toContain(result.text);
+		expect(chat).not.toHaveBeenCalled();
+		const turns = history.load().turns;
+		expect(turns[turns.length - 1]).toMatchObject({
+			role: "assistant",
+			text: result.text,
+		});
+	});
 });

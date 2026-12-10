@@ -24,101 +24,56 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected } from './harness.mjs';
 import { writeJsonReport } from './reports.mjs';
 import { SMART_HOME } from './cases.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-const rawLog = console.log;
-console.log = function() {
-    const first = String(arguments[0] || '');
-    if (first.indexOf('[agent] ') === 0)
-        return;
-    rawLog.apply(console, arguments);
-};
 
-function argValue(name, fallback) {
-    const prefix = '--' + name + '=';
-    const found = argv.find(arg => arg.startsWith(prefix));
-    return found ? found.slice(prefix.length) : fallback;
-}
 
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
 const STRICT = argv.includes('--strict');
 const { creds, source } = loadCredentials(argValue('config', null));
 
-const clay = {
-    CF_ACCOUNT_ID: creds.cloudflareAccountId,
-    CF_API_TOKEN: creds.cloudflareToken,
-    CF_PAID_PLAN: creds.paid,
-    CF_MODEL: creds.model,
-    BRAVE_API_KEY: creds.braveKey,
-};
-
-const store = new Map([['clay-settings', JSON.stringify(clay)]]);
-globalThis.localStorage = {
-    getItem(key) {
-        return store.has(key) ? store.get(key) : null;
-    },
-    setItem(key, value) {
-        store.set(key, String(value));
-    },
-    removeItem(key) {
-        store.delete(key);
-    },
-    clear() {
-        store.clear();
-        store.set('clay-settings', JSON.stringify(clay));
-    },
-};
-
-globalThis.XMLHttpRequest = class {
-    constructor() {
-        this.headers = {};
-        this.status = 0;
-        this.responseText = '';
-        this.timeout = 0;
-    }
-    open(method, url) {
-        this.method = method;
-        this.url = url;
-    }
-    setRequestHeader(name, value) {
-        this.headers[name] = value;
-    }
-    send(body) {
-        const controller = new AbortController();
-        this.controller = controller;
-        if (this.timeout) {
-            this.timer = setTimeout(() => {
-                controller.abort();
-                if (this.ontimeout) this.ontimeout();
-            }, this.timeout);
-        }
-        fetch(this.url, { method: this.method, headers: this.headers, body, signal: controller.signal })
-            .then(async response => {
-                this.status = response.status;
-                this.responseText = await response.text();
-                if (this.timer) clearTimeout(this.timer);
-                if (this.onload) this.onload();
-            })
-            .catch(error => {
-                if (this.timer) clearTimeout(this.timer);
-                if (error.name === 'AbortError') {
-                    if (this.ontimeout) this.ontimeout();
-                } else if (this.onerror) {
-                    this.onerror();
-                }
+const clay = clayFromCreds(creds);
+installEvalRuntime({
+    clay,
+    persistent: true,
+    reseedOnClear: true,
+    quiet: true,
+    pebbleExtra: {
+        enumeratePlugins() {
+            return PLUGINS;
+        },
+        subscribeToSource(options) {
+            const instances = sourceFor(options);
+            if (instances) {
+                if (options.onData) options.onData({ instances });
+            } else if (options.onError) {
+                options.onError({ code: 'PLUGIN_UNAVAILABLE', message: 'missing fixture source' });
+            }
+            return { unsubscribe() {} };
+        },
+        invokeAction(request) {
+            currentCalls.push({
+                plugin: request.plugin,
+                action: request.action,
+                args: request.args || {},
             });
-    }
-    abort() {
-        if (this.controller) this.controller.abort();
-    }
-};
+            if (request.action === 'get_state') {
+                const id = request.args && request.args.entity_id;
+                const state = HA_STATE[id] || { state: 'unknown', attributes: {} };
+                return Promise.resolve({ ok: true, text: JSON.stringify(state) });
+            }
+            return Promise.resolve({ ok: true, text: 'ok' });
+        },
+    },
+});
 
-const smartHome = require('../../src/pkjs/lib/smart-home.js');
+const smartHome = require('../../src/pkjs/agent/smart-home.js');
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 
 const HUE = smartHome.HUE_UUID;
@@ -337,42 +292,6 @@ function sourceFor(options) {
     return null;
 }
 
-globalThis.Pebble = {
-    listeners: {},
-    sent: [],
-    addEventListener() {},
-    sendAppMessage() {},
-    showSimpleNotificationOnPebble() {},
-    getActiveWatchInfo() {
-        return { platform: 'emery', model: 'emery', language: 'en-US' };
-    },
-    enumeratePlugins() {
-        return PLUGINS;
-    },
-    subscribeToSource(options) {
-        const instances = sourceFor(options);
-        if (instances) {
-            if (options.onData) options.onData({ instances });
-        } else if (options.onError) {
-            options.onError({ code: 'PLUGIN_UNAVAILABLE', message: 'missing fixture source' });
-        }
-        return { unsubscribe() {} };
-    },
-    invokeAction(request) {
-        currentCalls.push({
-            plugin: request.plugin,
-            action: request.action,
-            args: request.args || {},
-        });
-        if (request.action === 'get_state') {
-            const id = request.args && request.args.entity_id;
-            const state = HA_STATE[id] || { state: 'unknown', attributes: {} };
-            return Promise.resolve({ ok: true, text: JSON.stringify(state) });
-        }
-        return Promise.resolve({ ok: true, text: 'ok' });
-    },
-};
-
 const baseClef = cloudflare.clef;
 const baseClairic = cloudflare.clairic;
 
@@ -549,11 +468,7 @@ function check(item, row, caseStats) {
     return failures;
 }
 
-function selected(list) {
-    if (!ONLY) return list;
-    const ids = ONLY.split(',');
-    return list.filter(item => ids.indexOf(item.id) !== -1);
-}
+const selected = makeSelected(ONLY);
 
 async function runCase(item) {
     resetStats();

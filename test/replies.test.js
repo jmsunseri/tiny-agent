@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const replies = require("../src/pkjs/agent/replies.js");
 const templates = require("../src/pkjs/agent/templates.js");
 
@@ -12,7 +10,7 @@ const PLAIN = [
 ];
 
 // Lists whose lines carry a placeholder, filled by the exported function.
-const SLOTTED = ["noPlaces", "progress"];
+const SLOTTED = ["noPlaces"];
 
 const KINDS = PLAIN.concat(SLOTTED);
 
@@ -64,20 +62,14 @@ describe("reply lists", () => {
 	it("leaves no placeholder unfilled", () => {
 		for (let digit = 0; digit < 10; digit++) {
 			expect(replies.noPlaces("pharmacy", 1700000000 + digit)).not.toContain("{");
-			expect(replies.progress("Setting a timer", 1700000000 + digit)).not.toContain("{");
 		}
 	});
 });
 
-describe("empty states and progress", () => {
+describe("empty states", () => {
 	it("fills the place slot from the search term", () => {
 		expect(replies.noPlaces("coffee", 1700000000)).toBe(
 			replies.lists.noPlaces[0].replace("{what}", "coffee"));
-	});
-
-	it("fills the progress slot with the tool verb", () => {
-		expect(replies.progress("Searching the web", 1700000000)).toBe("Searching the web...");
-		expect(replies.progress("Searching the web", 1700000001)).toBe("Doing it now.");
 	});
 
 	it("keeps empty states specific to their subject", () => {

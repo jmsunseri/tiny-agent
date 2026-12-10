@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-const indexFeed = require("../src/pkjs/lib/index-feed.js");
+import { require, setClaySettings } from "./helpers.mjs";
+const indexFeed = require("../src/pkjs/agent/index-feed.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 
 const originalClef = cloudflare.clef;
 
 function setSettings(values) {
-	localStorage.setItem("clay-settings", JSON.stringify(values));
+	setClaySettings(values);
 }
 
 function clefDestination(destination) {
@@ -134,6 +132,26 @@ describe("notes destination copy", () => {
 		expect(result).toEqual({ ok: true, count: 1 });
 		expect(invoke).toHaveBeenCalledTimes(2);
 		expect(invoke.mock.calls[1][0].args.message).toBe("eggs");
+	});
+
+	it("reuses the cached destination for the same note and title", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		const clef = cloudflare.clef;
+		installInvoke();
+		await copy({ id: "note-cache", title: "Groceries", items: ["milk"] });
+		await copy({ id: "note-cache", title: "Groceries", items: ["milk", "eggs"] });
+		expect(clef).toHaveBeenCalledTimes(1);
+	});
+
+	it("re-asks the destination when the note title changes", async () => {
+		setSettings({ SEND_INDEX_NOTES: true });
+		clefDestination("shopping");
+		const clef = cloudflare.clef;
+		installInvoke();
+		await copy({ id: "note-retitle", title: "Groceries", items: ["milk"] });
+		await copy({ id: "note-retitle", title: "Party supplies", items: ["cups"] });
+		expect(clef).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not re-add shopping items when nothing new was sent", async () => {

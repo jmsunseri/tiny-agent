@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { require } from "./helpers.mjs";
 const route = require("../src/pkjs/agent/route.js");
 const http = require("../src/pkjs/agent/http.js");
 
 const originalGetJson = http.getJson;
+
+beforeEach(() => {
+	localStorage.clear();
+});
 
 afterEach(() => {
 	http.getJson = originalGetJson;

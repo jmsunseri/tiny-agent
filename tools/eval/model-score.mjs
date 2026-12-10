@@ -28,6 +28,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { OUT_DIR, REPO_ROOT, HERE, loadCredentials, ensureOutDir } from './config.mjs';
+import { argValue } from './harness.mjs';
 import { writeJsonReport } from './reports.mjs';
 import * as cases from './cases.mjs';
 import * as notesCases from './notes-cases.mjs';
@@ -37,11 +38,6 @@ const require = createRequire(import.meta.url);
 
 const argv = process.argv.slice(2);
 
-function argValue(name, fallback) {
-    const prefix = '--' + name + '=';
-    const found = argv.find(arg => arg.startsWith(prefix));
-    return found ? found.slice(prefix.length) : fallback;
-}
 
 const DRY = argv.includes('--dry');
 const EFFORT = argValue('effort', 'low');
@@ -75,7 +71,11 @@ const RAW_DIR = path.join(OUT_DIR, 'raw');
 const SCORE_DIR = path.join(OUT_DIR, 'model-scores');
 const E2E_OUT = path.join(RAW_DIR, SLUG + '-e2e.json');
 const NOTES_OUT = path.join(RAW_DIR, SLUG + '-notes.json');
-const CONFIG = path.join(RAW_DIR, SLUG + '-config.json');
+// Credential-bearing temp config lives in a private mkdtemp dir under
+// os.tmpdir(), never in the repo tree; the finally block removes it. An
+// interrupted run can strand an empty dir in /tmp, but no credentials.
+const CONFIG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tiny-agent-eval-'));
+const CONFIG = path.join(CONFIG_DIR, 'config.json');
 
 const searchIds = cases.QUESTIONS.map(item => item.id).concat(cases.PAIRS.map(item => item.id));
 const scopeIds = cases.SCOPES.map(item => item.id);
@@ -458,5 +458,5 @@ try {
         '   cost/1k turns ' + (costPer1kTurns == null ? 'price missing' : '$' + costPer1kTurns.toFixed(2)));
     console.log('score: ' + outFile);
 } finally {
-    try { fs.unlinkSync(CONFIG); } catch (error) { /* already gone */ }
+    try { fs.rmSync(CONFIG_DIR, { recursive: true, force: true }); } catch (error) { /* already gone */ }
 }

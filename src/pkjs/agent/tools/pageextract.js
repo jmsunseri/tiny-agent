@@ -12,6 +12,8 @@
 var http = require('../http');
 var text = require('../text');
 var log = require('../log');
+var util = require('../util');
+var cache = require('../cache');
 
 var TIMEOUT_MS = 8000;
 var MAX_BYTES = 1500000;
@@ -24,42 +26,16 @@ var MAX_CACHE_ENTRIES = 8;
 
 var USEFUL_TYPES = /Event|Festival|Product|Offer|FAQPage|QAPage|Question|Answer|Article|NewsArticle|BlogPosting|Recipe|LocalBusiness|SportsTeam|Person|Movie|Book|Course|JobPosting/i;
 
-function storage() {
-    try {
-        return typeof localStorage === 'undefined' ? null : localStorage;
-    } catch (e) {
-        return null;
-    }
-}
-
 function cacheKey(url) {
     return String(url || '').split('#')[0].replace(/^\s+|\s+$/g, '');
 }
 
 function readCache() {
-    var store = storage();
-    if (!store) {
-        return {};
-    }
-    try {
-        var raw = store.getItem(CACHE_KEY);
-        var parsed = raw ? JSON.parse(raw) : {};
-        return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch (e) {
-        return {};
-    }
+    return cache.readEntries(CACHE_KEY);
 }
 
 function writeCache(entries) {
-    var store = storage();
-    if (!store) {
-        return;
-    }
-    try {
-        store.setItem(CACHE_KEY, JSON.stringify(entries));
-    } catch (e) {
-        // The cache is an optimisation. A full quota must not fail the turn.
-    }
+    cache.writeEntries(CACHE_KEY, entries);
 }
 
 function getCached(url) {
@@ -95,15 +71,7 @@ function putCached(url, page) {
         text: page.text,
         events: page.events || []
     };
-    var keys = Object.keys(entries);
-    if (keys.length > MAX_CACHE_ENTRIES) {
-        keys.sort(function(a, b) {
-            return (entries[a].at || 0) - (entries[b].at || 0);
-        });
-        while (keys.length > MAX_CACHE_ENTRIES) {
-            delete entries[keys.shift()];
-        }
-    }
+    cache.evictOldest(entries, MAX_CACHE_ENTRIES);
     writeCache(entries);
 }
 
@@ -312,9 +280,6 @@ function dateValue(value) {
     return Date.parse(text + 'Z');
 }
 
-function pad(value) {
-    return value < 10 ? '0' + value : '' + value;
-}
 
 function utcTimeLabel(timestamp) {
     var date = new Date(timestamp);
@@ -324,8 +289,8 @@ function utcTimeLabel(timestamp) {
     if (!hour) {
         hour = 12;
     }
-    return date.getUTCFullYear() + '-' + pad(date.getUTCMonth() + 1) + '-' + pad(date.getUTCDate()) +
-        ' ' + hour + ':' + pad(date.getUTCMinutes()) + ' ' + suffix + ' UTC';
+    return date.getUTCFullYear() + '-' + util.pad(date.getUTCMonth() + 1) + '-' + util.pad(date.getUTCDate()) +
+        ' ' + hour + ':' + util.pad(date.getUTCMinutes()) + ' ' + suffix + ' UTC';
 }
 
 function addDateFact(facts, label, value) {
@@ -537,7 +502,5 @@ exports.extract = extract;
 exports.isSafeUrl = isSafeUrl;
 exports.readable = readable;
 exports.visibleText = visibleText;
-exports.structuredText = structuredText;
 exports.collectEvents = collectEvents;
 exports.titleOf = titleOf;
-exports.MAX_TEXT_CHARS = MAX_TEXT_CHARS;

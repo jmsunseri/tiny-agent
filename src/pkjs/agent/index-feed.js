@@ -20,10 +20,11 @@
  * failing, or a permission being refused must never break the local action.
  */
 
-var notes = require('./notes');
-var settings = require('../agent/settings');
-var cloudflare = require('../agent/cloudflare');
-var log = require('../agent/log');
+var notes = require('../lib/notes');
+var settings = require('./settings');
+var cloudflare = require('./cloudflare');
+var log = require('./log');
+var util = require('./util');
 
 var NOTE_PLUGIN_UUID = '00000000-0000-0000-0002-000000000003';
 var CREATE_NOTE = 'create_note';
@@ -166,6 +167,37 @@ function markShoppingSent(id, items) {
     writeState(state);
 }
 
+// The decided destination for an item-bearing note, cached per note id and
+// title: adding items to the same grocery list reuses the first Clef
+// decision instead of re-asking on every copy. A title change (the strongest
+// signal the note was repurposed) invalidates it. Only Clef decisions are
+// cached, never the keyword fallback, so a fallback can still be corrected
+// by a later successful Clef call.
+function cachedDestination(id, title) {
+    if (!id) {
+        return null;
+    }
+    var entry = readState()[id];
+    if (!entry || entry.destinationTitle !== title) {
+        return null;
+    }
+    return entry.destination === 'shopping' || entry.destination === 'notes' ?
+        entry.destination : null;
+}
+
+function markDestination(id, title, destination) {
+    if (!id) {
+        return;
+    }
+    var state = readState();
+    var entry = state[id] || {};
+    entry.destination = destination;
+    entry.destinationTitle = title;
+    entry.at = Date.now();
+    state[id] = entry;
+    writeState(state);
+}
+
 function markNoteSent(id, text) {
     if (!id) {
         return;
@@ -230,10 +262,6 @@ var REMINDER_MONTHS = [
     'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
-function pad2(value) {
-    return value < 10 ? '0' + value : '' + value;
-}
-
 /**
  * The Reminders (Index) plugin parses the spoken-style date/time fields the
  * Index agent uses, not an ISO string. Build an unambiguous English value such
@@ -251,7 +279,7 @@ function formatReminderWhen(value) {
         hours = 12;
     }
     return REMINDER_MONTHS[date.getMonth()] + ' ' + date.getDate() + ', ' +
-        date.getFullYear() + ' at ' + hours + ':' + pad2(date.getMinutes()) + ' ' + suffix;
+        date.getFullYear() + ' at ' + hours + ':' + util.pad(date.getMinutes()) + ' ' + suffix;
 }
 
 /**
@@ -403,7 +431,7 @@ function fallbackDestination(value) {
     return /\b(?:grocer(?:y|ies)?|shopping|supermarket)\b/.test(text) ? 'shopping' : 'notes';
 }
 
-function decideDestination(value, callback) {
+function decideDestination(value, id, callback) {
     var state = [
         'Note title: ' + (value.title || '(none)'),
         'Note content: ' + (value.content || '(none)'),
@@ -424,9 +452,11 @@ function decideDestination(value, callback) {
             var probabilities = answer.probabilities || {};
             if (choice === 'shopping' &&
                 (typeof probabilities.shopping !== 'number' || probabilities.shopping >= 0.5)) {
+                markDestination(id, value.title, 'shopping');
                 callback('shopping');
                 return;
             }
+            markDestination(id, value.title, 'notes');
             callback('notes');
         });
     } catch (error) {
@@ -517,7 +547,14 @@ function copy(note, callback) {
         });
         return;
     }
-    decideDestination(value, function(destination) {
+    var decided = cachedDestination(id, value.title);
+    if (decided) {
+        deliverDestination(decided);
+        return;
+    }
+    decideDestination(value, id, deliverDestination);
+
+    function deliverDestination(destination) {
         log.info('index-feed.destination', {
             title: value.title,
             destination: destination,
@@ -546,20 +583,12 @@ function copy(note, callback) {
             }
             done(result);
         });
-    });
+    }
 }
 
 exports.PLUGIN_UUID = NOTE_PLUGIN_UUID;
-exports.ACTION = CREATE_NOTE;
-exports.REMINDER_PLUGIN_UUID = REMINDER_PLUGIN_UUID;
-exports.REMINDER_ACTION = CREATE_REMINDER;
-exports.CLOCK_PLUGIN_UUID = CLOCK_PLUGIN_UUID;
-exports.PHONE_TIMER_ACTION = SET_PHONE_TIMER;
-exports.PHONE_ALARM_ACTION = SET_PHONE_ALARM;
 exports.LIST_PLUGIN_UUID = LIST_PLUGIN_UUID;
-exports.LIST_ACTION = CREATE_LIST_ITEM;
 exports.available = available;
-exports.findListPluginUuid = findListPluginUuid;
 exports.reset = function() {
     cachedListPlugin = null;
 };
@@ -573,11 +602,6 @@ exports.send = function(note, callback) {
 };
 exports.sendNote = sendNote;
 exports.sendReminder = sendReminder;
-exports.formatReminderWhen = formatReminderWhen;
 exports.sendPhoneTimer = sendPhoneTimer;
 exports.sendPhoneAlarm = sendPhoneAlarm;
-exports.sendListItem = sendListItem;
 exports.copy = copy;
-exports.decideDestination = decideDestination;
-exports.fallbackDestination = fallbackDestination;
-exports.STATE_KEY = STATE_KEY;

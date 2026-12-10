@@ -160,19 +160,6 @@ var LISTS = {
         'Didn\'t find any {what}.',
         'No {what} in range.',
         'Sorry, no {what} nearby.'
-    ],
-    // Shown while a tool runs. Half name the task, half just say "hang on".
-    progress: [
-        '{verb}...',
-        'Doing it now.',
-        '{verb}... hold on.',
-        'Just a sec.',
-        'Working on it.',
-        '{verb}... one moment.',
-        'Hang tight.',
-        '{verb} now...',
-        'Almost there.',
-        'Give me a sec.'
     ]
 };
 
@@ -235,8 +222,5 @@ exports.noPlaces = function(what, at) {
     return fill(exports.pick('noPlaces', at), { what: what });
 };
 
-exports.progress = function(verb, at) {
-    return fill(exports.pick('progress', at), { verb: verb });
-};
 
 exports.lists = LISTS;

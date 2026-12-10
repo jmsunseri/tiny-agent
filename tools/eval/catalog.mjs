@@ -27,6 +27,35 @@ const CACHE_DIR = path.join(OUT_DIR, 'catalog');
 const CATALOG_FILE = path.join(CACHE_DIR, 'index.html');
 const REJECTED_FILE = path.join(path.dirname(new URL(import.meta.url).pathname), 'rejected.json');
 const PAID_NOTICE = 'not available through standard Workers Free billing';
+// Cached catalog/model pages older than this are deleted at startup;
+// fetchText refetches missing files.
+const CATALOG_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function pruneCatalogCache() {
+    let names;
+    try {
+        names = fs.readdirSync(CACHE_DIR);
+    } catch (error) {
+        return;
+    }
+    const cutoff = Date.now() - CATALOG_CACHE_TTL_MS;
+    let removed = 0;
+    for (const name of names) {
+        const full = path.join(CACHE_DIR, name);
+        try {
+            const stat = fs.statSync(full);
+            if (stat.isFile() && stat.mtimeMs < cutoff) {
+                fs.unlinkSync(full);
+                removed++;
+            }
+        } catch (error) {
+            // Vanished between listing and stat; the refetch path copes.
+        }
+    }
+    if (removed) {
+        console.log('catalog cache: pruned ' + removed + ' stale page(s)');
+    }
+}
 
 const args = new Set(process.argv.slice(2));
 const REFRESH = args.has('--refresh');
@@ -124,6 +153,7 @@ function inspectPage(html) {
 
 async function main() {
     fs.mkdirSync(CACHE_DIR, { recursive: true });
+    pruneCatalogCache();
     const catalogHtml = await fetchText(CATALOG_URL, CATALOG_FILE);
     let models = parseCatalog(catalogHtml);
 

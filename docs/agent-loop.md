@@ -789,7 +789,7 @@ Details:
   left unchanged.” `index.js` appends that to history and sends it to the
   watch as an `Error` message.
 - **Undo**: "undo that last change" restores the previous title, prose and items of the most recently changed note. It is one step deep; saying it twice redoes the change.
-- **Notes app copy is opt-in.** With `SEND_INDEX_NOTES` on, `src/pkjs/lib/index-feed.js` asks Clef whether the note belongs in the
+- **Notes app copy is opt-in.** With `SEND_INDEX_NOTES` on, `src/pkjs/agent/index-feed.js` asks Clef whether the note belongs in the
   selected notes destination or the **Shopping** list. For notes it invokes the built-in Notes (Index) plugin
   (`00000000-0000-0000-0002-000000000003`) with `create_note` and the note's formatted text, deliberately omitting `destination`.
   The Pebble app then routes the note to the notes destination the user selected in its Index Agent settings (Index Notes,
@@ -936,7 +936,7 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 
 - **Timeline first.** `set_reminder` resolves the time, writes the local reminder, and inserts the
   Rebble timeline pin exactly as before. The reply is not delayed by any external write.
-- **Optional mirror.** With `SEND_INDEX_REMINDERS` on, `src/pkjs/lib/index-feed.js` also invokes the
+- **Optional mirror.** With `SEND_INDEX_REMINDERS` on, `src/pkjs/agent/index-feed.js` also invokes the
   built-in Reminders (Index) plugin (`00000000-0000-0000-0002-000000000004`) with `create_reminder`,
   passing `message` and `date_time_human` and deliberately omitting `destination`. The Pebble app
   routes it to the reminder destination selected in its Index Agent settings (Index Reminders,
@@ -956,7 +956,14 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 | Path | Responsibility |
 | --- | --- |
 | `src/pkjs/index.js` | Watch bridge, prompt entry point, reply/error delivery |
-| `src/pkjs/agent/engine.js` | Turn orchestration, fast path, chat loop, synthesis |
+| `src/pkjs/agent/engine.js` | Turn orchestration: resolution, routing decision, remembered-event recall |
+| `src/pkjs/agent/prompt-state.js` | Prompt and state string builders for router, extractor, chat and synthesis |
+| `src/pkjs/agent/turn-context.js` | Per-turn ctx fields (the one contract listing) and cancellation plumbing |
+| `src/pkjs/agent/chat-loop.js` | Open-ended chat loop over tools, with convert_time run locally |
+| `src/pkjs/agent/synthesis.js` | Rewrite one tool result into the watch answer |
+| `src/pkjs/agent/fast-path.js` | Router-chosen tool execution, result flows and synthesis hand-off |
+| `src/pkjs/agent/util.js` | Shared pad/offset/clock formatting, whitespace tidy, guarded storage, halving saves, location line |
+| `src/pkjs/agent/cache.js` | Shared localStorage entry cache (read/write/evict-oldest) for page reads and place lookups |
 | `src/pkjs/agent/router.js` | Clef preflight: tool choice, resolution signal, and confidence thresholds |
 | `src/pkjs/agent/resolver.js` | Clairic facts, context selection, and precise query after a preflight |
 | `src/pkjs/agent/time-window.js` | Relative words to absolute UTC windows |
@@ -977,7 +984,8 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 | `src/pkjs/lib/notes.js` | Phone-side structured note store, title matching with an untitled-body fallback, caps, undo |
 | `src/pkjs/lib/match.js` | Shared tokenizer, coverage scorer, and thresholds for spoken-reference matching |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
-| `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
+| `src/pkjs/agent/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
+| `src/pkjs/agent/smart-home.js` | Smart-home catalog and device/action choice over installed Hue, Google Home and Home Assistant plugins |
 | `src/pkjs/lib/reminders.js` | Phone-side reminder list and timeline pins |
 | `src/pkjs/lib/calendar.js` | One-shot read of the built-in Calendar plugin's `calendar/event` source |
 | `src/pkjs/agent/history.js` | Phone-side transcript window |

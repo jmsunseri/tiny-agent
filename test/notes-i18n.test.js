@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const notes = require("../src/pkjs/lib/notes.js");
 const noteTools = require("../src/pkjs/agent/tools/notes.js");
 

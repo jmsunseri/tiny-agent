@@ -286,5 +286,3 @@ exports.extractFacts = function(payload, question, callback) {
 exports.buildQuestions = buildQuestions;
 exports.evaluate = evaluate;
 exports.stateFor = stateFor;
-exports.ACTIONS = ACTIONS;
-exports.MAX_RESULT_LABEL = MAX_RESULT_LABEL;

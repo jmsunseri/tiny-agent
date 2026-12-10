@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const factCheck = require("../src/pkjs/agent/fact-check.js");
 
 describe("fact check shadow", () => {

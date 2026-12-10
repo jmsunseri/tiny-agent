@@ -13,10 +13,46 @@
   "one point seven" and the tool failed closed with "I couldn't read the
   amount", and it silently returned 2 for "two point five", 10 for "a hundred"
   and 0 for "nought point five". The cost is the fast path: a conversion now
-  takes a chat round (1.2-2.0 s measured) instead of Clef plus Clairic (about
-  0.9 s). `convert.js` is a unit library only, `eval:convert` and its checker are
-  gone, and the `calc-convert-*` cases in `eval:calc` require the `calculate`
-  call so a right answer typed from memory still fails.
+  takes a chat round (1.2-4.2 s measured across runs) instead of Clef plus
+  Clairic (about 0.9 s). `convert.js` is a unit library only, `eval:convert` and
+  its checker are gone, and the `calc-convert-*` cases in `eval:calc` require the
+  `calculate` call so a right answer typed from memory still fails.
+- **The watch re-bounds what the phone sends, and an unchanged settings sync
+  no longer re-lays-out.** `handleHistoryItem` now requires a whole-number
+  index inside the declared total (a huge phone-supplied index previously
+  left a sparse array whose length the done handler then iterated) and caps
+  text/attribution exactly like the append path; dialog titles/labels and
+  timer texts are capped at the display side too. The phone-side code
+  already guarantees these bounds; the watch no longer trusts them, at a
+  cost of a few dozen archive bytes. The same pass removes the duplicate
+  history-cache save in `sendPrompt`, raises the silent 200-page pagination
+  guard to a 1000-page backstop (wide-glyph text at 28 pt on Emery could
+  actually reach 200), and makes a settings sync whose effective font size,
+  theme colours and hint visibility are unchanged skip the font rebuild and
+  full relayout it used to pay on every launch and config-page close. A
+  faster measuring layout was tried and reverted before release: it grew
+  the XS archive by ~3.1 KB and pushed the modelled hardware startup margin
+  below its floor — the drawing was proven identical, but on a watch with
+  this little heap, archive bytes are worth more than measuring speed. The
+  before/after draw-call harness built for that comparison ships as
+  `tools/ui-preview/layout-check.mjs` (`pnpm test:watch`).
+
+
+- **Web fact extraction is bounded per turn.** The time-facts path walked up to
+  five controller-ranked candidates per search cycle, each a serial Clairic
+  call, and re-searches and the page read spent the same again. It now attempts
+  only the top two candidates per cycle and at most four fact extractions in
+  the whole turn, page read included; past that the existing fallbacks take
+  over (next date query, the page, then synthesis from the focused result,
+  whose payload still contains every candidate). The common case is unchanged:
+  the first acceptable candidate still ends the loop after one call.
+
+- **Resolved turns no longer pay for the router twice.** The resolver's Clef
+  call already chose the tool, so the engine now reuses that decision after
+  the Clairic facts pass and re-routes only when the facts contradict it (a
+  low-confidence chat verdict, a context need the router said was unused, or
+  a place on a clock-time question). Weather reuses a place the resolver
+  actually found instead of re-extracting its one field.
 
 - **A reply flashes the backlight, using the watch's own settings.** The turn's
   answer lights the screen the way an incoming notification does, through a new

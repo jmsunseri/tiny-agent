@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const notes = require("../src/pkjs/lib/notes.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const noteTools = require("../src/pkjs/agent/tools/notes.js");
@@ -11,11 +9,11 @@ const originalChat = cloudflare.chat;
 let chat;
 
 function setSettings(values) {
-	localStorage.setItem("clay-settings", JSON.stringify(Object.assign({
+	setClaySettings(Object.assign({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
 		NOTE_AI_CLEAN: false,
-	}, values)));
+	}, values));
 }
 
 // Holds the tool's turn open until the test answers, so a test can prove what

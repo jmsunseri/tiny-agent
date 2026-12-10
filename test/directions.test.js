@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const directions = require("../src/pkjs/agent/tools/directions.js");
 const places = require("../src/pkjs/agent/tools/places.js");
 const route = require("../src/pkjs/agent/route.js");
@@ -59,9 +57,9 @@ function run(args, ctx) {
 
 describe("directions availability", () => {
 	it("is hidden until the alpha toggle is on", () => {
-		localStorage.setItem("clay-settings", JSON.stringify({}));
+		setClaySettings({});
 		expect(tools.get("directions")).toBeNull();
-		localStorage.setItem("clay-settings", JSON.stringify({ NEARBY_ALPHA: true }));
+		setClaySettings({ NEARBY_ALPHA: true });
 		expect(tools.get("directions").name).toBe("directions");
 	});
 });
@@ -123,6 +121,31 @@ describe("directions request", () => {
 		stubRoute(131, 120);
 		const result = await run({ query: "Starbucks" }, { units: "imperial" });
 		expect(result.data.distance_text).toBe("430 ft");
+	});
+});
+
+describe("route cache", () => {
+	it("serves a repeat route for the same endpoints without a second fetch", async () => {
+		const http = require("../src/pkjs/agent/http.js");
+		const originalGetJson = http.getJson;
+		let fetches = 0;
+		http.getJson = (url, headers, timeout, callback) => {
+			fetches++;
+			callback(null, 200, "{}", { code: "Ok", routes: [{ distance: 500, duration: 420 }] });
+		};
+		const ask = (profile, from) => new Promise(resolve =>
+			route.route(profile, from, PLACE, (err, found) => resolve({ err, found })));
+		try {
+			const first = await ask("walking", HERE);
+			const second = await ask("walking", { lat: HERE.lat + 0.0004, lon: HERE.lon });
+			const driving = await ask("driving", HERE);
+			expect(first.found).toMatchObject({ distance: 500, duration: 420, profile: "walking" });
+			expect(second.found).toEqual(first.found);
+			expect(driving.found.profile).toBe("driving");
+			expect(fetches).toBe(2);
+		} finally {
+			http.getJson = originalGetJson;
+		}
 	});
 });
 

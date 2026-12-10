@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const tools = require("../src/pkjs/agent/tools/index.js");
 
 // The registry is the one manual edit a new tool needs. These tests keep that
@@ -9,6 +7,13 @@ const tools = require("../src/pkjs/agent/tools/index.js");
 // half-working tool call on the watch.
 describe("tool contract", () => {
 	const all = tools.all;
+
+	it("declares the time tool's routing exceptions as tool flags", () => {
+		// The engine reads these instead of hard-coding the tool name.
+		const time = tools.find("time");
+		expect(time.ignoresResolvedPlace).toBe(true);
+		expect(time.chatWhenPrior).toBe(true);
+	});
 
 	it("registers uniquely named tools", () => {
 		const names = all.map(tool => tool.name);
@@ -27,16 +32,6 @@ describe("tool contract", () => {
 			expect(Array.isArray(tool.required), tool.name).toBe(true);
 			expect(Array.isArray(tool.requiresKeys), tool.name).toBe(true);
 			expect(tool.fields === null || typeof tool.fields === "object", tool.name).toBe(true);
-		}
-	});
-
-	it("keeps every progress line inside the shared list", () => {
-		for (const tool of all) {
-			if (typeof tool.thought !== "function") continue;
-			const line = tool.thought();
-			expect(typeof line, tool.name).toBe("string");
-			expect(line.length, tool.name).toBeGreaterThan(2);
-			expect(line, tool.name).not.toContain("{");
 		}
 	});
 
@@ -79,7 +74,7 @@ describe("tool contract", () => {
 
 	it("uses only supported optional hooks", () => {
 		const hooks = [
-			"formatResult", "clarify", "thought", "synthesisData",
+			"formatResult", "clarify", "synthesisData",
 			"resultFlow", "resolveArgs", "onExtractIssue", "onFailure",
 			"available",
 		];

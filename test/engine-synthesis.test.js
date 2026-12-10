@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings, snapshot, turn } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
 const router = require("../src/pkjs/agent/router.js");
 const extract = require("../src/pkjs/agent/extract.js");
@@ -12,24 +10,14 @@ const history = require("../src/pkjs/agent/history.js");
 const controller = require("../src/pkjs/agent/controller.js");
 const resolver = require("../src/pkjs/agent/resolver.js");
 
-const originals = {
-	decide: router.decide,
-	extract: extract.run,
-	chat: cloudflare.chat,
-	clef: cloudflare.clef,
-	isReady: location.isReady,
-	execute: tools.execute,
-	controllerDecide: controller.decide,
-	controllerExtract: controller.extractFacts,
-	resolverResolve: resolver.resolve,
-};
+const restoreModules = snapshot(router, extract, cloudflare, location, tools, controller, resolver);
 
 beforeEach(() => {
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-	}));
+	});
 	history.clear();
 	cloudflare.clef = vi.fn(function(state, questions, callback) {
 		callback(null, {
@@ -42,15 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	router.decide = originals.decide;
-	extract.run = originals.extract;
-	cloudflare.chat = originals.chat;
-	cloudflare.clef = originals.clef;
-	location.isReady = originals.isReady;
-	tools.execute = originals.execute;
-	controller.decide = originals.controllerDecide;
-	controller.extractFacts = originals.controllerExtract;
-	resolver.resolve = originals.resolverResolve;
+	restoreModules();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -110,10 +90,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "How much smaller is Osaka?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "How much smaller is Osaka?" });
 
 		expect(result.error).toBe(null);
 		expect(result.text).toBe("Osaka is about 11.2 million smaller than Tokyo.");
@@ -178,10 +155,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Who is taller Trey Murphy or Zion Williamson",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Who is taller Trey Murphy or Zion Williamson" });
 
 		expect(result.error).toBe(null);
 		const plan = history.getFactPlan();
@@ -238,10 +212,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Who is taller Trey Murphy or Zion Williamson",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Who is taller Trey Murphy or Zion Williamson" });
 
 		expect(result.error).toBe(null);
 		expect(result.text).not.toContain('"results"');
@@ -304,10 +275,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "What is the population of Tokyo?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "What is the population of Tokyo?" });
 
 		expect(result.error).toBe(null);
 		expect(controller.extractFacts).not.toHaveBeenCalled();
@@ -387,10 +355,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "How much smaller is Osaka?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "How much smaller is Osaka?" });
 
 		expect(result.error).toBe(null);
 		expect(controllerState).toContain("Compared with: Tokyo");
@@ -482,10 +447,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "How much smaller is Osaka?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "How much smaller is Osaka?" });
 
 		expect(result.error).toBe(null);
 		expect(searches).toEqual(["Osaka population vs Tokyo", "Osaka population"]);
@@ -552,10 +514,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "When was the Pebble smartwatch first released?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "When was the Pebble smartwatch first released?" });
 
 		expect(result.error).toBe(null);
 		expect(extractCalls).toBe(1);
@@ -592,10 +551,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "what is the answer?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "what is the answer?" });
 
 		expect(result).toEqual({ error: null, text: "The answer." });
 		expect(options).toMatchObject({ effort: "low" });
@@ -635,10 +591,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Do the Pelicans have a game today?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Do the Pelicans have a game today?" });
 
 		expect(result).toEqual({ error: null, text: "Yes, they play today at 7:00 AM." });
 		const user = messages[messages.length - 1].content;
@@ -694,10 +647,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "What time is that in Taipei?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "What time is that in Taipei?" });
 
 		expect(result.error).toBe(null);
 		expect(result.text).toContain("That is ");
@@ -746,10 +696,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "What time is that in Taipei?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "What time is that in Taipei?" });
 
 		expect(result.error).toBe(null);
 		expect(result.text).toContain("7:00 AM");
@@ -824,10 +771,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Do the Pelicans have a game today?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Do the Pelicans have a game today?" });
 
 		expect(result).toEqual({ error: null, text: "It was Monday, November 30 at 7:00 AM." });
 		expect(cloudflare.chat).not.toHaveBeenCalled();
@@ -904,10 +848,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Do the Pelicans have a game today?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Do the Pelicans have a game today?" });
 
 		expect(result).toEqual({ error: null, text: "It was Monday, November 30 at 7:00 AM." });
 		expect(extract.run).not.toHaveBeenCalled();
@@ -984,10 +925,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Did the New Orleans Pelicans have a game today?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Did the New Orleans Pelicans have a game today?" });
 
 		expect(result).toEqual({
 			error: null,
@@ -1059,10 +997,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Did the New Orleans Saints play today?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Did the New Orleans Saints play today?" });
 
 		expect(result).toEqual({ error: null, text: "Yes, it happened today." });
 		expect(cloudflare.chat).not.toHaveBeenCalled();
@@ -1131,10 +1066,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Did the New Orleans Saints play today?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Did the New Orleans Saints play today?" });
 
 		expect(result).toEqual({ error: null, text: "No, it was not today." });
 	});
@@ -1187,10 +1119,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Who do they play next?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Who do they play next?" });
 
 		expect(result).toEqual({ error: null, text: "Looked it up." });
 		expect(controller.extractFacts).not.toHaveBeenCalled();
@@ -1263,10 +1192,7 @@ describe("synthesis", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-11-30T00:00:00Z"));
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "When is the next New Orleans Pelicans game?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "When is the next New Orleans Pelicans game?" });
 
 		expect(result).toEqual({
 			error: null,
@@ -1317,10 +1243,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Who are they playing?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Who are they playing?" });
 
 		expect(result).toEqual({ error: null, text: "Sacramento Kings" });
 		expect(router.decide).not.toHaveBeenCalled();
@@ -1363,10 +1286,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Where are they playing?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Where are they playing?" });
 
 		expect(result).toEqual({ error: null, text: "Golden 1 Center" });
 		expect(tools.execute).not.toHaveBeenCalled();
@@ -1413,10 +1333,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "What is the capital of Australia?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "What is the capital of Australia?" });
 
 		expect(result.text).toContain("rate limiting");
 		expect(result.text).not.toContain("Canberra");
@@ -1492,10 +1409,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Who and when are the New Orleans Saints playing next?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Who and when are the New Orleans Saints playing next?" });
 
 		expect(queries).toEqual([
 			"New Orleans Saints November 30 2026",
@@ -1537,21 +1451,18 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "When is the next CES?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "When is the next CES?" });
 
 		expect(result.text).toBe("CES 2027 starts January 6.");
 		expect(tools.execute).toHaveBeenCalledTimes(1);
 	});
 
 	it("finishes a structured event without a synthesis round", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({
+		setClaySettings({
 			CF_ACCOUNT_ID: "account",
 			CF_API_TOKEN: "token",
 			BRAVE_API_KEY: "key",
-		}));
+		});
 		resolver.resolve = function(prompt, recent, callback) {
 			callback(null, { needed: false });
 		};
@@ -1595,10 +1506,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Who do they play next?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Who do they play next?" });
 
 		expect(result.text).toBe("Next: Green Bay Packers, Monday at 2:00 AM at Caesars Superdome.");
 		expect(cloudflare.chat).not.toHaveBeenCalled();
@@ -1619,10 +1527,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "When is the next New Orleans Pelicans game?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "When is the next New Orleans Pelicans game?" });
 
 		expect(result.text).toContain("allowance");
 		expect(result.text).toContain("resets at");
@@ -1640,10 +1545,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "When is the next New Orleans Pelicans game?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "When is the next New Orleans Pelicans game?" });
 
 		expect(result.text).toContain("rate limiting");
 		expect(router.decide).not.toHaveBeenCalled();
@@ -1688,10 +1590,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "Do the Pelicans have a game today?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "Do the Pelicans have a game today?" });
 
 		expect(result).toEqual({ error: null, text: "I couldn't find that game." });
 		expect(controller.extractFacts).not.toHaveBeenCalled();
@@ -1750,10 +1649,7 @@ describe("synthesis", () => {
 			return true;
 		};
 
-		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "When is the next New Orleans Pelicans game?",
-			done: (error, text) => resolve({ error, text }),
-		}));
+		const result = await turn(engine, { prompt: "When is the next New Orleans Pelicans game?" });
 
 		expect(result.text).toContain("rate limiting");
 		expect(searches).toBe(1);

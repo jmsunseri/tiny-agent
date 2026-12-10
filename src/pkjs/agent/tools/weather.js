@@ -11,8 +11,8 @@ var geocode = require('../geocode');
 var log = require('../log');
 var settings = require('../settings');
 var text = require('../text');
-var location = require('../../location');
-var replies = require('../replies');
+var util = require('../util');
+var cache = require('../cache');
 
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -205,11 +205,7 @@ function resolvePlace(query, ctx, callback) {
     var lower = wanted.toLowerCase();
     if (!wanted || lower === 'here' || lower === 'my location' || lower === 'current location' ||
         lower === 'weather' || lower === 'temperature' || lower === 'forecast' || lower === 'outside') {
-        if (ctx && ctx.locationError) {
-            callback({ code: 'no-location', message: ctx.locationError.message || 'I couldn\'t get your location. Or name a city.' });
-            return;
-        }
-        location.request(function(error, pos) {
+        util.withPosition(ctx, function(error, pos) {
             if (error) {
                 callback({ code: 'no-location', message: error.message || 'I couldn\'t get your location. Or name a city.' });
                 return;
@@ -292,7 +288,46 @@ function buildResult(place, json, ctx, when) {
     };
 }
 
+// Forecasts are fetched in fixed units and converted per turn, so the raw
+// response can be cached by rounded coordinates for a few minutes: a repeat
+// weather question nearby no longer pays a second fetch, and current
+// conditions still refresh well inside the hour.
+var FORECAST_CACHE_KEY = 'ta.weather';
+var FORECAST_CACHE_TTL_MS = 10 * 60 * 1000;
+var FORECAST_MAX_CACHE_ENTRIES = 8;
+
+function forecastCacheKey(place) {
+    return Math.round(place.lat * 100) / 100 + ',' + Math.round(place.lon * 100) / 100;
+}
+
+function readForecastCache(key) {
+    var entries = cache.readEntries(FORECAST_CACHE_KEY);
+    var entry = entries[key];
+    if (!entry || typeof entry.at !== 'number' || !entry.json) {
+        return null;
+    }
+    if (Date.now() - entry.at > FORECAST_CACHE_TTL_MS) {
+        delete entries[key];
+        cache.writeEntries(FORECAST_CACHE_KEY, entries);
+        return null;
+    }
+    return entry.json;
+}
+
+function writeForecastCache(key, json) {
+    var entries = cache.readEntries(FORECAST_CACHE_KEY);
+    entries[key] = { at: Date.now(), json: json };
+    cache.evictOldest(entries, FORECAST_MAX_CACHE_ENTRIES);
+    cache.writeEntries(FORECAST_CACHE_KEY, entries);
+}
+
 function fetchForecast(place, ctx, when, callback) {
+    var key = forecastCacheKey(place);
+    var cached = readForecastCache(key);
+    if (cached) {
+        callback(null, buildResult(place, cached, ctx, when));
+        return;
+    }
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.lat +
         '&longitude=' + place.lon +
         '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
@@ -308,6 +343,7 @@ function fetchForecast(place, ctx, when, callback) {
             callback({ code: 'weather-failed', message: 'The weather service didn\'t answer.' });
             return;
         }
+        writeForecastCache(key, json);
         callback(null, buildResult(place, json, ctx, when));
     });
 }
@@ -373,6 +409,49 @@ function run(args, ctx, callback) {
     });
 }
 
+function isHerePlace(place) {
+    var lower = String(place || '').toLowerCase();
+    return lower === 'here' || lower === 'my location' ||
+        lower === 'current location' || lower === 'my current location' ||
+        lower === 'this location';
+}
+
+// The resolver resolves "here" against the GPS line in its state, so a
+// "lat, lon" place means the user's own position, not a city to geocode.
+// Sending it to the geocoder would fail; "here" takes the GPS path. The
+// check is split-and-parse, not a pattern: the value is machine-formatted
+// by the resolver, never user text.
+function isCoordinates(place) {
+    var parts = String(place || '').split(',');
+    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
+        return false;
+    }
+    var lat = Number(parts[0]);
+    var lon = Number(parts[1]);
+    return isFinite(lat) && isFinite(lon) &&
+        lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+
+// The resolver's Clairic pass already extracted the place (with the selected
+// exchange when the turn needs context), so weather's single location field
+// needs no second extraction on a resolved turn that produced one. An empty
+// resolved place still goes to the extractor: only an actually-found place
+// (or an explicit here/coordinates) is reused, never an absence.
+function resolveArgs(ctx) {
+    var facts = ctx && ctx.resolvedFacts;
+    if (!facts) {
+        return null;
+    }
+    var place = String(facts.place || '').trim();
+    if (!place) {
+        return null;
+    }
+    if (isCoordinates(place) || isHerePlace(place)) {
+        return { args: { location: '' } };
+    }
+    return { args: { location: place } };
+}
+
 exports.weather = {
     name: 'weather',
     description: 'Current weather conditions or a forecast for a place, when the user asks about the weather or what to wear.',
@@ -385,6 +464,7 @@ exports.weather = {
     },
     required: [],
     requiresKeys: [],
+    resolveArgs: resolveArgs,
     // A current-weather answer must not volunteer tomorrow. Synthesis gets the
     // current conditions plus today's high/low, not the whole four-day payload.
     synthesisData: function(result) {
@@ -413,17 +493,9 @@ exports.weather = {
     formatResult: function(result, args, ctx) {
         return { text: weatherText(result, ctx) };
     },
-    thought: function() {
-        return replies.progress('Checking the weather');
-    },
     run: run
 };
 
-exports.conditionName = conditionName;
 exports.summary = summary;
-exports.temperature = temperature;
-exports.buildResult = buildResult;
 exports.findDay = findDay;
 exports.whenFor = whenFor;
-exports.weekdayFromText = weekdayFromText;
-exports.weekdayName = weekdayName;

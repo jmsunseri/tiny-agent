@@ -8,8 +8,8 @@
  * is chosen by matching words in the request.
  */
 
-var cloudflare = require('../agent/cloudflare');
-var log = require('../agent/log');
+var cloudflare = require('./cloudflare');
+var log = require('./log');
 
 var HUE_UUID = '6f9c1a44-3d1e-4b8a-9c2f-0d5e7a1b3c40';
 var GOOGLE_HOME_UUID = 'd93ea4f2-6bb2-4f51-a766-29dbe481c170';
@@ -1526,7 +1526,6 @@ exports.HUE_UUID = HUE_UUID;
 exports.GOOGLE_HOME_UUID = GOOGLE_HOME_UUID;
 exports.HOME_ASSISTANT_UUID = HOME_ASSISTANT_UUID;
 exports.available = available;
-exports.providers = discover;
 exports.run = run;
 exports.reset = function() {
     discovered = null;

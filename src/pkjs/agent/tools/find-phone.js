@@ -3,7 +3,6 @@
  */
 
 var findPhone = require('../../lib/find-phone');
-var replies = require('../replies');
 
 function run(args, ctx, callback) {
     var action = String((args && args.action) || findPhone.RING).toLowerCase();
@@ -29,8 +28,5 @@ exports.findPhone = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Ringing your phone');
-    },
     run: run
 };

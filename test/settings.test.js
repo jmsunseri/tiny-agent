@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { setClaySettings } from "./helpers.mjs";
 import settings from "../src/pkjs/agent/settings.js";
 
-function setClays(values) {
-	localStorage.setItem("clay-settings", JSON.stringify(values));
+function setClaySettings(values) {
+	setClaySettings(values);
 }
 
 beforeEach(() => {
@@ -27,7 +28,7 @@ describe("settings", () => {
 	});
 
 	it("maps Clay values onto the watch", () => {
-		setClays({
+		setClaySettings({
 			themeBackground: "#000000",
 			themeAccent: "#aa0000",
 			themeUserText: "#ffffff",
@@ -52,22 +53,22 @@ describe("settings", () => {
 	});
 
 	it("maps the dropdown's Never choice to 0 minutes", () => {
-		setClays({ AUTO_CLOSE_MINUTES: "0" });
+		setClaySettings({ AUTO_CLOSE_MINUTES: "0" });
 		expect(settings.getAutoCloseMinutes()).toBe(0);
-		setClays({ AUTO_CLOSE_MINUTES: 0 });
+		setClaySettings({ AUTO_CLOSE_MINUTES: 0 });
 		expect(settings.getAutoCloseMinutes()).toBe(0);
 	});
 
 	it("snaps auto-close minutes to the dropdown choices", () => {
-		setClays({ AUTO_CLOSE_MINUTES: 1 });
+		setClaySettings({ AUTO_CLOSE_MINUTES: 1 });
 		expect(settings.getAutoCloseMinutes()).toBe(1);
-		setClays({ AUTO_CLOSE_MINUTES: 61 });
+		setClaySettings({ AUTO_CLOSE_MINUTES: 61 });
 		expect(settings.getAutoCloseMinutes()).toBe(60);
-		setClays({ AUTO_CLOSE_MINUTES: 12.6 });
+		setClaySettings({ AUTO_CLOSE_MINUTES: 12.6 });
 		expect(settings.getAutoCloseMinutes()).toBe(15);
-		setClays({ AUTO_CLOSE_MINUTES: 30 });
+		setClaySettings({ AUTO_CLOSE_MINUTES: 30 });
 		expect(settings.getAutoCloseMinutes()).toBe(15);
-		setClays({ AUTO_CLOSE_MINUTES: "nonsense" });
+		setClaySettings({ AUTO_CLOSE_MINUTES: "nonsense" });
 		expect(settings.getAutoCloseMinutes()).toBe(5);
 	});
 
@@ -105,60 +106,60 @@ describe("settings", () => {
 	});
 
 	it("honours a stored paid model regardless of the old plan flag", () => {
-		setClays({ CF_PAID_PLAN: false, CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017" });
+		setClaySettings({ CF_PAID_PLAN: false, CF_MODEL: "@cf/deepseek-ai/deepseek-v4.1-flash-1017" });
 		expect(settings.getModelId()).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
 	});
 
 	it("falls back to Gemma for an unknown model id", () => {
-		setClays({ CF_MODEL: "@cf/retired/model" });
+		setClaySettings({ CF_MODEL: "@cf/retired/model" });
 		expect(settings.getModelId()).toBe(settings.FREE_DEFAULT);
 	});
 
 	it("keeps the free model selectable", () => {
-		setClays({ CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" });
+		setClaySettings({ CF_MODEL: "@cf/google/gemma-4-26b-a4b-it" });
 		expect(settings.getModelId()).toBe("@cf/google/gemma-4-26b-a4b-it");
 	});
 
 	it("ignores a stored reasoning level", () => {
-		setClays({ CF_REASONING_EFFORT: "high" });
+		setClaySettings({ CF_REASONING_EFFORT: "high" });
 		expect(settings.getCloudflare()).not.toHaveProperty("effort");
 	});
 
 	it("normalises units", () => {
-		setClays({ UNIT_PREFERENCE: "auto" });
+		setClaySettings({ UNIT_PREFERENCE: "auto" });
 		expect(settings.getUnits()).toBe("");
-		setClays({ UNIT_PREFERENCE: "imperial" });
+		setClaySettings({ UNIT_PREFERENCE: "imperial" });
 		expect(settings.getUnits()).toBe("imperial");
-		setClays({ UNIT_PREFERENCE: "nonsense" });
+		setClaySettings({ UNIT_PREFERENCE: "nonsense" });
 		expect(settings.getUnits()).toBe("");
 	});
 
 	it("defaults notes app copying off and honours the toggle", () => {
 		expect(settings.getIndexNotes()).toBe(false);
-		setClays({ SEND_INDEX_NOTES: true });
+		setClaySettings({ SEND_INDEX_NOTES: true });
 		expect(settings.getIndexNotes()).toBe(true);
-		setClays({ SEND_INDEX_NOTES: false });
+		setClaySettings({ SEND_INDEX_NOTES: false });
 		expect(settings.getIndexNotes()).toBe(false);
 	});
 
 	it("defaults reminder app copying off and honours the toggle", () => {
 		expect(settings.getIndexReminders()).toBe(false);
-		setClays({ SEND_INDEX_REMINDERS: true });
+		setClaySettings({ SEND_INDEX_REMINDERS: true });
 		expect(settings.getIndexReminders()).toBe(true);
-		setClays({ SEND_INDEX_REMINDERS: false });
+		setClaySettings({ SEND_INDEX_REMINDERS: false });
 		expect(settings.getIndexReminders()).toBe(false);
 	});
 
 	it("defaults timers and alarms to the watch and toggles independently", () => {
 		expect(settings.getTimerOnPhone()).toBe(false);
 		expect(settings.getAlarmOnPhone()).toBe(false);
-		setClays({ TIMER_ON_PHONE: true, ALARM_ON_PHONE: false });
+		setClaySettings({ TIMER_ON_PHONE: true, ALARM_ON_PHONE: false });
 		expect(settings.getTimerOnPhone()).toBe(true);
 		expect(settings.getAlarmOnPhone()).toBe(false);
-		setClays({ TIMER_ON_PHONE: true, ALARM_ON_PHONE: true });
+		setClaySettings({ TIMER_ON_PHONE: true, ALARM_ON_PHONE: true });
 		expect(settings.getTimerOnPhone()).toBe(true);
 		expect(settings.getAlarmOnPhone()).toBe(true);
-		setClays({ TIMER_ON_PHONE: false, ALARM_ON_PHONE: true });
+		setClaySettings({ TIMER_ON_PHONE: false, ALARM_ON_PHONE: true });
 		expect(settings.getTimerOnPhone()).toBe(false);
 		expect(settings.getAlarmOnPhone()).toBe(true);
 	});

@@ -19,15 +19,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { OUT_DIR, REPO_ROOT, die } from './config.mjs';
+import { argValue } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
 const factCheck = require(path.join(REPO_ROOT, 'src/pkjs/agent/fact-check.js'));
 
 const argv = process.argv.slice(2);
-const argValue = (name, fallback) => {
-    const found = argv.find(arg => arg.startsWith('--' + name + '='));
-    return found ? found.slice(found.indexOf('=') + 1) : fallback;
-};
 const reportPath = argValue('report', path.join(OUT_DIR, 'e2e-report.json'));
 const JSON_OUT = argv.includes('--json');
 

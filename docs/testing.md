@@ -15,6 +15,14 @@ tree where the tests and the size gate both passed. `pnpm test:boot` is required
 before every commit. It takes about three minutes because it launches two
 emulators.
 
+GitHub CI (`.github/workflows/ci.yml`) gates merges on `npm test` only.
+There is no Pebble build job: nothing in GitHub consumes the `.pbw` (no
+artifact, release, or deploy), so `pebble build` + `check-memory` stay
+local pre-commit gates — building in CI would just re-download
+pebble-tool and the SDK toolchain on every push to duplicate them. Boot
+smoke also stays local: it launches two emulators with `--vnc`, which is
+slow and flaky on hosted runners, so a green CI run does not replace it.
+
 ## Memory: what the gate sees, and what it cannot
 
 `pnpm check-memory` (`tools/memory-budget.mjs`) reads the XS pool sizes from
@@ -113,6 +121,40 @@ either screen shape, in about a second. It does not prove memory, timing or
 anything the runtime does for real — and text is close rather than exact,
 because the mock measures with `mocks/commodetto/advances.json` while the PNG is
 drawn with a desktop font. Judge layout here, not kerning.
+
+### Layout equivalence and measuring budgets (manual)
+
+`tools/ui-preview/layout-check.mjs` boots the watch app against the same
+mocks, drives it with maximum-length histories, dialogs, settings syncs and
+malformed phone payloads, and records every page's draw calls plus how much
+text measuring each step cost (`render.getTextWidth` calls and characters).
+Use it before and after a change to wrapping, pagination, fonts or screens:
+
+```sh
+node tools/ui-preview/layout-check.mjs --record build/watch-goldens  # unmodified tree
+# ...make the change...
+node tools/ui-preview/layout-check.mjs --compare build/watch-goldens
+```
+
+Compare flags any text, position, colour or geometry change, page by page;
+fill rectangles are compared by covered pixels, so re-splitting the round
+sidebar's scanlines is not a diff. An intentional layout change will diff —
+that is the point: read the listed steps, confirm the new frames are the
+intended ones, then re-record. Goldens stay in `build/` (gitignored); they
+are not committed.
+
+`pnpm test:watch` runs the assertion mode (~20 s): page count and a sanity
+measuring budget for a maximum history at 28 pt, dialog redraw,
+identical-settings no-op, and abusive-payload bounds. The budget is set at
+the shipped layout's level to catch blowups; spending archive bytes to
+measure faster must first be paid for in the memory gate below — **always
+run `pebble build` before `pnpm check-memory`**, which reads the build
+artifacts and will happily report a stale archive's margin as a pass.
+The assertion mode also runs as part of `pnpm test`, so watch layout is
+gated by the standard suite (the vitest `test/watch.test.js` covers only
+the phone-side command bridge in `lib/watch.js`). Record/compare
+traverse every page with real sleeps pacing the flip animation, so they
+remain before/after tools to run by hand.
 
 ## Drawing rules
 

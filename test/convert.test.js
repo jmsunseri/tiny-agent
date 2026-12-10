@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const units = require("../src/pkjs/agent/tools/convert.js");
 
 // The unit table itself and the arithmetic identities live in

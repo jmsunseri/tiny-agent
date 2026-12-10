@@ -10,14 +10,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUT_DIR, die } from './config.mjs';
+import { argValue } from './harness.mjs';
 
 const LEVELS = ['none', 'low', 'high'];
 const args = process.argv.slice(2);
-const argValue = (name, fallback) => {
-    const prefix = '--' + name + '=';
-    const found = args.find(arg => arg.startsWith(prefix));
-    return found ? found.slice(prefix.length) : fallback;
-};
 
 const DIR = argValue('dir', OUT_DIR);
 const only = argValue('only', null);

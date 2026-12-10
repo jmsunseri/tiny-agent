@@ -13,6 +13,7 @@
  */
 
 var http = require('./http');
+var cache = require('./cache');
 
 var BASE = 'https://routing.openstreetmap.de/';
 var PROFILES = {
@@ -21,6 +22,52 @@ var PROFILES = {
 };
 var TIMEOUT_MS = 15000;
 var UNAVAILABLE = 'Directions are unavailable right now.';
+
+// OSRM here is static-road distance/duration with no traffic model, and a
+// follow-up ("what about driving?") re-asks for the same endpoints, so
+// cache successes briefly. Endpoints are rounded to about 110 m: GPS jitter
+// inside that cell must not bust the cache, and the route difference across
+// one cell is seconds at most.
+var CACHE_KEY = 'ta.route';
+var CACHE_TTL_MS = 10 * 60 * 1000;
+var MAX_CACHE_ENTRIES = 8;
+
+function rounded(value) {
+    return Math.round(value * 1000) / 1000;
+}
+
+function routeCacheKey(profile, from, to) {
+    return profile + '|' + rounded(from.lat) + ',' + rounded(from.lon) + '|' +
+        rounded(to.lat) + ',' + rounded(lng(to));
+}
+
+function readRouteCache(key) {
+    var entries = cache.readEntries(CACHE_KEY);
+    var entry = entries[key];
+    if (!entry || typeof entry.at !== 'number' ||
+        typeof entry.distance !== 'number' || typeof entry.duration !== 'number') {
+        return null;
+    }
+    if (Date.now() - entry.at > CACHE_TTL_MS) {
+        delete entries[key];
+        cache.writeEntries(CACHE_KEY, entries);
+        return null;
+    }
+    return { distance: entry.distance, duration: entry.duration, profile: entry.profile, provider: entry.provider };
+}
+
+function writeRouteCache(key, found) {
+    var entries = cache.readEntries(CACHE_KEY);
+    entries[key] = {
+        at: Date.now(),
+        distance: found.distance,
+        duration: found.duration,
+        profile: found.profile,
+        provider: found.provider
+    };
+    cache.evictOldest(entries, MAX_CACHE_ENTRIES);
+    cache.writeEntries(CACHE_KEY, entries);
+}
 
 function lng(point) {
     return typeof point.lng === 'number' ? point.lng : point.lon;
@@ -44,6 +91,13 @@ function failure(code, detail) {
 }
 
 exports.route = function(profile, from, to, callback) {
+    var name = PROFILES[profile] ? profile : 'walking';
+    var key = routeCacheKey(name, from, to);
+    var cached = readRouteCache(key);
+    if (cached) {
+        callback(null, cached);
+        return;
+    }
     var url = routeUrl(profile, from, to);
     http.getJson(url, { 'Accept': 'application/json' }, TIMEOUT_MS, function(err, status, body, json) {
         if (err) {
@@ -63,15 +117,15 @@ exports.route = function(profile, from, to, callback) {
             callback(failure('route-shape'));
             return;
         }
-        callback(null, {
+        var found = {
             distance: route.distance,
             duration: route.duration,
-            profile: PROFILES[profile] ? profile : 'walking',
+            profile: name,
             provider: 'OSRM/OpenStreetMap'
-        });
+        };
+        writeRouteCache(key, found);
+        callback(null, found);
     });
 };
 
 exports.UNAVAILABLE = UNAVAILABLE;
-exports.PROFILES = PROFILES;
-exports.routeUrl = routeUrl;

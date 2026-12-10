@@ -185,7 +185,6 @@ function read(callback) {
 
 exports.CATEGORY = CATEGORY;
 exports.ITEM = ITEM;
-exports.PROPERTIES = PROPERTIES;
 exports.available = available;
 exports.failure = failure;
 exports.normalize = normalize;

@@ -126,8 +126,6 @@ function withoutOffset(value) {
     return out.slice(0, start) + out.slice(end + 1);
 }
 
-exports.decodeEntities = decodeEntities;
-exports.stripTags = stripTags;
 exports.clean = clean;
 exports.placeLabel = placeLabel;
 exports.cleanTime = cleanTime;

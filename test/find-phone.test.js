@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const findPhone = require("../src/pkjs/lib/find-phone.js");
 const tool = require("../src/pkjs/agent/tools/find-phone.js").findPhone;
 const tools = require("../src/pkjs/agent/tools/index.js");

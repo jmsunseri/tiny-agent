@@ -195,12 +195,6 @@ exports.decide = function(state, toolCriteria, callback) {
     });
 };
 
-exports.TOOL_THRESHOLD = TOOL_THRESHOLD;
-exports.CHAT_MARGIN = CHAT_MARGIN;
-exports.TOOL_FLOOR = TOOL_FLOOR;
-exports.TOOL_LEAD = TOOL_LEAD;
-exports.RESOLUTION_THRESHOLD = RESOLUTION_THRESHOLD;
-exports.CONTEXT_THRESHOLD = CONTEXT_THRESHOLD;
 exports.chooseKind = chooseKind;
 exports.resolutionQuestions = resolutionQuestions;
 exports.evaluateResolution = evaluateResolution;

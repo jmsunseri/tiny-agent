@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const watch = require("../src/pkjs/lib/watch.js");
 const alarms = require("../src/pkjs/agent/tools/alarms.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
 const original = Object.assign({}, watch);
 
 function setSettings(values) {
-	localStorage.setItem("clay-settings", JSON.stringify(values));
+	setClaySettings(values);
 }
 
 beforeEach(() => {

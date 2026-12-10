@@ -116,9 +116,12 @@ exports.isReady = function() {
         cachedAt > 0 && Date.now() - cachedAt < 15 * 60 * 1000;
 };
 
+exports.isPending = function() {
+    return pending !== null;
+};
+
 exports.getPos = function() {
     restore();
     return { lon: cachedLon, lat: cachedLat };
 };
 
-exports.errorMessage = errorMessage;

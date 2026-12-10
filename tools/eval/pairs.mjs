@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { PAIRS } from './cases.mjs';
+import { argValue } from './harness.mjs';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
 import { writeJsonReport, writeTextReport } from './reports.mjs';
 
@@ -50,15 +51,6 @@ const args = new Set(process.argv.slice(2));
 const DRY = args.has('--dry');
 const REFRESH = args.has('--refresh');
 
-function argValue(name, fallback) {
-    const prefix = '--' + name + '=';
-    for (const arg of args) {
-        if (arg.indexOf(prefix) === 0) {
-            return arg.slice(prefix.length);
-        }
-    }
-    return fallback;
-}
 
 const harnessRequire = createRequire(import.meta.url);
 const modelRegistry = harnessRequire('../../src/pkjs/agent/models.js');

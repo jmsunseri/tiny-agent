@@ -9,16 +9,13 @@
  */
 
 var notes = require('./notes');
+var util = require('../agent/util');
 
 var FALLBACK = /(?:\b(?:first|second|third|fourth|fifth|last)\b|reorder|\bmove\b|\binstead\b|\bactually\b|make it|\brename\b|change the|\b(?:remove|delete|clear) all\b|correct|fix\b)/i;
 var NOISE = /^(?:keep|leave)\s+(?:everything|the rest|all|it)/i;
 
-function tidy(text) {
-    return String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
-}
-
 function cleanItem(text) {
-    var item = tidy(text)
+    var item = util.tidy(text)
         .replace(/^(?:the|a|an|some)\s+/i, '')
         .replace(/\s+(?:please|too|as well)$/i, '')
         // "add carrots to my grocery list" -> "carrots"
@@ -26,11 +23,11 @@ function cleanItem(text) {
         // "take the eggs off the list" -> "eggs"
         .replace(/\s+(?:off|out of)\s+(?:the|my|our)\s+list$/i, '')
         .replace(/\s+(?:off)$/i, '');
-    return tidy(item).replace(/[.,;:!?]+$/g, '');
+    return util.tidy(item).replace(/[.,;:!?]+$/g, '');
 }
 
 function splitItems(text) {
-    var value = tidy(text)
+    var value = util.tidy(text)
         .replace(/^(?:the|my|our)\s+list\s+with\s+/i, '')
         .replace(/^(?:the|my|our)\s+(?:grocery|shopping)\s+list\s+with\s+/i, '')
         .replace(/^(?:with|everything\s+else\s+with)\s+/i, '');
@@ -56,7 +53,7 @@ function splitItems(text) {
 }
 
 function actionOf(segment) {
-    var text = tidy(segment);
+    var text = util.tidy(segment);
     var lower = text.toLowerCase();
     var patterns = [
         {
@@ -75,7 +72,7 @@ function actionOf(segment) {
     for (var i = 0; i < patterns.length; i++) {
         var match = text.match(patterns[i].re);
         if (match) {
-            var rest = tidy(match[1] || '');
+            var rest = util.tidy(match[1] || '');
             // "also get garlic bread", "remember to buy milk": strip a nested
             // verb so only the item remains.
             rest = rest.replace(/^(?:to\s+)?(?:get|buy|add|need|put)\s+/i, '');
@@ -91,7 +88,7 @@ function actionOf(segment) {
 }
 
 function parseInstruction(change) {
-    var text = tidy(change);
+    var text = util.tidy(change);
     if (!text || FALLBACK.test(text)) {
         return { direct: false, add: [], remove: [], replace: false, items: [] };
     }
@@ -102,7 +99,7 @@ function parseInstruction(change) {
     var current = null;
     var seen = false;
     for (var i = 0; i < segments.length; i++) {
-        var segment = tidy(segments[i]);
+        var segment = util.tidy(segments[i]);
         if (!segment || NOISE.test(segment)) {
             continue;
         }
@@ -209,6 +206,3 @@ function applyChange(note, change) {
 
 exports.parseInstruction = parseInstruction;
 exports.applyChange = applyChange;
-exports.splitItems = splitItems;
-exports.cleanItem = cleanItem;
-exports.matchesItem = matchesItem;

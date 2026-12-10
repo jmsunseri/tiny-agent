@@ -704,12 +704,26 @@ Everything generated goes to `tools/eval/out/` (git-ignored):
 - `eval-blind-pairs-*.md` and `.key.json` — shuffled answers for scoring before
   unblinding.
 - `archive/` — previous versions of a report, renamed with the old file's
-  creation timestamp before a new run overwrites it.
+  creation timestamp before a new run overwrites it. Only the newest five
+  archives per report family are kept; `npm run eval:clean` previews (or
+  with `--apply`, performs) the same pruning on demand, plus stale catalog
+  cache pages and stranded temp configs. Catalog cache pages older than
+  30 days are also pruned at catalog startup.
 
 Override the directory with `TINY_AGENT_EVAL_OUT`.
 
 ## Notes
 
+- Runners are sequential by design, not an oversight: they monkey-patch
+  shared module state (`cloudflare.*`, `controller.*`, localStorage,
+  history) in one process, so in-process parallelism would race the stubs,
+  and Workers AI rate-limits bursts (below). A shared bootstrap lives in
+  `harness.mjs`; invoke any runner by name with `npm run eval -- <name>`.
+- Failure verdicts are re-derived per report family on purpose: the
+  dashboard's state gaps/route signals are diagnostics (a missing-state
+  signal is not a pass/fail), while each runner's own checks are the
+  verdict for its family. Reports are historical artifacts from many
+  runner versions, so there is no single verdict field to render instead.
 - Workers AI rate-limits inference requests per minute. `pairs.mjs` backs off
   15s→480s on 429 and paces calls; without that, one limit event makes every
   later call fail in milliseconds and silently shrinks the sample. Check the

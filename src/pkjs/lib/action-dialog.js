@@ -14,6 +14,8 @@
  * gives the whole message 1 kB and a note title is 80 characters at most.
  */
 
+var util = require('../agent/util');
+
 var TIMEOUT_MS = 60000;
 var MAX_TITLE = 40;
 var MAX_BODY = 80;
@@ -29,9 +31,7 @@ function clip(text, limit) {
         lines[i] = lines[i].replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
     }
     var value = lines.join('\n').replace(/^\n+|\n+$/g, '');
-    if (value.length > limit) {
-        value = value.substring(0, limit - 3) + '...';
-    }
+    value = util.ellipsize(value, limit);
     return value;
 }
 

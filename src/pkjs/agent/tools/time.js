@@ -2,14 +2,10 @@
  * Local time tool. No network, no keys.
  */
 
-var replies = require('../replies');
+var util = require('../util');
 
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-function pad(n) {
-    return n < 10 ? '0' + n : '' + n;
-}
 
 function formatTime(date) {
     var hours = date.getHours();
@@ -19,7 +15,7 @@ function formatTime(date) {
     if (hours === 0) {
         hours = 12;
     }
-    return hours + ':' + pad(minutes) + ' ' + suffix;
+    return hours + ':' + util.pad(minutes) + ' ' + suffix;
 }
 
 function formatDate(date) {
@@ -33,9 +29,13 @@ module.exports = {
     fields: null,
     required: [],
     requiresKeys: [],
-    thought: function() {
-        return replies.progress('Checking the time');
-    },
+    // A resolved place does not change what this tool answers, so a
+    // preflight decision to use it cannot be reused for a place question.
+    ignoresResolvedPlace: true,
+    // "What time is that in Taipei?" is not a request for the watch's
+    // clock: when the turn uses prior context, route it to chat instead,
+    // where convert_time and the remembered time fact are available.
+    chatWhenPrior: true,
     run: function(args, ctx, callback) {
         var now = new Date();
         callback({

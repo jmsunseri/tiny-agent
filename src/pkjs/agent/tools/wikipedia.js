@@ -182,9 +182,6 @@ function subjectSearch(subject, callback) {
 
 exports.search = search;
 exports.subjectSearch = subjectSearch;
-exports.opensearch = opensearch;
 exports.page = page;
 exports.searchText = searchText;
 exports.clean = clean;
-exports.parseResults = parseResults;
-exports.API_BASE = API_BASE;

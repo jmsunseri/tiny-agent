@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (vitest + watch layout)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # There is deliberately no Pebble build job: nothing consumes the
+      # .pbw in GitHub (no artifact, release, or deploy), so building
+      # here would only re-download pebble-tool and the SDK toolchain on
+      # every push to duplicate gates that already run locally before
+      # every commit (pebble build + check-memory + boot smoke, see
+      # docs/testing.md). Re-add a build job only alongside a step that
+      # actually uses its output.
+      # Boot smoke (pnpm test:boot) is likewise intentionally not a CI
+      # job: it launches two emulators with --vnc for several minutes
+      # and belongs to the local pre-commit gate in docs/testing.md.

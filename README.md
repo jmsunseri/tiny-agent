@@ -145,6 +145,16 @@ npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes     # note cleanup, edits and routing
 npm run eval:notes:e2e # multi-turn note conversations through the agent loop
 npm run eval:analyze   # table of the saved follow-up pair runs
+npm run eval:preflight # old two-call vs combined preflight cost/decision compare
+npm run eval:messages  # send-message routing and stubbed Beeper bridge calls
+npm run eval:agenda    # fused agenda (reminders + calendar) against a seeded list
+npm run eval:facts     # shadow fact-coverage report over a recorded e2e report (no model calls)
+npm run eval:scopes    # e2e scope/anchoring subset
+npm run eval:calc      # e2e calculation subset
+npm run eval:score     # score one model on the chat-dependent slice (writes model-scores/)
+npm run eval:judge     # Clef-judge rubric scores for free-form answers
+npm run eval:notes:i18n # note edit/clear decisions across languages
+npm run eval:clean     # preview (or --apply) pruning of archived reports and stale caches
 npm run catalog        # Cloudflare model catalog (maintenance, not an eval)
 ```
 
@@ -152,7 +162,9 @@ npm run catalog        # Cloudflare model catalog (maintenance, not an eval)
 page for browsing the current eval prompts, responses and context traces. It
 includes no archived runs or local paths. Open it directly or link it from
 GitHub Pages. Evals use stable report names and move the previous report to
-`tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one.
+`tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one
+(only the newest five archives per report are kept). Any runner can also be
+invoked by name through the dispatcher, e.g. `npm run eval -- weather --dry`.
 
 [Open the eval dashboard](https://jmsunseri.github.io/tiny-agent/eval-dashboard.html)
 
@@ -199,10 +211,11 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/match.js` | Shared spoken-reference tokenizer, coverage scorer, and match thresholds for notes and agenda |
 | `src/pkjs/lib/action-dialog.js` | Watch dialogs: propose a deletion, pick a note |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
-| `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
+| `src/pkjs/agent/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/find-phone.js` | Find My Phone source subscription and ring/stop plugin actions |
 | `src/pkjs/agent/tools/find-phone.js` | Ring/stop tool routed from “find my phone” requests |
 | `src/pkjs/agent/tools/smart-home.js` | Unified smart-home tool for installed Hue, Google Home, and Home Assistant Bridge plugins |
+| `src/pkjs/agent/smart-home.js` | Smart-home device catalog and Clef/Clairic device/action choice behind that tool |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
 | `src/pkjs/agent/tools/reminders.js` | Reminder actions plus the fused agenda query (reminders + calendar) |

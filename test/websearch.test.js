@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const http = require("../src/pkjs/agent/http.js");
 const websearchModule = require("../src/pkjs/agent/tools/websearch.js");
 const websearch = websearchModule.websearch;
@@ -120,7 +118,9 @@ describe("web search flow hooks", () => {
 		expect(websearch.resolveArgs(ctx)).toEqual({
 			args: { query: "Saints game December 6 2026" },
 		});
-		expect(ctx.searchIndex).toBe(1);
+		// The search cursor is web-result flow state now, not a ctx field:
+		// resolveArgs must not write onto the shared turn context.
+		expect(ctx.searchIndex).toBeUndefined();
 	});
 
 	it("asks for chat when no resolved query is usable", () => {
@@ -132,6 +132,14 @@ describe("web search flow hooks", () => {
 
 	it("does not intercept a turn with no resolved queries", () => {
 		expect(websearch.resolveArgs({ searchQueries: [], resolvedFacts: {} })).toBe(null);
+	});
+
+	it("upgrades the fact plan from extracted subject and property", () => {
+		localStorage.clear();
+		const ctx = { prompt: "Tokyo population?", resolvedFacts: null };
+		expect(typeof websearch.onArgsResolved).toBe("function");
+		websearch.onArgsResolved({ subject: "Tokyo", property: "population" }, ctx);
+		expect(ctx.factPlan.needs[0]).toMatchObject({ subject: "Tokyo" });
 	});
 
 	it("recovers a missing query from the prompt", () => {
@@ -289,8 +297,77 @@ describe("web search provider fallback", () => {
 		expect(calls[3]).toContain("titles=Zion%20Williamson");
 	});
 
+	it("fetches both comparison subjects in parallel", async () => {
+		const events = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			events.push(url);
+			setTimeout(() => {
+				if (url.indexOf("action=opensearch") !== -1) {
+					const query = decodeURIComponent((url.match(/search=([^&]+)/) || [])[1] || "");
+					const title = query.indexOf("Trey") !== -1 ? "Trey Murphy III" : "Zion Williamson";
+					const json = [query, [title], [""], [""]];
+					callback(null, 200, JSON.stringify(json), json);
+					return;
+				}
+				if (url.indexOf("titles=Trey") !== -1) {
+					callback(null, 200, "{}", wikiResponse({
+						1: { index: 1, title: "Trey Murphy III", extract: "Trey Murphy III is 6-8 (203 cm) tall." },
+					}));
+					return;
+				}
+				callback(null, 200, "{}", wikiResponse({
+					1: { index: 1, title: "Zion Williamson", extract: "Zion Williamson is 6-6 (198 cm) tall." },
+				}));
+			}, 0);
+		});
+
+		const found = await new Promise(resolve => websearch.run({
+			query: "Who is taller Trey Murphy or Zion Williamson",
+			subject: "Trey Murphy",
+			property: "taller",
+			against: "Zion Williamson",
+		}, { prompt: "Who is taller Trey Murphy or Zion Williamson" }, resolve));
+
+		expect(found.ok).toBe(true);
+		expect(found.data.results.map(item => item.title)).toEqual([
+			"Trey Murphy III",
+			"Zion Williamson",
+		]);
+		const firstTitle = events.findIndex(url => url.indexOf("titles=") !== -1);
+		const searchesBefore = events.slice(0, firstTitle)
+			.filter(url => url.indexOf("action=opensearch") !== -1);
+		expect(searchesBefore).toHaveLength(2);
+	});
+
+	it("serves a repeat Wikipedia lookup from cache", async () => {
+		const getJson = reply(200, wikiResponse({
+			1: { index: 1, title: "Paris", extract: "Paris is the capital of France." },
+		}));
+		http.getJson = getJson;
+		const first = await runSearch("capital of France");
+		const second = await runSearch("capital of France");
+		expect(first.ok).toBe(true);
+		expect(second.data.results[0].title).toBe("Paris");
+		expect(getJson).toHaveBeenCalledTimes(1);
+	});
+
+	it("serves a repeat Brave lookup from cache", async () => {
+		setClaySettings({ BRAVE_API_KEY: "key" });
+		const getJson = vi.fn(function(url, headers, timeout, callback) {
+			callback(null, 200, "{}", {
+				web: { results: [{ title: "Brave result", url: "https://example.com", description: "Current answer." }] },
+			});
+		});
+		http.getJson = getJson;
+		const first = await runSearch("current news");
+		const second = await runSearch("current news");
+		expect(first.ok).toBe(true);
+		expect(second.data.results[0].title).toBe("Brave result");
+		expect(getJson).toHaveBeenCalledTimes(1);
+	});
+
 	it("prefers Brave when a key is configured", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);
@@ -310,7 +387,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("requests and keeps Brave extra snippets for synthesis", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		let requested = "";
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			requested = url;
@@ -338,7 +415,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("does not use Wikipedia when Brave returns nothing", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);
@@ -353,7 +430,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("reports a rejected Brave key without using Wikipedia", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);
@@ -367,7 +444,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("falls back to Wikipedia when Brave is rate limited", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);

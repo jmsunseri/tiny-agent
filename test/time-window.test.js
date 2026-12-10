@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const timeWindow = require("../src/pkjs/agent/time-window.js");
 
 const NOW = Date.parse("2026-11-30T04:03:53+08:00");

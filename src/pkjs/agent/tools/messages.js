@@ -6,7 +6,6 @@
  */
 
 var messages = require('../../lib/messages');
-var replies = require('../replies');
 
 function run(args, ctx, callback) {
     messages.send({
@@ -53,8 +52,5 @@ exports.sendMessage = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Sending the message');
-    },
     run: run
 };

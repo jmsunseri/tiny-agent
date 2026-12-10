@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-11
 
 - **Unit conversion is a mode of the calculator.** The standalone `convert` tool
   is gone. `calculate` already owned the unit table and the dimension

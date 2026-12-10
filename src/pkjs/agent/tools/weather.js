@@ -373,6 +373,50 @@ function run(args, ctx, callback) {
     });
 }
 
+function isHerePlace(place) {
+    var lower = String(place || '').toLowerCase();
+    return lower === 'here' || lower === 'my location' ||
+        lower === 'current location' || lower === 'my current location' ||
+        lower === 'this location';
+}
+
+// The resolver resolves "here" against the GPS line in its state, so a
+// coordinates-shaped place means the user's own position, not a city to
+// geocode. Sending it to the geocoder would fail; "here" takes the GPS path.
+function isCoordinates(place) {
+    return /^-?\d{1,3}(?:\.\d+)?\s*,\s*-?\d{1,3}(?:\.\d+)?$/.test(String(place || ''));
+}
+
+// A prompt that names a place after in/at/for is not proof the resolver
+// missed it, but it is cheap insurance: when the resolved place is empty and
+// the words are right there, let the extractor take its own look.
+function promptNamesPlace(prompt) {
+    return /\b(?:in|at|for)\s+(?!today\b|tomorrow\b|tonight\b|now\b|the\b|my\b|night\b|morning\b|afternoon\b|evening\b)[a-z]/i
+        .test(String(prompt || ''));
+}
+
+// The resolver's Clairic pass already extracted the place (with the selected
+// exchange when the turn needs context), so weather's single location field
+// needs no second extraction on a resolved turn. Returning null keeps the
+// normal extractor for clean turns, which never ran the resolver facts.
+function resolveArgs(ctx) {
+    var facts = ctx && ctx.resolvedFacts;
+    if (!facts) {
+        return null;
+    }
+    var place = String(facts.place || '').replace(/^\s+|\s+$/g, '');
+    if (place && !isCoordinates(place) && !isHerePlace(place)) {
+        return { args: { location: place } };
+    }
+    if (!place && facts.needsContext) {
+        return null;
+    }
+    if (promptNamesPlace(ctx.prompt || ctx.resolvedPrompt)) {
+        return null;
+    }
+    return { args: { location: '' } };
+}
+
 exports.weather = {
     name: 'weather',
     description: 'Current weather conditions or a forecast for a place, when the user asks about the weather or what to wear.',
@@ -385,6 +429,7 @@ exports.weather = {
     },
     required: [],
     requiresKeys: [],
+    resolveArgs: resolveArgs,
     // A current-weather answer must not volunteer tomorrow. Synthesis gets the
     // current conditions plus today's high/low, not the whole four-day payload.
     synthesisData: function(result) {

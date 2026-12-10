@@ -341,6 +341,90 @@ function cancelAlarm(args, ctx, callback) {
     cancelWatchItem('alarm', args.name, 'I couldn\'t find that alarm.', callback);
 }
 
+var DURATION_WORDS = {
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+    eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+    fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+    nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+    seventy: 70, eighty: 80, ninety: 90
+};
+
+// One amount word as spoken in a duration. Returns null for anything the
+// shortcut does not understand, which sends the turn to the extractor.
+function durationAmount(word) {
+    var lower = String(word || '').toLowerCase();
+    if (/^\d+(?:\.\d+)?$/.test(lower)) {
+        return Number(lower);
+    }
+    if (lower === 'a' || lower === 'an') {
+        return 1;
+    }
+    if (Object.prototype.hasOwnProperty.call(DURATION_WORDS, lower)) {
+        return DURATION_WORDS[lower];
+    }
+    var parts = lower.split('-');
+    if (parts.length === 2 &&
+        DURATION_WORDS[parts[0]] >= 20 && DURATION_WORDS[parts[0]] % 10 === 0 &&
+        DURATION_WORDS[parts[1]] > 0 && DURATION_WORDS[parts[1]] < 10) {
+        return DURATION_WORDS[parts[0]] + DURATION_WORDS[parts[1]];
+    }
+    return null;
+}
+
+function explicitDuration(prompt) {
+    var found = [];
+    var re = /\b(\d+(?:\.\d+)?|[a-z]+(?:-[a-z]+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/gi;
+    var match;
+    while ((match = re.exec(prompt)) !== null) {
+        found.push(match);
+    }
+    if (found.length !== 1) {
+        return null;
+    }
+    var amount = durationAmount(found[0][1]);
+    if (amount === null || !(amount > 0)) {
+        return null;
+    }
+    var unit = found[0][2].toLowerCase();
+    var factor = unit.indexOf('sec') === 0 ? 1 : (unit.indexOf('min') === 0 ? 60 : 3600);
+    return Math.round(amount * factor);
+}
+
+// A spoken English duration ("set a timer for ten minutes") is visible in the
+// prompt itself, so it needs no Clairic pass. Everything ambiguous - clock
+// times, compound or fractional durations, a spoken name, a non-English
+// destination, both devices - returns null and keeps the extractor.
+function timerResolveArgs(ctx) {
+    var prompt = String((ctx && (ctx.prompt || ctx.resolvedPrompt)) || '');
+    if (!/\btimer\b/i.test(prompt)) {
+        return null;
+    }
+    if (/[^\x00-\x7F]/.test(prompt)) {
+        return null;
+    }
+    if (/\b(until|till|o'clock|am|pm|half|quarter|called|named|name|montre|reloj|uhr|handy)\b/i.test(prompt) ||
+        /\d\s*:\s*\d/.test(prompt) || /\d\s*\/\s*\d/.test(prompt) ||
+        /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s+(one|two|three|four|five|six|seven|eight|nine)\b/i.test(prompt)) {
+        return null;
+    }
+    var seconds = explicitDuration(prompt);
+    if (seconds === null) {
+        return null;
+    }
+    var hasWatch = /\b(watch|wrist)\b/i.test(prompt);
+    var hasPhone = /\b(phone|mobile)\b/i.test(prompt);
+    if (hasWatch && hasPhone) {
+        return null;
+    }
+    var args = { mode: 'duration', duration_seconds: seconds };
+    if (hasWatch) {
+        args.destination = 'watch';
+    } else if (hasPhone) {
+        args.destination = 'phone';
+    }
+    return { args: args };
+}
+
 var nameField = {
     type: 'text',
     instructions: 'Optional short name for this item. Leave it out unless the user gave one.'
@@ -383,6 +467,7 @@ exports.setTimer = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
+    resolveArgs: timerResolveArgs,
     thought: function() {
         return replies.progress('Setting a timer');
     },

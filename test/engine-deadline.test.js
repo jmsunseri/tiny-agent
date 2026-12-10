@@ -104,7 +104,8 @@ describe("agent deadline", () => {
 			callback(TIMEOUT);
 		};
 
-		const result = await turn("set a timer for 10 minutes");
+		// Clock form: a spoken duration never reaches extraction.
+		const result = await turn("set a timer until 8 am");
 
 		expect(result.text).toBe("That took too long. Try again.");
 		expect(chatCalls).toBe(0);
@@ -173,7 +174,8 @@ describe("agent deadline", () => {
 			callback({ code: "bad-clairic", message: "Clairic returned no answers." });
 		};
 
-		const result = await turn("set a timer for 10 minutes");
+		// Clock form: a spoken duration never reaches extraction.
+		const result = await turn("set a timer until 8 am");
 
 		expect(chatCalls).toBe(1);
 		expect(result.text).toBe("a chat answer");

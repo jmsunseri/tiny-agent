@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Resolved turns no longer pay for the router twice.** The resolver's Clef
+  call already chose the tool, so the engine now reuses that decision after
+  the Clairic facts pass and re-routes only when the facts contradict it (a
+  low-confidence chat verdict, a context need the router said was unused, or
+  a place on a clock-time question). Weather reuses the resolver's place
+  instead of re-extracting its one field, and explicit duration timers and
+  conversions are built from the prompt when every value is stated there;
+  anything ambiguous still goes through Clairic extraction unchanged.
+
 - **A reply flashes the backlight, using the watch's own settings.** The turn's
   answer lights the screen the way an incoming notification does, through a new
   `tiny_light_flash` FFI call to `light_enable_interaction()`. The firmware owns

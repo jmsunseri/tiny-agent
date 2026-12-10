@@ -109,6 +109,26 @@ describe("agent engine", () => {
 		expect(system).toContain("User location (latitude, longitude): 25.0330, 121.5654.");
 	});
 
+	it("stands by a preflight decision unless the resolved facts contradict it", () => {
+		const tool = { kind: "tool", tool: "websearch", reason: "confident", usesPrior: true };
+		expect(engine.preflightStands(tool, { needsContext: true, place: "" })).toBe(true);
+		expect(engine.preflightStands({ kind: "multi", reason: "model-choice" }, {})).toBe(true);
+		expect(engine.preflightStands(null, {})).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "chat", reason: "low-confidence" }, { needsContext: false })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "chat", reason: "unknown-tool" }, { needsContext: false })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "tool", tool: "websearch", reason: "confident", usesPrior: false },
+			{ needsContext: true })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "tool", tool: "time", reason: "confident", usesPrior: false },
+			{ needsContext: false, place: "Taipei" })).toBe(false);
+		expect(engine.preflightStands(
+			{ kind: "tool", tool: "time", reason: "confident", usesPrior: true },
+			{ needsContext: true, place: "Taipei" })).toBe(true);
+	});
+
 	it("marks the synthesis location unavailable without a position", () => {
 		const messages = engine.synthesisMessages("when is the game?", { name: "websearch" }, { ok: true, data: {} });
 		expect(messages[0].content).toContain("User location: unavailable.");

@@ -104,7 +104,7 @@ describe("context disclosure", () => {
 			callback({ ok: true, text: "Timer set.", data: {} });
 		};
 
-		const result = await runTurn("Set a timer for ten minutes.");
+		const result = await runTurn("Set a timer until 8 am.");
 
 		expect(result.error).toBe(null);
 		expect(routerStates).toHaveLength(1);
@@ -137,7 +137,7 @@ describe("context disclosure", () => {
 			callback({ ok: true, text: "Timer set.", data: {} });
 		};
 
-		const result = await runTurn("Set a timer for ten minutes.");
+		const result = await runTurn("Set a timer until 8 am.");
 
 		expect(result.error).toBe(null);
 		expect(extractStates).toHaveLength(1);
@@ -169,7 +169,7 @@ describe("context disclosure", () => {
 			callback({ ok: true, text: "Timer set.", data: {} });
 		};
 
-		const result = await runTurn("Set a timer for ten minutes.", newThread);
+		const result = await runTurn("Set a timer until 8 am.", newThread);
 
 		expect(result.error).toBe(null);
 		expect(extractStates).toHaveLength(1);
@@ -324,6 +324,150 @@ describe("context disclosure", () => {
 
 		expect(result.error).toBe(null);
 		expect(JSON.stringify(messages)).not.toContain(SENTINEL);
+	});
+
+	it("reuses the preflight decision on a resolved turn instead of routing again", async () => {
+		let routerCalls = 0;
+		let executed = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: false,
+				prompt: prompt,
+				context: "",
+				window: null,
+				queries: [],
+				reference: "",
+				topic: "",
+				place: "",
+				targetKind: "other",
+				polar: false,
+				decision: {
+					kind: "tool",
+					tool: "set_timer",
+					needsSynthesis: false,
+					usesPrior: false,
+					reason: "confident",
+				},
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			routerCalls++;
+			callback(null, {
+				kind: "tool",
+				tool: "get_timers",
+				needsSynthesis: false,
+				usesPrior: false,
+				reason: "confident",
+			});
+		};
+		extract.run = function(tool, state, callback) {
+			callback(null, { args: { duration_seconds: 600 }, issues: [] });
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			executed = name;
+			callback({ ok: true, text: "Timer set.", data: {} });
+		};
+
+		const result = await runTurn("Set a timer until 8 am.");
+
+		expect(result.error).toBe(null);
+		expect(routerCalls).toBe(0);
+		expect(executed).toBe("set_timer");
+	});
+
+	it("routes again when the preflight verdict was low-confidence chat", async () => {
+		let routerCalls = 0;
+		let executed = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				context: "User: Set a timer.\nAssistant: Okay.",
+				window: null,
+				queries: [],
+				reference: "",
+				topic: "",
+				place: "",
+				targetKind: "other",
+				polar: false,
+				decision: {
+					kind: "chat",
+					tool: "set_timer",
+					needsSynthesis: false,
+					usesPrior: true,
+					reason: "low-confidence",
+				},
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			routerCalls++;
+			callback(null, {
+				kind: "tool",
+				tool: "get_timers",
+				needsSynthesis: false,
+				usesPrior: true,
+				reason: "confident",
+			});
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			executed = name;
+			callback({ ok: true, text: "No timers.", data: { timers: [] } });
+		};
+
+		const result = await runTurn("How long is left on it?");
+
+		expect(result.error).toBe(null);
+		expect(routerCalls).toBe(1);
+		expect(executed).toBe("get_timers");
+	});
+
+	it("routes again when the facts need context the decision said was unused", async () => {
+		let routerCalls = 0;
+		let executed = null;
+		resolver.resolve = function(prompt, recent, callback) {
+			callback(null, {
+				needed: true,
+				needsContext: true,
+				prompt: prompt,
+				context: "User: Set a timer.\nAssistant: Okay.",
+				window: null,
+				queries: [],
+				reference: "",
+				topic: "",
+				place: "",
+				targetKind: "other",
+				polar: false,
+				decision: {
+					kind: "tool",
+					tool: "set_timer",
+					needsSynthesis: false,
+					usesPrior: false,
+					reason: "confident",
+				},
+			});
+		};
+		router.decide = function(state, criteria, callback) {
+			routerCalls++;
+			callback(null, {
+				kind: "tool",
+				tool: "get_timers",
+				needsSynthesis: false,
+				usesPrior: true,
+				reason: "confident",
+			});
+		};
+		tools.execute = function(name, args, ctx, callback) {
+			executed = name;
+			callback({ ok: true, text: "No timers.", data: { timers: [] } });
+		};
+
+		const result = await runTurn("How long is left on it?");
+
+		expect(result.error).toBe(null);
+		expect(routerCalls).toBe(1);
+		expect(executed).toBe("get_timers");
 	});
 });
 

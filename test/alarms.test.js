@@ -45,6 +45,25 @@ describe("timer and alarm tools", () => {
 		expect(result.text).toBe("Timer set for 5 minutes.");
 	});
 
+	it("builds a spoken duration timer from the prompt without extraction", () => {
+		const resolveArgs = alarms.setTimer.resolveArgs;
+		expect(resolveArgs({ prompt: "set a timer for 10 minutes" }))
+			.toEqual({ args: { mode: "duration", duration_seconds: 600 } });
+		expect(resolveArgs({ prompt: "set a timer for two hours" }))
+			.toEqual({ args: { mode: "duration", duration_seconds: 7200 } });
+		expect(resolveArgs({ prompt: "set a timer for ten minutes on my phone" }))
+			.toEqual({ args: { mode: "duration", duration_seconds: 600, destination: "phone" } });
+	});
+
+	it("leaves clock, compound, named, and vague timers to the extractor", () => {
+		const resolveArgs = alarms.setTimer.resolveArgs;
+		expect(resolveArgs({ prompt: "set a timer until 8 am" })).toBe(null);
+		expect(resolveArgs({ prompt: "set a timer for 1 hour 30 minutes" })).toBe(null);
+		expect(resolveArgs({ prompt: "set a timer for ten minutes called pasta" })).toBe(null);
+		expect(resolveArgs({ prompt: "set a timer for a few minutes" })).toBe(null);
+		expect(resolveArgs({ prompt: "règle un minuteur de 10 minutes sur ma montre" })).toBe(null);
+	});
+
 	it("computes a timer until a clock time and subtracts the scheduling delay", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0));

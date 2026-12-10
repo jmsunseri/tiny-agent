@@ -988,6 +988,36 @@ function runFastPath(ctx, decision, state, callback) {
     execute({});
 }
 
+// The resolver's combined Clef call already answered the routing questions
+// with the full recent conversation in state, so a resolved turn normally
+// reuses that decision instead of paying for a second router Clef. Reuse is
+// refused only when the resolved facts contradict the decision:
+// - a low-confidence (or unknown-tool) chat verdict is not a decision at all;
+//   the resolved reference/window is exactly what could settle the tool choice.
+// - the resolver says the turn needs prior context but the router said it does
+//   not use prior turns, so extraction/synthesis context could be wrong.
+// - the clock tool ignores places, so a resolved place with no prior use means
+//   this is a referential time question the second pass may divert to chat.
+// A missing decision (resolver error fallback, stubbed resolutions) also falls
+// through to the second pass, as before.
+function preflightStands(decision, resolution) {
+    if (!decision || !resolution) {
+        return false;
+    }
+    if (decision.kind === 'chat' &&
+        (decision.reason === 'low-confidence' || decision.reason === 'unknown-tool')) {
+        return false;
+    }
+    if (decision.kind === 'tool' && decision.usesPrior === false && resolution.needsContext) {
+        return false;
+    }
+    if (decision.kind === 'tool' && decision.tool === 'time' &&
+        resolution.place && !decision.usesPrior) {
+        return false;
+    }
+    return true;
+}
+
 exports.runTurn = function(opts) {
     var done = opts.done || function() {};
     var prompt = String(opts.prompt || '');
@@ -1142,8 +1172,9 @@ exports.runTurn = function(opts) {
             }
 
             // A clean request already has its routing decision from the
-            // resolver's combined Clef call. Only a request that needed facts
-            // reaches the second router pass.
+            // resolver's combined Clef call. A resolved request carries that
+            // same decision through proceed() unless the facts contradicted
+            // it (see preflightStands), so the second Clef pass is the rarity.
             if (preflight) {
                 log.info('router.preflight', {
                     kind: preflight.kind,
@@ -1226,6 +1257,17 @@ exports.runTurn = function(opts) {
             var routerContext = resolution.context ||
                 (resolution.needsContext ? priorContext : '');
             var selected = routerContext;
+            var preflight = preflightStands(resolution.decision, resolution) ?
+                resolution.decision : null;
+            if (resolution.decision && !preflight) {
+                log.info('resolver.reroute', {
+                    kind: resolution.decision.kind,
+                    tool: resolution.decision.tool,
+                    reason: resolution.decision.reason,
+                    needsContext: !!resolution.needsContext,
+                    place: resolution.place || ''
+                });
+            }
             var event = rememberedEvent(resolution);
             if (event) {
                 log.info('event.recall.pending', {
@@ -1243,11 +1285,11 @@ exports.runTurn = function(opts) {
                         return;
                     }
                     proceed(resolution.prompt || prompt, routerContext, selected,
-                        resolution.window, resolution.queries, resolution);
+                        resolution.window, resolution.queries, resolution, preflight);
                 }));
                 return;
             }
-            proceed(resolution.prompt || prompt, routerContext, selected, resolution.window, resolution.queries, resolution);
+            proceed(resolution.prompt || prompt, routerContext, selected, resolution.window, resolution.queries, resolution, preflight);
         });
     }
 
@@ -1272,4 +1314,5 @@ exports.synthesisMessages = synthesisMessages;
 exports.synthesisContext = synthesisContext;
 exports.synthesisPayload = synthesisPayload;
 exports.priorExchange = priorExchange;
+exports.preflightStands = preflightStands;
 exports.sourceCandidates = webResult.sourceCandidates;

@@ -472,8 +472,8 @@ function build(prompt, messages, signal, values) {
 // The router answers the resolution questions in its own Clef call. When it
 // says no resolution is needed, its decision is already the turn's routing
 // decision, so the engine does not need a second Clef pass. When it does need
-// resolution, Clairic extracts the facts and the engine routes again with the
-// resolved state.
+// resolution, Clairic extracts the facts; the engine still reuses this
+// decision unless the facts contradict it, and only then routes again.
 function resolveWithRouter(prompt, recentMessages, callback) {
     var messages = recentMessages || [];
     var context = transcript(messages);
@@ -496,8 +496,8 @@ function resolveWithRouter(prompt, recentMessages, callback) {
         }
         function finish(values) {
             var result = build(prompt, messages, signal, values);
-            // Keep the preflight decision so the engine can fall back to it
-            // when the resolved facts turn out to be inconsistent.
+            // Keep the preflight decision so the engine can reuse it on this
+            // turn (and fall back to it when the facts are inconsistent).
             result.decision = decision;
             log.info('resolver.result', result);
             callback(null, result);

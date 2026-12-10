@@ -95,6 +95,41 @@ describe("weather synthesis payload", () => {
 	});
 });
 
+describe("weather resolveArgs", () => {
+	it("reuses the resolved place without another extraction", () => {
+		expect(weather.weather.resolveArgs({
+			prompt: "weather in Paris tomorrow",
+			resolvedFacts: { place: "Paris", needsContext: false },
+		})).toEqual({ args: { location: "Paris" } });
+	});
+
+	it("treats an empty resolved place as here when the prompt names none", () => {
+		expect(weather.weather.resolveArgs({
+			prompt: "will it rain tomorrow",
+			resolvedFacts: { place: "", needsContext: false },
+		})).toEqual({ args: { location: "" } });
+	});
+
+	it("treats a coordinates place as here instead of geocoding it", () => {
+		expect(weather.weather.resolveArgs({
+			prompt: "what is it like here tomorrow",
+			resolvedFacts: { place: "25.0330, 121.5654", needsContext: false },
+		})).toEqual({ args: { location: "" } });
+	});
+
+	it("falls back to extraction when the place could have been missed", () => {
+		expect(weather.weather.resolveArgs({
+			prompt: "weather in Paris today",
+			resolvedFacts: { place: "", needsContext: false },
+		})).toBe(null);
+		expect(weather.weather.resolveArgs({
+			prompt: "and tomorrow",
+			resolvedFacts: { place: "", needsContext: true },
+		})).toBe(null);
+		expect(weather.weather.resolveArgs({ prompt: "how is it outside" })).toBe(null);
+	});
+});
+
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function pad(value) {

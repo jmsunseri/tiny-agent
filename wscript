@@ -5,6 +5,8 @@
 #
 import os
 import os.path
+import shutil
+import zipfile
 
 top = '.'
 out = 'build'
@@ -22,6 +24,37 @@ def configure(ctx):
     Universal configuration: add your change prior to calling ctx.load('pebble_sdk').
     """
     ctx.load('pebble_sdk')
+
+
+def strip_source_map_from_bundle(bld):
+    # With enableMultiJS the SDK bundler always ships pebble-js-app.js.map in
+    # the .pbw (it was 1.18 MB, over half the stored-uncompressed bundle).
+    # Nothing at install or runtime reads it -- the phone JS engine ignores
+    # the sourceMappingURL comment without devtools attached -- so rewrite
+    # each .pbw without the map entry (and without the now-dangling comment
+    # in its copy of the JS). The map stays in build/ as a symbolication
+    # artifact for the on-disk pebble-js-app.js.
+    for name in sorted(os.listdir(bld.out_dir)):
+        if not name.endswith('.pbw'):
+            continue
+        pbw_path = os.path.join(bld.out_dir, name)
+        with zipfile.ZipFile(pbw_path) as bundle:
+            if 'pebble-js-app.js.map' not in bundle.namelist():
+                continue
+            tmp_path = pbw_path + '.tmp'
+            with zipfile.ZipFile(tmp_path, 'w') as stripped:
+                for entry in bundle.infolist():
+                    if entry.filename == 'pebble-js-app.js.map':
+                        continue
+                    data = bundle.read(entry.filename)
+                    if entry.filename == 'pebble-js-app.js':
+                        data = data.replace(
+                            b'\n//# sourceMappingURL=pebble-js-app.js.map', b'')
+                    info = zipfile.ZipInfo(entry.filename, date_time=entry.date_time)
+                    info.external_attr = entry.external_attr
+                    stripped.writestr(info, data)
+        shutil.move(tmp_path, pbw_path)
+        print(f'Stripped pebble-js-app.js.map from {name}')
 
 
 def build(ctx):
@@ -65,3 +98,4 @@ def build(ctx):
                                          'src/pkjs/**/*.json',
                                          'src/common/**/*.js']),
                    js_entry_file='src/pkjs/index.js')
+    ctx.add_post_fun(strip_source_map_from_bundle)

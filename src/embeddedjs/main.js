@@ -8,6 +8,8 @@ import Wakeup from "pebble/wakeup";
 
 const MAX_MESSAGES = 10;
 const MAX_TEXT = 700;
+const MAX_ATTRIBUTION = 200;
+const MAX_TIMER_TEXT = 128;
 const PROMPT_MAX = 512;
 const COMMAND_TIMEOUT = 30000;
 // How long the settings page may hold the app open when the phone never
@@ -185,6 +187,10 @@ let historyLoading = true;
 let historyError = false;
 let loadingTimer = null;
 let loadingFrame = 0;
+// True only while the last full frame drawn was the loading screen, so the
+// animation interval may repaint just the wave. Any other screen (or the
+// system dictation UI taking over) clears it and the next tick redraws fully.
+let loadingShown = false;
 let historyTimeout = null;
 let items = [];
 let pages = [];
@@ -313,9 +319,33 @@ function measureLine(text, prefix, atStart, font) {
 	return render.getTextWidth(text, useFont);
 }
 
-function consumeLine(text, offset, width, prefix, font) {
-	while (offset < text.length && text[offset] === " ")
-		offset++;
+function skipSpaces(text, index) {
+	while (index < text.length && text[index] === " ")
+		index++;
+	return index;
+}
+
+function wordEnd(text, index) {
+	while (index < text.length && text[index] !== " ")
+		index++;
+	return index;
+}
+
+function finishLine(text, offset, best, lastSpace, overflow) {
+	if (best === offset)
+		best = offset + 1;
+	else if (overflow && lastSpace > offset)
+		best = lastSpace;
+	const line = text.slice(offset, best).trimEnd();
+	return { line, next: skipSpaces(text, best) };
+}
+
+// The original per-character scan, kept for the rare first line whose width
+// cannot hold the bold prefix: there the prefix is measured in the body font
+// until it is complete and in bold once it is, which a bulk word measure
+// cannot reproduce. Widths that small only occur at the round screen's edge.
+function consumeLineByChar(text, offset, width, prefix, font) {
+	offset = skipSpaces(text, offset);
 	if (offset >= text.length)
 		return null;
 	let end = offset;
@@ -333,22 +363,113 @@ function consumeLine(text, offset, width, prefix, font) {
 			lastSpace = end;
 		end++;
 	}
-	if (best === offset)
-		best = offset + 1;
-	else if (overflow && lastSpace > offset)
-		best = lastSpace;
-	const line = text.slice(offset, best).trimEnd();
-	let next = best;
-	while (next < text.length && text[next] === " ")
-		next++;
-	return { line, next };
+	return finishLine(text, offset, best, lastSpace, overflow);
+}
+
+function hasBoldPrefix(text, offset, prefix) {
+	return offset === 0 && !!prefix && text.startsWith(prefix);
+}
+
+// Longest fitting prefix of a word that overflows the line with no earlier
+// space to break at. Prefix widths only grow, so binary search finds the
+// same break as scanning character by character in a handful of measures;
+// this is the spaceless-text path (URLs, CJK runs) where the old code spent
+// one candidate measure per character.
+function hardBreak(text, start, end, used, width, font) {
+	let best = start;
+	let lo = start;
+	let hi = end - 1;
+	while (lo <= hi) {
+		const mid = (lo + hi) >> 1;
+		if (used + render.getTextWidth(text.slice(start, mid + 1), font) <= width) {
+			best = mid + 1;
+			lo = mid + 1;
+		}
+		else
+			hi = mid - 1;
+	}
+	return best;
+}
+
+// Accumulate word and space widths instead of re-measuring a growing
+// candidate per character. Segments are measured in chunks of this many
+// characters so a very long word (a URL, a spaceless CJK run) is never
+// measured far past the overflow point: at 28 pt a line holds only ~5 of
+// the widest glyphs, so a bigger chunk mostly measures text that will be
+// re-measured on the next line anyway. `prefixWidth` is the bold width of
+// `prefix`, measured once by the caller per item rather than per character.
+const MEASURE_CHUNK = 8;
+function consumeLine(text, offset, width, prefix, font, prefixWidth) {
+	offset = skipSpaces(text, offset);
+	if (offset >= text.length)
+		return null;
+	if (hasBoldPrefix(text, offset, prefix) && prefixWidth > width)
+		return consumeLineByChar(text, offset, width, prefix, font);
+	let pos = offset;
+	let used = 0;
+	let best = offset;
+	let lastSpace = -1;
+	let overflow = false;
+	if (hasBoldPrefix(text, offset, prefix)) {
+		used = prefixWidth || 0;
+		pos = prefix.length;
+		best = pos;
+		if (text[pos - 1] === " ")
+			lastSpace = pos - 1;
+	}
+	while (pos < text.length && !overflow) {
+		if (text[pos] === " ") {
+			const runEnd = Math.min(skipSpaces(text, pos), pos + MEASURE_CHUNK);
+			const runWidth = render.getTextWidth(text.slice(pos, runEnd), font);
+			if (used + runWidth <= width) {
+				used += runWidth;
+				lastSpace = runEnd - 1;
+				pos = runEnd;
+				best = pos;
+			}
+			else {
+				overflow = true;
+				const spaceWidth = render.getTextWidth(" ", font);
+				while (pos < runEnd && used + spaceWidth <= width) {
+					used += spaceWidth;
+					lastSpace = pos;
+					pos++;
+					best = pos;
+				}
+			}
+		}
+		else {
+			const end = Math.min(wordEnd(text, pos), pos + MEASURE_CHUNK);
+			const wordWidth = render.getTextWidth(text.slice(pos, end), font);
+			if (used + wordWidth <= width) {
+				used += wordWidth;
+				pos = end;
+				best = pos;
+			}
+			else {
+				overflow = true;
+				if (lastSpace <= offset)
+					best = hardBreak(text, pos, end, used, width, font);
+			}
+		}
+	}
+	return finishLine(text, offset, best, lastSpace, overflow);
 }
 
 // `full` is for a screen with no rail down the side, which can use the whole
-// width instead of stopping short of the sidebar.
+// width instead of stopping short of the sidebar. One shared result object:
+// layout calls this per line and every caller reads it immediately, so a
+// fresh object (and, on round screens, a fresh row array) per call was pure
+// churn. Do not retain the return value.
+const boundsScratch = { left: 0, right: 0, width: 0 };
+
 function safeBounds(y, height, full) {
-	if (!ROUND)
-		return { left: 8, right: (full ? W : W - BAR_W) - 8, width: (full ? W : W - BAR_W) - 16 };
+	if (!ROUND) {
+		boundsScratch.left = 8;
+		boundsScratch.right = (full ? W : W - BAR_W) - 8;
+		boundsScratch.width = (full ? W : W - BAR_W) - 16;
+		return boundsScratch;
+	}
 	const cx = W / 2;
 	const cy = H / 2;
 	const r = W / 2;
@@ -357,7 +478,8 @@ function safeBounds(y, height, full) {
 	const barCx = barLeft + barRadius;
 	let left = 0;
 	let right = W;
-	for (const yy of [y, y + height - 1]) {
+	for (let row = 0; row < 2; row++) {
+		const yy = row === 0 ? y : y + height - 1;
 		const dy = yy - cy;
 		const half = Math.sqrt(Math.max(0, (r * r) - (dy * dy)));
 		left = Math.max(left, cx - half + PAD);
@@ -365,9 +487,16 @@ function safeBounds(y, height, full) {
 		const barEdge = Math.max(barLeft, barCx - barHalf);
 		right = Math.min(right, Math.min(cx + half, full ? W : barEdge) - PAD);
 	}
-	if (right <= left)
-		return { left: cx, right: cx, width: 0 };
-	return { left, right, width: right - left };
+	if (right <= left) {
+		boundsScratch.left = cx;
+		boundsScratch.right = cx;
+		boundsScratch.width = 0;
+		return boundsScratch;
+	}
+	boundsScratch.left = left;
+	boundsScratch.right = right;
+	boundsScratch.width = right - left;
+	return boundsScratch;
 }
 
 function layoutPage(start, collect) {
@@ -377,11 +506,22 @@ function layoutPage(start, collect) {
 	const bottomLimit = H - CONTENT_TOP - (pending ? DOTS_HEIGHT + MESSAGE_GAP : 0);
 	let itemIndex = start.item;
 	let offset = start.offset;
+	// The full item text and its bold prefix width are built once per item
+	// per layout, not once per line: a long message spans many lines and
+	// several pages, and rebuilding a ~700-char string each time dominated
+	// the old per-character measuring this replaces.
+	let cachedIndex = -1;
+	let text = "";
+	let prefixWidth = 0;
 	while (itemIndex < items.length) {
 		const item = items[itemIndex];
 		const itemFont = item.small ? footerFont : bodyFont;
 		const itemLineHeight = item.small ? footerLineHeight : lineHeight;
-		const text = item.prefix + item.text;
+		if (itemIndex !== cachedIndex) {
+			cachedIndex = itemIndex;
+			text = item.prefix + item.text;
+			prefixWidth = item.prefix ? render.getTextWidth(item.prefix, boldFont) : 0;
+		}
 		if (offset >= text.length) {
 			itemIndex++;
 			offset = 0;
@@ -391,7 +531,7 @@ function layoutPage(start, collect) {
 		if (y + itemLineHeight > bottomLimit)
 			return { lines, next: { item: itemIndex, offset } };
 		const bounds = safeBounds(y, itemLineHeight);
-		const consumed = consumeLine(text, offset, bounds.width, item.prefix, itemFont);
+		const consumed = consumeLine(text, offset, bounds.width, item.prefix, itemFont, prefixWidth);
 		if (!consumed) {
 			itemIndex++;
 			offset = 0;
@@ -452,7 +592,10 @@ function rebuildPages(goNewest) {
 	pages = [];
 	let start = { item: 0, offset: 0 };
 	let guard = 0;
-	while (start && guard++ < 200) {
+	// Backstop only: bounded history at the largest font on Emery passes 200
+	// pages with wide glyphs, so the same-start break below is the real stop
+	// and this just bounds a layout that somehow fails to progress.
+	while (start && guard++ < 1000) {
 		pages.push(start);
 		const page = layoutPage(start, false);
 		if (!page.next)
@@ -497,13 +640,25 @@ function drawSidebar(mode) {
 		const radius = diameter / 2;
 		const cx = barLeft + radius;
 		const cy = H / 2;
+		// Consecutive rows with the same left edge are one taller rectangle:
+		// the edge moves slowly, so this draws ~67 rectangles instead of one
+		// per row, with no span table to keep in the chunk pool.
+		let runX = -1;
+		let runY = 0;
 		for (let y = 0; y < H; y++) {
 			const dy = y - cy;
 			const left = cx - Math.sqrt((radius * radius) - (dy * dy));
 			const start = Math.max(barLeft, Math.ceil(left));
-			if (start < W)
-				render.fillRectangle(barColor, start, y, W - start, 1);
+			const x = start < W ? start : -1;
+			if (x !== runX) {
+				if (runX >= 0)
+					render.fillRectangle(barColor, runX, runY, W - runX, y - runY);
+				runX = x;
+				runY = y;
+			}
 		}
+		if (runX >= 0)
+			render.fillRectangle(barColor, runX, runY, W - runX, H - runY);
 	}
 	else {
 		render.fillRectangle(barColor, W - BAR_W, 0, BAR_W, H);
@@ -579,17 +734,39 @@ function drawPageAt(index, offset) {
 	return page;
 }
 
+function fitsWithTail(value, length, tail, font, maxWidth) {
+	return render.getTextWidth(value.slice(0, length) + tail, font) <= maxWidth;
+}
+
+// Longest prefix that fits with `tail` appended, by binary search: widths
+// only grow as the prefix does, so this finds the same cut as trimming one
+// character at a time without re-measuring the whole string per character.
+function longestFitting(value, tail, font, maxWidth) {
+	let best = 1;
+	let lo = 1;
+	let hi = value.length;
+	while (lo <= hi) {
+		const mid = (lo + hi) >> 1;
+		if (fitsWithTail(value, mid, tail, font, maxWidth)) {
+			best = mid;
+			lo = mid + 1;
+		}
+		else
+			hi = mid - 1;
+	}
+	return best;
+}
+
 function fitText(text, font, maxWidth) {
-	let value = String(text || "");
+	const value = String(text || "");
 	if (render.getTextWidth(value, font) <= maxWidth)
 		return value;
 	// A cut question keeps its mark, so a clipped title still reads as a
 	// question rather than as a statement.
 	const last = value.trim().slice(-1);
 	const tail = (last === "?" || last === "!") ? "..." + last : "...";
-	while (value.length > 1 && render.getTextWidth(value + tail, font) > maxWidth)
-		value = value.slice(0, -1);
-	return value.replace(/[\s.,;:]+$/, "") + tail;
+	const cut = value.length > 1 ? longestFitting(value, tail, font, maxWidth) : 1;
+	return value.slice(0, cut).replace(/[\s.,;:]+$/, "") + tail;
 }
 
 // The alert icon is drawn rather than baked: a resource bitmap carries its own
@@ -718,6 +895,12 @@ function dismissAlert() {
 // reads as the same app rather than a second screen.
 
 const DIALOG_MAX_OPTIONS = 8;
+// The phone already clips to 40/28 (see pkjs action-dialog.js); these watch
+// caps are the same bound again at the display side, so a buggy phone payload
+// cannot make fitText measure an unbounded label on every redraw. Keys and
+// the dialog id are left alone: they are never measured, only echoed back.
+const DIALOG_MAX_TITLE = 128;
+const DIALOG_MAX_LABEL = 128;
 const DIALOG_GAP = 5;
 
 // Dialog geometry lives in module state: a fresh object per redraw costs more
@@ -737,7 +920,7 @@ function layoutDialog() {
 	dlgLines = [];
 	let offset = 0;
 	while (dlgLines.length < 2 && offset < title.length) {
-		const used = consumeLine(title, offset, width, "", boldFont);
+		const used = consumeLine(title, offset, width, "", boldFont, 0);
 		if (!used)
 			break;
 		dlgLines.push(fitText(used.line, boldFont, width));
@@ -807,7 +990,7 @@ function showDialog(raw) {
 	for (const option of action.options) {
 		if (!option || typeof option.key !== "string" || typeof option.label !== "string")
 			continue;
-		options.push({ key: option.key, label: option.label });
+		options.push({ key: option.key, label: option.label.slice(0, DIALOG_MAX_LABEL) });
 		if (options.length === DIALOG_MAX_OPTIONS)
 			break;
 	}
@@ -826,7 +1009,7 @@ function showDialog(raw) {
 		Vibes.shortPulse();
 	dialog = {
 		id: action.id,
-		title: String(action.title || ""),
+		title: String(action.title || "").slice(0, DIALOG_MAX_TITLE),
 		options,
 		selected: Math.max(0, Math.min(Number(action.selected) || 0, options.length - 1)),
 		top: 0,
@@ -892,6 +1075,17 @@ function drawLoading() {
 	drawWave((CONTENT_W >> 1) - 14, H >> 1, 5, loadingFrame, 6);
 	render.clip();
 	render.end();
+	loadingShown = true;
+}
+
+// Repaint only the wave's box, as the thinking dots do, instead of the whole
+// screen (sidebar scanlines included) ten times a second. The box covers
+// every phase: radius 5 plus a lift of at most 3 over the three dots.
+function drawLoadingFrame() {
+	const x = (CONTENT_W >> 1) - 14;
+	repaint(x - 7, (H >> 1) - 10, 48, 21, function() {
+		drawWave(x, H >> 1, 5, loadingFrame, 6);
+	});
 }
 
 function drawHistoryError() {
@@ -910,12 +1104,16 @@ function startLoadingAnimation() {
 		if (!historyLoading || history.length || alert || dictating || dictationSettleRemaining())
 			return;
 		loadingFrame = (loadingFrame + 1) % 6;
-		drawLoading();
+		if (loadingShown)
+			drawLoadingFrame();
+		else
+			drawLoading();
 	}, 100);
 }
 
 function stopLoadingAnimation() {
 	loadingTimer = stopTI(loadingTimer);
+	loadingShown = false;
 }
 
 function finishHistoryWait(timedOut) {
@@ -935,6 +1133,7 @@ function finishHistoryWait(timedOut) {
 
 function draw() {
 	transitionTimer = stopTO(transitionTimer);
+	loadingShown = false;
 	if (alert) {
 		drawAlert();
 		return;
@@ -1071,7 +1270,7 @@ function appendMessage(role, text, attribution) {
 		at: Date.now(),
 	};
 	if (attribution)
-		entry.attribution = String(attribution).slice(0, 200);
+		entry.attribution = String(attribution).slice(0, MAX_ATTRIBUTION);
 	pushHistory(entry);
 	refreshHistory(true);
 }
@@ -1211,17 +1410,28 @@ function handleReply(text, isError, attribution) {
 	flushQueuedPrompts();
 }
 
+function isWholeNumber(value) {
+	return typeof value === "number" && Math.floor(value) === value;
+}
+
+// The phone sends sequential indices for the one turn it syncs, but the
+// index is still phone-supplied: an out-of-range one would leave a sparse
+// array whose length handleHistoryDone then iterates. Bound it against the
+// declared total and the number of messages this watch retains, and cap the
+// strings exactly as the append path does.
 function handleHistoryItem(raw) {
 	const item = parseObj(raw);
-	if (!item || typeof item.i !== "number" || typeof item.n !== "number")
+	if (!item || !isWholeNumber(item.i) || !isWholeNumber(item.n))
+		return;
+	if (item.n < 1 || item.n > MAX_MESSAGES || item.i < 0 || item.i >= item.n)
 		return;
 	if (!incomingHistory || incomingHistory.total !== item.n)
 		incomingHistory = { total: item.n, items: [] };
 	incomingHistory.items[item.i] = {
 		role: item.role === "user" ? "user" : "assistant",
-		text: String(item.text || ""),
-		attribution: String(item.attribution || ""),
-		at: item.at || 0,
+		text: String(item.text || "").slice(0, MAX_TEXT),
+		attribution: String(item.attribution || "").slice(0, MAX_ATTRIBUTION),
+		at: typeof item.at === "number" && isFinite(item.at) ? item.at : 0,
 	};
 }
 
@@ -1244,10 +1454,35 @@ function handleHistoryDone() {
 	flushQueuedPrompts();
 }
 
+function themeChanged(previous) {
+	for (const key of THEME_KEYS) {
+		if (validColor(previous[key], DEFAULTS[key]) !== settings[key])
+			return true;
+	}
+	return false;
+}
+
+function settingsChanged(previous) {
+	for (const key in settings) {
+		if (previous[key] !== settings[key])
+			return true;
+	}
+	return false;
+}
+
 function handleSettings(raw) {
 	const incoming = parseObj(raw);
 	if (!incoming)
 		return;
+	// The phone re-sends the same settings on every launch and config-page
+	// close. Rebuilding fonts and re-laying-out the whole conversation for
+	// an identical sync is the most expensive thing this handler can do, so
+	// compare first: only an effective font-size, theme-colour, or hint
+	// change earns the relayout. Behaviour-only fields (vibration, confirm,
+	// autoClose, configOpen) update in place below regardless.
+	const previous = settings;
+	const previousFontSize = fontSize();
+	const previousHint = hintVisible();
 	settings = Object.assign({}, DEFAULTS, incoming);
 	for (const key of THEME_KEYS)
 		settings[key] = validColor(settings[key], DEFAULTS[key]);
@@ -1258,10 +1493,12 @@ function handleSettings(raw) {
 		? Math.max(0, Math.round(autoClose))
 		: DEFAULTS.autoClose;
 	settings.configOpen = settings.configOpen === true;
-	saveJson(SETTINGS_KEY, settings);
+	if (settingsChanged(previous))
+		saveJson(SETTINGS_KEY, settings);
 	if (!settings.configured && !history.length)
 		setupHintShown = true;
-	applyTheme();
+	if (previousFontSize !== fontSize() || themeChanged(previous) || previousHint !== hintVisible())
+		applyTheme();
 	// A settings sync is not activity, so it must not push the idle clock out.
 	// It refreshes the settings-page hold while that page is open, and replaces
 	// the hold with the real clock once the page reports itself closed.
@@ -1288,6 +1525,9 @@ function endDictation() {
 		return;
 	dictating = false;
 	dictationEndedAt = Date.now();
+	// The system dictation screen owned the display in between, so the next
+	// loading tick must redraw the full screen rather than repaint the wave.
+	loadingShown = false;
 }
 
 let dictation = null;
@@ -1374,7 +1614,6 @@ function sendPrompt(text) {
 	startDots();
 	expectReply();
 	send("Prompt", text);
-	saveCachedHistory();
 }
 
 function cancelPending() {
@@ -1435,8 +1674,8 @@ function scheduleItem(command, target) {
 	const timer = {
 		kind: kindOf(command),
 		target,
-		title: command.title || "",
-		sub: command.sub || "",
+		title: String(command.title || "").slice(0, MAX_TIMER_TEXT),
+		sub: String(command.sub || "").slice(0, MAX_TIMER_TEXT),
 		wakeupId,
 	};
 	timers.push(timer);

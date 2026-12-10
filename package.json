@@ -38,6 +38,7 @@
     "eval:notes:i18n": "node tools/eval/notes-i18n-check.mjs",
     "catalog": "node tools/eval/catalog.mjs",
     "test:boot": "bash tools/boot-smoke.sh",
+    "test:watch": "node tools/ui-preview/layout-check.mjs",
     "ui:preview": "node tools/ui-preview/capture.mjs"
   },
   "dependencies": {

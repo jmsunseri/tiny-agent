@@ -114,6 +114,33 @@ anything the runtime does for real — and text is close rather than exact,
 because the mock measures with `mocks/commodetto/advances.json` while the PNG is
 drawn with a desktop font. Judge layout here, not kerning.
 
+### Layout equivalence and measuring budgets (manual)
+
+`tools/ui-preview/layout-check.mjs` boots the watch app against the same
+mocks, drives it with maximum-length histories, dialogs, settings syncs and
+malformed phone payloads, and records every page's draw calls plus how much
+text measuring each step cost (`render.getTextWidth` calls and characters).
+Use it before and after a change to wrapping, pagination, fonts or screens:
+
+```sh
+node tools/ui-preview/layout-check.mjs --record build/watch-goldens  # unmodified tree
+# ...make the change...
+node tools/ui-preview/layout-check.mjs --compare build/watch-goldens
+```
+
+Compare flags any text, position, colour or geometry change, page by page;
+fill rectangles are compared by covered pixels, so re-splitting the round
+sidebar's scanlines is not a diff. An intentional layout change will diff —
+that is the point: read the listed steps, confirm the new frames are the
+intended ones, then re-record. Goldens stay in `build/` (gitignored); they
+are not committed.
+
+`pnpm test:watch` runs the assertion mode (~20 s): page count and measuring
+budget for a maximum history at 28 pt, dialog redraw, identical-settings
+no-op, partial loading repaint, and abusive-payload bounds. Record/compare
+traverse every page with real sleeps pacing the flip animation, so they are
+before/after tools to run by hand, not gates in `pnpm test`.
+
 ## Drawing rules
 
 - Every `render.begin()` must be matched by `render.end()`, and every

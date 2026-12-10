@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- **Watch layout measures each word once, and the watch re-bounds what the
+  phone sends.** `consumeLine` used to slice and re-measure a growing
+  candidate for every character, and `layoutPage` rebuilt each message's
+  full text on every line, so one full-history layout spent ~9k text measures
+  and ~500k copied characters. It now accumulates word widths (in short
+  chunks, so spaceless runs still break by binary search), builds each item's
+  text and bold-prefix width once per layout, and shares one bounds object
+  instead of allocating per line; `fitText` binary-searches its cut instead
+  of trimming a character at a time. The drawing is unchanged — verified by
+  diffing recorded draw calls before and after across both screens, every
+  font step, and prose, wide-glyph, long-word, CJK, and multi-space histories
+  — while a maximum-history rebuild measures ~2–4× fewer times. The same pass
+  removes three redundancies (the history cache was saved twice per prompt,
+  an unchanged settings sync rebuilt all fonts and re-laid-out the whole
+  conversation, and the loading wave repainted the full screen — sidebar
+  scanlines included — ten times a second; it now repaints only its own box,
+  and the round sidebar merges equal-edge rows into taller rectangles),
+  raises the silent 200-page pagination guard that wide-glyph text at 28 pt
+  on Emery could actually reach, and bounds the phone-supplied strings and
+  history indices at the watch boundary (`handleHistoryItem` now requires a
+  whole-number index inside the declared total and caps text/attribution like
+  the append path; dialog titles/labels and timer text are capped), which
+  the phone-side code already guarantees but the watch no longer trusts.
+
+
 - **Web fact extraction is bounded per turn.** The time-facts path walked up to
   five controller-ranked candidates per search cycle, each a serial Clairic
   call, and re-searches and the page read spent the same again. It now attempts

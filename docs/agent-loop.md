@@ -197,7 +197,8 @@ and never makes a second router call.
    (is this a yes/no question?). “Capital of Australia” is clean; “weather
    today” and “what time is that in Taipei?” are not.
 2. If resolution is needed, Clairic extracts the grounded facts: the relative
-   window (`today`, `tomorrow`, `tonight`, `this_week`, `next`), an explicit
+   window (`today`, `tomorrow`, `tonight`, `this_week`, `next`), a named
+   weekday (`sunday` … `saturday`) when the day is the window, an explicit
    date, a place, the thing a pronoun refers to, the topic, and the target
    value type. The previous transcript is included only when the preflight
    answered `needs_context`; a relative-time-only request extracts from the

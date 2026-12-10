@@ -73,7 +73,28 @@ function make(kind, start, duration, offset) {
     return window;
 }
 
-function build(kind, date, now, offset) {
+// The weekday name comes from the model as a grounded enum, so this only
+// validates it. No word list of user text; the language lives in the decoder.
+function weekdayIndex(name) {
+    var value = String(name || '').toLowerCase().replace(/^\s+|\s+$/g, '');
+    for (var i = 0; i < DAYS.length; i++) {
+        if (DAYS[i].toLowerCase() === value) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// The coming occurrence of a weekday, counting today when the name matches:
+// on a Thursday, "this Sunday" is the Sunday three days out, and on a Sunday
+// "this Sunday" is today.
+function weekdayStart(weekday, now, offset) {
+    var start = localDayStart(now, offset);
+    var today = new Date(start + offset * 60000).getUTCDay();
+    return start + ((weekday - today + 7) % 7) * DAY_MS;
+}
+
+function build(kind, date, now, offset, weekday) {
     var text = String(kind || '').toLowerCase().replace(/^\s+|\s+$/g, '');
     if (date) {
         var parts = String(date).split('-');
@@ -82,6 +103,15 @@ function build(kind, date, now, offset) {
                 offset * 60000;
             return make('date', start, DAY_MS, offset);
         }
+    }
+    var named = weekdayIndex(weekday);
+    // A named weekday only names the window when the decoder did not already
+    // read a day word: "tomorrow" is Monday's Friday, not "the coming Friday".
+    var relativeDay = text === 'today' || text === 'day' || text === 'tomorrow' ||
+        text === 'yesterday' || text === 'tonight' || text === 'evening' ||
+        text === 'this_week' || text === 'this week' || text === 'week';
+    if (named >= 0 && !relativeDay) {
+        return make('weekday', weekdayStart(named, now, offset), DAY_MS, offset);
     }
     var dayStart = localDayStart(now, offset);
     if (text === 'today' || text === 'day') {
@@ -147,7 +177,8 @@ function queries(base, window) {
     }
     var perDate = window.kind === 'today' || window.kind === 'tomorrow' ||
         window.kind === 'yesterday' || window.kind === 'tonight' ||
-        window.kind === 'date' || window.kind === 'next';
+        window.kind === 'date' || window.kind === 'next' ||
+        window.kind === 'weekday';
     if (!perDate) {
         return [base];
     }

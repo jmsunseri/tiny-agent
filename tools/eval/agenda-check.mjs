@@ -243,7 +243,18 @@ function tomorrowAt(hour, minute) {
     return date.getTime();
 }
 
+// The coming occurrence of a weekday, counting today when it matches.
+function comingWeekdayAt(weekday, hour, minute) {
+    const date = new Date();
+    date.setDate(date.getDate() + ((weekday - date.getDay() + 7) % 7));
+    date.setHours(hour, minute || 0, 0, 0);
+    return date.getTime();
+}
+
 function startOf(item) {
+    if (typeof item.weekdayHour === 'number') {
+        return comingWeekdayAt(item.weekday || 0, item.weekdayHour, item.weekdayMinute);
+    }
     if (typeof item.tomorrowHour === 'number') {
         return tomorrowAt(item.tomorrowHour, item.tomorrowMinute);
     }

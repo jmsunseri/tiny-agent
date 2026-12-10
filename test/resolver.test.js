@@ -109,6 +109,28 @@ describe("resolver", () => {
 		expect(new Date(values.window.end).toISOString()).toBe("2026-11-30T16:00:00.000Z");
 	});
 
+	it("builds a weekday window from the named day", async () => {
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			expect(fields.weekday).toBeTruthy();
+			callback(null, {
+				answers: {
+					window: { type: "text", value: "none" },
+					date: { type: "date", value: null },
+					weekday: { type: "enum", value: "sunday" },
+					place: { type: "text", value: null },
+					reference: { type: "text", value: "" },
+					topic: { type: "text", value: "calendar" },
+				},
+			});
+		});
+		const values = await new Promise(resolve => {
+			resolver.facts("what's on my calendar for this Sunday", "", (err, value) => resolve(value));
+		});
+		expect(values.window.kind).toBe("weekday");
+		expect(values.window.label.startsWith("Sunday, ")).toBe(true);
+		expect(values.window.end - values.window.start).toBe(86400000);
+	});
+
 	it("builds a deterministic query base from the reference and topic", () => {
 		expect(resolver.queryBase({
 			reference: "New Orleans Pelicans",

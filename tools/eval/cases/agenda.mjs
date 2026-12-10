@@ -2,9 +2,27 @@
 // get_agenda tool with live Clef against a stubbed Calendar plugin and seeded
 // local reminders. Fixture times are relative to the run:
 //   tomorrowHour  local hour on the next local day (a "tomorrow" window)
+//   weekdayHour   local hour on the coming `weekday` (0 = Sunday)
 //   inMinutes     minutes from now (no window)
 // A case with `control` only checks routing and never executes a tool.
 export const AGENDA = [
+    {
+        id: 'ag-calendar-sunday',
+        prompt: "what's on my calendar for this Sunday",
+        expectTool: 'get_agenda',
+        expectType: 'all',
+        expectWindow: 'weekday',
+        remind: [],
+        calendar: [
+            { title: 'Family lunch', weekdayHour: 11 },
+            { title: 'Dentist', weekday: 3, weekdayHour: 15 },
+        ],
+        expectItems: 1,
+        expectCalendarCalls: 1,
+        expectContains: ['Family lunch'],
+        expectAbsent: ['Dentist', 'Which event?'],
+        expect: 'a named weekday answers only that day, without a picker',
+    },
     {
         id: 'ag-calendar-tomorrow',
         prompt: "what's on my calendar tomorrow",

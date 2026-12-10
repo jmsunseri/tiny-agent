@@ -29,6 +29,11 @@ var FACTS = {
         type: 'date',
         instructions: 'An explicit date the user names, if any. Leave empty when the date comes from a relative word like today or tomorrow.'
     },
+    weekday: {
+        type: 'enum',
+        enum: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+        instructions: 'The weekday the user names as the window, for example "this Sunday" or "on Friday". Leave empty when the request uses another time word such as today, tomorrow, tonight, or this week, and when no weekday is named.'
+    },
     place: {
         type: 'text',
         instructions: 'The place the user means, resolving "here" using the user location. Leave empty if no place is needed.'
@@ -113,7 +118,8 @@ function facts(prompt, context, callback) {
             priorSubject: usablePrior(answers.prior_subject),
             relation: normalizeRelation(answers.relation && answers.relation.value),
             topic: usable(answers.topic, 0.4),
-            window: timeWindow.build(kind, date, Date.now(), offset)
+            window: timeWindow.build(kind, date, Date.now(), offset,
+                answers.weekday && answers.weekday.value)
         });
     });
 }

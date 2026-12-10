@@ -63,4 +63,38 @@ describe("absolute time windows", () => {
 			"New Orleans Pelicans game start time December 1 2026",
 		]);
 	});
+
+	it("turns a named weekday into its coming local day", () => {
+		// NOW is Monday, November 30, 2026 in the user's zone.
+		const window = timeWindow.build("none", null, NOW, OFFSET, "sunday");
+		expect(window.kind).toBe("weekday");
+		expect(new Date(window.start).toISOString()).toBe("2026-12-05T16:00:00.000Z");
+		expect(new Date(window.end).toISOString()).toBe("2026-12-06T16:00:00.000Z");
+		expect(window.label).toBe("Sunday, December 6, 2026");
+	});
+
+	it("counts today when the named weekday is today", () => {
+		const window = timeWindow.build("none", null, NOW, OFFSET, "monday");
+		expect(new Date(window.start).toISOString()).toBe("2026-11-29T16:00:00.000Z");
+	});
+
+	it("keeps a relative day word over a weekday the decoder also filled", () => {
+		// "any events tomorrow?" can come back with window=tomorrow and
+		// weekday=tuesday; the day word is the user's window.
+		const window = timeWindow.build("tomorrow", null, NOW, OFFSET, "tuesday");
+		expect(window.kind).toBe("tomorrow");
+		expect(new Date(window.start).toISOString()).toBe("2026-11-30T16:00:00.000Z");
+	});
+
+	it("ignores a weekday that is not a day name", () => {
+		expect(timeWindow.build("none", null, NOW, OFFSET, "someday")).toBe(null);
+	});
+
+	it("searches the named weekday's dates", () => {
+		const window = timeWindow.build("none", null, NOW, OFFSET, "sunday");
+		expect(timeWindow.queries("Dentist {DATE}", window)).toEqual([
+			"Dentist December 5 2026",
+			"Dentist December 6 2026",
+		]);
+	});
 });

@@ -93,7 +93,7 @@ var AGENDA_LIMIT = 4;
 // The built-in Calendar plugin serves a short window (about eight days). A
 // request beyond it is left to the reminder half and the web tools.
 var CALENDAR_HORIZON_MS = 8 * 24 * 60 * 60 * 1000;
-var SINGLE_DAY = { today: true, tomorrow: true, tonight: true, date: true, now: true };
+var SINGLE_DAY = { today: true, tomorrow: true, tonight: true, date: true, now: true, weekday: true };
 
 // Extra tokens that carry no distinguishing meaning in an agenda question.
 // The shared matcher keeps the notes vocabulary; these cover calendar nouns
@@ -266,7 +266,7 @@ function windowWord(window) {
     if (window.kind === 'next') {
         return 'coming up';
     }
-    if (window.kind === 'date') {
+    if (window.kind === 'date' || window.kind === 'weekday') {
         return 'on ' + window.label;
     }
     return window.kind;
@@ -346,9 +346,9 @@ function focusLabel(item) {
 
 /**
  * Resolve a specific-event reference with the shared matcher. A clear winner
- * is used directly; a tie or a weak match returns the candidates so the tool
- * can ask which one instead of guessing. Title is the primary signal, with the
- * raw location as a secondary one.
+ * is used directly; a tie returns the candidates so the tool can ask which one
+ * instead of guessing. A focus that matches nothing is not a tie: the caller
+ * answers the window's list rather than offering unrelated events to pick from.
  */
 function chooseFocus(items, focus) {
     var ranked = match.rank(focus, items, function(item) {
@@ -358,7 +358,7 @@ function chooseFocus(items, focus) {
         if (items.length === 1) {
             return { item: items[0], ambiguous: false };
         }
-        return { item: null, ambiguous: true, candidates: items };
+        return { item: null, ambiguous: false };
     }
     var best = ranked[0];
     var clear = best.score >= match.MATCH_THRESHOLD &&
@@ -438,8 +438,10 @@ function getAgenda(args, ctx, callback) {
                 });
                 return;
             }
-            selected = [choice.item];
-            showLocation = true;
+            if (choice.item) {
+                selected = [choice.item];
+                showLocation = true;
+            }
         }
         if (!selected.length) {
             if (type === 'reminders') {

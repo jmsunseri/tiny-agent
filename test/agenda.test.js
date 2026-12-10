@@ -248,6 +248,47 @@ describe("agenda tool", () => {
 		expect(result.text).not.toContain("123 Main St");
 	});
 
+	it("answers a named weekday from that day's events only", async () => {
+		lib.all = () => [];
+		const offset = -new Date().getTimezoneOffset();
+		const window = timeWindow.build("none", null, Date.now(), offset, "sunday");
+		installBridge([
+			instance("Standup", window.start - 86400000, { id: 1 }),
+			instance("Family lunch", window.start + 11 * 3600000, { id: 2 }),
+			instance("Dentist", window.start + 2 * 86400000, { id: 3 }),
+		]);
+		const result = await run({ type: "all" }, {
+			timeWindow: window,
+			resolvedFacts: { reference: "Sunday" },
+			ask: () => {
+				throw new Error("no picker for a weekday list");
+			},
+		});
+		expect(result.text).toContain("Family lunch");
+		expect(result.text).not.toContain("Standup");
+		expect(result.text).not.toContain("Dentist");
+		expect(result.text).not.toContain("Which event?");
+	});
+
+	it("answers the window's list when the focus matches nothing", async () => {
+		lib.all = () => [];
+		const start = Date.now() + 3600000;
+		installBridge([
+			instance("Standup", start, { id: 1 }),
+			instance("Brunch", start + 3600000, { id: 2 }),
+		]);
+		const result = await run({ type: "all" }, {
+			resolvedFacts: { reference: "Sunday" },
+			ask: () => {
+				throw new Error("a focus that matches nothing must not open a picker");
+			},
+		});
+		expect(result.text).toContain("2 events");
+		expect(result.text).toContain("Standup");
+		expect(result.text).toContain("Brunch");
+		expect(result.data.items).toHaveLength(2);
+	});
+
 	it("asks which event when the focus matches more than one", async () => {
 		lib.all = () => [];
 		const start = Date.now() + 3600000;

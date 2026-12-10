@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OUT_DIR, die } from './config.mjs';
 import {
-    QUESTIONS, MULTI, CONTEXT, WEATHER, CONVERT, TIMER, AGENDA, FIND_PHONE,
+    QUESTIONS, MULTI, CONTEXT, WEATHER, TIMER, AGENDA, FIND_PHONE,
     MESSAGES, SMART_HOME, PAIRS, SCOPES, CALC, NEARBY, DIRECTIONS,
 } from './cases.mjs';
 import { CLEAN, EDIT, SCENARIOS } from './notes-cases.mjs';
@@ -354,7 +354,6 @@ indexCases('question', QUESTIONS);
 indexCases('multi', MULTI);
 indexCases('context', CONTEXT);
 indexCases('weather', WEATHER);
-indexCases('convert', CONVERT);
 indexCases('timer', TIMER);
 indexCases('agenda', AGENDA);
 indexCases('find-phone', FIND_PHONE);
@@ -527,7 +526,7 @@ function isFollowUpCase(entry, stage) {
     // Words like "that" in "text Sarah that I'm late" are grammar, not a
     // follow-up reference. Only use the pronoun cue for free-form chat cases.
     var actionKinds = {
-        messages: true, 'find-phone': true, timer: true, agenda: true, convert: true,
+        messages: true, 'find-phone': true, timer: true, agenda: true,
         weather: true, nearby: true, directions: true, 'smart-home': true,
     };
     if (actionKinds[kind]) return false;
@@ -539,11 +538,6 @@ function needsLocation(entry) {
     var tool = entry.expected && entry.expected.expectTool;
     return kind === 'weather' || kind === 'nearby' || kind === 'directions' ||
         tool === 'weather' || tool === 'location' || tool === 'directions';
-}
-
-function needsUnits(entry) {
-    return (entry.caseKind || '') === 'convert' ||
-        (entry.expected && entry.expected.expectTool === 'convert');
 }
 
 function needsWindow(entry) {
@@ -606,14 +600,6 @@ function stateGaps(stage, entry) {
             code: 'no-location',
             label: 'no location',
             detail: 'The tool needs a position, but the state says none is available.',
-            severity: 'warn',
-        });
-    }
-    if (!controller && needsUnits(entry) && /preferred units: not specified/.test(text)) {
-        gaps.push({
-            code: 'no-units',
-            label: 'units not specified',
-            detail: 'A unit conversion was requested, but the state has no preferred units.',
             severity: 'warn',
         });
     }
@@ -1160,63 +1146,6 @@ function timerEntries(file, data) {
     return entries;
 }
 
-function convertEntries(file, data) {
-    var entries = [];
-    var cases = data.cases || [];
-    for (var i = 0; i < cases.length; i++) {
-        var row = cases[i];
-        var extracted = row.extracted || {};
-        var args = extracted.args || {};
-        var metrics = [
-            { label: 'Tool', value: row.tool || '-' },
-            { label: 'From', value: row.from || '-' },
-            { label: 'To', value: row.to || '-' },
-            { label: 'Value', value: row.value == null ? '-' : String(row.value) },
-            { label: 'Result', value: row.result == null ? '-' : String(row.result) },
-            { label: 'Calls', value: row.clef + ' Clef / ' + row.clairicCalls + ' Clairic' },
-            { label: 'Time', value: row.ms + ' ms' },
-        ];
-        var failureText = row.failures && row.failures.length ? row.failures.join('\n') : '';
-        var traceText = weatherTraceText(row.traces || []);
-        var extractedText = row.extracted ?
-            ('amount=' + (args.amount || '-') + ' from=' + (args.from || '-') +
-                ' to=' + (args.to || '-') +
-                (extracted.issues && extracted.issues.length ?
-                    ' issues=' + extracted.issues.map(function(issue) { return issue.field; }).join(',') : '')) : '';
-        entries.push({
-            key: file + ':' + row.id,
-            kind: 'convert',
-            source: file,
-            model: '',
-            effort: '',
-            generatedAt: data.generatedAt || '',
-            title: (row.id || 'convert') + ' — ' + (row.prompt || ''),
-            subtitle: row.expect || '',
-            prompt: row.prompt || '',
-            caseId: row.id,
-            caseKind: 'convert',
-            failures: row.failures || [],
-            extracted: row.extracted || null,
-            result: row.failures && row.failures.length ? 'fail' :
-                (row.error && !row.expectedError ? 'error' : 'pass'),
-            promptBlocks: [{ label: 'Prompt', text: row.prompt || '' }],
-            responseBlocks: [{ label: 'Reply', text: row.reply || row.error || '', meta: {} }],
-            extraBlocks: [
-                row.expect ? { label: 'Expected', text: row.expect } : null,
-                failureText ? { label: 'Failures', text: failureText } : null,
-                extractedText ? { label: 'Extracted arguments', text: extractedText } : null,
-                traceText ? { label: 'Live Clef / Clairic', text: traceText } : null,
-            ].filter(Boolean),
-            metrics: metrics,
-            stages: stagesFromTraces(row.traces),
-            executedTools: row.tool ? [row.tool] : [],
-            trace: null,
-            raw: null,
-        });
-    }
-    return entries;
-}
-
 function messagesEntries(file, data) {
     var entries = [];
     var cases = data.cases || [];
@@ -1608,15 +1537,6 @@ export function normalizeReport(file, data) {
             entries: timerEntries(file, data),
         };
     }
-    if (data && data.family === 'convert' && data.cases && data.cases.length) {
-        return {
-            kind: 'convert',
-            model: '',
-            effort: '',
-            generatedAt: data.generatedAt || '',
-            entries: convertEntries(file, data),
-        };
-    }
     if (data && data.family === 'agenda' && data.cases && data.cases.length) {
         return {
             kind: 'agenda',
@@ -1850,7 +1770,7 @@ export function collectDashboard(outDir) {
             }
             continue;
         }
-        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|convert-report|timer-report|agenda-report|events-report|nearby-report|directions-report|messages-report|find-phone-report|smart-home-report)\.json$/.test(file)) {
+        if (/^(e2e-report|preflight-report|router-report|router-multi-report|weather-report|timer-report|agenda-report|events-report|nearby-report|directions-report|messages-report|find-phone-report|smart-home-report)\.json$/.test(file)) {
             var runData = readJson(full);
             if (runData && !runData.family) {
                 if (file === 'nearby-report.json') runData.family = 'nearby';

@@ -136,40 +136,6 @@ describe("agent engine", () => {
 
 });
 
-describe("convert fast path", () => {
-	it("extracts the amount and units with Clairic, then computes locally", async () => {
-		setClaySettings({ CF_ACCOUNT_ID: "account", CF_API_TOKEN: "token" });
-		history.clear();
-		stub(router, {
-			decide: function(state, criteria, callback) {
-				callback(null, {
-					kind: "tool",
-					tool: "convert",
-					reason: "confident",
-					needsSynthesis: false,
-					usesPrior: false,
-				});
-			},
-		});
-		const clairic = vi.fn((state, fields, referenceDate, callback) => {
-			callback(null, {
-				answers: {
-					amount: { value: "5", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-					from: { value: "miles", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-					to: { value: "km", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-				},
-			});
-		});
-		stub(cloudflare, { clairic });
-		stub(location, { isReady: () => true });
-
-		const result = await turn(engine, { prompt: "5 miles to km" });
-
-		expect(result).toEqual({ error: null, text: "5 mi is 8.047 km." });
-		expect(clairic).toHaveBeenCalledTimes(1);
-	});
-});
-
 describe("location concurrency", () => {
 	it("does not block a turn on a pending position fix", async () => {
 		setClaySettings({ CF_ACCOUNT_ID: "account", CF_API_TOKEN: "token" });
@@ -178,31 +144,22 @@ describe("location concurrency", () => {
 			decide: function(state, criteria, callback) {
 				callback(null, {
 					kind: "tool",
-					tool: "convert",
+					tool: "time",
 					reason: "confident",
 					needsSynthesis: false,
 					usesPrior: false,
 				});
 			},
 		});
-		const clairic = vi.fn((state, fields, referenceDate, callback) => {
-			callback(null, {
-				answers: {
-					amount: { value: "5", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-					from: { value: "miles", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-					to: { value: "km", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-				},
-			});
-		});
-		stub(cloudflare, { clairic });
 		// The fix starts at turn start and never lands during the test; the
-		// turn must still complete because convert needs no position.
+		// turn must still complete because the clock needs no position.
 		const request = vi.fn(() => {});
 		stub(location, { isReady: () => false, request });
 
-		const result = await turn(engine, { prompt: "5 miles to km" });
+		const result = await turn(engine, { prompt: "what time is it" });
 
-		expect(result).toEqual({ error: null, text: "5 mi is 8.047 km." });
+		expect(result.error).toBeNull();
+		expect(result.text.length).toBeGreaterThan(0);
 		expect(request).toHaveBeenCalledTimes(1);
 	});
 });

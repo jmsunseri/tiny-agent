@@ -46,5 +46,47 @@ export const CALC = [
         expect: [{ turn: 1, all: ['3973'] }],
         requireTools: ['calculate'],
         note: 'A non-trivial product: a correct answer without calculate is unlikely.',
+    },
+    {
+        id: 'calc-convert-spoken-decimal',
+        prompt: 'how many meters is one point seven miles',
+        expect: [{ turn: 1, all: ['2,735.9'] }],
+        requireTools: ['calculate'],
+        note: 'A spoken decimal must reach calculate as 1.7 mi to m. Clairic used to return "one point seven" and the old convert tool answered with an error.',
+    },
+    {
+        id: 'calc-convert-spoken-hundred',
+        prompt: 'how many miles is a hundred kilometers',
+        expect: [{ turn: 1, all: ['62.14'] }],
+        requireTools: ['calculate'],
+        note: 'A spoken hundred used to come back from Clairic as 10, a silent wrong answer.',
+    },
+    {
+        id: 'calc-convert-mass',
+        prompt: 'how many pounds is two point five kilograms',
+        expect: [{ turn: 1, all: ['5.512'] }],
+        requireTools: ['calculate'],
+        note: 'A spoken decimal in mass: 2.5 kg is 5.5116 lb.',
+    },
+    {
+        id: 'calc-convert-temperature',
+        prompt: 'what is 72 fahrenheit in celsius',
+        expect: [{ turn: 1, all: ['22.22'] }],
+        requireTools: ['calculate'],
+        note: 'Temperature conversion through the same conversion clause.',
+    },
+    {
+        id: 'calc-convert-volume',
+        prompt: 'how many cups in a gallon',
+        expect: [{ turn: 1, all: ['16 cups'] }],
+        requireTools: ['calculate'],
+        note: 'No stated amount means one gallon.',
+    },
+    {
+        id: 'calc-convert-hours',
+        prompt: 'how many minutes are in two hours',
+        expect: [{ turn: 1, all: ['120 min'] }],
+        requireTools: ['calculate'],
+        note: 'A spoken duration converts without reading as a timer request.',
     }
 ];

@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const smartHome = require("../src/pkjs/agent/smart-home.js");
 const tool = require("../src/pkjs/agent/tools/smart-home.js").smartHome;

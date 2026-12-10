@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const turnContext = require("../src/pkjs/agent/turn-context.js");
 
 beforeEach(() => {

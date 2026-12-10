@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const tool = require("../src/pkjs/agent/tools/convert.js");
 
 // These expectations are derived from exact definitions, not copied from the

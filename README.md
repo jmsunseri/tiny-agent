@@ -146,6 +146,16 @@ npm run eval:archive   # move old report versions into tools/eval/out/archive
 npm run eval:notes     # note cleanup, edits and routing
 npm run eval:notes:e2e # multi-turn note conversations through the agent loop
 npm run eval:analyze   # table of the saved follow-up pair runs
+npm run eval:preflight # old two-call vs combined preflight cost/decision compare
+npm run eval:messages  # send-message routing and stubbed Beeper bridge calls
+npm run eval:agenda    # fused agenda (reminders + calendar) against a seeded list
+npm run eval:facts     # shadow fact-coverage report over a recorded e2e report (no model calls)
+npm run eval:scopes    # e2e scope/anchoring subset
+npm run eval:calc      # e2e calculation subset
+npm run eval:score     # score one model on the chat-dependent slice (writes model-scores/)
+npm run eval:judge     # Clef-judge rubric scores for free-form answers
+npm run eval:notes:i18n # note edit/clear decisions across languages
+npm run eval:clean     # preview (or --apply) pruning of archived reports and stale caches
 npm run catalog        # Cloudflare model catalog (maintenance, not an eval)
 ```
 
@@ -153,7 +163,9 @@ npm run catalog        # Cloudflare model catalog (maintenance, not an eval)
 page for browsing the current eval prompts, responses and context traces. It
 includes no archived runs or local paths. Open it directly or link it from
 GitHub Pages. Evals use stable report names and move the previous report to
-`tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one.
+`tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one
+(only the newest five archives per report are kept). Any runner can also be
+invoked by name through the dispatcher, e.g. `npm run eval -- weather --dry`.
 
 [Open the eval dashboard](https://jmsunseri.github.io/tiny-agent/eval-dashboard.html)
 

@@ -18,16 +18,12 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadCredentials, ensureOutDir, OUT_DIR, REPO_ROOT, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, run } from './harness.mjs';
 import { writeJsonReport } from './reports.mjs';
 import { QUESTIONS } from './cases.mjs';
 
 const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
-const argValue = (name, fallback) => {
-    const prefix = '--' + name + '=';
-    const found = args.find(arg => arg.startsWith(prefix));
-    return found ? found.slice(prefix.length) : fallback;
-};
 
 const { creds, source } = loadCredentials(argValue('config', null));
 const wanted = (argValue('ids', 'q02,q04,q05,q08') || '').split(',').filter(Boolean);
@@ -38,78 +34,11 @@ if (!probes.length) {
 
 // settings.readSettings() JSON.parses localStorage; hand it the real values
 // (never printed) so tools.criteria() matches production.
-const clay = {
-    CF_ACCOUNT_ID: creds.cloudflareAccountId,
-    CF_API_TOKEN: creds.cloudflareToken,
-    CF_PAID_PLAN: creds.paid,
-    CF_MODEL: creds.model,
-    BRAVE_API_KEY: creds.braveKey,
-};
-
-globalThis.localStorage = {
-    getItem(key) {
-        return key === 'clay-settings' ? JSON.stringify(clay) : null;
-    },
-    setItem() {},
-    removeItem() {},
-    clear() {},
-};
-
-// http.js uses XMLHttpRequest; back it with fetch so the app code runs as-is.
-globalThis.XMLHttpRequest = class {
-    constructor() {
-        this.headers = {};
-        this.status = 0;
-        this.responseText = '';
-        this.timeout = 0;
-    }
-    open(method, url) {
-        this.method = method;
-        this.url = url;
-    }
-    setRequestHeader(name, value) {
-        this.headers[name] = value;
-    }
-    send(body) {
-        const controller = new AbortController();
-        this.controller = controller;
-        if (this.timeout) {
-            this.timer = setTimeout(() => {
-                controller.abort();
-                if (this.ontimeout) this.ontimeout();
-            }, this.timeout);
-        }
-        fetch(this.url, { method: this.method, headers: this.headers, body, signal: controller.signal })
-            .then(async response => {
-                this.status = response.status;
-                this.responseText = await response.text();
-                if (this.timer) clearTimeout(this.timer);
-                if (this.onload) this.onload();
-            })
-            .catch(error => {
-                if (this.timer) clearTimeout(this.timer);
-                if (error.name === 'AbortError') {
-                    if (this.ontimeout) this.ontimeout();
-                } else if (this.onerror) {
-                    this.onerror();
-                }
-            });
-    }
-    abort() {
-        if (this.controller) this.controller.abort();
-    }
-};
-
-globalThis.Pebble = {
-    listeners: {},
-    sent: [],
-    addEventListener() {},
-    sendAppMessage() {},
-    showSimpleNotificationOnPebble() {},
-    getActiveWatchInfo() {
-        return { platform: 'emery', model: 'emery', language: 'en-US' };
-    },
-};
+const clay = clayFromCreds(creds);
+installEvalRuntime({
+    clay,
+    persistent: false,
+});
 
 const app = name => require(path.join(REPO_ROOT, 'src/pkjs/agent', name));
 const cloudflare = app('cloudflare.js');
@@ -151,9 +80,6 @@ function reset() {
     stats.ms = 0;
 }
 
-function run(fn) {
-    return new Promise(resolve => fn((err, value) => resolve({ err, value })));
-}
 
 function oldSequence(prompt) {
     return run(done => {

@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings, snapshot } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
 const history = require("../src/pkjs/agent/history.js");
 const router = require("../src/pkjs/agent/router.js");
@@ -14,16 +12,7 @@ const location = require("../src/pkjs/location.js");
 
 const SENTINEL = "TINY-CTX-SENTINEL";
 
-const originals = {
-	decide: router.decide,
-	extract: extract.run,
-	chat: cloudflare.chat,
-	clef: cloudflare.clef,
-	clairic: cloudflare.clairic,
-	execute: tools.execute,
-	isReady: location.isReady,
-	resolve: resolver.resolve,
-};
+const restoreModules = snapshot(router, extract, cloudflare, tools, location, resolver);
 
 function seedHistory() {
 	history.clear();
@@ -32,10 +21,10 @@ function seedHistory() {
 }
 
 function credentials() {
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-	}));
+	});
 }
 
 function runTurn(prompt, threadId) {
@@ -56,14 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	router.decide = originals.decide;
-	extract.run = originals.extract;
-	cloudflare.chat = originals.chat;
-	cloudflare.clef = originals.clef;
-	cloudflare.clairic = originals.clairic;
-	tools.execute = originals.execute;
-	location.isReady = originals.isReady;
-	resolver.resolve = originals.resolve;
+	restoreModules();
 });
 
 describe("context disclosure", () => {

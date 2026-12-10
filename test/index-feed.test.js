@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const indexFeed = require("../src/pkjs/agent/index-feed.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 
 const originalClef = cloudflare.clef;
 
 function setSettings(values) {
-	localStorage.setItem("clay-settings", JSON.stringify(values));
+	setClaySettings(values);
 }
 
 function clefDestination(destination) {

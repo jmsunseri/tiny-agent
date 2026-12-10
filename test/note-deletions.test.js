@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const { parse } = require("../src/pkjs/lib/note-deletions.js");
 
 describe("Clay note deletions", () => {

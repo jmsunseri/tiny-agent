@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings, snapshot } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
 const router = require("../src/pkjs/agent/router.js");
 const extract = require("../src/pkjs/agent/extract.js");
@@ -13,17 +11,7 @@ const controller = require("../src/pkjs/agent/controller.js");
 const resolver = require("../src/pkjs/agent/resolver.js");
 const pageextract = require("../src/pkjs/agent/tools/pageextract.js");
 
-const originals = {
-	decide: router.decide,
-	extract: extract.run,
-	chat: cloudflare.chat,
-	isReady: location.isReady,
-	execute: tools.execute,
-	controllerDecide: controller.decide,
-	controllerExtract: controller.extractFacts,
-	resolverResolve: resolver.resolve,
-	pageExtract: pageextract.extract,
-};
+const restoreModules = snapshot(router, extract, cloudflare, location, tools, controller, resolver, pageextract);
 
 function snippets() {
 	return {
@@ -48,10 +36,10 @@ function runTurn(prompt) {
 
 beforeEach(() => {
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-	}));
+	});
 	history.clear();
 
 	router.decide = function(state, criteria, callback) {
@@ -72,15 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	router.decide = originals.decide;
-	extract.run = originals.extract;
-	cloudflare.chat = originals.chat;
-	location.isReady = originals.isReady;
-	tools.execute = originals.execute;
-	controller.decide = originals.controllerDecide;
-	controller.extractFacts = originals.controllerExtract;
-	resolver.resolve = originals.resolverResolve;
-	pageextract.extract = originals.pageExtract;
+	restoreModules();
 	vi.restoreAllMocks();
 });
 

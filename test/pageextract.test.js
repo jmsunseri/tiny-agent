@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const pageextract = require("../src/pkjs/agent/tools/pageextract.js");
 const http = require("../src/pkjs/agent/http.js");
 

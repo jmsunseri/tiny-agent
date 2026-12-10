@@ -28,6 +28,7 @@ import dns from 'node:dns';
 import net from 'node:net';
 import { createRequire } from 'node:module';
 import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
 import { writeJsonReport } from './reports.mjs';
 import { NEARBY } from './cases.mjs';
 
@@ -39,19 +40,7 @@ if (typeof net.setDefaultAutoSelectFamily === 'function') {
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-const rawLog = console.log;
-console.log = function() {
-    const first = String(arguments[0] || '');
-    if (first.indexOf('[agent] ') === 0)
-        return;
-    rawLog.apply(console, arguments);
-};
 
-function argValue(name, fallback) {
-    const prefix = '--' + name + '=';
-    const found = argv.find(arg => arg.startsWith(prefix));
-    return found ? found.slice(prefix.length) : fallback;
-}
 
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
@@ -63,99 +52,23 @@ const { creds, source } = loadCredentials(argValue('config', null));
 const EVAL_LAT = 25.0330;
 const EVAL_LON = 121.5654;
 
-const clay = {
-    CF_ACCOUNT_ID: creds.cloudflareAccountId,
-    CF_API_TOKEN: creds.cloudflareToken,
-    CF_PAID_PLAN: creds.paid,
-    CF_MODEL: creds.model,
-    BRAVE_API_KEY: creds.braveKey,
-    NEARBY_ALPHA: true,
-};
-
-const store = new Map([
-    ['clay-settings', JSON.stringify(clay)],
-    ['oldLat', String(EVAL_LAT)],
-    ['oldLon', String(EVAL_LON)],
-    ['oldLocationAt', String(Date.now())],
-]);
-globalThis.localStorage = {
-    getItem(key) {
-        return store.has(key) ? store.get(key) : null;
+const clay = clayFromCreds(creds, { NEARBY_ALPHA: true });
+const store = installEvalRuntime({
+    clay,
+    persistent: true,
+    quiet: true,
+    seed: {
+        oldLat: String(EVAL_LAT),
+        oldLon: String(EVAL_LON),
+        oldLocationAt: String(Date.now()),
     },
-    setItem(key, value) {
-        store.set(key, String(value));
-    },
-    removeItem(key) {
-        store.delete(key);
-    },
-    clear() {
-        store.clear();
-    },
-};
+});
 
 function setSettings(enabled, units) {
     clay.NEARBY_ALPHA = !!enabled;
     clay.UNIT_PREFERENCE = units || '';
     store.set('clay-settings', JSON.stringify(clay));
 }
-
-globalThis.XMLHttpRequest = class {
-    constructor() {
-        this.headers = {};
-        this.status = 0;
-        this.responseText = '';
-        this.timeout = 0;
-    }
-    open(method, url) {
-        this.method = method;
-        this.url = url;
-    }
-    setRequestHeader(name, value) {
-        this.headers[name] = value;
-    }
-    getAllResponseHeaders() {
-        return '';
-    }
-    send(body) {
-        const controller = new AbortController();
-        this.controller = controller;
-        if (this.timeout) {
-            this.timer = setTimeout(() => {
-                controller.abort();
-                if (this.ontimeout) this.ontimeout();
-            }, this.timeout);
-        }
-        fetch(this.url, { method: this.method, headers: this.headers, body, signal: controller.signal })
-            .then(async response => {
-                this.status = response.status;
-                this.responseText = await response.text();
-                if (this.timer) clearTimeout(this.timer);
-                if (this.onload) this.onload();
-            })
-            .catch(error => {
-                if (this.timer) clearTimeout(this.timer);
-                if (error.name === 'AbortError') {
-                    if (this.ontimeout) this.ontimeout();
-                } else if (this.onerror) {
-                    this.onerror();
-                }
-            });
-    }
-    abort() {
-        if (this.controller) this.controller.abort();
-    }
-};
-
-globalThis.Pebble = {
-    listeners: {},
-    sent: [],
-    addEventListener() {},
-    sendAppMessage() {},
-    showSimpleNotificationOnPebble() {},
-    getActiveWatchInfo() {
-        return { platform: 'emery', model: 'emery', language: 'en-US' };
-    },
-};
 
 const resolver = require('../../src/pkjs/agent/resolver.js');
 const router = require('../../src/pkjs/agent/router.js');
@@ -179,16 +92,8 @@ function setFixture(next) {
     store.set('oldLocationAt', String(Date.now()));
 }
 
-function selected(list) {
-    if (!ONLY)
-        return list;
-    const ids = ONLY.split(',');
-    return list.filter(item => ids.indexOf(item.id) !== -1);
-}
+const selected = makeSelected(ONLY);
 
-function run(fn) {
-    return new Promise(resolve => fn((err, value) => resolve({ err, value })));
-}
 
 function runTool(fn) {
     return new Promise(resolve => fn(result => resolve(result)));

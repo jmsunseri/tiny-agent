@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const http = require("../src/pkjs/agent/http.js");
 const websearchModule = require("../src/pkjs/agent/tools/websearch.js");
 const websearch = websearchModule.websearch;
@@ -300,7 +298,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("prefers Brave when a key is configured", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);
@@ -320,7 +318,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("requests and keeps Brave extra snippets for synthesis", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		let requested = "";
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			requested = url;
@@ -348,7 +346,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("does not use Wikipedia when Brave returns nothing", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);
@@ -363,7 +361,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("reports a rejected Brave key without using Wikipedia", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);
@@ -377,7 +375,7 @@ describe("web search provider fallback", () => {
 	});
 
 	it("falls back to Wikipedia when Brave is rate limited", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];
 		http.getJson = vi.fn(function(url, headers, timeout, callback) {
 			calls.push(url);

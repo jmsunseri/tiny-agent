@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (vitest + watch layout)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: Pebble build + memory gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # pebble-tool is distributed via uv (same install used locally);
+      # `pebble build` downloads the SDKs on first use.
+      - name: Install pebble-tool
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: uv tool install pebble-tool
+      - run: pebble build
+      - run: npm run check-memory
+      # Boot smoke (pnpm test:boot) is intentionally not a CI job: it
+      # launches two emulators with --vnc for several minutes and belongs
+      # to the local pre-commit gate in docs/testing.md.

@@ -15,6 +15,11 @@ tree where the tests and the size gate both passed. `pnpm test:boot` is required
 before every commit. It takes about three minutes because it launches two
 emulators.
 
+GitHub CI (`.github/workflows/ci.yml`) gates merges on `npm test` and on
+`pebble build` + `check-memory`. Boot smoke stays a local gate: it launches
+two emulators with `--vnc`, which is slow and flaky on hosted runners, so a
+green CI run does not replace it.
+
 ## Memory: what the gate sees, and what it cannot
 
 `pnpm check-memory` (`tools/memory-budget.mjs`) reads the XS pool sizes from

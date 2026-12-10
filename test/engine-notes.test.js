@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings, snapshot } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
 const replies = require("../src/pkjs/agent/replies.js");
 
@@ -14,12 +12,7 @@ const extract = require("../src/pkjs/agent/extract.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const location = require("../src/pkjs/location.js");
 
-const originals = {
-	decide: router.decide,
-	extract: extract.run,
-	chat: cloudflare.chat,
-	isReady: location.isReady,
-};
+const restoreModules = snapshot(router, extract, cloudflare, location);
 
 let calls;
 
@@ -58,18 +51,15 @@ function turn(prompt, notify) {
 
 beforeEach(() => {
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
 		NOTE_AI_CLEAN: true,
-	}));
+	});
 });
 
 afterEach(() => {
-	router.decide = originals.decide;
-	extract.run = originals.extract;
-	cloudflare.chat = originals.chat;
-	location.isReady = originals.isReady;
+	restoreModules();
 	vi.restoreAllMocks();
 });
 
@@ -92,11 +82,11 @@ describe("engine note turns", () => {
 	});
 
 	it("does not call the model again for a note saved from an explicit chat turn", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({
+		setClaySettings({
 			CF_ACCOUNT_ID: "account",
 			CF_API_TOKEN: "token",
 			NOTE_AI_CLEAN: false,
-		}));
+		});
 		calls = [];
 		router.decide = function(state, criteria, callback) {
 			callback(null, {
@@ -130,11 +120,11 @@ describe("engine note turns", () => {
 	});
 
 	it("saves the previous assistant reply for a 'save that' request", async () => {
-		localStorage.setItem("clay-settings", JSON.stringify({
+		setClaySettings({
 			CF_ACCOUNT_ID: "account",
 			CF_API_TOKEN: "token",
 			NOTE_AI_CLEAN: false,
-		}));
+		});
 		const history = require("../src/pkjs/agent/history.js");
 		history.begin();
 		history.append("user", "Who does the voice for the Chief?");

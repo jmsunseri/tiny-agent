@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const controller = require("../src/pkjs/agent/controller.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 
@@ -17,10 +15,10 @@ const originalClairic = cloudflare.clairic;
 
 beforeEach(() => {
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-	}));
+	});
 });
 
 afterEach(() => {

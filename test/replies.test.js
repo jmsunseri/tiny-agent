@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const replies = require("../src/pkjs/agent/replies.js");
 const templates = require("../src/pkjs/agent/templates.js");
 

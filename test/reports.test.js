@@ -33,6 +33,20 @@ describe("eval report archives", () => {
 		expect(JSON.parse(fs.readFileSync(path.join(archive, files[0]), "utf8"))).toEqual({ run: 1 });
 	});
 
+	it("prunes archives to the newest five per family", () => {
+		const dir = tempDir();
+		const file = path.join(dir, "weather-report.json");
+		for (let run = 1; run <= 8; run++) {
+			writeJsonReport(file, { run });
+		}
+		const archive = path.join(dir, "archive");
+		const files = fs.readdirSync(archive);
+		expect(files).toHaveLength(5);
+		const runs = files.map(name => JSON.parse(fs.readFileSync(path.join(archive, name), "utf8")).run);
+		expect(runs.sort((a, b) => a - b)).toEqual([3, 4, 5, 6, 7]);
+		expect(JSON.parse(fs.readFileSync(file, "utf8"))).toEqual({ run: 8 });
+	});
+
 	it("archives text reports too", () => {
 		const dir = tempDir();
 		const file = path.join(dir, "notes-report-model-low.md");

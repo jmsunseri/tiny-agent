@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings, snapshot } from "./helpers.mjs";
 const engine = require("../src/pkjs/agent/engine.js");
 const resolver = require("../src/pkjs/agent/resolver.js");
 const router = require("../src/pkjs/agent/router.js");
@@ -10,14 +8,7 @@ const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 const location = require("../src/pkjs/location.js");
 const tools = require("../src/pkjs/agent/tools/index.js");
 
-const originals = {
-	resolve: resolver.resolve,
-	decide: router.decide,
-	extract: extract.run,
-	chat: cloudflare.chat,
-	isReady: location.isReady,
-	execute: tools.execute,
-};
+const restoreModules = snapshot(resolver, router, extract, cloudflare, location, tools);
 
 const TIMEOUT = {
 	code: cloudflare.DEADLINE_CODE,
@@ -37,10 +28,10 @@ function turn(prompt) {
 
 beforeEach(() => {
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({
+	setClaySettings({
 		CF_ACCOUNT_ID: "account",
 		CF_API_TOKEN: "token",
-	}));
+	});
 	location.isReady = function() {
 		return true;
 	};
@@ -52,12 +43,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	resolver.resolve = originals.resolve;
-	router.decide = originals.decide;
-	extract.run = originals.extract;
-	cloudflare.chat = originals.chat;
-	location.isReady = originals.isReady;
-	tools.execute = originals.execute;
+	restoreModules();
 	vi.restoreAllMocks();
 });
 

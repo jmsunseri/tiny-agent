@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const weather = require("../src/pkjs/agent/tools/weather.js");
 const http = require("../src/pkjs/agent/http.js");
 const location = require("../src/pkjs/location.js");

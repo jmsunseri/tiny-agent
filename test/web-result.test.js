@@ -1,23 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, snapshot } from "./helpers.mjs";
 const webResult = require("../src/pkjs/agent/web-result.js");
 const history = require("../src/pkjs/agent/history.js");
 const controller = require("../src/pkjs/agent/controller.js");
 const replies = require("../src/pkjs/agent/replies.js");
 const pageextract = require("../src/pkjs/agent/tools/pageextract.js");
 
-const originals = {
-	decide: controller.decide,
-	extractFacts: controller.extractFacts,
-	pageExtract: pageextract.extract,
-};
+const restoreModules = snapshot(controller, pageextract);
 
 afterEach(() => {
-	controller.decide = originals.decide;
-	controller.extractFacts = originals.extractFacts;
-	pageextract.extract = originals.pageExtract;
+	restoreModules();
 });
 
 function source() {

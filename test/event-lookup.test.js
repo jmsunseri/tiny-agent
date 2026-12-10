@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const eventLookup = require("../src/pkjs/agent/event-lookup.js");
 const pageextract = require("../src/pkjs/agent/tools/pageextract.js");
 const websearchModule = require("../src/pkjs/agent/tools/websearch.js");
@@ -46,7 +44,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date("2026-11-30T07:30:00Z"));
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({ BRAVE_API_KEY: "key" }));
+	setClaySettings({ BRAVE_API_KEY: "key" });
 	websearchModule.resetBraveCooldown();
 	history.clear();
 });

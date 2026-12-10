@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require } from "./helpers.mjs";
 const tools = require("../src/pkjs/agent/tools/index.js");
 
 // The registry is the one manual edit a new tool needs. These tests keep that

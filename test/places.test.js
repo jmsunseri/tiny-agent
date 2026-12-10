@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
+import { require, setClaySettings } from "./helpers.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const require = createRequire(import.meta.url);
 const places = require("../src/pkjs/agent/tools/places.js");
 const replies = require("../src/pkjs/agent/replies.js");
 const http = require("../src/pkjs/agent/http.js");
@@ -40,7 +39,7 @@ afterEach(() => {
 // ten-minute cache and the Clay settings would otherwise leak between cases.
 beforeEach(() => {
 	localStorage.clear();
-	localStorage.setItem("clay-settings", JSON.stringify({ NEARBY_ALPHA: true }));
+	setClaySettings({ NEARBY_ALPHA: true });
 });
 
 function stubResponse(body, status = 200) {
@@ -83,7 +82,7 @@ function runTool(args, ctx) {
 describe("location availability", () => {
 	it("stays visible when the alpha is off and reports the off message", async () => {
 		expect(settings.DEFAULTS.NEARBY_ALPHA).toBe(false);
-		localStorage.setItem("clay-settings", JSON.stringify({}));
+		setClaySettings({});
 		expect(tools.get("location").name).toBe("location");
 		expect(tools.criteria()).toHaveProperty("location");
 
@@ -91,7 +90,7 @@ describe("location availability", () => {
 		expect(result.ok).toBe(false);
 		expect(result.error).toBe("Location services are currently off. Turn on in settings.");
 
-		localStorage.setItem("clay-settings", JSON.stringify({ NEARBY_ALPHA: true }));
+		setClaySettings({ NEARBY_ALPHA: true });
 		expect(tools.get("location").name).toBe("location");
 		expect(tools.criteria()).toHaveProperty("location");
 	});

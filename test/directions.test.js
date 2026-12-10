@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { require, setClaySettings } from "./helpers.mjs";
 const directions = require("../src/pkjs/agent/tools/directions.js");
 const places = require("../src/pkjs/agent/tools/places.js");
 const route = require("../src/pkjs/agent/route.js");
@@ -59,9 +57,9 @@ function run(args, ctx) {
 
 describe("directions availability", () => {
 	it("is hidden until the alpha toggle is on", () => {
-		localStorage.setItem("clay-settings", JSON.stringify({}));
+		setClaySettings({});
 		expect(tools.get("directions")).toBeNull();
-		localStorage.setItem("clay-settings", JSON.stringify({ NEARBY_ALPHA: true }));
+		setClaySettings({ NEARBY_ALPHA: true });
 		expect(tools.get("directions").name).toBe("directions");
 	});
 });

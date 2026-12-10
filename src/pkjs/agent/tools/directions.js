@@ -11,7 +11,7 @@
  */
 
 var history = require('../history');
-var location = require('../../location');
+var util = require('../util');
 var places = require('./places');
 var route = require('../route');
 var text = require('../text');
@@ -55,14 +55,7 @@ function findPlace(args, ctx, callback) {
 }
 
 function originFor(ctx, callback) {
-    if (ctx && ctx.locationError) {
-        callback({
-            code: 'no-location',
-            message: ctx.locationError.message || route.UNAVAILABLE
-        });
-        return;
-    }
-    location.request(function(error, pos) {
+    util.withPosition(ctx, function(error, pos) {
         if (error) {
             callback({
                 code: 'no-location',

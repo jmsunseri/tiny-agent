@@ -124,6 +124,31 @@ describe("directions request", () => {
 	});
 });
 
+describe("route cache", () => {
+	it("serves a repeat route for the same endpoints without a second fetch", async () => {
+		const http = require("../src/pkjs/agent/http.js");
+		const originalGetJson = http.getJson;
+		let fetches = 0;
+		http.getJson = (url, headers, timeout, callback) => {
+			fetches++;
+			callback(null, 200, "{}", { code: "Ok", routes: [{ distance: 500, duration: 420 }] });
+		};
+		const ask = (profile, from) => new Promise(resolve =>
+			route.route(profile, from, PLACE, (err, found) => resolve({ err, found })));
+		try {
+			const first = await ask("walking", HERE);
+			const second = await ask("walking", { lat: HERE.lat + 0.0004, lon: HERE.lon });
+			const driving = await ask("driving", HERE);
+			expect(first.found).toMatchObject({ distance: 500, duration: 420, profile: "walking" });
+			expect(second.found).toEqual(first.found);
+			expect(driving.found.profile).toBe("driving");
+			expect(fetches).toBe(2);
+		} finally {
+			http.getJson = originalGetJson;
+		}
+	});
+});
+
 describe("directions reply", () => {
 	it("names the place, street, distance and walking time", () => {
 		const reply = templates.forTool("directions", { query: "Starbucks" }, {

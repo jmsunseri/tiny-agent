@@ -82,7 +82,8 @@ function contextState(context, prompt) {
     }
     parts.push('Current local time: ' + timeConvert.localNow() + '.');
     parts.push('Preferred units: ' + (settings.getUnits() || 'not specified'));
-    parts.push('Location available: ' + (location.isReady() ? 'yes' : 'no'));
+    parts.push('Location available: ' +
+        (location.isReady() ? 'yes' : (location.isPending() ? 'pending' : 'no')));
     parts.push(util.locationLine());
     parts.push('');
     parts.push('User: ' + prompt);

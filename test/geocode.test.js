@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { require } from "./helpers.mjs";
 const geocode = require("../src/pkjs/agent/geocode.js");
 const http = require("../src/pkjs/agent/http.js");
 
 const originalGetJson = http.getJson;
+
+beforeEach(() => {
+	localStorage.clear();
+});
 
 afterEach(() => {
 	http.getJson = originalGetJson;
@@ -70,6 +74,28 @@ describe("geocode", () => {
 		};
 		const result = await resolve("Paris", "en");
 		expect(result.err.code).toBe("network");
+	});
+
+	it("serves a repeat lookup from cache without a second request", async () => {
+		const getJson = vi.fn((url, headers, timeout, callback) => {
+			callback(null, 200, "{}", { results: [{ name: "Paris", latitude: 48.85, longitude: 2.35 }] });
+		});
+		http.getJson = getJson;
+		const first = await resolve("Paris", "en");
+		const second = await resolve("  paris ", "en");
+		expect(first.place).toEqual({ lat: 48.85, lon: 2.35, label: "Paris" });
+		expect(second.place).toEqual(first.place);
+		expect(getJson).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not cache a failed lookup", async () => {
+		const getJson = vi.fn((url, headers, timeout, callback) => {
+			callback(null, 200, "{}", { results: [] });
+		});
+		http.getJson = getJson;
+		await resolve("Atlantis", "en");
+		await resolve("Atlantis", "en");
+		expect(getJson).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not return a place without coordinates", async () => {

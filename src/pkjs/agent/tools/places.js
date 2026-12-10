@@ -24,7 +24,7 @@ var history = require('../history');
 var log = require('../log');
 var settings = require('../settings');
 var text = require('../text');
-var location = require('../../location');
+var util = require('../util');
 var replies = require('../replies');
 var cache = require('../cache');
 
@@ -356,14 +356,7 @@ function measure(places, lat, lng, units) {
 }
 
 function resolveOrigin(ctx, callback) {
-    if (ctx && ctx.locationError) {
-        callback({
-            code: 'no-location',
-            message: ctx.locationError.message || UNAVAILABLE
-        });
-        return;
-    }
-    location.request(function(error, pos) {
+    util.withPosition(ctx, function(error, pos) {
         if (error) {
             callback({
                 code: 'no-location',
@@ -421,12 +414,28 @@ function currentLocation(ctx, callback) {
             callback({ ok: false, error: err.message || UNAVAILABLE });
             return;
         }
+        // The current-location query shares the nearby cache. Distances are
+        // re-measured from this turn's origin below, so a cached hit still
+        // reports where the places are from here now; the cache key rounds
+        // the origin to about a kilometre, bounding how stale they can be.
+        var cached = readCache(CURRENT_QUERY, origin.lat, origin.lon,
+            ctx && ctx.language, ctx && ctx.units);
+        if (cached) {
+            answer(measure(cached, origin.lat, origin.lon, ctx && ctx.units));
+            return;
+        }
         fetchShared(CURRENT_QUERY, origin, ctx, function(fetchErr, places) {
             if (fetchErr) {
                 callback({ ok: false, error: fetchErr.message || UNAVAILABLE });
                 return;
             }
             var measured = measure(places, origin.lat, origin.lon, ctx && ctx.units);
+            writeCache(CURRENT_QUERY, origin.lat, origin.lon,
+                ctx && ctx.language, ctx && ctx.units, measured);
+            answer(measured);
+        });
+
+        function answer(measured) {
             var nearest = measured[0] || null;
             log.info('location.current', {
                 nearest: nearest && nearest.name,
@@ -445,7 +454,7 @@ function currentLocation(ctx, callback) {
                 },
                 text: null
             });
-        });
+        }
     });
 }
 

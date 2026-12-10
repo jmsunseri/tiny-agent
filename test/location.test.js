@@ -31,6 +31,25 @@ describe("location", () => {
 		expect(location.isReady()).toBe(true);
 	});
 
+	it("reports a pending request until the fix settles", async () => {
+		let succeed;
+		vi.stubGlobal("navigator", {
+			geolocation: {
+				getCurrentPosition(success) {
+					succeed = success;
+				},
+			},
+		});
+		const location = freshLocation();
+		expect(location.isPending()).toBe(false);
+		const pending = new Promise(resolve => location.request((error, pos) => resolve({ error, pos })));
+		expect(location.isPending()).toBe(true);
+		succeed({ coords: { latitude: 25.033, longitude: 121.5654 } });
+		const result = await pending;
+		expect(result.pos).toEqual({ lat: 25.033, lon: 121.5654 });
+		expect(location.isPending()).toBe(false);
+	});
+
 	it("explains a denied permission", async () => {
 		vi.stubGlobal("navigator", {
 			geolocation: {

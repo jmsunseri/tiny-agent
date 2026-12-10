@@ -42,7 +42,7 @@ const RETRIES = Math.max(0, Number(argValue('retries', '1')) || 0);
 const { creds, source } = loadCredentials(argValue('config', null));
 
 const clay = clayFromCreds(creds);
-installEvalRuntime({
+const store = installEvalRuntime({
     clay,
     persistent: true,
     reseedOnClear: true,

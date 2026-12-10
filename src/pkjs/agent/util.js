@@ -74,6 +74,28 @@ function saveHalving(store, key, data, field) {
     }
 }
 
+// Resolve the position for a tool run. A turn snapshots a ready position
+// (ctx.position) or joins the GPS fix the engine started at turn start
+// (ctx.whenPosition), so a tool never starts a second fix mid-turn and a
+// turn that needs no position never waits for one. Outside a turn (direct
+// tool calls, tests) there is no snapshot and a fresh request is made.
+function withPosition(ctx, callback) {
+    if (ctx && ctx.position && typeof ctx.position.lat === 'number' &&
+        typeof ctx.position.lon === 'number') {
+        callback(null, ctx.position);
+        return;
+    }
+    if (ctx && ctx.locationError) {
+        callback(ctx.locationError);
+        return;
+    }
+    if (ctx && typeof ctx.whenPosition === 'function') {
+        ctx.whenPosition(callback);
+        return;
+    }
+    location.request(callback);
+}
+
 function locationLine() {
     if (location.isReady()) {
         var pos = location.getPos();
@@ -99,5 +121,6 @@ exports.tidy = tidy;
 exports.normalized = normalized;
 exports.storage = storage;
 exports.saveHalving = saveHalving;
+exports.withPosition = withPosition;
 exports.locationLine = locationLine;
 exports.ellipsize = ellipsize;

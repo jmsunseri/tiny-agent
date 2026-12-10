@@ -276,6 +276,23 @@ describe("location request", () => {
 		expect(result.data.coords).toBe("25.0478, 121.5170");
 	});
 
+	it("serves a repeat current-location request from cache, re-measured", async () => {
+		location.request = callback => callback(null, HERE);
+		const body = placesBody([
+			businessItem("Corner Cafe", "100臺北市中正區某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區"),
+		]);
+		const getText = vi.fn((url, headers, timeout, callback) => callback(null, 200, body));
+		http.getText = getText;
+		const first = await runTool({ mode: "current" });
+		location.request = callback => callback(null, { lat: 25.0485, lon: 121.5175 });
+		const second = await runTool({ mode: "current" });
+		expect(first.ok).toBe(true);
+		expect(second.ok).toBe(true);
+		expect(second.data.place.name).toBe("Corner Cafe");
+		expect(second.data.place.meters).toBeLessThan(first.data.place.meters + 200);
+		expect(getText).toHaveBeenCalledTimes(1);
+	});
+
 	it("uses the containing city when the nearest business is more than 100 m away", async () => {
 		location.request = callback => callback(null, HERE);
 		stubResponse(placesBody([

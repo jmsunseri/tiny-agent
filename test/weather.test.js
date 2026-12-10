@@ -170,6 +170,7 @@ function forecastFixture() {
 }
 
 function runWeather(promptFor) {
+	localStorage.clear();
 	const fixture = forecastFixture();
 	const prompt = typeof promptFor === "function" ? promptFor(fixture) : promptFor;
 	const originalGetJson = http.getJson;
@@ -200,6 +201,84 @@ describe("weather tool reply", () => {
 		expect(result.data.mode).toBe("current");
 		expect(reply).toBe("In your location it is 18°C and clear, feels like 17°C. Wind 12 km/h.");
 		expect(reply).not.toContain("Tomorrow");
+	});
+
+	it("serves a repeat forecast from cache without a second fetch", async () => {
+		localStorage.clear();
+		const fixture = forecastFixture();
+		let fetches = 0;
+		const originalGetJson = http.getJson;
+		const originalRequest = location.request;
+		http.getJson = (url, headers, timeout, callback) => {
+			fetches++;
+			callback(null, 200, "", fixture.json);
+		};
+		location.request = callback => callback(null, { lat: 1.001, lon: 2.004 });
+		const run = () => new Promise(resolve =>
+			weather.weather.run({}, { prompt: "how is it outside", units: "metric" }, resolve));
+		try {
+			const first = await run();
+			const second = await run();
+			expect(first.ok).toBe(true);
+			expect(second.ok).toBe(true);
+			expect(fetches).toBe(1);
+		} finally {
+			http.getJson = originalGetJson;
+			location.request = originalRequest;
+		}
+	});
+
+	it("waits for the turn position instead of starting its own fix", async () => {
+		localStorage.clear();
+		const fixture = forecastFixture();
+		let fetches = 0;
+		const originalGetJson = http.getJson;
+		http.getJson = (url, headers, timeout, callback) => {
+			fetches++;
+			callback(null, 200, "", fixture.json);
+		};
+		const waiters = [];
+		const ctx = {
+			prompt: "how is it outside",
+			units: "metric",
+			whenPosition: callback => waiters.push(callback),
+		};
+		try {
+			const pending = new Promise(resolve => weather.weather.run({}, ctx, resolve));
+			// The forecast is not fetched until the turn's fix lands.
+			expect(waiters).toHaveLength(1);
+			expect(fetches).toBe(0);
+			waiters[0](null, { lat: 1, lon: 2 });
+			const result = await pending;
+			expect(result.ok).toBe(true);
+			expect(fetches).toBe(1);
+		} finally {
+			http.getJson = originalGetJson;
+		}
+	});
+
+	it("uses the turn position snapshot without requesting a fix", async () => {
+		localStorage.clear();
+		const fixture = forecastFixture();
+		const originalGetJson = http.getJson;
+		const originalRequest = location.request;
+		http.getJson = (url, headers, timeout, callback) => {
+			callback(null, 200, "", fixture.json);
+		};
+		location.request = () => {
+			throw new Error("geolocation must not be requested with a snapshot");
+		};
+		try {
+			const result = await new Promise(resolve => weather.weather.run({}, {
+				prompt: "how is it outside",
+				units: "metric",
+				position: { lat: 1, lon: 2 },
+			}, resolve));
+			expect(result.ok).toBe(true);
+		} finally {
+			http.getJson = originalGetJson;
+			location.request = originalRequest;
+		}
 	});
 
 	it("requests the precipitation fields it needs for rain advice", async () => {

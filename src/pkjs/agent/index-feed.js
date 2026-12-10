@@ -167,6 +167,37 @@ function markShoppingSent(id, items) {
     writeState(state);
 }
 
+// The decided destination for an item-bearing note, cached per note id and
+// title: adding items to the same grocery list reuses the first Clef
+// decision instead of re-asking on every copy. A title change (the strongest
+// signal the note was repurposed) invalidates it. Only Clef decisions are
+// cached, never the keyword fallback, so a fallback can still be corrected
+// by a later successful Clef call.
+function cachedDestination(id, title) {
+    if (!id) {
+        return null;
+    }
+    var entry = readState()[id];
+    if (!entry || entry.destinationTitle !== title) {
+        return null;
+    }
+    return entry.destination === 'shopping' || entry.destination === 'notes' ?
+        entry.destination : null;
+}
+
+function markDestination(id, title, destination) {
+    if (!id) {
+        return;
+    }
+    var state = readState();
+    var entry = state[id] || {};
+    entry.destination = destination;
+    entry.destinationTitle = title;
+    entry.at = Date.now();
+    state[id] = entry;
+    writeState(state);
+}
+
 function markNoteSent(id, text) {
     if (!id) {
         return;
@@ -400,7 +431,7 @@ function fallbackDestination(value) {
     return /\b(?:grocer(?:y|ies)?|shopping|supermarket)\b/.test(text) ? 'shopping' : 'notes';
 }
 
-function decideDestination(value, callback) {
+function decideDestination(value, id, callback) {
     var state = [
         'Note title: ' + (value.title || '(none)'),
         'Note content: ' + (value.content || '(none)'),
@@ -421,9 +452,11 @@ function decideDestination(value, callback) {
             var probabilities = answer.probabilities || {};
             if (choice === 'shopping' &&
                 (typeof probabilities.shopping !== 'number' || probabilities.shopping >= 0.5)) {
+                markDestination(id, value.title, 'shopping');
                 callback('shopping');
                 return;
             }
+            markDestination(id, value.title, 'notes');
             callback('notes');
         });
     } catch (error) {
@@ -514,7 +547,14 @@ function copy(note, callback) {
         });
         return;
     }
-    decideDestination(value, function(destination) {
+    var decided = cachedDestination(id, value.title);
+    if (decided) {
+        deliverDestination(decided);
+        return;
+    }
+    decideDestination(value, id, deliverDestination);
+
+    function deliverDestination(destination) {
         log.info('index-feed.destination', {
             title: value.title,
             destination: destination,
@@ -543,7 +583,7 @@ function copy(note, callback) {
             }
             done(result);
         });
-    });
+    }
 }
 
 exports.PLUGIN_UUID = NOTE_PLUGIN_UUID;

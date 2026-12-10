@@ -42,7 +42,7 @@ const STRICT = argv.includes('--strict');
 const { creds, source } = loadCredentials(argValue('config', null));
 
 const clay = clayFromCreds(creds, { TIMER_ON_PHONE: false, ALARM_ON_PHONE: false });
-installEvalRuntime({
+const store = installEvalRuntime({
     clay,
     persistent: true,
     quiet: true,

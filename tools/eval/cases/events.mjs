@@ -12,10 +12,13 @@ export const EVENTS = [
         prompt: 'who do the Saints play next?',
         expectTool: 'websearch',
         expectEvent: true,
-        expectReplyAny: ['Panthers', 'Saints', 'New Orleans'],
+        // The opponent changes every week, so the case asserts only that the
+        // reply carries a future date (and the structured event is future),
+        // never a particular team's name.
+        expectFutureReplyDate: true,
         followUp: 'where is that game?',
         expectFollowupAny: ['Stadium', 'Arena', 'at'],
-        expect: 'a structured schedule produces a future opponent and venue follow-up',
+        expect: 'a structured schedule produces a future-dated event and venue follow-up',
     },
     {
         id: 'ev-pelicans-next',

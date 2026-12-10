@@ -59,6 +59,13 @@ function createTurnContext(opts) {
             return isCancelled(opts);
         },
         locationError: null,
+        // The turn's position snapshot: set at turn start when a ready
+        // cached fix exists, or when the fix started at turn start lands.
+        // Tools read it through util.withPosition, never `location`
+        // directly, so they join the turn's fix instead of starting one.
+        position: null,
+        locationPending: false,
+        whenPosition: null,
         relevantContext: '',
         usePrior: false,
         timeWindow: null,

@@ -11,7 +11,8 @@ var geocode = require('../geocode');
 var log = require('../log');
 var settings = require('../settings');
 var text = require('../text');
-var location = require('../../location');
+var util = require('../util');
+var cache = require('../cache');
 
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -204,11 +205,7 @@ function resolvePlace(query, ctx, callback) {
     var lower = wanted.toLowerCase();
     if (!wanted || lower === 'here' || lower === 'my location' || lower === 'current location' ||
         lower === 'weather' || lower === 'temperature' || lower === 'forecast' || lower === 'outside') {
-        if (ctx && ctx.locationError) {
-            callback({ code: 'no-location', message: ctx.locationError.message || 'I couldn\'t get your location. Or name a city.' });
-            return;
-        }
-        location.request(function(error, pos) {
+        util.withPosition(ctx, function(error, pos) {
             if (error) {
                 callback({ code: 'no-location', message: error.message || 'I couldn\'t get your location. Or name a city.' });
                 return;
@@ -291,7 +288,46 @@ function buildResult(place, json, ctx, when) {
     };
 }
 
+// Forecasts are fetched in fixed units and converted per turn, so the raw
+// response can be cached by rounded coordinates for a few minutes: a repeat
+// weather question nearby no longer pays a second fetch, and current
+// conditions still refresh well inside the hour.
+var FORECAST_CACHE_KEY = 'ta.weather';
+var FORECAST_CACHE_TTL_MS = 10 * 60 * 1000;
+var FORECAST_MAX_CACHE_ENTRIES = 8;
+
+function forecastCacheKey(place) {
+    return Math.round(place.lat * 100) / 100 + ',' + Math.round(place.lon * 100) / 100;
+}
+
+function readForecastCache(key) {
+    var entries = cache.readEntries(FORECAST_CACHE_KEY);
+    var entry = entries[key];
+    if (!entry || typeof entry.at !== 'number' || !entry.json) {
+        return null;
+    }
+    if (Date.now() - entry.at > FORECAST_CACHE_TTL_MS) {
+        delete entries[key];
+        cache.writeEntries(FORECAST_CACHE_KEY, entries);
+        return null;
+    }
+    return entry.json;
+}
+
+function writeForecastCache(key, json) {
+    var entries = cache.readEntries(FORECAST_CACHE_KEY);
+    entries[key] = { at: Date.now(), json: json };
+    cache.evictOldest(entries, FORECAST_MAX_CACHE_ENTRIES);
+    cache.writeEntries(FORECAST_CACHE_KEY, entries);
+}
+
 function fetchForecast(place, ctx, when, callback) {
+    var key = forecastCacheKey(place);
+    var cached = readForecastCache(key);
+    if (cached) {
+        callback(null, buildResult(place, cached, ctx, when));
+        return;
+    }
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.lat +
         '&longitude=' + place.lon +
         '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
@@ -307,6 +343,7 @@ function fetchForecast(place, ctx, when, callback) {
             callback({ code: 'weather-failed', message: 'The weather service didn\'t answer.' });
             return;
         }
+        writeForecastCache(key, json);
         callback(null, buildResult(place, json, ctx, when));
     });
 }

@@ -297,6 +297,75 @@ describe("web search provider fallback", () => {
 		expect(calls[3]).toContain("titles=Zion%20Williamson");
 	});
 
+	it("fetches both comparison subjects in parallel", async () => {
+		const events = [];
+		http.getJson = vi.fn(function(url, headers, timeout, callback) {
+			events.push(url);
+			setTimeout(() => {
+				if (url.indexOf("action=opensearch") !== -1) {
+					const query = decodeURIComponent((url.match(/search=([^&]+)/) || [])[1] || "");
+					const title = query.indexOf("Trey") !== -1 ? "Trey Murphy III" : "Zion Williamson";
+					const json = [query, [title], [""], [""]];
+					callback(null, 200, JSON.stringify(json), json);
+					return;
+				}
+				if (url.indexOf("titles=Trey") !== -1) {
+					callback(null, 200, "{}", wikiResponse({
+						1: { index: 1, title: "Trey Murphy III", extract: "Trey Murphy III is 6-8 (203 cm) tall." },
+					}));
+					return;
+				}
+				callback(null, 200, "{}", wikiResponse({
+					1: { index: 1, title: "Zion Williamson", extract: "Zion Williamson is 6-6 (198 cm) tall." },
+				}));
+			}, 0);
+		});
+
+		const found = await new Promise(resolve => websearch.run({
+			query: "Who is taller Trey Murphy or Zion Williamson",
+			subject: "Trey Murphy",
+			property: "taller",
+			against: "Zion Williamson",
+		}, { prompt: "Who is taller Trey Murphy or Zion Williamson" }, resolve));
+
+		expect(found.ok).toBe(true);
+		expect(found.data.results.map(item => item.title)).toEqual([
+			"Trey Murphy III",
+			"Zion Williamson",
+		]);
+		const firstTitle = events.findIndex(url => url.indexOf("titles=") !== -1);
+		const searchesBefore = events.slice(0, firstTitle)
+			.filter(url => url.indexOf("action=opensearch") !== -1);
+		expect(searchesBefore).toHaveLength(2);
+	});
+
+	it("serves a repeat Wikipedia lookup from cache", async () => {
+		const getJson = reply(200, wikiResponse({
+			1: { index: 1, title: "Paris", extract: "Paris is the capital of France." },
+		}));
+		http.getJson = getJson;
+		const first = await runSearch("capital of France");
+		const second = await runSearch("capital of France");
+		expect(first.ok).toBe(true);
+		expect(second.data.results[0].title).toBe("Paris");
+		expect(getJson).toHaveBeenCalledTimes(1);
+	});
+
+	it("serves a repeat Brave lookup from cache", async () => {
+		setClaySettings({ BRAVE_API_KEY: "key" });
+		const getJson = vi.fn(function(url, headers, timeout, callback) {
+			callback(null, 200, "{}", {
+				web: { results: [{ title: "Brave result", url: "https://example.com", description: "Current answer." }] },
+			});
+		});
+		http.getJson = getJson;
+		const first = await runSearch("current news");
+		const second = await runSearch("current news");
+		expect(first.ok).toBe(true);
+		expect(second.data.results[0].title).toBe("Brave result");
+		expect(getJson).toHaveBeenCalledTimes(1);
+	});
+
 	it("prefers Brave when a key is configured", async () => {
 		setClaySettings({ BRAVE_API_KEY: "key" });
 		const calls = [];

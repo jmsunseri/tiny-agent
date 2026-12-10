@@ -207,11 +207,10 @@ exports.runTurn = function(opts) {
         return { cancel: cancel };
     }
 
-    function continueTurn(locationError) {
+    function continueTurn() {
         if (turnContext.cancelled(callback)) {
             return;
         }
-        ctx.locationError = locationError || null;
         history.begin(opts.threadId);
         factsBefore = history.snapshotFacts();
         var priorContext = history.recentContext();
@@ -419,12 +418,50 @@ exports.runTurn = function(opts) {
     }
 
     if (location.isReady()) {
-        continueTurn(null);
+        var snapshot = location.getPos();
+        if (snapshot && typeof snapshot.lat === 'number' &&
+            typeof snapshot.lon === 'number') {
+            ctx.position = { lat: snapshot.lat, lon: snapshot.lon };
+        }
+        continueTurn();
         return { cancel: cancel };
     }
-    location.request(function(error) {
-        continueTurn(error || null);
+
+    // No usable position yet: start the GPS fix now and run the turn
+    // around it. The resolver/router passes take seconds a timer should
+    // never spend waiting behind a fix (up to twelve). A tool that needs
+    // a position joins through ctx.whenPosition (util.withPosition) and
+    // waits only for the remainder of the fix; ctx.locationError is set
+    // when the fix settles, for the prompt builders that read it.
+    ctx.locationPending = true;
+    var waiters = [];
+    var settled = false;
+    var settledError = null;
+    var settledPos = null;
+    ctx.whenPosition = function(joinCallback) {
+        if (settled) {
+            joinCallback(settledError, settledPos);
+            return;
+        }
+        waiters.push(joinCallback);
+    };
+    location.request(function(error, pos) {
+        settled = true;
+        settledError = error || null;
+        settledPos = null;
+        ctx.locationPending = false;
+        ctx.locationError = settledError;
+        if (pos && typeof pos.lat === 'number' && typeof pos.lon === 'number') {
+            settledPos = { lat: pos.lat, lon: pos.lon };
+            ctx.position = settledPos;
+        }
+        var flushing = waiters;
+        waiters = [];
+        for (var i = 0; i < flushing.length; i++) {
+            flushing[i](settledError, settledPos);
+        }
     });
+    continueTurn();
     return { cancel: cancel };
 };
 

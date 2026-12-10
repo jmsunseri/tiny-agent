@@ -88,6 +88,8 @@ function buildState(prompt, priorContext, locationError) {
     parts.push('Preferred units: ' + (settings.getUnits() || 'not specified'));
     if (location.isReady()) {
         parts.push('Location available: yes');
+    } else if (location.isPending()) {
+        parts.push('Location available: pending');
     } else if (locationError) {
         parts.push('The phone could not provide a position: ' + (locationError.message || locationError));
     } else {
@@ -147,8 +149,10 @@ function systemPrompt(ctx) {
     } else {
         parts.push('Respond in the user\'s language.');
     }
-    if (location.isReady()) {
+    if (location.isReady() || ctx.position) {
         parts.push('The user has shared their location.');
+    } else if (ctx.locationPending || location.isPending()) {
+        parts.push('The user\'s location is being fetched.');
     } else if (ctx.locationError) {
         parts.push('The phone could not get a position: ' + (ctx.locationError.message || ctx.locationError) + '.');
     } else {

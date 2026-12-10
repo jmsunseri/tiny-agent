@@ -11,6 +11,8 @@ var webResult = require('../web-result');
 var eventLookup = require('../event-lookup');
 var wikipedia = require('./wikipedia');
 var text = require('../text');
+var util = require('../util');
+var cache = require('../cache');
 
 var MAX_RESULTS = 10;
 // Brave's extra snippets are only returned on its AI plans. Keep asking for
@@ -73,6 +75,42 @@ function resetBraveCooldown() {
     braveCooldownUntil = 0;
 }
 
+// Short result caches: a repeat question within a few minutes ("what about
+// tomorrow?", the same lookup after a failed synthesis) should not pay a
+// second provider round-trip. Brave gets five minutes because news moves;
+// Wikipedia extracts get ten. Failures are never cached. Keys are the
+// normalized query text, so only an identical repeat hits.
+var BRAVE_CACHE_KEY = 'ta.brave';
+var BRAVE_CACHE_TTL_MS = 5 * 60 * 1000;
+var WIKIPEDIA_CACHE_KEY = 'ta.wikipedia';
+var WIKIPEDIA_CACHE_TTL_MS = 10 * 60 * 1000;
+var SEARCH_MAX_CACHE_ENTRIES = 8;
+
+function searchCacheKey(value) {
+    return util.normalized(value).toLowerCase();
+}
+
+function readSearchCache(storeKey, ttlMs, key) {
+    var entries = cache.readEntries(storeKey);
+    var entry = entries[key];
+    if (!entry || typeof entry.at !== 'number' || !entry.results) {
+        return null;
+    }
+    if (Date.now() - entry.at > ttlMs) {
+        delete entries[key];
+        cache.writeEntries(storeKey, entries);
+        return null;
+    }
+    return entry.results;
+}
+
+function writeSearchCache(storeKey, key, results) {
+    var entries = cache.readEntries(storeKey);
+    entries[key] = { at: Date.now(), results: results };
+    cache.evictOldest(entries, SEARCH_MAX_CACHE_ENTRIES);
+    cache.writeEntries(storeKey, entries);
+}
+
 // Wikipedia's index works better with keywords than with a dictated question.
 // Build them from the plan when the same extraction supplied a subject and a
 // property; otherwise keep the normal query.
@@ -97,6 +135,12 @@ function wikipediaQuery(args, ctx) {
 }
 
 function braveSearch(query, callback) {
+    var cacheKey = searchCacheKey(query);
+    var cachedResults = readSearchCache(BRAVE_CACHE_KEY, BRAVE_CACHE_TTL_MS, cacheKey);
+    if (cachedResults) {
+        callback(null, cachedResults);
+        return;
+    }
     var key = settings.getBraveKey();
     var url = 'https://api.search.brave.com/res/v1/web/search?q=' +
         encodeURIComponent(query) + '&count=10&text_decorations=false&result_filter=web&extra_snippets=true';
@@ -157,6 +201,7 @@ function braveSearch(query, callback) {
             callback({ code: 'brave-empty', message: 'Brave found no web results.' });
             return;
         }
+        writeSearchCache(BRAVE_CACHE_KEY, cacheKey, results);
         callback(null, results);
     });
 }
@@ -185,14 +230,25 @@ function wikipediaSearch(args, ctx, callback) {
     var queries = wikipediaQueries(args, ctx);
     var results = [];
     var failures = [];
-    var index = 0;
     var perQuery = queries.length > 1 ? 1 : 2;
     var useSubject = queries.length > 1 ||
         !!(args && args.subject && queries[0] === args.subject);
     var fetcher = useSubject ? wikipedia.subjectSearch : wikipedia.search;
+    var wikiCacheKey = (useSubject ? 'subject:' : 'search:') +
+        queries.map(searchCacheKey).join('|');
+
+    // Comparison subjects are independent, so fetch them in parallel (the
+    // readAll pattern in smart-home.js) and assemble in query order: subject
+    // first, per-query cap, title dedup and the two-result cap all match the
+    // old serial loop. Within one subject opensearch still resolves the
+    // title before the page fetch, which is a real dependency.
+    var byQuery = [];
+    var errorsByQuery = [];
+    var remaining = queries.length;
 
     function finish() {
         if (results.length) {
+            writeSearchCache(WIKIPEDIA_CACHE_KEY, wikiCacheKey, results);
             log.info('websearch.result', {
                 query: queries.join(' | '),
                 source: 'wikipedia',
@@ -221,38 +277,66 @@ function wikipediaSearch(args, ctx, callback) {
         });
     }
 
-    function next() {
-        if (index >= queries.length || results.length >= 2) {
-            finish();
-            return;
+    function assemble() {
+        for (var q = 0; q < queries.length; q++) {
+            if (errorsByQuery[q]) {
+                failures.push(errorsByQuery[q]);
+            }
         }
-        var query = queries[index++];
-        fetcher(query, function(err, data) {
-            if (err) {
-                failures.push(err);
-            } else if (data && data.results) {
-                var list = data.results;
-                var added = 0;
-                for (var i = 0; i < list.length && added < perQuery && results.length < 2; i++) {
-                    var item = list[i];
-                    var seen = false;
-                    for (var j = 0; j < results.length; j++) {
-                        if (results[j].title === item.title) {
-                            seen = true;
-                            break;
-                        }
-                    }
-                    if (!seen) {
-                        results.push(item);
-                        added++;
+        for (var s = 0; s < queries.length; s++) {
+            var list = byQuery[s] || [];
+            var added = 0;
+            for (var i = 0; i < list.length && added < perQuery && results.length < 2; i++) {
+                var item = list[i];
+                var seen = false;
+                for (var j = 0; j < results.length; j++) {
+                    if (results[j].title === item.title) {
+                        seen = true;
+                        break;
                     }
                 }
+                if (!seen) {
+                    results.push(item);
+                    added++;
+                }
             }
-            next();
-        });
+        }
+        finish();
     }
 
-    next();
+    var cachedWiki = readSearchCache(WIKIPEDIA_CACHE_KEY, WIKIPEDIA_CACHE_TTL_MS, wikiCacheKey);
+    if (cachedWiki) {
+        for (var hit = 0; hit < cachedWiki.length; hit++) {
+            results.push(cachedWiki[hit]);
+        }
+        finish();
+        return;
+    }
+
+    if (!remaining) {
+        assemble();
+        return;
+    }
+    for (var start = 0; start < queries.length; start++) {
+        (function(position) {
+            var settledOne = false;
+            fetcher(queries[position], function(err, data) {
+                if (settledOne) {
+                    return;
+                }
+                settledOne = true;
+                if (err) {
+                    errorsByQuery[position] = err;
+                } else if (data && data.results) {
+                    byQuery[position] = data.results;
+                }
+                remaining--;
+                if (!remaining) {
+                    assemble();
+                }
+            });
+        })(start);
+    }
 }
 
 function eventMode(args, ctx) {

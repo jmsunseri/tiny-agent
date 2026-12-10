@@ -147,7 +147,11 @@ function synthesize(ctx, tool, result, callback, options) {
                 toolCalls: calls
             });
             if (calls.length && allowTools && round < 2) {
-                var convertOutcome = timeConvert.runCall(calls[0], messages, {
+                // convert_time conversions are synchronous and independent,
+                // so run every call returned instead of dropping extras.
+                var convertOutcome = null;
+                for (var callIndex = 0; callIndex < calls.length; callIndex++) {
+                    var outcome = timeConvert.runCall(calls[callIndex], messages, {
                     logEvent: 'synthesis.convert',
                     after: function(converted, convertArgs) {
                         if (converted.ok && convertArgs.time && convertArgs.from) {
@@ -176,7 +180,14 @@ function synthesize(ctx, tool, result, callback, options) {
                         }
                         return false;
                     }
-                });
+                    });
+                    if (outcome) {
+                        convertOutcome = outcome;
+                    }
+                    if (outcome === 'finished') {
+                        break;
+                    }
+                }
                 if (convertOutcome === 'finished') {
                     return;
                 }

@@ -253,7 +253,7 @@ describe("cancelling a turn", () => {
 		expect(done).not.toHaveBeenCalled();
 	});
 
-	it("does not remove an earlier identical prompt when cancelled before the turn starts", () => {
+	it("does not remove an earlier identical prompt when cancelled before the fix lands", () => {
 		history.begin();
 		history.append("user", "hello");
 		history.append("assistant", "Hi.");
@@ -264,12 +264,22 @@ describe("cancelling a turn", () => {
 		location.request = function(callback) {
 			requested = callback;
 		};
+		// Park the turn at the resolver so no model call is attempted; the
+		// point under test is cancellation, not routing.
+		resolver.resolve = function() {};
 
 		const { turn, done } = start("hello");
-		expect(history.load().turns).toHaveLength(2);
+		// The turn starts around the pending fix: its own prompt is appended
+		// at once, ahead of the earlier identical one.
+		expect(history.load().turns).toHaveLength(3);
 
 		turn.cancel();
-		expect(history.load().turns).toHaveLength(2);
+		// Cancelling removes this turn's prompt only; the earlier identical
+		// "hello" and its answer stay.
+		expect(history.load().turns).toMatchObject([
+			{ role: "user", text: "hello" },
+			{ role: "assistant", text: "Hi." },
+		]);
 
 		requested(null);
 		expect(history.load().turns).toHaveLength(2);

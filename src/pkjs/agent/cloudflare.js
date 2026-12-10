@@ -332,6 +332,10 @@ function buildBody(model, messages, tools, effort, toolChoice) {
         stream: false,
         // max_tokens is deprecated in favour of max_completion_tokens.
         max_completion_tokens: model.maxCompletionTokens(effort),
+        // No per-model probe has shown Workers AI honouring parallel calls
+        // for the registry models, so ask for one at a time. The loops
+        // still execute every call a model returns despite this, so an
+        // ignored false drops nothing.
         parallel_tool_calls: false
     };
     // Each model decides which reasoning controls it accepts and how the

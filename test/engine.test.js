@@ -170,6 +170,43 @@ describe("convert fast path", () => {
 	});
 });
 
+describe("location concurrency", () => {
+	it("does not block a turn on a pending position fix", async () => {
+		setClaySettings({ CF_ACCOUNT_ID: "account", CF_API_TOKEN: "token" });
+		history.clear();
+		stub(router, {
+			decide: function(state, criteria, callback) {
+				callback(null, {
+					kind: "tool",
+					tool: "convert",
+					reason: "confident",
+					needsSynthesis: false,
+					usesPrior: false,
+				});
+			},
+		});
+		const clairic = vi.fn((state, fields, referenceDate, callback) => {
+			callback(null, {
+				answers: {
+					amount: { value: "5", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+					from: { value: "miles", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+					to: { value: "km", p_null: 0, confidence: 1, grounding_method: "literal_source" },
+				},
+			});
+		});
+		stub(cloudflare, { clairic });
+		// The fix starts at turn start and never lands during the test; the
+		// turn must still complete because convert needs no position.
+		const request = vi.fn(() => {});
+		stub(location, { isReady: () => false, request });
+
+		const result = await turn(engine, { prompt: "5 miles to km" });
+
+		expect(result).toEqual({ error: null, text: "5 mi is 8.047 km." });
+		expect(request).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe("multi turns", () => {
 	it("fails fast without calling the chat model or a tool", async () => {
 		setClaySettings({ CF_ACCOUNT_ID: "account", CF_API_TOKEN: "token" });

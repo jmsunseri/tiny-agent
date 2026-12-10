@@ -334,45 +334,67 @@ function pageUrls(results, max) {
 }
 
 // Read the top search results with the same page reader web search uses. The
-// reader supplies the byte cap, URL checks, cache and JSON-LD projection; this
-// loop only chooses the first page that has a future event.
+// reader supplies the byte cap, URL checks, cache and JSON-LD projection.
+// The pages are independent, so they are fetched in parallel, each bounded
+// by the remaining lookup budget, and the earliest future event wins (ties
+// keep URL order, matching firstFutureEvent).
 function lookup(results, subject, callback) {
     var urls = pageUrls(results);
-    var index = 0;
+    if (!urls.length) {
+        callback(null, null);
+        return;
+    }
     var started = Date.now();
+    var foundByIndex = [];
+    var remaining = urls.length;
 
-    function next() {
-        if (index >= urls.length || Date.now() - started >= MAX_LOOKUP_MS) {
-            callback(null, null);
-            return;
+    function finish() {
+        var best = null;
+        for (var i = 0; i < foundByIndex.length; i++) {
+            var found = foundByIndex[i];
+            if (found && (!best || found.event.when < best.event.when)) {
+                best = found;
+            }
         }
-        var url = urls[index++];
-        pageextract.extract(url, function(err, page) {
-            if (err || !page) {
-                log.info('event.page.skip', {
-                    url: url,
-                    code: err && err.code ? err.code : 'page-empty'
-                });
-                next();
-                return;
-            }
-            var candidates = (page.events || []).concat(
-                scheduleEvents(page.text || '', url, subject, Date.now())
-            );
-            var event = firstFutureEvent(candidates, subject, Date.now());
-            if (!event) {
-                next();
-                return;
-            }
-            callback(null, {
-                event: event,
-                sourceUrl: url,
-                pageTitle: page.title || ''
-            });
-        }, { timeout: PAGE_TIMEOUT_MS });
+        callback(null, best);
     }
 
-    next();
+    for (var start = 0; start < urls.length; start++) {
+        (function(position) {
+            var url = urls[position];
+            var budget = MAX_LOOKUP_MS - (Date.now() - started);
+            var timeout = Math.max(1, Math.min(PAGE_TIMEOUT_MS, budget));
+            var settledOne = false;
+            pageextract.extract(url, function(err, page) {
+                if (settledOne) {
+                    return;
+                }
+                settledOne = true;
+                if (err || !page) {
+                    log.info('event.page.skip', {
+                        url: url,
+                        code: err && err.code ? err.code : 'page-empty'
+                    });
+                } else {
+                    var candidates = (page.events || []).concat(
+                        scheduleEvents(page.text || '', url, subject, Date.now())
+                    );
+                    var event = firstFutureEvent(candidates, subject, Date.now());
+                    if (event) {
+                        foundByIndex[position] = {
+                            event: event,
+                            sourceUrl: url,
+                            pageTitle: page.title || ''
+                        };
+                    }
+                }
+                remaining--;
+                if (!remaining) {
+                    finish();
+                }
+            }, { timeout: timeout });
+        })(start);
+    }
 }
 
 function remember(event, ctx, sourceUrl, subject) {

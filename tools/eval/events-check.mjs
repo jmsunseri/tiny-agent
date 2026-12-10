@@ -220,6 +220,23 @@ function replyDates(text) {
     return out;
 }
 
+// replyDates assumes the current year for undated replies ("December 14").
+// A January date answered in late December is next year's game, so roll
+// occurrences that are long past forward a year; a date only days in the
+// past stays past, which is the regression this check exists to catch.
+function replyDateIsFuture(date) {
+    const today = startOfToday();
+    let timestamp = date.timestamp;
+    if (timestamp >= today) {
+        return true;
+    }
+    if (!date.dated && today - timestamp > 60 * 24 * 60 * 60 * 1000) {
+        const parsed = new Date(timestamp);
+        timestamp = Date.UTC(parsed.getUTCFullYear() + 1, parsed.getUTCMonth(), parsed.getUTCDate(), 12);
+    }
+    return timestamp >= today;
+}
+
 function eventFromTrace(trace) {
     for (const step of trace || []) {
         if (step.step === 'tool' && step.data && step.data.event) {
@@ -251,6 +268,14 @@ function check(item, turns) {
             failures.push('no structured event');
         } else if (!(event.when > startOfToday())) {
             failures.push('structured event is not in the future');
+        }
+    }
+    if (item.expectFutureReplyDate) {
+        const dates = replyDates(first.reply);
+        if (!dates.length) {
+            failures.push('reply has no date');
+        } else if (!dates.some(replyDateIsFuture)) {
+            failures.push('reply has no future date: ' + dates.map(date => date.text).join(', '));
         }
     }
     if (item.expectNoPastDate) {

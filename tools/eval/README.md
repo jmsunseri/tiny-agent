@@ -47,7 +47,6 @@ npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, week
 npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live availability, attribution
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
-npm run eval:convert   # unit conversion: Clairic extraction, routing, deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
 npm run eval:agenda    # fused reminders + calendar: scope, order and calendar fallback
 npm run eval:events    # event lookup: routing, future-only, local time, follow-ups
@@ -229,31 +228,19 @@ The JSON report is `tools/eval/out/directions-report.json`.
 
 ## Evaluating unit conversions
 
-`convert-check.mjs` runs the production resolver and router with live Clef,
-extracts the amount and unit names with live Clairic, then executes the
-deterministic `convert` tool and renders the reply a turn would send. Clairic
-owns the language understanding; the tool only maps unit names to canonical
-units and does the arithmetic. A case with a missing required field checks that
-the engine asks a clarifying question instead of guessing.
-
-Cases live in `CONVERT` and check the route, the canonical source and target
-units, the numeric value, and a substring of the reply. They cover explicit
-`to`/`in`, `"how many X in Y"` ordering in both directions, temperature, mass,
-volume, speed, area, time, missing targets, mixed dimensions, and two routing
-controls (weather and the clock). `control: true` cases only check which tool
-Clef chose; `expectClarification` cases check that a missing field asks a
-question instead of guessing.
+Conversions are part of `eval:calc`. The chat model reads the request, writes a
+symbol expression such as `1.7 mi to m`, and the `calculate` tool does the
+arithmetic with the unit table in `convert.js`. The conversion cases in `CALC`
+(`calc-convert-*`) cover spoken decimals, a spoken hundred, mass, temperature,
+volume and duration, and each one requires the `calculate` tool call so a
+correct answer typed from memory still fails the case.
 
 ```bash
-npm run eval:convert -- --dry
-npm run eval:convert -- --only=c-length-miles-km,c-temp-f-c
-npm run eval:convert -- --strict
+npm run eval:calc -- --only=calc-convert-spoken-decimal,calc-convert-temperature
 ```
 
-`--strict` exits non-zero when a case routes somewhere other than `convert`,
-selects the wrong units or value, or returns the wrong reply. The JSON report is
-`tools/eval/out/convert-report.json`. Because the tool has no network call of
-its own, this eval spends Clef and Clairic neurons but no Brave quota.
+The JSON report is `tools/eval/out/e2e-report.json`, the same report the rest of
+the chat-owned probes write.
 
 ## Evaluating timers and alarms
 
@@ -576,10 +563,9 @@ Edit `cases.mjs`. It holds seven lists:
   `expectTravel` checks walking/driving; `seedPlace` and `recent` recreate the
   place fact and previous exchange for a travel-mode follow-up;
   `expectAddress` and `expectAttribution` check the deterministic summary.
-- `CONVERT` — unit-conversion probes for `eval:convert`. `expectFrom` and
-  `expectTo` are canonical unit keys, `expectResult` is checked with a small
-  tolerance, `control` cases only check the chosen tool, and
-  `expectClarification` cases check that a missing field asks a question.
+- `CALC` — chat-owned arithmetic probes for `eval:calc`, including the
+  `calc-convert-*` unit conversions. `requireTools` checks that the turn really
+  called `calculate` instead of typing the answer from memory.
 - `TIMER` — timer and alarm probes for `eval:timer`. `expectMode` selects the
   structured duration or clock path; `expectClock` and `expectMinute` describe
   the clock target; `expectDuration` covers explicit durations; `settings` sets

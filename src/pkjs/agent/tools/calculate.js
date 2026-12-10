@@ -1,7 +1,7 @@
 /**
- * Deterministic arithmetic, optionally unit-aware. The model supplies an
- * expression; this module parses it and evaluates it with a tiny recursive-
- * descent parser. No eval, no network.
+ * Deterministic arithmetic, optionally unit-aware, with a conversion clause.
+ * The model supplies an expression; this module parses it and evaluates it
+ * with a tiny recursive-descent parser. No eval, no network.
  *
  * Units come from convert.js. The calculator never lists them: a number is
  * followed by an optional unit token, resolved by convert.findUnits(), and
@@ -12,7 +12,12 @@
  *   *       one side must be unitless (scaling)
  *   /       same dimension gives a unitless ratio; a unitless divisor scales
  *
+ * A `to` (or `in`, `into`) clause after the expression converts the result:
+ * "1.7 mi to m". Conversion is the same arithmetic with an explicit target
+ * instead of the user's preferred unit.
+ *
  * The grammar is:
+ *   statement  := expression [('to' | 'in' | 'into') unit]
  *   expression := term (('+' | '-') term)*
  *   term       := factor (('*' | '/') factor)*
  *   factor     := ('+' | '-') factor | number [unit] | '(' expression ')'
@@ -128,6 +133,57 @@ function divide(left, right) {
     );
 }
 
+function friendly(message) {
+    var error = new Error(message);
+    error.friendly = true;
+    return error;
+}
+
+// A `to`, `in` or `into` clause turns the expression into a conversion. The
+// keyword is only a keyword here, after a whole expression, so "5 in" is still
+// five inches: number() consumes that `in` as a unit.
+function conversionTarget(text, index) {
+    var keyword = /^(?:to|into|in)\b\s*/.exec(text.slice(index));
+    if (!keyword) {
+        return null;
+    }
+    var rest = text.slice(index + keyword[0].length);
+    var found = unitAt(rest);
+    if (!found) {
+        if (!rest.replace(/\s+$/, '')) {
+            throw friendly('Convert to what unit?');
+        }
+        throw friendly('I don\'t know the unit "' + rest.replace(/\s+$/, '') + '".');
+    }
+    var after = rest.slice(found.end);
+    if (/\S/.test(after)) {
+        throw new Error('unexpected token');
+    }
+    return found.unit;
+}
+
+// The conversion itself: same dimension, explicit target unit. "c" stays
+// ambiguous until the other side's dimension decides.
+function convertQuantity(quantity, target) {
+    if (!quantity.unit) {
+        throw friendly('Add a unit to convert, like 1.7 mi to m.');
+    }
+    var pair = convert.disambiguateCup(quantity.unit, target);
+    if (!sameDimension(pair.from, pair.to)) {
+        throw friendly('I can\'t convert ' + convert.label(pair.from) + ' to ' +
+            convert.label(pair.to) + '; they measure different things.');
+    }
+    var value = convert.convertValue(quantity.value, pair.from, pair.to);
+    if (value === null || typeof value === 'undefined' || isNaN(value)) {
+        throw friendly('I can\'t convert those units.');
+    }
+    return {
+        value: quantity.value,
+        unit: pair.from,
+        converted: { value: value, unit: pair.to }
+    };
+}
+
 function parse(expression) {
     var text = normalizeExpression(expression);
     if (!text) {
@@ -232,7 +288,11 @@ function parse(expression) {
     var result = expr();
     skip();
     if (index !== text.length) {
-        throw new Error('unexpected token');
+        var target = conversionTarget(text, index);
+        if (target === null) {
+            throw new Error('unexpected token');
+        }
+        result = convertQuantity(result, target);
     }
     if (!isFinite(result.value)) {
         throw new Error('result is not finite');
@@ -346,8 +406,8 @@ function describe(result) {
 
 module.exports = {
     name: 'calculate',
-    description: 'Evaluate a basic arithmetic expression. Use for sums, differences, products, quotients, and ratios. Units are converted automatically when they are compatible. Not for timezones.',
-    criteria: 'Calculate a sum, difference, product, quotient, ratio, or percentage from numbers, including numbers already in the conversation. Use this for "what is the difference?", "how many times larger?", "what do they add up to?", or any arithmetic on values just discussed. Not for unit conversions, timezones, or looking up a fact.',
+    description: 'Evaluate a basic arithmetic expression, or convert a measurement to another unit. Use for sums, differences, products, quotients, ratios, and unit conversions. Not for timezones.',
+    criteria: 'Calculate a sum, difference, product, quotient, ratio, or percentage from numbers, including numbers already in the conversation, or convert a measurement from one unit to another, such as Celsius and Fahrenheit, miles and kilometers, pounds and kilograms, cups and liters, or miles per hour and kilometers per hour. Use this for "what is the difference?", "how many times larger?", "what do they add up to?", "how many meters is 1.7 miles", or "how many ounces in a pound". Not for timezones or looking up a fact.',
     // Math is chat-owned: the chat model does the language-to-symbol step and
     // calls this tool. The router does not offer it.
     noRouter: true,
@@ -363,7 +423,7 @@ module.exports = {
                 'What should I work out?',
                 'Give me the numbers.'
             ],
-            instructions: 'The arithmetic expression to evaluate. Include the unit after each number, for example 12742 km / 4217 mi or 443.2 m - 330 m. Compatible units are converted automatically; + and - need the same dimension, and dividing two compatible measurements gives a ratio. Use + - * / ( ) and no equals sign.'
+            instructions: 'The arithmetic expression to evaluate. Include the unit after each number, for example 12742 km / 4217 mi or 443.2 m - 330 m. Compatible units are converted automatically; + and - need the same dimension, and dividing two compatible measurements gives a ratio. For a unit conversion, write the amount and its unit, then "to", then the target unit, for example 1.7 mi to m or 72 F to C. Write every number as digits, even when the user says it as words ("one point seven" becomes 1.7). Use + - * / ( ) and no equals sign.'
         }
     },
     required: ['expression'],
@@ -383,20 +443,34 @@ module.exports = {
         } catch (e) {
             callback({
                 ok: false,
-                error: 'I could not calculate that: ' + (e.message || 'bad expression') + '.'
+                error: e.friendly ? e.message :
+                    'I could not calculate that: ' + (e.message || 'bad expression') + '.'
             });
             return;
         }
-        var preferred = inPreferredUnits(result, ctx && ctx.units);
-        var formatted = describe(preferred);
+        // An explicit target wins over the user's preferred units.
+        var converted = result.converted;
+        var preferred = converted ? null : inPreferredUnits(result, ctx && ctx.units);
+        var formatted;
+        var text;
+        if (converted) {
+            formatted = convert.joinUnit(converted.value, converted.unit);
+            text = convert.joinUnit(result.value, result.unit) + ' = ' + formatted;
+        } else {
+            formatted = describe(preferred);
+            text = expression + ' = ' + formatted;
+        }
         callback({
             ok: true,
-            text: expression + ' = ' + formatted,
+            text: text,
             data: {
                 expression: expression,
-                result: preferred.value,
-                unit: preferred.unit,
-                formatted: formatted
+                result: converted ? converted.value : preferred.value,
+                unit: converted ? converted.unit : preferred.unit,
+                formatted: formatted,
+                fromUnit: converted ? result.unit : null,
+                fromValue: converted ? result.value : null,
+                conversion: !!converted
             }
         });
     },

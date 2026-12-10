@@ -5,7 +5,6 @@
 var settings = require('../settings');
 var log = require('../log');
 var time = require('./time');
-var convert = require('./convert');
 var calculate = require('./calculate');
 var alarms = require('./alarms');
 var reminders = require('./reminders');
@@ -20,7 +19,6 @@ var smartHome = require('./smart-home');
 
 var TOOLS = [
     time,
-    convert,
     calculate,
     alarms.setTimer,
     alarms.setAlarm,

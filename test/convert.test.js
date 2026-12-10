@@ -2,118 +2,66 @@ import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const tool = require("../src/pkjs/agent/tools/convert.js");
-const tools = require("../src/pkjs/agent/tools/index.js");
-const templates = require("../src/pkjs/agent/templates.js");
+const units = require("../src/pkjs/agent/tools/convert.js");
 
-function convert(args) {
-	return tool.convert(args);
-}
+// The unit table itself and the arithmetic identities live in
+// unit-table.test.js. This file covers the name resolution and the display
+// helpers the calculator uses.
 
-describe("convert", () => {
-	it("converts length in both directions", () => {
-		expect(convert({ amount: "5", from: "miles", to: "km" }).text)
-			.toBe("5 mi is 8.047 km.");
-		expect(convert({ amount: "6", from: "feet", to: "cm" }).text)
-			.toBe("6 ft is 182.9 cm.");
+describe("unit names", () => {
+	it("resolves the words and abbreviations a request contains", () => {
+		expect(units.findUnits("miles").map(match => match.unit)).toEqual(["mi"]);
+		expect(units.findUnits("kilometres").map(match => match.unit)).toEqual(["km"]);
+		expect(units.findUnits("fl oz").map(match => match.unit)).toEqual(["floz"]);
+		expect(units.findUnits("square metres").map(match => match.unit)).toEqual(["m2"]);
+		expect(units.findUnits("km/h").map(match => match.unit)).toEqual(["kmh"]);
+		expect(units.findUnits(units.normalize("Fahrenheit")).map(match => match.unit)).toEqual(["f"]);
+		expect(units.findUnits("lbs").map(match => match.unit)).toEqual(["lb"]);
 	});
 
-	it("converts temperature", () => {
-		expect(convert({ amount: "72", from: "fahrenheit", to: "celsius" }).text)
-			.toBe("72\u00B0F is 22.22\u00B0C.");
-		expect(convert({ amount: "0", from: "c", to: "f" }).text)
-			.toBe("0\u00B0C is 32\u00B0F.");
-		expect(convert({ amount: "100", from: "celsius", to: "fahrenheit" }).text)
-			.toBe("100\u00B0C is 212\u00B0F.");
+	it("finds no unit in an unknown name instead of guessing", () => {
+		expect(units.findUnits("furlongs")).toEqual([]);
+		expect(units.findUnits("")).toEqual([]);
 	});
 
-	it("converts mass, volume, speed, area, and time", () => {
-		expect(convert({ amount: "10", from: "kg", to: "pounds" }).text)
-			.toBe("10 kg is 22.05 lb.");
-		expect(convert({ amount: "1", from: "l", to: "ml" }).text)
-			.toBe("1 L is 1,000 ml.");
-		expect(convert({ amount: "100", from: "km/h", to: "mph" }).text)
-			.toBe("100 km/h is 62.14 mph.");
-		expect(convert({ amount: "1", from: "acre", to: "m2" }).text)
-			.toBe("1 acre is 4,046.9 m\u00B2.");
-		expect(convert({ amount: "2", from: "hours", to: "minutes" }).text)
-			.toBe("2 h is 120 min.");
+	it("finds every unit in a longer string, longest match first", () => {
+		const found = units.findUnits("5 fl oz to km/h");
+		expect(found.map(match => match.unit)).toEqual(["floz", "kmh"]);
 	});
 
-	it("defaults to one when no amount is extracted", () => {
-		expect(convert({ from: "gallon", to: "cups" }).text)
-			.toBe("1 gal is 16 cups.");
+	it("leaves two different units visible so the caller can refuse them", () => {
+		expect(units.findUnits("lbs and oz").map(match => match.unit)).toEqual(["lb", "oz"]);
 	});
 
-	it("reads fractions from the extracted amount", () => {
-		expect(convert({ amount: "5 1/2", from: "feet", to: "cm" }).text)
-			.toBe("5.5 ft is 167.6 cm.");
-		expect(convert({ amount: "1/2", from: "cup", to: "ml" }).text)
-			.toBe("0.5 cups is 118.3 ml.");
+	it("normalizes degrees, carets, dashes and spacing", () => {
+		expect(units.normalize("  72\u00B0F  ")).toBe("72 deg f");
+		expect(units.normalize("5 m\u00B2")).toBe("5 m2");
 	});
 
-	it("disambiguates a bare c as a cup for volume", () => {
-		expect(convert({ amount: "1", from: "c", to: "fl oz" }).text)
-			.toBe("1 cup is 8 fl oz.");
-	});
-
-	it("fails closed on an unreadable amount", () => {
-		const result = convert({ amount: "a few", from: "kg", to: "lb" });
-		expect(result.ok).toBe(false);
-		expect(result.error).toContain("read the amount");
-	});
-
-	it("fails closed on a multi-unit extraction", () => {
-		expect(tool.resolveUnit("lbs and oz")).toBe(null);
-		const result = convert({ amount: "5", from: "kg", to: "lbs and oz" });
-		expect(result.ok).toBe(false);
-		expect(result.error).toContain("lbs and oz");
-	});
-
-	it("refuses mixed dimensions", () => {
-		const result = convert({ amount: "5", from: "miles", to: "kg" });
-		expect(result.ok).toBe(false);
-		expect(result.error).toContain("different things");
-	});
-
-	it("names an unknown unit", () => {
-		const result = convert({ amount: "5", from: "furlongs", to: "km" });
-		expect(result.ok).toBe(false);
-		expect(result.error).toContain("furlongs");
+	it("leaves a bare c ambiguous until the other unit decides", () => {
+		expect(units.disambiguateCup("c", "floz")).toEqual({ from: "cup", to: "floz" });
+		expect(units.disambiguateCup("floz", "c")).toEqual({ from: "floz", to: "cup" });
+		expect(units.disambiguateCup("c", "f")).toEqual({ from: "c", to: "f" });
 	});
 });
 
-describe("amount parsing", () => {
-	it("accepts plain numbers, decimals, fractions, and one", () => {
-		expect(tool.parseAmount("5")).toBe(5);
-		expect(tool.parseAmount("5.5")).toBe(5.5);
-		expect(tool.parseAmount("5 1/2")).toBe(5.5);
-		expect(tool.parseAmount("1/2")).toBe(0.5);
-		expect(tool.parseAmount("one")).toBe(1);
+describe("display", () => {
+	it("groups thousands and keeps small values readable", () => {
+		expect(units.formatNumber(2735.8848)).toBe("2,735.9");
+		expect(units.formatNumber(1000)).toBe("1,000");
+		expect(units.formatNumber(0)).toBe("0");
+		expect(units.formatNumber(0.5)).toBe("0.5");
 	});
 
-	it("rejects anything that is not a literal amount", () => {
-		expect(tool.parseAmount("5 km")).toBe(null);
-		expect(tool.parseAmount("a few")).toBe(null);
-		expect(tool.parseAmount("1/0")).toBe(null);
-	});
-});
-
-describe("convert registration", () => {
-	it("is available to the router and chat", () => {
-		expect(tools.get("convert")).toBe(tool);
-		expect(tools.criteria().convert).toContain("Convert a measurement");
+	it("puts degrees against the number and a space before other units", () => {
+		expect(units.joinUnit(72, "f")).toBe("72\u00B0F");
+		expect(units.joinUnit(1.7, "mi")).toBe("1.7 mi");
+		expect(units.joinUnit(2, "h")).toBe("2 h");
 	});
 
-	it("uses Clairic for extraction and the tool for math", () => {
-		expect(tool.fields.amount.type).toBe("text");
-		expect(tool.fields.from.type).toBe("text");
-		expect(tool.fields.to.type).toBe("text");
-		expect(tool.fields.value).toBeUndefined();
-	});
-
-	it("clarifies when a required unit is missing", () => {
-		expect(tool.fields.to.questions)
-			.toContain(templates.clarification(tool, [{ field: "to" }]));
+	it("pluralizes a counted unit and keeps abbreviations short", () => {
+		expect(units.joinUnit(1, "cup")).toBe("1 cup");
+		expect(units.joinUnit(16, "cup")).toBe("16 cups");
+		expect(units.joinUnit(1, "mi")).toBe("1 mi");
 	});
 });

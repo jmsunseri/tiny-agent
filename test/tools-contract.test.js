@@ -101,7 +101,7 @@ describe("tool contract", () => {
 	it("early-finishes deterministic action tools but not data queries", () => {
 		const actionTools = [
 			"save_note", "update_note", "delete_note", "undo_note_change",
-			"send_message", "smart_home", "calculate", "convert", "find_phone",
+			"send_message", "smart_home", "calculate", "find_phone",
 			"set_timer", "set_alarm", "cancel_timer", "cancel_alarm",
 			"set_reminder", "delete_reminder",
 		];

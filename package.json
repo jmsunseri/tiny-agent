@@ -17,7 +17,6 @@
     "eval:weather": "node tools/eval/weather-check.mjs",
     "eval:nearby": "node tools/eval/nearby-check.mjs",
     "eval:directions": "node tools/eval/directions-check.mjs",
-    "eval:convert": "node tools/eval/convert-check.mjs",
     "eval:timer": "node tools/eval/timer-check.mjs",
     "eval:agenda": "node tools/eval/agenda-check.mjs",
     "eval:events": "node tools/eval/events-check.mjs",

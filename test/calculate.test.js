@@ -110,3 +110,92 @@ describe("calculate", () => {
 		expect(tool.noRouter).toBe(true);
 	});
 });
+
+describe("conversion", () => {
+	it("converts a single quantity to an explicit target unit", () => {
+		const converted = tool.evaluateQuantity("1.7 mi to m");
+		expect(converted.unit).toBe("mi");
+		expect(converted.value).toBe(1.7);
+		expect(converted.converted.unit).toBe("m");
+		expect(converted.converted.value).toBeCloseTo(2735.8848, 4);
+	});
+
+	it("accepts in and into as the conversion keyword", () => {
+		expect(tool.evaluateQuantity("5 mi in km").converted.value).toBeCloseTo(8.04672, 6);
+		expect(tool.evaluateQuantity("5 mi into km").converted.value).toBeCloseTo(8.04672, 6);
+	});
+
+	it("keeps a bare in after a number as inches", () => {
+		const inches = tool.evaluateQuantity("5 in");
+		expect(inches.unit).toBe("in");
+		expect(inches.converted).toBeUndefined();
+	});
+
+	it("converts temperature through its own function", () => {
+		expect(tool.evaluateQuantity("72 f to c").converted.value).toBeCloseTo(22.2222, 4);
+		expect(tool.evaluateQuantity("0 c to f").converted.value).toBe(32);
+	});
+
+	it("reads the target through the unit table", () => {
+		expect(tool.evaluateQuantity("1 acre to square meters").converted.unit).toBe("m2");
+		expect(tool.evaluateQuantity("100 km/h to mph").converted.value).toBeCloseTo(62.1371, 4);
+		expect(tool.evaluateQuantity("2 hours to minutes").converted.value).toBe(120);
+	});
+
+	it("lets the other unit decide a bare c means a cup", async () => {
+		const cups = await run({ expression: "1 c to fl oz" });
+		expect(cups.ok).toBe(true);
+		expect(cups.text).toBe("1 cup = 8 fl oz");
+	});
+
+	it("converts an arithmetic result when the expression needs it", () => {
+		const mixed = tool.evaluateQuantity("1 km + 500 m to mi");
+		expect(mixed.converted.unit).toBe("mi");
+		expect(mixed.converted.value).toBeCloseTo(0.932057, 5);
+	});
+
+	it("keeps the explicit target instead of the preferred units", async () => {
+		const imperial = await run({ expression: "1 mi to m" }, { units: "imperial" });
+		expect(imperial.ok).toBe(true);
+		expect(imperial.data.unit).toBe("m");
+		expect(imperial.text).toBe("1 mi = 1,609.3 m");
+	});
+
+	it("formats the reply the way a conversion reads", async () => {
+		const result = await run({ expression: "1.7 mi to m" });
+		expect(result.ok).toBe(true);
+		expect(result.text).toBe("1.7 mi = 2,735.9 m");
+		expect(result.data.result).toBeCloseTo(2735.8848, 4);
+		expect(result.data.unit).toBe("m");
+		expect(result.data.fromUnit).toBe("mi");
+		expect(result.data.conversion).toBe(true);
+	});
+
+	it("refuses a cross-dimension conversion with a readable reason", async () => {
+		const result = await run({ expression: "5 mi to kg" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toContain("measure different things");
+	});
+
+	it("asks for the unit when the target is missing", async () => {
+		const result = await run({ expression: "5 mi to" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe("Convert to what unit?");
+	});
+
+	it("names an unknown target unit", async () => {
+		const result = await run({ expression: "5 mi to furlongs" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toContain("furlongs");
+	});
+
+	it("refuses a target it cannot name", async () => {
+		const result = await run({ expression: "1 kg to lb and oz" });
+		expect(result.ok).toBe(false);
+	});
+
+	it("requires a source unit to convert from", async () => {
+		const result = await run({ expression: "5 to mi" });
+		expect(result.ok).toBe(false);
+	});
+});

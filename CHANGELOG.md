@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Unit conversion is a mode of the calculator.** The standalone `convert` tool
+  is gone. `calculate` already owned the unit table and the dimension
+  arithmetic, so its expression grammar now takes a `to` (or `in`, `into`)
+  clause: `1.7 mi to m` answers `1.7 mi = 2,735.9 m`. Conversions are chat-owned
+  like the rest of the math — the chat model reads the request and writes the
+  expression instead of Clairic extracting an amount and two unit names. That is
+  the fix for spoken numbers, which the old path either errored on or truncated:
+  for "how many meters is one point seven miles" Clairic returned the literal
+  "one point seven" and the tool failed closed with "I couldn't read the
+  amount", and it silently returned 2 for "two point five", 10 for "a hundred"
+  and 0 for "nought point five". The cost is the fast path: a conversion now
+  takes a chat round (1.2-2.0 s measured) instead of Clef plus Clairic (about
+  0.9 s). `convert.js` is a unit library only, `eval:convert` and its checker are
+  gone, and the `calc-convert-*` cases in `eval:calc` require the `calculate`
+  call so a right answer typed from memory still fails.
+
 - **A reply flashes the backlight, using the watch's own settings.** The turn's
   answer lights the screen the way an incoming notification does, through a new
   `tiny_light_flash` FFI call to `light_enable_interaction()`. The firmware owns

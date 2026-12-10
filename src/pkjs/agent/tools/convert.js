@@ -1,10 +1,10 @@
 /**
- * Deterministic unit conversion. Clairic extracts the amount and the two unit
- * names; this module only maps those names to canonical units and does the
+ * Unit table and conversion arithmetic.
+ *
+ * This module is a library, not a tool: the calculator owns the tool surface
+ * and the language step. It maps unit names to canonical units and does the
  * arithmetic. No network, no keys, and no language parsing here.
  */
-
-var replies = require('../replies');
 
 // Canonical units. `factor` converts one unit to the dimension's base unit:
 // metres, kilograms, litres, metres per second, square metres and seconds.
@@ -207,74 +207,6 @@ function findUnits(text) {
     return chosen;
 }
 
-// Map one extracted unit name to a canonical unit. A name that contains two
-// different units ("lbs and oz") is rejected instead of guessing.
-function resolveUnit(value) {
-    if (value == null || String(value).trim() === '') {
-        return null;
-    }
-    var text = normalize(String(value)).replace(/[.,;:!?]+$/, '');
-    var found = findUnits(text);
-    if (!found.length) {
-        return null;
-    }
-    var unit = found[0].unit;
-    for (var i = 1; i < found.length; i++) {
-        if (found[i].unit !== unit) {
-            return null;
-        }
-    }
-    return unit;
-}
-
-// Read one literal amount. Clairic supplies the span; this only accepts a
-// plain number, decimal, fraction, or mixed number. Anything else fails closed.
-function parseAmount(value) {
-    if (typeof value === 'number') {
-        return isFinite(value) ? value : null;
-    }
-    var text = String(value == null ? '' : value).trim().replace(/,/g, '');
-    if (!text) {
-        return null;
-    }
-    if (/^(a|an|one)$/i.test(text)) {
-        return 1;
-    }
-    var negative = false;
-    if (text.charAt(0) === '-') {
-        negative = true;
-        text = text.substring(1).trim();
-    } else if (text.charAt(0) === '+') {
-        text = text.substring(1).trim();
-    }
-    if (!text) {
-        return null;
-    }
-    var mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(text);
-    if (mixed) {
-        var mixedDenominator = Number(mixed[3]);
-        if (!mixedDenominator) {
-            return null;
-        }
-        var mixedValue = Number(mixed[1]) + Number(mixed[2]) / mixedDenominator;
-        return negative ? -mixedValue : mixedValue;
-    }
-    var fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(text);
-    if (fraction) {
-        var denominator = Number(fraction[2]);
-        if (!denominator) {
-            return null;
-        }
-        var fractionValue = Number(fraction[1]) / denominator;
-        return negative ? -fractionValue : fractionValue;
-    }
-    if (!/^\d+(?:\.\d+)?$/.test(text)) {
-        return null;
-    }
-    var number = Number(text);
-    return isFinite(number) ? (negative ? -number : number) : null;
-}
-
 function groupThousands(text) {
     var negative = text.charAt(0) === '-';
     if (negative) {
@@ -381,109 +313,26 @@ function joinUnit(value, unit) {
     return formatNumber(value) + (text.charAt(0) === '\u00B0' ? '' : ' ') + text;
 }
 
-function unitError(value, side) {
-    var text = String(value == null ? '' : value).trim();
-    if (!text) {
-        return side === 'from' ? 'Convert from what unit?' : 'Convert to what unit?';
-    }
-    return 'I don\'t know the unit "' + text + '".';
-}
-
-function convert(args) {
-    args = args || {};
-    var from = resolveUnit(args.from);
-    var to = resolveUnit(args.to);
-    if (!from) {
-        return { ok: false, error: unitError(args.from, 'from') };
-    }
-    if (!to) {
-        return { ok: false, error: unitError(args.to, 'to') };
-    }
-    var value = args.amount == null || String(args.amount).trim() === '' ?
-        1 : parseAmount(args.amount);
-    if (value === null) {
-        return { ok: false, error: 'I couldn\'t read the amount.' };
-    }
-    // "c" is Celsius, but it is also the common abbreviation for a cup.
-    // Let the other unit's dimension decide which one was meant.
+// "c" is Celsius, but it is also the common abbreviation for a cup. Let the
+// other unit's dimension decide which one was meant.
+function disambiguateCup(from, to) {
     if (from === 'c' && UNITS[to] && UNITS[to].dim === 'volume') {
-        from = 'cup';
-    } else if (to === 'c' && UNITS[from] && UNITS[from].dim === 'volume') {
-        to = 'cup';
+        return { from: 'cup', to: to };
     }
-    if (UNITS[from].dim !== UNITS[to].dim) {
-        return {
-            ok: false,
-            error: 'I can\'t convert ' + label(from) + ' to ' + label(to) +
-                '; they measure different things.'
-        };
+    if (to === 'c' && UNITS[from] && UNITS[from].dim === 'volume') {
+        return { from: from, to: 'cup' };
     }
-    var converted = convertValue(value, from, to);
-    var text = joinUnit(value, from) + ' is ' + joinUnit(converted, to) + '.';
-    return {
-        ok: true,
-        text: text,
-        data: {
-            value: value,
-            from: from,
-            to: to,
-            fromLabel: label(from),
-            toLabel: label(to),
-            result: converted,
-            text: text
-        }
-    };
+    return { from: from, to: to };
 }
 
 module.exports = {
-    name: 'convert',
-    description: 'Convert a measurement from one unit to another. Not for timezones or clock times.',
-    criteria: 'Convert a measurement between units, such as Celsius and Fahrenheit, miles and kilometers, pounds and kilograms, cups and liters, or miles per hour and kilometers per hour. Also "how many ounces in a pound" or "how many centimeters is 6 feet". Not for timezones, clock times, or the weather.',
-    fields: {
-        amount: {
-            type: 'text',
-            acceptGrounded: true,
-            instructions: 'The amount to convert, written as digits only (for example 5, 5.5, or 5 1/2). If the user says "two", write 2. Use 1 when the user states no amount, as in "how many cups in a gallon". Do not calculate the conversion.'
-        },
-        from: {
-            type: 'text',
-            acceptGrounded: true,
-            question: 'Convert from what unit?',
-            questions: [
-                'Convert from what unit?',
-                'From what unit?',
-                'Which unit are you starting with?'
-            ],
-            instructions: 'The unit being converted from, exactly as the user said it. In "how many kilometres in 5 miles", the source is miles.'
-        },
-        to: {
-            type: 'text',
-            acceptGrounded: true,
-            question: 'Convert to what unit?',
-            questions: [
-                'Convert to what unit?',
-                'To what unit?',
-                'Which unit do you want?'
-            ],
-            instructions: 'The unit to convert to, exactly as the user said it. In "how many kilometres in 5 miles", the target is kilometres.'
-        }
-    },
-    required: ['from', 'to'],
-    requiresKeys: [],
-    noSynthesis: true,
-    earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Converting units');
-    },
-    run: function(args, ctx, callback) {
-        callback(convert(args, ctx));
-    },
-    convert: convert,
-    resolveUnit: resolveUnit,
+    disambiguateCup: disambiguateCup,
     findUnits: findUnits,
     normalize: normalize,
-    parseAmount: parseAmount,
     convertValue: convertValue,
     formatNumber: formatNumber,
+    label: label,
+    labelFor: labelFor,
+    joinUnit: joinUnit,
     UNITS: UNITS
 };

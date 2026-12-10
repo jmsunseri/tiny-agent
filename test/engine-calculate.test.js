@@ -10,7 +10,7 @@ const history = require("../src/pkjs/agent/history.js");
 
 const originals = {
 	decide: router.decide,
-	clairic: cloudflare.clairic,
+	chat: cloudflare.chat,
 	isReady: location.isReady,
 };
 
@@ -25,41 +25,48 @@ beforeEach(() => {
 
 afterEach(() => {
 	router.decide = originals.decide;
-	cloudflare.clairic = originals.clairic;
+	cloudflare.chat = originals.chat;
 	location.isReady = originals.isReady;
 	vi.restoreAllMocks();
 });
 
-describe("convert fast path", () => {
-	it("extracts the amount and units with Clairic, then computes locally", async () => {
+// Conversion is chat-owned: the chat model reads the language and hands the
+// calculator a symbol expression. The tool does the arithmetic and formats the
+// reply, so the turn ends on the tool text rather than a second model pass.
+describe("calculate conversion in a turn", () => {
+	it("turns a spoken conversion into the calculator and answers with it", async () => {
 		router.decide = function(state, criteria, callback) {
 			callback(null, {
-				kind: "tool",
-				tool: "convert",
+				kind: "chat",
+				tool: "chat",
 				reason: "confident",
 				needsSynthesis: false,
 				usesPrior: false,
 			});
 		};
-		cloudflare.clairic = vi.fn((state, fields, referenceDate, callback) => {
-			callback(null, {
-				answers: {
-					amount: { value: "5", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-					from: { value: "miles", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-					to: { value: "km", p_null: 0, confidence: 1, grounding_method: "literal_source" },
-				},
-			});
+		cloudflare.chat = vi.fn((model, messages, schemas, options, callback) => {
+			if (schemas && schemas.length) {
+				callback(null, {
+					text: "",
+					toolCalls: [{ name: "calculate", arguments: { expression: "1.7 mi to m" } }],
+				});
+				return;
+			}
+			callback(null, { text: "unused" });
 		});
 		location.isReady = function() {
 			return true;
 		};
 
 		const result = await new Promise(resolve => engine.runTurn({
-			prompt: "5 miles to km",
+			prompt: "how many meters is one point seven miles",
 			done: (error, text) => resolve({ error, text }),
 		}));
 
-		expect(result).toEqual({ error: null, text: "5 mi is 8.047 km." });
-		expect(cloudflare.clairic).toHaveBeenCalledTimes(1);
+		expect(result).toEqual({ error: null, text: "1.7 mi = 2,735.9 m" });
+		expect(cloudflare.chat).toHaveBeenCalledTimes(1);
+		const schemas = cloudflare.chat.mock.calls[0][2];
+		expect(schemas.some(schema => schema.name === "calculate")).toBe(true);
+		expect(schemas.some(schema => schema.name === "convert")).toBe(false);
 	});
 });

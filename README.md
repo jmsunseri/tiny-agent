@@ -134,7 +134,6 @@ npm run eval:multi     # mixed-action routing
 npm run eval:weather   # weather day selection against live Clef/Clairic
 npm run eval:nearby    # alpha nearby routing, extraction, live availability and attribution
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
-npm run eval:convert   # unit conversion extraction, routing and deterministic math
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and deterministic seconds
 npm run eval:events    # event lookup: routing, future-only, local time, follow-ups
 npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
@@ -209,7 +208,8 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/agent/tools/reminders.js` | Reminder actions plus the fused agenda query (reminders + calendar) |
 | `src/pkjs/lib/calendar.js` | One-shot read of the built-in Calendar plugin's `calendar/event` source |
 | `src/pkjs/agent/tools/alarms.js` | Timer/alarm tools, clock-time duration calculation, and watch or phone destinations |
-| `src/pkjs/agent/tools/convert.js` | Deterministic unit conversion (length, mass, volume, temperature, speed, area, time) |
+| `src/pkjs/agent/tools/calculate.js` | Deterministic arithmetic, unit-aware, with the `to` conversion clause |
+| `src/pkjs/agent/tools/convert.js` | Unit table and conversion arithmetic used by the calculator (length, mass, volume, temperature, speed, area, time) |
 | `src/pkjs/agent/geocode.js` | Shared Open-Meteo place lookup for weather |
 | `src/pkjs/agent/route.js` | Walking/driving route distance and duration via OSRM |
 | `src/pkjs/agent/tools/places.js` | Experimental current-location and nearby search, with Google Maps attribution |

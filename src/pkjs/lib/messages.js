@@ -12,6 +12,7 @@
  */
 
 var log = require('../agent/log');
+var util = require('../agent/util');
 
 var BEEPER_PLUGIN = '00000000-0000-0000-0002-000000000002';
 var BEEPER_ACTION = 'send_instant_message';
@@ -22,22 +23,14 @@ var MAX_ROUTES = 100;
 
 var cachedPlugin = null;
 
-function storage() {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-}
-
 function available() {
     return typeof Pebble !== 'undefined' &&
         typeof Pebble.invokeAction === 'function' &&
         typeof Pebble.enumeratePlugins === 'function';
 }
 
-function trim(value) {
-    return String(value == null ? '' : value).replace(/^\s+|\s+$/g, '');
-}
-
 function normalize(value) {
-    return trim(value).toLowerCase().replace(/\s+/g, ' ');
+    return util.tidy(value).toLowerCase().replace(/\s+/g, ' ');
 }
 
 function digits(value) {
@@ -147,7 +140,7 @@ function noPlugin() {
 }
 
 function readRoutes() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return { version: ROUTES_VERSION, routes: [] };
     }
@@ -168,7 +161,7 @@ function readRoutes() {
 }
 
 function writeRoutes(state) {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return;
     }
@@ -242,7 +235,7 @@ function findRoute(recipient) {
 }
 
 function remember(contactName, spoken) {
-    var name = trim(contactName) || trim(spoken);
+    var name = util.tidy(contactName) || util.tidy(spoken);
     if (!name) {
         return null;
     }
@@ -294,7 +287,7 @@ function remember(contactName, spoken) {
 }
 
 function clearRoutes() {
-    var store = storage();
+    var store = util.storage();
     if (store) {
         store.removeItem(ROUTES_KEY);
     }
@@ -337,13 +330,13 @@ function invoke(plugin, contactName, text, callback) {
 }
 
 function sentName(result, fallback) {
-    var text = result && typeof result.text === 'string' ? trim(result.text) : '';
+    var text = result && typeof result.text === 'string' ? util.tidy(result.text) : '';
     var match = /^Sent to (.+?)\.?$/i.exec(text);
     return match ? match[1] : fallback;
 }
 
 function success(result, name) {
-    var text = result && typeof result.text === 'string' ? trim(result.text) : '';
+    var text = result && typeof result.text === 'string' ? util.tidy(result.text) : '';
     if (!text || text.length > 80 || !/^Sent\b/i.test(text)) {
         text = 'Sent to ' + name + '.';
     } else if (!/[.!?]$/.test(text)) {
@@ -362,7 +355,7 @@ function success(result, name) {
 
 function failure(result) {
     var code = (result && result.code) || 'failed';
-    var message = trim(result && (result.message || result.error));
+    var message = util.tidy(result && (result.message || result.error));
     if (code === 'PLUGIN_UNAVAILABLE' || /not available right now/i.test(message)) {
         return {
             ok: false,
@@ -424,12 +417,12 @@ function failure(result) {
 function send(args, callback) {
     var done = typeof callback === 'function' ? callback : function() {};
     args = args || {};
-    var text = trim(args.text);
+    var text = util.tidy(args.text);
     if (!text) {
         done({ ok: false, code: 'text', error: 'What should the message say?' });
         return;
     }
-    var recipient = trim(args.recipient);
+    var recipient = util.tidy(args.recipient);
     if (!recipient) {
         done({ ok: false, code: 'recipient', error: 'Who should I message?' });
         return;
@@ -463,12 +456,8 @@ function send(args, callback) {
 
 exports.BEEPER_PLUGIN = BEEPER_PLUGIN;
 exports.BEEPER_ACTION = BEEPER_ACTION;
-exports.ROUTES_KEY = ROUTES_KEY;
 exports.available = available;
-exports.discoverPlugin = discoverPlugin;
-exports.clearPluginCache = clearPluginCache;
 exports.send = send;
-exports.findRoute = findRoute;
 exports.remember = remember;
 exports.clearRoutes = clearRoutes;
 exports.reset = function() {

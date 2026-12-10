@@ -1,7 +1,9 @@
 /**
  * Compare the old two-call preflight with the combined preflight.
  *
- * Old: resolver.detect (Clef) + router.decide (Clef) for a clean request.
+ * Old: a standalone resolution-signal Clef + router.decide (Clef) for a
+ * clean request. (resolver.detect was removed from production; the old
+ * arm below reconstructs it from cloudflare.clef + router helpers.)
  * New: resolver.preflight (one Clef call) for a clean request.
  *
  * Both arms use the same state and credentials. The point is to show the
@@ -155,10 +157,14 @@ function run(fn) {
 
 function oldSequence(prompt) {
     return run(done => {
-        resolver.detect(prompt, '', (err, signal) => {
-            if (err || !signal.needed) {
-                // The old clean path still routed: detect was one Clef call,
-                // then engine.proceed called router.decide.
+        // Reconstructed old arm: one Clef for the resolution signal (via
+        // router.resolutionQuestions/evaluateResolution), then router.decide
+        // for a clean request. State uses engine.buildState; production's
+        // contextState also carried a location line, which is unavailable
+        // in this harness either way.
+        cloudflare.clef(engine.buildState(prompt, '', null), router.resolutionQuestions(), (err, response) => {
+            const signal = err ? null : router.evaluateResolution(response.answers || {});
+            if (!signal || !signal.needed) {
                 router.decide(engine.buildState(prompt, '', null), tools.criteria(), done);
                 return;
             }

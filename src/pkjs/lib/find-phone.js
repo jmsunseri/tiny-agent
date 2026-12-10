@@ -187,7 +187,6 @@ function stop(callback) {
 
 exports.PLUGIN_UUID = PLUGIN_UUID;
 exports.CATEGORY = CATEGORY;
-exports.FALLBACK_CATEGORY = FALLBACK_CATEGORY;
 exports.ITEM = ITEM;
 exports.RING = RING;
 exports.STOP = STOP;

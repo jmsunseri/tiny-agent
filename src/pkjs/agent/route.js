@@ -73,5 +73,3 @@ exports.route = function(profile, from, to, callback) {
 };
 
 exports.UNAVAILABLE = UNAVAILABLE;
-exports.PROFILES = PROFILES;
-exports.routeUrl = routeUrl;

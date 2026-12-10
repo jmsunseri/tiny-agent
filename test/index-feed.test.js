@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const indexFeed = require("../src/pkjs/lib/index-feed.js");
+const indexFeed = require("../src/pkjs/agent/index-feed.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 
 const originalClef = cloudflare.clef;

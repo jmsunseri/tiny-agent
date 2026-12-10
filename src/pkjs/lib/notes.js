@@ -19,13 +19,7 @@ var MAX_NOTE_CHARS = 2000;
 var MAX_TITLE_CHARS = 80;
 var MAX_ITEM_CHARS = 800;
 var match = require('./match');
-
-function storage() {
-    if (typeof localStorage === 'undefined') {
-        return null;
-    }
-    return localStorage;
-}
+var util = require('../agent/util');
 
 function empty() {
     return {
@@ -34,12 +28,8 @@ function empty() {
     };
 }
 
-function tidy(text) {
-    return String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
-}
-
 function itemKey(item) {
-    return tidy(item).toLowerCase().replace(/[.,;:!?。、，；：！？]+$/g, '').replace(/\s+/g, ' ');
+    return util.tidy(item).toLowerCase().replace(/[.,;:!?。、，；：！？]+$/g, '').replace(/\s+/g, ' ');
 }
 
 function sameItem(a, b) {
@@ -59,7 +49,7 @@ function normalizeItems(items) {
         source = [];
     }
     for (var i = 0; i < source.length; i++) {
-        var item = tidy(source[i]).replace(/^[-*\u2022\u30fb]\s*/, '');
+        var item = util.tidy(source[i]).replace(/^[-*\u2022\u30fb]\s*/, '');
         if (!item) {
             continue;
         }
@@ -90,7 +80,7 @@ function parseText(text) {
     var lines = raw.split('\n');
     var nonEmpty = [];
     for (var i = 0; i < lines.length; i++) {
-        var line = tidy(lines[i]).replace(/^[-*\u2022\u30fb]\s*/, '');
+        var line = util.tidy(lines[i]).replace(/^[-*\u2022\u30fb]\s*/, '');
         if (line) {
             nonEmpty.push(line);
         }
@@ -102,17 +92,17 @@ function parseText(text) {
         var single = nonEmpty[0];
         var heading = single.match(/^([^:：]{1,80})[:：]\s*(.+)$/);
         if (heading) {
-            var rest = tidy(heading[2]);
+            var rest = util.tidy(heading[2]);
             var parts = rest.split(/,|;|，|；|、|・|\s+and\s+/);
             if (parts.length > 1) {
                 return {
-                    title: tidy(heading[1]),
+                    title: util.tidy(heading[1]),
                     content: '',
                     items: normalizeItems(parts)
                 };
             }
             return {
-                title: tidy(heading[1]),
+                title: util.tidy(heading[1]),
                 content: rest,
                 items: []
             };
@@ -170,8 +160,8 @@ function normalizeValue(value) {
  * separators too, so format() can never exceed MAX_NOTE_CHARS.
  */
 function clampValue(value) {
-    var title = tidy(value.title);
-    var content = tidy(value.content);
+    var title = util.tidy(value.title);
+    var content = util.tidy(value.content);
     var items = normalizeItems(value.items);
     var lines = (title ? 1 : 0) + (content ? 1 : 0) + items.length;
     var budget = Math.max(0, MAX_NOTE_CHARS - lines);
@@ -263,7 +253,7 @@ function previousValue(previous) {
 }
 
 function load() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return empty();
     }
@@ -322,22 +312,11 @@ function load() {
 }
 
 function save(data) {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return;
     }
-    try {
-        store.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) {
-        // Notes are small next to the browser quota, but a large transcript
-        // could still crowd them out. Keep the newest half and retry once.
-        data.notes = data.notes.slice(Math.floor(data.notes.length / 2));
-        try {
-            store.setItem(STORAGE_KEY, JSON.stringify(data));
-        } catch (e2) {
-            // Give up quietly rather than break the turn.
-        }
-    }
+    util.saveHalving(store, STORAGE_KEY, data, 'notes');
 }
 
 function newId(now) {
@@ -617,7 +596,7 @@ function removeAll() {
 }
 
 function clear() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return;
     }

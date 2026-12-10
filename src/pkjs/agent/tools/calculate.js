@@ -19,7 +19,6 @@
  */
 
 var convert = require('./convert');
-var replies = require('../replies');
 
 var MAX_EXPRESSION_CHARS = 200;
 
@@ -368,9 +367,6 @@ module.exports = {
     },
     required: ['expression'],
     requiresKeys: [],
-    thought: function() {
-        return replies.progress('Calculating');
-    },
     run: function(args, ctx, callback) {
         var expression = String(args.expression || '').replace(/^\s+|\s+$/g, '');
         if (!expression) {

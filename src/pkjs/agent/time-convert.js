@@ -6,19 +6,14 @@
  * to another using fixed offsets and the US daylight-saving rule.
  */
 
+var log = require('./log');
+var util = require('./util');
+
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-function pad(value) {
-    return value < 10 ? '0' + value : '' + value;
-}
 
-function offsetLabel(minutes) {
-    var sign = minutes >= 0 ? '+' : '-';
-    var absolute = Math.abs(minutes);
-    return sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
-}
 
 function firstSunday(year, month) {
     var weekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
@@ -111,26 +106,7 @@ function parseTime(value) {
     return { hours: hours, minutes: minutes };
 }
 
-function localParts(utcMs, offsetMinutes) {
-    var date = new Date(utcMs + offsetMinutes * 60000);
-    return {
-        year: date.getUTCFullYear(),
-        month: date.getUTCMonth(),
-        day: date.getUTCDate(),
-        hours: date.getUTCHours(),
-        minutes: date.getUTCMinutes(),
-        weekday: date.getUTCDay()
-    };
-}
 
-function clockLabel(hours, minutes) {
-    var suffix = hours >= 12 ? 'PM' : 'AM';
-    var hour = hours % 12;
-    if (!hour) {
-        hour = 12;
-    }
-    return hour + ':' + pad(minutes) + ' ' + suffix;
-}
 
 function convert(args) {
     args = args || {};
@@ -148,7 +124,7 @@ function convert(args) {
         return { ok: false, error: 'Unknown source timezone. Use ET, CT, MT, PT, UTC or an offset like -05:00.' };
     }
     if (!date) {
-        var sourceNow = localParts(now.getTime(), sourceOffset);
+        var sourceNow = util.localParts(now.getTime(), sourceOffset);
         date = { year: sourceNow.year, month: sourceNow.month, day: sourceNow.day };
     }
     var targetValue = args.to;
@@ -159,10 +135,10 @@ function convert(args) {
     }
     var utcMs = Date.UTC(date.year, date.month, date.day, time.hours, time.minutes) -
         sourceOffset * 60000;
-    var target = localParts(utcMs, targetOffset);
+    var target = util.localParts(utcMs, targetOffset);
     var text = DAYS[target.weekday] + ', ' + MONTHS[target.month] + ' ' + target.day +
-        ' at ' + clockLabel(target.hours, target.minutes) + ' (' + offsetLabel(targetOffset) + ')';
-    var targetNow = localParts(now.getTime(), targetOffset);
+        ' at ' + util.clockLabel(target.hours, target.minutes) + ' (' + util.offsetLabel(targetOffset) + ')';
+    var targetNow = util.localParts(now.getTime(), targetOffset);
     var difference = Math.round((Date.UTC(target.year, target.month, target.day) -
         Date.UTC(targetNow.year, targetNow.month, targetNow.day)) / 86400000);
     var relative = difference === 0 ? 'today' :
@@ -173,24 +149,58 @@ function convert(args) {
     return {
         ok: true,
         timestamp: utcMs,
-        time: pad(target.hours) + ':' + pad(target.minutes),
-        date: target.year + '-' + pad(target.month + 1) + '-' + pad(target.day),
-        offset: offsetLabel(targetOffset),
+        time: util.pad(target.hours) + ':' + util.pad(target.minutes),
+        date: target.year + '-' + util.pad(target.month + 1) + '-' + util.pad(target.day),
+        offset: util.offsetLabel(targetOffset),
         relative: relative,
         isToday: difference === 0,
         text: text
     };
 }
 
+// Run one convert_time tool call inside a model loop (chat or synthesis).
+// The loops differ only in policy around the conversion, so the conversion
+// itself, its log line, and the assistant/tool messages it adds to the
+// conversation live here once. `hooks.before(args)` may rewrite the
+// arguments in place (the time-followup fact override); `hooks.after(
+// converted, args)` returning true means the caller has already replied
+// and the loop must stop instead of stepping. Returns 'finished',
+// 'continue', or null when `call` is not a convert_time call.
+function runCall(call, messages, hooks) {
+    if (!call || call.name !== 'convert_time') {
+        return null;
+    }
+    hooks = hooks || {};
+    var args = call.arguments || {};
+    if (hooks.before) {
+        hooks.before(args);
+    }
+    var converted = convert(args);
+    log.info(hooks.logEvent || 'convert_time', { call: args, result: converted });
+    if (hooks.after && hooks.after(converted, args)) {
+        return 'finished';
+    }
+    messages.push({
+        role: 'assistant',
+        content: JSON.stringify({ name: call.name, arguments: args })
+    });
+    messages.push({
+        role: 'tool',
+        content: JSON.stringify(converted)
+    });
+    return 'continue';
+}
+
 function localNow() {
     var now = new Date();
     var offset = -now.getTimezoneOffset();
-    var parts = localParts(now.getTime(), offset);
+    var parts = util.localParts(now.getTime(), offset);
     return DAYS[parts.weekday] + ', ' + MONTHS[parts.month] + ' ' + parts.day +
-        ' at ' + clockLabel(parts.hours, parts.minutes) + ' (' + offsetLabel(offset) + ')';
+        ' at ' + util.clockLabel(parts.hours, parts.minutes) + ' (' + util.offsetLabel(offset) + ')';
 }
 
 exports.convert = convert;
+exports.runCall = runCall;
 exports.localNow = localNow;
 exports.tool = {
     type: 'function',

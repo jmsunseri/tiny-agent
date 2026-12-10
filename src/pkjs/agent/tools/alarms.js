@@ -5,7 +5,7 @@
  */
 
 var watch = require('../../lib/watch');
-var indexFeed = require('../../lib/index-feed');
+var indexFeed = require('../index-feed');
 var settings = require('../settings');
 var timeTool = require('./time');
 var replies = require('../replies');
@@ -383,9 +383,6 @@ exports.setTimer = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Setting a timer');
-    },
     run: setTimer
 };
 
@@ -416,9 +413,6 @@ exports.setAlarm = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Setting an alarm');
-    },
     run: setAlarm
 };
 
@@ -429,9 +423,6 @@ exports.getTimers = {
     fields: null,
     required: [],
     requiresKeys: [],
-    thought: function() {
-        return replies.progress('Checking the timers');
-    },
     run: getTimers
 };
 
@@ -442,9 +433,6 @@ exports.getAlarms = {
     fields: null,
     required: [],
     requiresKeys: [],
-    thought: function() {
-        return replies.progress('Checking the alarms');
-    },
     run: getAlarms
 };
 
@@ -457,9 +445,6 @@ exports.cancelTimer = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Cancelling the timer');
-    },
     run: cancelTimer
 };
 
@@ -472,11 +457,6 @@ exports.cancelAlarm = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Cancelling the alarm');
-    },
     run: cancelAlarm
 };
 
-exports.durationLabel = durationLabel;
-exports.secondsLabel = secondsLabel;

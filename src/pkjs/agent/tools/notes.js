@@ -14,12 +14,13 @@
 
 var notes = require('../../lib/notes');
 var noteItems = require('../../lib/note-items');
-var indexFeed = require('../../lib/index-feed');
+var indexFeed = require('../index-feed');
 var settings = require('../settings');
 var history = require('../history');
 var cloudflare = require('../cloudflare');
 var log = require('../log');
 var replies = require('../replies');
+var util = require('../util');
 
 var UPDATE_FAILED = 'I couldn\'t update your note, so it was left unchanged.';
 
@@ -91,10 +92,6 @@ var RENAME_FIELDS = {
 var queues = {};
 var idleWaiters = [];
 
-function tidy(text) {
-    return String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
-}
-
 function wordCount(text) {
     return String(text || '').split(/\s+/).filter(function(word) {
         return !!word;
@@ -137,7 +134,7 @@ function deriveTitle(value) {
  * a fenced block. Fall back to the text parser so a note is never lost.
  */
 function parseModelNote(text) {
-    var raw = tidy(text);
+    var raw = util.tidy(text);
     var start = raw.indexOf('{');
     var end = raw.lastIndexOf('}');
     if (start !== -1 && end > start) {
@@ -206,7 +203,7 @@ function validateRewrite(before, after, change) {
 }
 
 function titleKey(title) {
-    return tidy(title).toLowerCase().replace(/\s+/g, ' ').replace(/[.,;:!?。、，；：！？]+$/g, '');
+    return util.tidy(title).toLowerCase().replace(/\s+/g, ' ').replace(/[.,;:!?。、，；：！？]+$/g, '');
 }
 
 /**
@@ -227,9 +224,9 @@ function titleChanged(before, after) {
  * a model failure can never rename a note.
  */
 function renameApproved(before, after, change, callback) {
-    var state = 'Current note title: ' + tidy(before) +
-        '\nInstruction: ' + tidy(change) +
-        '\nNew title suggested by the note model: ' + tidy(after);
+    var state = 'Current note title: ' + util.tidy(before) +
+        '\nInstruction: ' + util.tidy(change) +
+        '\nNew title suggested by the note model: ' + util.tidy(after);
 
     function decide(probability) {
         log.info('notes.rename', {
@@ -243,7 +240,7 @@ function renameApproved(before, after, change, callback) {
         // Clairic sees only the instruction: the suggested title in the Clef
         // state is not something the user said, and must not be extracted as
         // a rename request.
-        cloudflare.clairic('Instruction: ' + tidy(change), RENAME_FIELDS, null,
+        cloudflare.clairic('Instruction: ' + util.tidy(change), RENAME_FIELDS, null,
             function(err, extraction) {
                 var field = extraction && extraction.answers ? extraction.answers.rename : null;
                 var pNull = field && typeof field.p_null === 'number' ? field.p_null : null;
@@ -311,7 +308,7 @@ function ask(system, user, callback) {
             callback({ code: 'truncated', message: 'The model ran out of room before finishing the note.' });
             return;
         }
-        var text = response && response.text ? tidy(response.text) : '';
+        var text = response && response.text ? util.tidy(response.text) : '';
         if (!text) {
             callback({ code: 'empty', message: 'The model returned no text.' });
             return;
@@ -552,7 +549,7 @@ function lastAssistantText() {
         if (recent[i].role !== 'assistant') {
             continue;
         }
-        var text = tidy(recent[i].content);
+        var text = util.tidy(recent[i].content);
         if (text && !isAcknowledgement(text)) {
             return text;
         }
@@ -561,7 +558,7 @@ function lastAssistantText() {
 }
 
 function referenceTitle(find) {
-    var title = tidy(find)
+    var title = util.tidy(find)
         .replace(/^(?:my|our|the|a|an)\s+/i, '')
         .replace(/\s+(?:note|notes|list|lists)$/i, '')
         .replace(/[.,;:!?。、，；：！？]+$/g, '');
@@ -572,7 +569,7 @@ function referenceTitle(find) {
 }
 
 function displayTitle(title) {
-    var value = tidy(title).replace(/[:：]\s*$/, '');
+    var value = util.tidy(title).replace(/[:：]\s*$/, '');
     if (!value) {
         return '';
     }
@@ -585,13 +582,13 @@ function displayTitle(title) {
  * has no name, so cleanup supplies one.
  */
 function titleFromPrompt(prompt) {
-    var match = tidy(prompt).match(
+    var match = util.tidy(prompt).match(
         /\b(?:make|create|start|new)\s+(?:me\s+)?(?:a|an|my|the)?\s*([a-z0-9'\- ]*?)\s*(list|note)\b/i
     );
     if (!match) {
         return '';
     }
-    var prefix = tidy(match[1]);
+    var prefix = util.tidy(match[1]);
     if (!prefix || /^(?:a|an|the|my|of|for|to|new)$/i.test(prefix)) {
         return '';
     }
@@ -625,7 +622,7 @@ function noteFromChange(find, change) {
 }
 
 function saveNote(args, ctx, callback) {
-    var content = tidy(args.content);
+    var content = util.tidy(args.content);
     if (!content && ctx && ctx.usePrior) {
         content = lastAssistantText();
     }
@@ -634,7 +631,7 @@ function saveNote(args, ctx, callback) {
         return;
     }
     var value = notes.parseText(content);
-    var title = tidy(args.title);
+    var title = util.tidy(args.title);
     if (title) {
         value.title = displayTitle(title);
     } else if (ctx && ctx.prompt) {
@@ -756,9 +753,9 @@ function clearItems(note, callback) {
 }
 
 function updateNote(args, ctx, callback) {
-    var find = tidy(args.find);
-    var change = tidy(args.change);
-    var clear = tidy(args.clear);
+    var find = util.tidy(args.find);
+    var change = util.tidy(args.change);
+    var clear = util.tidy(args.clear);
     if (!change && !clear) {
         callback({ ok: false, error: 'What should I change?' });
         return;
@@ -836,7 +833,7 @@ function listLabel(note) {
  * prose stands in when a note has no title.
  */
 function deleteTitle(note) {
-    var name = tidy(note.title) || preview(note.content || note.items.join(', '), 30);
+    var name = util.tidy(note.title) || preview(note.content || note.items.join(', '), 30);
     if (!name)
         name = 'this note';
     if (name.length > 30)
@@ -900,8 +897,8 @@ function chooseNote(find, change, ctx, callback) {
 }
 
 function getNotes(args, ctx, callback) {
-    var find = tidy(args.find);
-    var latest = tidy(args.latest);
+    var find = util.tidy(args.find);
+    var latest = util.tidy(args.latest);
     // "Read the last note" names no note: `latest` says the user means the one
     // they edited most recently, so the reply is that note's text. A reference
     // that resolves still wins — a name is the more specific answer.
@@ -962,9 +959,9 @@ var DELETE_ALL_QUESTIONS = {
  * checks the question against several languages without running a whole turn.
  */
 function deleteScope(prompt, find, callback) {
-    var state = 'User said: ' + tidy(prompt || '');
+    var state = 'User said: ' + util.tidy(prompt || '');
     if (find) {
-        state += '\nReference extracted for the note: ' + tidy(find);
+        state += '\nReference extracted for the note: ' + util.tidy(find);
     }
     cloudflare.clef(state, DELETE_ALL_QUESTIONS, function(err, result) {
         var answer = result && result.answers ? result.answers.all_notes : null;
@@ -1021,7 +1018,7 @@ function deleteOne(note, find, ctx, callback) {
 }
 
 function deleteNote(args, ctx, callback) {
-    var find = tidy(args.find);
+    var find = util.tidy(args.find);
     var request = ctx && (ctx.prompt || ctx.resolvedPrompt);
     // A named reference that resolves settles the scope, and asking Clef about
     // it would be an extra round trip for a question the reference already
@@ -1084,7 +1081,7 @@ function deleteNote(args, ctx, callback) {
 }
 
 function undoNote(args, ctx, callback) {
-    var find = tidy(args.find);
+    var find = util.tidy(args.find);
     var note = (!find || notes.isGeneric(find)) ? notes.lastChanged() : resolveNote(find);
     if (!note) {
         callback({
@@ -1129,9 +1126,6 @@ exports.saveNote = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Saving the note');
-    },
     run: saveNote
 };
 
@@ -1172,9 +1166,6 @@ exports.updateNote = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Updating the note');
-    },
     run: updateNote
 };
 
@@ -1197,9 +1188,6 @@ exports.getNotes = {
     },
     required: [],
     requiresKeys: [],
-    thought: function() {
-        return replies.progress('Checking the notes');
-    },
     run: getNotes
 };
 
@@ -1218,9 +1206,6 @@ exports.deleteNote = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Deleting the note');
-    },
     run: deleteNote
 };
 
@@ -1239,18 +1224,12 @@ exports.undoNote = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Undoing the change');
-    },
     run: undoNote
 };
 
 exports.cleanNote = cleanNote;
 exports.editNote = editNote;
-exports.cleanText = cleanText;
-exports.editText = editText;
 exports.parseModelNote = parseModelNote;
-exports.validateNote = validateNote;
 exports.validateRewrite = validateRewrite;
 exports.whenIdle = function(callback) {
     if (!queueState()) {
@@ -1264,12 +1243,5 @@ exports.reset = function() {
     idleWaiters = [];
 };
 exports.UPDATE_FAILED = UPDATE_FAILED;
-exports.CLEAN_PROMPT = CLEAN_PROMPT;
-exports.EDIT_PROMPT = EDIT_PROMPT;
-exports.EDIT_MINIMAL_PROMPT = EDIT_MINIMAL_PROMPT;
-exports.RENAME_THRESHOLD = RENAME_THRESHOLD;
-exports.RENAME_QUESTIONS = RENAME_QUESTIONS;
-exports.RENAME_FIELDS = RENAME_FIELDS;
 exports.DELETE_ALL_THRESHOLD = DELETE_ALL_THRESHOLD;
-exports.DELETE_ALL_QUESTIONS = DELETE_ALL_QUESTIONS;
 exports.deleteScope = deleteScope;

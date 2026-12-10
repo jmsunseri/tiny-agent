@@ -16,6 +16,7 @@ var router = require('./router');
 var tools = require('./tools');
 var location = require('../location');
 var settings = require('./settings');
+var util = require('./util');
 var text = require('./text');
 var log = require('./log');
 
@@ -72,16 +73,6 @@ function transcript(messages) {
     return lines.join('\n');
 }
 
-function locationLine() {
-    if (location.isReady()) {
-        var pos = location.getPos();
-        if (pos && typeof pos.lat === 'number' && typeof pos.lon === 'number') {
-            return 'User location (latitude, longitude): ' + pos.lat.toFixed(4) + ', ' + pos.lon.toFixed(4) + '.';
-        }
-    }
-    return 'User location: unavailable.';
-}
-
 function contextState(context, prompt) {
     var parts = [];
     if (context) {
@@ -92,23 +83,10 @@ function contextState(context, prompt) {
     parts.push('Current local time: ' + timeConvert.localNow() + '.');
     parts.push('Preferred units: ' + (settings.getUnits() || 'not specified'));
     parts.push('Location available: ' + (location.isReady() ? 'yes' : 'no'));
-    parts.push(locationLine());
+    parts.push(util.locationLine());
     parts.push('');
     parts.push('User: ' + prompt);
     return parts.join('\n');
-}
-
-function detect(prompt, context, callback) {
-    // The router owns the resolution questions so one Clef call can answer
-    // both "which tool?" and "does this need resolving?". detect() remains
-    // available for callers that only want the resolution signal.
-    cloudflare.clef(contextState(context, prompt), router.resolutionQuestions(), function(err, response) {
-        if (err) {
-            callback(err);
-            return;
-        }
-        callback(null, router.evaluateResolution(response.answers || {}));
-    });
 }
 
 function facts(prompt, context, callback) {
@@ -139,16 +117,12 @@ function facts(prompt, context, callback) {
     });
 }
 
-function normalized(value) {
-    return String(value || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-}
-
 // Clairic often returns the reference again as the topic ("New Orleans
 // Pelicans" + "New Orleans Pelicans game"), and the old equality check let the
 // name through twice. Compare by containment so a query never repeats a phrase.
 function overlaps(haystack, needle) {
-    var outer = normalized(haystack).toLowerCase();
-    var inner = normalized(needle).toLowerCase();
+    var outer = util.normalized(haystack).toLowerCase();
+    var inner = util.normalized(needle).toLowerCase();
     if (!outer || !inner) {
         return false;
     }
@@ -168,7 +142,7 @@ function usable(answer, minConfidence) {
     }, answer)) {
         return '';
     }
-    return normalized(answer.value);
+    return util.normalized(answer.value);
 }
 
 // A prior value is a copy, not a guess: when Clairic grounds it to a literal
@@ -184,7 +158,7 @@ function usablePrior(answer) {
     if (!grounded) {
         return usable(answer);
     }
-    return normalized(answer.value);
+    return util.normalized(answer.value);
 }
 
 var WINDOW_KINDS = {
@@ -204,7 +178,7 @@ var WINDOW_KINDS = {
 // The window field is free text, so a decoder can return a fragment such as
 // "y". Anything outside the known set means "no relative time", not a guess.
 function normalizeWindow(value) {
-    var text = normalized(value).toLowerCase().replace(/\s+/g, '_');
+    var text = util.normalized(value).toLowerCase().replace(/\s+/g, '_');
     return WINDOW_KINDS[text] || 'none';
 }
 
@@ -220,20 +194,20 @@ var RELATIONS = {
 };
 
 function normalizeRelation(value) {
-    var text = normalized(value).toLowerCase();
+    var text = util.normalized(value).toLowerCase();
     return RELATIONS[text] ? text : '';
 }
 
 function distinctEntities(left, right) {
-    var a = normalized(left);
-    var b = normalized(right);
+    var a = util.normalized(left);
+    var b = util.normalized(right);
     return !!a && !!b && !overlaps(a, b);
 }
 
 // A previous value must be copied from an earlier answer. Grounding alone
 // accepts any matching text, including the clock or the GPS coordinates.
 function fromAssistant(value, messages) {
-    var needle = normalized(value).toLowerCase();
+    var needle = util.normalized(value).toLowerCase();
     if (!needle) {
         return false;
     }
@@ -253,12 +227,12 @@ function comparisonRequested(relation) {
 }
 
 function hasWord(value, word) {
-    var words = normalized(value).toLowerCase().split(' ');
+    var words = util.normalized(value).toLowerCase().split(' ');
     return words.indexOf(word) !== -1;
 }
 
 function dedupeWords(value) {
-    var words = normalized(value).split(' ');
+    var words = util.normalized(value).split(' ');
     var out = [];
     for (var i = 0; i < words.length; i++) {
         if (i && words[i].toLowerCase() === words[i - 1].toLowerCase()) {
@@ -274,11 +248,11 @@ function dedupeWords(value) {
 // comparison also carries the earlier entity, so the search does not collapse
 // into a search for the new name alone.
 function queryBase(values, prompt, target) {
-    var base = normalized(values.reference);
-    var attribute = normalized(values.attribute);
-    var topic = normalized(values.topic);
-    var compareTo = normalized(values.compare_to) || normalized(values.compareTo);
-    var priorSubject = normalized(values.prior_subject) || normalized(values.priorSubject);
+    var base = util.normalized(values.reference);
+    var attribute = util.normalized(values.attribute);
+    var topic = util.normalized(values.topic);
+    var compareTo = util.normalized(values.compare_to) || util.normalized(values.compareTo);
+    var priorSubject = util.normalized(values.prior_subject) || util.normalized(values.priorSubject);
     if (/^(supported|support|supported until|support ends)$/i.test(attribute)) {
         attribute = 'end of life';
     }
@@ -306,7 +280,7 @@ function queryBase(values, prompt, target) {
         base += (base ? ' ' : '') + 'vs ' + compareTo;
     }
     if (!base) {
-        base = normalized(prompt);
+        base = util.normalized(prompt);
     }
     if (target === 'time' && !hasWord(base, 'time') &&
         !/end of life|eol|lifecycle|support/i.test(base)) {
@@ -345,7 +319,7 @@ function selectContext(reference, messages, compareTo) {
     var needles = [];
     var candidates = [reference, compareTo];
     for (var n = 0; n < candidates.length; n++) {
-        var candidate = normalized(candidates[n]).toLowerCase();
+        var candidate = util.normalized(candidates[n]).toLowerCase();
         if (candidate && needles.indexOf(candidate) === -1) {
             needles.push(candidate);
         }
@@ -407,13 +381,13 @@ function selectContext(reference, messages, compareTo) {
 
 function build(prompt, messages, signal, values) {
     values = values || {};
-    var reference = normalized(values.reference);
-    var attribute = normalized(values.attribute);
-    var compareTo = normalized(values.compareTo || values.compare_to);
-    var priorValue = normalized(values.priorValue || values.prior_value);
-    var relation = normalized(values.relation);
-    var topic = normalized(values.topic);
-    var place = normalized(values.place);
+    var reference = util.normalized(values.reference);
+    var attribute = util.normalized(values.attribute);
+    var compareTo = util.normalized(values.compareTo || values.compare_to);
+    var priorValue = util.normalized(values.priorValue || values.prior_value);
+    var relation = util.normalized(values.relation);
+    var topic = util.normalized(values.topic);
+    var place = util.normalized(values.place);
 
     // A comparison needs two distinct entities. Clairic sometimes returns the
     // reference again as compare_to, which collapses the query to one subject
@@ -426,7 +400,7 @@ function build(prompt, messages, signal, values) {
     if (priorValue && !fromAssistant(priorValue, messages)) {
         priorValue = '';
     }
-    var priorSubject = normalized(values.priorSubject || values.prior_subject);
+    var priorSubject = util.normalized(values.priorSubject || values.prior_subject);
     if (!priorValue && signal.needsContext &&
         (!reference || !text.hasLetter(reference)) &&
         priorSubject && text.hasLetter(priorSubject) &&
@@ -520,11 +494,9 @@ exports.resolve = resolveWithRouter;
 // network by accident. preflight is the same function under a name the stub
 // does not replace, so the combined-call behaviour can still be tested.
 exports.preflight = resolveWithRouter;
-exports.detect = detect;
 exports.facts = facts;
 exports.build = build;
 exports.queryBase = queryBase;
 exports.overlaps = overlaps;
 exports.selectContext = selectContext;
 exports.transcript = transcript;
-exports.contextState = contextState;

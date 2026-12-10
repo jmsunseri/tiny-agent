@@ -165,5 +165,3 @@ exports.buildArgs = buildArgs;
 exports.checkFields = checkFields;
 exports.isUncertain = isUncertain;
 exports.referenceDate = referenceDate;
-exports.NULL_THRESHOLD = NULL_THRESHOLD;
-exports.CONFIDENCE_THRESHOLD = CONFIDENCE_THRESHOLD;

@@ -4,7 +4,6 @@
  * arithmetic. No network, no keys, and no language parsing here.
  */
 
-var replies = require('../replies');
 
 // Canonical units. `factor` converts one unit to the dimension's base unit:
 // metres, kilograms, litres, metres per second, square metres and seconds.
@@ -472,9 +471,6 @@ module.exports = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Converting units');
-    },
     run: function(args, ctx, callback) {
         callback(convert(args, ctx));
     },

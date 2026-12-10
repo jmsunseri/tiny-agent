@@ -120,7 +120,9 @@ describe("web search flow hooks", () => {
 		expect(websearch.resolveArgs(ctx)).toEqual({
 			args: { query: "Saints game December 6 2026" },
 		});
-		expect(ctx.searchIndex).toBe(1);
+		// The search cursor is web-result flow state now, not a ctx field:
+		// resolveArgs must not write onto the shared turn context.
+		expect(ctx.searchIndex).toBeUndefined();
 	});
 
 	it("asks for chat when no resolved query is usable", () => {
@@ -132,6 +134,14 @@ describe("web search flow hooks", () => {
 
 	it("does not intercept a turn with no resolved queries", () => {
 		expect(websearch.resolveArgs({ searchQueries: [], resolvedFacts: {} })).toBe(null);
+	});
+
+	it("upgrades the fact plan from extracted subject and property", () => {
+		localStorage.clear();
+		const ctx = { prompt: "Tokyo population?", resolvedFacts: null };
+		expect(typeof websearch.onArgsResolved).toBe("function");
+		websearch.onArgsResolved({ subject: "Tokyo", property: "population" }, ctx);
+		expect(ctx.factPlan.needs[0]).toMatchObject({ subject: "Tokyo" });
 	});
 
 	it("recovers a missing query from the prompt", () => {

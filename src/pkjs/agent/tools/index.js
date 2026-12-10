@@ -197,12 +197,5 @@ exports.execute = function(name, args, ctx, callback) {
     }
 };
 
-exports.thought = function(name) {
-    var tool = exports.get(name);
-    if (tool && tool.thought) {
-        return tool.thought();
-    }
-    return 'Working on it...';
-};
 
 exports.all = TOOLS;

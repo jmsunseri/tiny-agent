@@ -17,12 +17,7 @@ var MAX_CONTEXT_MESSAGES = 4;
 var CONTEXT_CHARS = 2000;
 var RESOLVER_CONTEXT_CHARS = 3000;
 
-function storage() {
-    if (typeof localStorage === 'undefined') {
-        return null;
-    }
-    return localStorage;
-}
+var util = require('./util');
 
 function newThreadId() {
     var random = Math.floor(Math.random() * 0xFFFFFF).toString(16);
@@ -39,7 +34,7 @@ function empty(threadId) {
 }
 
 function load() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return empty('');
     }
@@ -62,21 +57,12 @@ function load() {
 }
 
 function save(data) {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return;
     }
     data.updated = (new Date()).getTime();
-    try {
-        store.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) {
-        data.turns = data.turns.slice(Math.floor(data.turns.length / 2));
-        try {
-            store.setItem(STORAGE_KEY, JSON.stringify(data));
-        } catch (e2) {
-            // Give up quietly; history is an optimisation.
-        }
-    }
+    util.saveHalving(store, STORAGE_KEY, data, 'turns');
 }
 
 function trim(data) {
@@ -93,7 +79,7 @@ function trim(data) {
 }
 
 function clearFacts() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return;
     }
@@ -211,7 +197,7 @@ function clear() {
 // time is that in Taipei?" can convert from the original zone again instead
 // of guessing from the assistant's wording.
 function setTimeFact(fact) {
-    var store = storage();
+    var store = util.storage();
     if (!store || !fact) {
         return;
     }
@@ -219,7 +205,7 @@ function setTimeFact(fact) {
 }
 
 function getTimeFact() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return null;
     }
@@ -239,7 +225,7 @@ function getTimeFact() {
 // can then be answered from that snippet instead of searching again: the
 // opponent and venue were already on screen in the source result.
 function setEventFact(fact) {
-    var store = storage();
+    var store = util.storage();
     if (!store || !fact) {
         return;
     }
@@ -247,7 +233,7 @@ function setEventFact(fact) {
 }
 
 function getEventFact() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return null;
     }
@@ -266,7 +252,7 @@ function getEventFact() {
 // whether last turn's value belongs to the property being asked now, instead
 // of binding the value to whatever subject is current.
 function setFactPlan(plan) {
-    var store = storage();
+    var store = util.storage();
     if (!store || !plan || !plan.needs || !plan.needs.length) {
         return;
     }
@@ -278,7 +264,7 @@ function setFactPlan(plan) {
 }
 
 function getFactPlan() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return null;
     }
@@ -297,7 +283,7 @@ function getFactPlan() {
 // can route to it without another search, and a new thread clears it with the
 // other facts.
 function setPlaceFact(fact) {
-    var store = storage();
+    var store = util.storage();
     if (!store || !fact) {
         return;
     }
@@ -305,7 +291,7 @@ function setPlaceFact(fact) {
 }
 
 function getPlaceFact() {
-    var store = storage();
+    var store = util.storage();
     if (!store) {
         return null;
     }
@@ -321,7 +307,7 @@ function getPlaceFact() {
 }
 
 function clearPlaceFact() {
-    var store = storage();
+    var store = util.storage();
     if (store) {
         store.removeItem(PLACE_FACT_KEY);
     }
@@ -333,7 +319,7 @@ var FACT_KEYS = [TIME_FACT_KEY, EVENT_FACT_KEY, PLACE_FACT_KEY, FACT_PLAN_KEY];
 // resolving. Keep the facts as they were before the turn so a quick follow-up
 // does not inherit context from a request the user stopped.
 function snapshotFacts() {
-    var store = storage();
+    var store = util.storage();
     var snapshot = {};
     if (!store) {
         return snapshot;
@@ -345,7 +331,7 @@ function snapshotFacts() {
 }
 
 function restoreFacts(snapshot) {
-    var store = storage();
+    var store = util.storage();
     if (!store || !snapshot) {
         return;
     }
@@ -379,9 +365,6 @@ exports.restoreFacts = restoreFacts;
 exports.setPlaceFact = setPlaceFact;
 exports.getPlaceFact = getPlaceFact;
 exports.clearPlaceFact = clearPlaceFact;
-exports.clearFacts = clearFacts;
 exports.newThreadId = newThreadId;
 exports.STORAGE_KEY = STORAGE_KEY;
-exports.MAX_CONTEXT_MESSAGES = MAX_CONTEXT_MESSAGES;
-exports.CONTEXT_CHARS = CONTEXT_CHARS;
 exports.RESOLVER_CONTEXT_CHARS = RESOLVER_CONTEXT_CHARS;

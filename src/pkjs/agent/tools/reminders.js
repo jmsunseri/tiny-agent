@@ -3,7 +3,7 @@
  */
 
 var lib = require('../../lib/reminders');
-var indexFeed = require('../../lib/index-feed');
+var indexFeed = require('../index-feed');
 var calendar = require('../../lib/calendar');
 var match = require('../../lib/match');
 var log = require('../log');
@@ -540,9 +540,6 @@ exports.setReminder = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Setting the reminder');
-    },
     run: setReminder
 };
 
@@ -574,9 +571,6 @@ exports.getAgenda = {
         }
         return null;
     },
-    thought: function() {
-        return replies.progress('Checking your agenda');
-    },
     run: getAgenda
 };
 
@@ -599,8 +593,5 @@ exports.deleteReminder = {
     requiresKeys: [],
     noSynthesis: true,
     earlyFinishOnSuccess: true,
-    thought: function() {
-        return replies.progress('Deleting the reminder');
-    },
     run: deleteReminder
 };

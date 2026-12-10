@@ -1,0 +1,189 @@
+/**
+ * The open-ended chat loop.
+ *
+ * Used when no single tool answers the turn: the model may call tools over
+ * several rounds, deterministic tools can finish early, and convert_time
+ * calls are run locally. Synthesis (synthesis.js) is the narrower sibling:
+ * one tool result rewritten into an answer, with convert_time as its only
+ * tool. Both loops share the convert_time runner in time-convert.js.
+ */
+
+var settings = require('./settings');
+var history = require('./history');
+var templates = require('./templates');
+var tools = require('./tools');
+var cloudflare = require('./cloudflare');
+var timeConvert = require('./time-convert');
+var text = require('./text');
+var promptState = require('./prompt-state');
+var turnContext = require('./turn-context');
+var log = require('./log');
+
+var MAX_CHAT_ROUNDS = 10;
+
+function runChat(ctx, options, callback) {
+    options = options || {};
+    var prompt = promptState.systemPrompt(ctx);
+    if (ctx.relevantContext) {
+        prompt += ' Relevant previous conversation: ' + ctx.relevantContext;
+    }
+    if (ctx.resolvedPrompt && ctx.resolvedPrompt !== ctx.prompt) {
+        prompt += ' Resolved request: ' + ctx.resolvedPrompt;
+    }
+    if (options.timeFollowup) {
+        var offset = promptState.offsetLabel(new Date());
+        prompt += ' This is a follow-up about a time you already gave. If the previous answer names a source time and timezone, convert from that source time. If it only gives a local time, that time is already in the user\'s local timezone (' + offset + '); if the named place is in the same timezone, repeat it unchanged. Never answer with the current clock time.';
+    }
+    var messages = [{ role: 'system', content: prompt }].concat(promptState.chatHistory(ctx));
+    var schemas = tools.chatTools().concat([timeConvert.tool]);
+    var model = settings.getModelId();
+    var lastCall = '';
+
+    function step(round) {
+        if (turnContext.cancelled(callback)) {
+            return;
+        }
+        if (round >= MAX_CHAT_ROUNDS) {
+            callback(null, 'I couldn\'t finish that. Try asking in a simpler way.');
+            return;
+        }
+        var toolChoice = options.timeFollowup && round === 0 ? 'required' : 'auto';
+        cloudflare.chat(model, messages, schemas, {
+            effort: 'low',
+            toolChoice: toolChoice
+        }, function(err, response) {
+            if (turnContext.cancelled(callback)) {
+                return;
+            }
+            if (err) {
+                callback(err);
+                return;
+            }
+            if (response.toolCalls && response.toolCalls.length) {
+                var call = response.toolCalls[0];
+                var args = call.arguments || {};
+                var signature = call.name + ' ' + JSON.stringify(args);
+                if (signature === lastCall) {
+                    // The model asked for the same tool and arguments again.
+                    // Running it a second time cannot add information; answer
+                    // from what is already in the conversation instead of
+                    // spending the rest of the round budget.
+                    log.warn('chat.repeat', { round: round, call: call });
+                    messages.push({
+                        role: 'user',
+                        content: 'Answer the question from the tool results already above. Do not call another tool.'
+                    });
+                    cloudflare.chat(model, messages, [], { effort: 'low' }, function(finalErr, finalResponse) {
+                        if (turnContext.cancelled(callback)) {
+                            return;
+                        }
+                        if (finalErr || !finalResponse || !finalResponse.text) {
+                            callback(null, 'I could not find an answer.');
+                            return;
+                        }
+                        var finalText = finalResponse.text;
+                        if (turnContext.looksLikeToolPayload(finalText)) {
+                            log.warn('chat.json-reply', { round: round });
+                            finalText = 'I found some information but could not put it into an answer. Try asking in a simpler way.';
+                        }
+                        callback(null, finalText);
+                    });
+                    return;
+                }
+                lastCall = signature;
+                log.info('chat.tool', { round: round, call: call });
+                var convertOutcome = timeConvert.runCall(call, messages, {
+                    logEvent: 'chat.convert',
+                    before: options.timeFollowup ? function(convertArgs) {
+                        var fact = history.getTimeFact();
+                        if (fact && fact.time && fact.zone) {
+                            convertArgs.time = fact.time;
+                            convertArgs.from = fact.zone;
+                            if (fact.date) {
+                                convertArgs.date = fact.date;
+                            }
+                        }
+                    } : null,
+                    after: function(converted) {
+                        if (options.timeFollowup && converted.ok) {
+                            // The conversion result is the answer to a referential
+                            // time question. Returning it here is deterministic and
+                            // avoids a second model pass that sometimes recomputes
+                            // the wrong zone.
+                            callback(null, 'That is ' + text.withoutOffset(converted.text) + '.');
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+                if (convertOutcome === 'finished') {
+                    return;
+                }
+                if (convertOutcome === 'continue') {
+                    step(round + 1);
+                    return;
+                }
+                messages.push({
+                    role: 'assistant',
+                    content: JSON.stringify({ name: call.name, arguments: args })
+                });
+                var tool = tools.get(call.name);
+                if (turnContext.cancelled(callback)) {
+                    return;
+                }
+                tools.execute(call.name, args, ctx, function(result) {
+                    if (turnContext.cancelled(callback)) {
+                        return;
+                    }
+                    // Some tools have a deterministic acknowledgement that is
+                    // already the complete reply. Use it even when the router
+                    // explicitly chose chat, instead of spending another model
+                    // call to say "Noted" or "Deleted".
+                    var earlyFinish = options.allowEarlyFinish ||
+                        !!(tool && tool.earlyFinishOnSuccess);
+                    if (earlyFinish && result.ok && tool && !tool.alwaysSynthesis) {
+                        var reply = templates.forTool(call.name, args, result, ctx);
+                        turnContext.finish(reply.text, callback, reply.attribution);
+                        return;
+                    }
+                    var payload = result.ok ?
+                        (result.data || { text: result.text || '' }) :
+                        { error: result.error || 'Tool failed.' };
+                    messages.push({
+                        role: 'tool',
+                        content: JSON.stringify(payload)
+                    });
+                    step(round + 1);
+                });
+                return;
+            }
+            if (options.timeFollowup) {
+                var stored = history.getTimeFact();
+                if (stored && stored.local) {
+                    callback(null, 'That is ' + text.withoutOffset(stored.local) + '.');
+                    return;
+                }
+            }
+            var replyText = response.text || '';
+            if (!replyText && response.truncated) {
+                log.warn('chat.truncated', {
+                    finishReason: response.finishReason,
+                    retried: response.retried
+                });
+            }
+            if (!replyText) {
+                replyText = 'I\'m not sure how to answer that.';
+            }
+            if (turnContext.looksLikeToolPayload(replyText)) {
+                log.warn('chat.json-reply', { round: round });
+                replyText = 'I found some information but could not put it into an answer. Try asking in a simpler way.';
+            }
+            callback(null, replyText);
+        });
+    }
+
+    step(0);
+}
+
+exports.runChat = runChat;
+exports.MAX_CHAT_ROUNDS = MAX_CHAT_ROUNDS;

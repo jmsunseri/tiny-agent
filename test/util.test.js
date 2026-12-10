@@ -1,0 +1,105 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const util = require("../src/pkjs/agent/util.js");
+const cache = require("../src/pkjs/agent/cache.js");
+const location = require("../src/pkjs/location.js");
+
+beforeEach(() => {
+	localStorage.clear();
+	vi.restoreAllMocks();
+});
+
+describe("util formatting", () => {
+	it("pads single digits", () => {
+		expect(util.pad(3)).toBe("03");
+		expect(util.pad(12)).toBe("12");
+	});
+
+	it("formats timezone offsets from minutes", () => {
+		expect(util.offsetLabel(480)).toBe("+08:00");
+		expect(util.offsetLabel(-330)).toBe("-05:30");
+		expect(util.offsetLabel(0)).toBe("+00:00");
+	});
+
+	it("labels the clock in 12-hour form", () => {
+		expect(util.clockLabel(0, 5)).toBe("12:05 AM");
+		expect(util.clockLabel(13, 5)).toBe("1:05 PM");
+		expect(util.clockLabel(12, 0)).toBe("12:00 PM");
+	});
+
+	it("splits a timestamp into local parts at an offset", () => {
+		const parts = util.localParts(Date.UTC(2026, 0, 1, 0, 0), 480);
+		expect(parts).toMatchObject({ year: 2026, month: 0, day: 1, hours: 8, minutes: 0 });
+	});
+
+	it("tidies edges and collapses inner whitespace", () => {
+		expect(util.tidy("  hello  ")).toBe("hello");
+		expect(util.normalized(" a   b\n c ")).toBe("a b c");
+	});
+
+	it("ellipsizes only past the limit", () => {
+		expect(util.ellipsize("short", 10)).toBe("short");
+		expect(util.ellipsize("12345678901", 10)).toBe("1234567...");
+	});
+
+	it("reports the shared location line", () => {
+		vi.spyOn(location, "isReady").mockReturnValue(true);
+		vi.spyOn(location, "getPos").mockReturnValue({ lat: 25.033, lon: 121.5654 });
+		expect(util.locationLine()).toBe("User location (latitude, longitude): 25.0330, 121.5654.");
+		vi.spyOn(location, "isReady").mockReturnValue(false);
+		expect(util.locationLine()).toBe("User location: unavailable.");
+	});
+});
+
+describe("util storage", () => {
+	it("returns the guarded localStorage", () => {
+		expect(util.storage()).toBe(localStorage);
+	});
+
+	it("halves the named array and retries once on quota failure", () => {
+		const writes = [];
+		let failures = 1;
+		const store = {
+			setItem(key, value) {
+				writes.push(JSON.parse(value));
+				if (failures-- > 0) throw new Error("quota");
+			},
+		};
+		const data = { items: [1, 2, 3, 4] };
+		util.saveHalving(store, "k", data, "items");
+		expect(writes).toHaveLength(2);
+		expect(writes[1].items).toEqual([3, 4]);
+		expect(data.items).toEqual([3, 4]);
+	});
+
+	it("gives up quietly when the retry also fails", () => {
+		const store = {
+			setItem() { throw new Error("quota"); },
+		};
+		const data = { items: [1, 2] };
+		expect(() => util.saveHalving(store, "k", data, "items")).not.toThrow();
+		expect(data.items).toEqual([2]);
+	});
+});
+
+describe("cache", () => {
+	it("round-trips entries and evicts the oldest past the cap", () => {
+		cache.writeEntries("k", {
+			old: { at: 1, v: "a" },
+			mid: { at: 2, v: "b" },
+			new: { at: 3, v: "c" },
+		});
+		const entries = cache.readEntries("k");
+		expect(entries.mid.v).toBe("b");
+		cache.evictOldest(entries, 2);
+		expect(Object.keys(entries).sort()).toEqual(["mid", "new"]);
+	});
+
+	it("reads an empty object for missing or corrupt entries", () => {
+		expect(cache.readEntries("nope")).toEqual({});
+		localStorage.setItem("bad", "{not json");
+		expect(cache.readEntries("bad")).toEqual({});
+	});
+});

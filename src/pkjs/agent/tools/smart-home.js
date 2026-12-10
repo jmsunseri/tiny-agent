@@ -7,8 +7,7 @@
  * plugin keeps its own credentials and settings.
  */
 
-var smartHome = require('../../lib/smart-home');
-var replies = require('../replies');
+var smartHome = require('../smart-home');
 
 exports.smartHome = {
     name: 'smart_home',
@@ -20,9 +19,6 @@ exports.smartHome = {
     noSynthesis: true,
     earlyFinishOnSuccess: true,
     available: smartHome.available,
-    thought: function() {
-        return replies.progress('Controlling your home');
-    },
     run: function(args, ctx, callback) {
         smartHome.run(args, ctx, callback);
     }

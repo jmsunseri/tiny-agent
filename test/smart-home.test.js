@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
-const smartHome = require("../src/pkjs/lib/smart-home.js");
+const smartHome = require("../src/pkjs/agent/smart-home.js");
 const tool = require("../src/pkjs/agent/tools/smart-home.js").smartHome;
 const tools = require("../src/pkjs/agent/tools/index.js");
 

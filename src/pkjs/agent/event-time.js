@@ -12,42 +12,13 @@ var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var MONTH_PATTERN = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 
-function pad(value) {
-    return value < 10 ? '0' + value : '' + value;
-}
-
-function offsetLabel(minutes) {
-    var sign = minutes >= 0 ? '+' : '-';
-    var absolute = Math.abs(minutes);
-    return sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
-}
-
-function localParts(timestamp, offsetMinutes) {
-    var date = new Date(timestamp + offsetMinutes * 60000);
-    return {
-        year: date.getUTCFullYear(),
-        month: date.getUTCMonth(),
-        day: date.getUTCDate(),
-        hours: date.getUTCHours(),
-        minutes: date.getUTCMinutes(),
-        weekday: date.getUTCDay()
-    };
-}
-
-function clockLabel(hours, minutes) {
-    var suffix = hours >= 12 ? 'PM' : 'AM';
-    var hour = hours % 12;
-    if (!hour) {
-        hour = 12;
-    }
-    return hour + ':' + pad(minutes) + ' ' + suffix;
-}
+var util = require('./util');
 
 function formatLocal(timestamp, offsetMinutes, includeOffset) {
-    var local = localParts(timestamp, offsetMinutes);
+    var local = util.localParts(timestamp, offsetMinutes);
     return DAYS[local.weekday] + ', ' + MONTHS[local.month] + ' ' + local.day +
-        ' at ' + clockLabel(local.hours, local.minutes) +
-        (includeOffset === false ? '' : ' (' + offsetLabel(offsetMinutes) + ')');
+        ' at ' + util.clockLabel(local.hours, local.minutes) +
+        (includeOffset === false ? '' : ' (' + util.offsetLabel(offsetMinutes) + ')');
 }
 
 // Last-resort output guard: never show a raw ISO timestamp on the watch.
@@ -83,8 +54,8 @@ function localize(text, offsetMinutes) {
 }
 
 function isSameLocalDay(timestamp, now, offsetMinutes) {
-    var a = localParts(timestamp, offsetMinutes);
-    var b = localParts(now, offsetMinutes);
+    var a = util.localParts(timestamp, offsetMinutes);
+    var b = util.localParts(now, offsetMinutes);
     return a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
@@ -133,4 +104,4 @@ exports.formatLocal = formatLocal;
 exports.isSameLocalDay = isSameLocalDay;
 exports.localizeIso = localizeIso;
 exports.localize = localize;
-exports.offsetLabel = offsetLabel;
+exports.offsetLabel = util.offsetLabel;

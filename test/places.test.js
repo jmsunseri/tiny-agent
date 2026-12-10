@@ -517,32 +517,4 @@ describe("location reply", () => {
 		expect(filled).toContain(reply);
 	});
 
-	it("hands the model only the fields it needs, plus the attribution", () => {
-		const payload = places.location.synthesisData({
-			data: {
-				query: "coffee",
-				location: "your location",
-				attribution: "courtesy Google Maps",
-				count: 20,
-				places: [1, 2, 3, 4, 5].map(n => ({
-					name: "place " + n,
-					rating: 4.5,
-					distance: n * 10 + " m",
-					categories: ["Cafe"],
-					address: "somewhere",
-					lat: 1,
-					lng: 2,
-					placeId: "id",
-					reviews: 99,
-				})),
-			},
-		});
-		expect(payload.query).toBe("coffee");
-		expect(payload.attribution).toBe("courtesy Google Maps");
-		expect(payload.places).toHaveLength(4);
-		expect(payload.places[0]).not.toHaveProperty("lat");
-		expect(payload.places[0]).not.toHaveProperty("lng");
-		expect(payload.places[0]).not.toHaveProperty("placeId");
-		expect(payload.places[0]).not.toHaveProperty("reviews");
-	});
 });

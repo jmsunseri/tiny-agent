@@ -74,8 +74,6 @@ function fontIndex(value) {
 exports.MODELS = MODELS;
 exports.FREE_DEFAULT = FREE_DEFAULT;
 exports.DEFAULTS = DEFAULTS;
-exports.AUTO_CLOSE_OPTIONS = AUTO_CLOSE_OPTIONS;
-exports.getSettings = readSettings;
 exports.getString = function(key, fallback) {
     var found = value(key);
     if (typeof found === 'undefined' || found === null) {
@@ -90,11 +88,11 @@ exports.getBoolean = function(key, fallback) {
     }
     return !(found === false || found === 0 || found === '0' || found === 'false');
 };
-exports.getModel = function() {
+function getModel() {
     return models.resolve(exports.getString('CF_MODEL', ''));
-};
+}
 exports.getModelId = function() {
-    return exports.getModel().id;
+    return getModel().id;
 };
 exports.getCloudflare = function() {
     return {

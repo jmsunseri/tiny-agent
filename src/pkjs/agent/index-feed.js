@@ -20,10 +20,11 @@
  * failing, or a permission being refused must never break the local action.
  */
 
-var notes = require('./notes');
-var settings = require('../agent/settings');
-var cloudflare = require('../agent/cloudflare');
-var log = require('../agent/log');
+var notes = require('../lib/notes');
+var settings = require('./settings');
+var cloudflare = require('./cloudflare');
+var log = require('./log');
+var util = require('./util');
 
 var NOTE_PLUGIN_UUID = '00000000-0000-0000-0002-000000000003';
 var CREATE_NOTE = 'create_note';
@@ -230,10 +231,6 @@ var REMINDER_MONTHS = [
     'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
-function pad2(value) {
-    return value < 10 ? '0' + value : '' + value;
-}
-
 /**
  * The Reminders (Index) plugin parses the spoken-style date/time fields the
  * Index agent uses, not an ISO string. Build an unambiguous English value such
@@ -251,7 +248,7 @@ function formatReminderWhen(value) {
         hours = 12;
     }
     return REMINDER_MONTHS[date.getMonth()] + ' ' + date.getDate() + ', ' +
-        date.getFullYear() + ' at ' + hours + ':' + pad2(date.getMinutes()) + ' ' + suffix;
+        date.getFullYear() + ' at ' + hours + ':' + util.pad(date.getMinutes()) + ' ' + suffix;
 }
 
 /**
@@ -550,16 +547,8 @@ function copy(note, callback) {
 }
 
 exports.PLUGIN_UUID = NOTE_PLUGIN_UUID;
-exports.ACTION = CREATE_NOTE;
-exports.REMINDER_PLUGIN_UUID = REMINDER_PLUGIN_UUID;
-exports.REMINDER_ACTION = CREATE_REMINDER;
-exports.CLOCK_PLUGIN_UUID = CLOCK_PLUGIN_UUID;
-exports.PHONE_TIMER_ACTION = SET_PHONE_TIMER;
-exports.PHONE_ALARM_ACTION = SET_PHONE_ALARM;
 exports.LIST_PLUGIN_UUID = LIST_PLUGIN_UUID;
-exports.LIST_ACTION = CREATE_LIST_ITEM;
 exports.available = available;
-exports.findListPluginUuid = findListPluginUuid;
 exports.reset = function() {
     cachedListPlugin = null;
 };
@@ -573,11 +562,6 @@ exports.send = function(note, callback) {
 };
 exports.sendNote = sendNote;
 exports.sendReminder = sendReminder;
-exports.formatReminderWhen = formatReminderWhen;
 exports.sendPhoneTimer = sendPhoneTimer;
 exports.sendPhoneAlarm = sendPhoneAlarm;
-exports.sendListItem = sendListItem;
 exports.copy = copy;
-exports.decideDestination = decideDestination;
-exports.fallbackDestination = fallbackDestination;
-exports.STATE_KEY = STATE_KEY;

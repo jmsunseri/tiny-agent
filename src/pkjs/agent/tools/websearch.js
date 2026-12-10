@@ -11,7 +11,6 @@ var webResult = require('../web-result');
 var eventLookup = require('../event-lookup');
 var wikipedia = require('./wikipedia');
 var text = require('../text');
-var replies = require('../replies');
 
 var MAX_RESULTS = 10;
 // Brave's extra snippets are only returned on its AI plans. Keep asking for
@@ -287,11 +286,19 @@ function run(args, ctx, callback) {
         callback({ ok: false, error: 'What should I search for?' });
         return;
     }
-    if (eventMode(args, ctx)) {
-        ctx.eventMode = true;
-    }
-    var searchQuery = ctx.eventMode ?
+    // Event mode is a property of this search, not of the whole turn: it
+    // travels on the result (data.eventMode) for the web flow and synthesis
+    // to read, instead of being written onto the shared turn ctx.
+    var isEventMode = eventMode(args, ctx);
+    var searchQuery = isEventMode ?
         (eventLookup.eventQuery(args, ctx) || query) : query;
+
+    function wikipediaResult(result) {
+        if (result && result.ok && result.data && isEventMode) {
+            result.data.eventMode = true;
+        }
+        callback(result);
+    }
 
     // Wikipedia is the free search option when no Brave key is present. With a
     // key, Brave is normally the sole provider: a rejected key or an empty
@@ -299,7 +306,7 @@ function run(args, ctx, callback) {
     // A 429 is the exception: the turn falls back to Wikipedia so a rate limit
     // or an exhausted quota does not end the loop.
     if (!settings.getBraveKey()) {
-        wikipediaSearch(args, ctx, callback);
+        wikipediaSearch(args, ctx, wikipediaResult);
         return;
     }
 
@@ -308,7 +315,7 @@ function run(args, ctx, callback) {
             log.warn('websearch.brave.failed', err);
             if (err.status === 429) {
                 log.info('websearch.brave.fallback', { code: err.code || 'brave-rate' });
-                wikipediaSearch(args, ctx, callback);
+                wikipediaSearch(args, ctx, wikipediaResult);
                 return;
             }
             callback({ ok: false, error: err.message || 'Web search failed.' });
@@ -332,16 +339,22 @@ function run(args, ctx, callback) {
                 source: 'brave',
                 candidates: results.length,
                 count: results.length,
-                eventMode: !!ctx.eventMode
+                eventMode: isEventMode
             });
+            var delivered = {
+                query: query, searchQuery: searchQuery, source: 'brave', results: results
+            };
+            if (isEventMode) {
+                delivered.eventMode = true;
+            }
             callback({
                 ok: true,
-                data: { query: query, searchQuery: searchQuery, source: 'brave', results: results },
+                data: delivered,
                 text: firstResultText('brave', results)
             });
         }
 
-        if (!ctx.eventMode) {
+        if (!isEventMode) {
             deliver(null);
             return;
         }
@@ -459,8 +472,8 @@ exports.websearch = {
     resultFlow: webResult.handle,
     resolveArgs: webResult.resolveArgs,
     onExtractIssue: webResult.onExtractIssue,
-    thought: function() {
-        return replies.progress('Searching the web');
+    onArgsResolved: function(args, ctx) {
+        webResult.upgradePlanFromExtraction(ctx, args);
     },
     run: run
 };
@@ -469,6 +482,4 @@ exports.queryFor = queryFor;
 exports.eventMode = eventMode;
 exports.wikipediaQuery = wikipediaQuery;
 exports.wikipediaQueries = wikipediaQueries;
-exports.braveSearch = braveSearch;
-exports.firstResultText = firstResultText;
 exports.resetBraveCooldown = resetBraveCooldown;

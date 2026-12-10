@@ -326,10 +326,6 @@ function responseText(result) {
     return '';
 }
 
-exports.isConfigured = function() {
-    return settings.hasCloudflareCredentials();
-};
-
 function buildBody(model, messages, tools, effort, toolChoice) {
     var body = {
         messages: messages,
@@ -425,7 +421,6 @@ exports.chat = function(modelId, messages, tools, options, callback) {
 
 exports.buildBody = buildBody;
 exports.errorFromResponse = errorFromResponse;
-exports.isPlanProblem = isPlanProblem;
 exports.SYSTEM_ONE_TIMEOUT_MS = SYSTEM_ONE_TIMEOUT_MS;
 exports.LLM_TIMEOUT_MS = LLM_TIMEOUT_MS;
 exports.DEADLINE_CODE = DEADLINE_CODE;

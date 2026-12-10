@@ -13,6 +13,7 @@ var eventTime = require('./event-time');
 var timeConvert = require('./time-convert');
 var history = require('./history');
 var log = require('./log');
+var util = require('./util');
 
 // A watch turn has a 30-second budget and the snippet path still needs to run
 // when no page publishes event data. Two speculative pages, five seconds each,
@@ -159,18 +160,7 @@ function eventText(event, now) {
     return text + '.';
 }
 
-function pad(value) {
-    return value < 10 ? '0' + value : '' + value;
-}
 
-function clockLabel(hours, minutes) {
-    var suffix = hours >= 12 ? 'PM' : 'AM';
-    var hour = hours % 12;
-    if (!hour) {
-        hour = 12;
-    }
-    return hour + ':' + pad(minutes) + ' ' + suffix;
-}
 
 function monthIndex(name) {
     var short = String(name || '').toLowerCase().slice(0, 3);
@@ -297,7 +287,7 @@ function scheduleEvents(text, url, subject, now) {
             continue;
         }
         var year = marker.year || closestYear(marker.month, marker.day, now);
-        var date = year + '-' + pad(marker.month + 1) + '-' + pad(marker.day);
+        var date = year + '-' + util.pad(marker.month + 1) + '-' + util.pad(marker.day);
         var suffix = time[3].toLowerCase().replace(/\./g, '');
         var clock = time[1] + ':' + time[2] + ' ' + suffix.toUpperCase();
         var converted = timeConvert.convert({
@@ -397,9 +387,9 @@ function remember(event, ctx, sourceUrl, subject) {
     var offset = -new Date(event.when).getTimezoneOffset();
     var local = eventTime.formatLocal(event.when, offset, false);
     var localDate = new Date(event.when + offset * 60000);
-    var localTime = clockLabel(localDate.getUTCHours(), localDate.getUTCMinutes());
+    var localTime = util.clockLabel(localDate.getUTCHours(), localDate.getUTCMinutes());
     var localIso = localDate.getUTCFullYear() + '-' +
-        pad(localDate.getUTCMonth() + 1) + '-' + pad(localDate.getUTCDate());
+        util.pad(localDate.getUTCMonth() + 1) + '-' + util.pad(localDate.getUTCDate());
     var description = eventText(event, new Date());
     var results = [{
         title: event.name || 'Event',
@@ -446,8 +436,5 @@ exports.subjectFor = subjectFor;
 exports.firstFutureEvent = firstFutureEvent;
 exports.scheduleEvents = scheduleEvents;
 exports.eventText = eventText;
-exports.pageUrls = pageUrls;
 exports.lookup = lookup;
 exports.remember = remember;
-exports.sameName = sameName;
-exports.MAX_PAGES = MAX_PAGES;

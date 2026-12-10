@@ -312,7 +312,9 @@ describe("web search event mode", () => {
 		));
 		expect(result.ok).toBe(true);
 		expect(result.data.source).toBe("brave");
-		expect(ctx.eventMode).toBe(true);
+		// Event mode travels on the result, not on the shared turn ctx.
+		expect(result.data.eventMode).toBe(true);
+		expect(ctx.eventMode).toBeUndefined();
 	});
 });
 

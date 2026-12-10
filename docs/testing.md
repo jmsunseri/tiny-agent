@@ -142,9 +142,11 @@ the shipped layout's level to catch blowups; spending archive bytes to
 measure faster must first be paid for in the memory gate below — **always
 run `pebble build` before `pnpm check-memory`**, which reads the build
 artifacts and will happily report a stale archive's margin as a pass.
-Record/compare
-traverse every page with real sleeps pacing the flip animation, so they are
-before/after tools to run by hand, not gates in `pnpm test`.
+The assertion mode also runs as part of `pnpm test`, so watch layout is
+gated by the standard suite (the vitest `test/watch.test.js` covers only
+the phone-side command bridge in `lib/watch.js`). Record/compare
+traverse every page with real sleeps pacing the flip animation, so they
+remain before/after tools to run by hand.
 
 ## Drawing rules
 

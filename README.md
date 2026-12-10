@@ -200,10 +200,11 @@ watch (Alloy/Poco)                    phone (PebbleKit JS)
 | `src/pkjs/lib/match.js` | Shared spoken-reference tokenizer, coverage scorer, and match thresholds for notes and agenda |
 | `src/pkjs/lib/action-dialog.js` | Watch dialogs: propose a deletion, pick a note |
 | `src/pkjs/lib/note-items.js` | Deterministic add/remove/replace instructions for note items |
-| `src/pkjs/lib/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
+| `src/pkjs/agent/index-feed.js` | Pebble Index plugin bridge for notes, reminders, and phone timers/alarms |
 | `src/pkjs/lib/find-phone.js` | Find My Phone source subscription and ring/stop plugin actions |
 | `src/pkjs/agent/tools/find-phone.js` | Ring/stop tool routed from “find my phone” requests |
 | `src/pkjs/agent/tools/smart-home.js` | Unified smart-home tool for installed Hue, Google Home, and Home Assistant Bridge plugins |
+| `src/pkjs/agent/smart-home.js` | Smart-home device catalog and Clef/Clairic device/action choice behind that tool |
 | `src/pkjs/lib/notes-list.js` | Expandable Clay note list with title, prose, items and pending deletions |
 | `src/pkjs/agent/tools/notes.js` | Note tools, title inference, cleanup and update prompts, background reflow |
 | `src/pkjs/agent/tools/reminders.js` | Reminder actions plus the fused agenda query (reminders + calendar) |

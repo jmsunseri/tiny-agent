@@ -352,6 +352,30 @@ describe("fact extraction budget", () => {
 		expect(theDeps.synthesizeResult).toHaveBeenCalledTimes(1);
 	});
 
+	it("keeps flow progress off the shared turn ctx", () => {
+		controller.decide = answeringDecide(3);
+		controller.extractFacts = function(payload, question, callback) {
+			callback(null, null);
+		};
+		const theDeps = deps();
+		const ctx = {
+			targetKind: "time",
+			prompt: "when is the game?",
+			resolvedPrompt: "when is the game?",
+			searchQueries: ["game day one", "game day two"],
+			searchIndex: 1,
+		};
+		webResult.handle(ctx, { name: "websearch" }, cycleResult("one", 3), { query: "game day one" }, theDeps);
+
+		// Seeded values stay as seeded; attempts, page and missing-fact
+		// retries live in per-call flow state, not on the ctx.
+		expect(ctx.searchIndex).toBe(1);
+		expect(ctx.factExtractAttempts).toBeUndefined();
+		expect(ctx.pageTried).toBeUndefined();
+		expect(ctx.missingSearchTried).toBeUndefined();
+		expect(ctx.eventMode).toBeUndefined();
+	});
+
 	it("does not fetch the escalation page when the budget is spent", () => {
 		pageextract.extract = vi.fn();
 		controller.decide = function(ctx, tool, result, callback) {

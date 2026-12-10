@@ -15,7 +15,6 @@ var location = require('../../location');
 var places = require('./places');
 var route = require('../route');
 var text = require('../text');
-var replies = require('../replies');
 
 var ATTRIBUTION = 'courtesy Google Maps; © OpenStreetMap contributors';
 
@@ -155,25 +154,11 @@ exports.directions = {
     requiresKeys: [],
     requiresSetting: 'NEARBY_ALPHA',
     noSynthesis: true,
-    synthesisData: function(result) {
-        var data = result.data || {};
-        return {
-            place: data.place,
-            travel_mode: data.travel_mode,
-            distance_text: data.distance_text,
-            duration_text: data.duration_text,
-            attribution: data.attribution
-        };
-    },
-    synthesisNote: 'Use the place name, address, distance and travel time exactly as given. Do not add an attribution; the app adds it separately.',
     formatResult: function(result) {
         return {
             text: directionsText(result),
             attribution: (result.data && result.data.attribution) || ''
         };
-    },
-    thought: function() {
-        return replies.progress('Checking directions');
     },
     run: run
 };

@@ -11,12 +11,10 @@
  * normalised text, and numbers are compared numerically.
  */
 
-function normalized(value) {
-    return String(value || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-}
+var util = require('./util');
 
 function lower(value) {
-    return normalized(value).toLowerCase();
+    return util.normalized(value).toLowerCase();
 }
 
 function contains(haystack, needle) {
@@ -26,19 +24,19 @@ function contains(haystack, needle) {
 }
 
 function isNumeric(value) {
-    return /^[-+]?\d+(?:[.,]\d+)?/.test(normalized(value));
+    return /^[-+]?\d+(?:[.,]\d+)?/.test(util.normalized(value));
 }
 
 function numberValue(value) {
-    var match = normalized(value).replace(/,/g, '').match(/^[-+]?\d+(?:\.\d+)?/);
+    var match = util.normalized(value).replace(/,/g, '').match(/^[-+]?\d+(?:\.\d+)?/);
     return match ? Number(match[0]) : null;
 }
 
 function need(subject, property, role) {
     return {
         id: 'need-' + role,
-        subject: normalized(subject),
-        property: normalized(property),
+        subject: util.normalized(subject),
+        property: util.normalized(property),
         role: role
     };
 }
@@ -51,14 +49,14 @@ function need(subject, property, role) {
 function buildPlan(prompt, facts, ctx) {
     facts = facts || {};
     ctx = ctx || {};
-    var reference = normalized(facts.reference);
-    var against = normalized(facts.compareTo || facts.compare_to);
-    var priorSubject = normalized(facts.priorSubject || facts.prior_subject);
-    var topic = normalized(facts.topic);
-    var property = normalized(facts.attribute) || topic;
+    var reference = util.normalized(facts.reference);
+    var against = util.normalized(facts.compareTo || facts.compare_to);
+    var priorSubject = util.normalized(facts.priorSubject || facts.prior_subject);
+    var topic = util.normalized(facts.topic);
+    var property = util.normalized(facts.attribute) || topic;
     var subject = reference || priorSubject || (!against ? topic : '');
-    var relation = normalized(facts.relation);
-    var target = normalized(ctx.targetKind);
+    var relation = util.normalized(facts.relation);
+    var target = util.normalized(ctx.targetKind);
 
     var comparison = !!against && lower(against) !== lower(subject);
     var needs = [];
@@ -70,15 +68,15 @@ function buildPlan(prompt, facts, ctx) {
     }
 
     return {
-        prompt: normalized(prompt),
+        prompt: util.normalized(prompt),
         needs: needs,
         relation: comparison ? 'compare' :
             (relation === 'compare' ? 'compare' :
                 (target === 'time' ? 'time' : (target || relation || 'value'))),
         constraints: {
-            time: ctx.timeWindow ? normalized(ctx.timeWindow.label) : '',
-            timeKind: ctx.timeWindow ? normalized(ctx.timeWindow.kind) : '',
-            place: normalized(facts.place)
+            time: ctx.timeWindow ? util.normalized(ctx.timeWindow.label) : '',
+            timeKind: ctx.timeWindow ? util.normalized(ctx.timeWindow.kind) : '',
+            place: util.normalized(facts.place)
         }
     };
 }
@@ -104,8 +102,8 @@ function evidenceFromFacts(facts, plan, previousPlan) {
     facts = facts || {};
     plan = plan || {};
     var out = [];
-    var priorValue = normalized(facts.priorValue || facts.prior_value);
-    var priorSubject = normalized(facts.priorSubject || facts.prior_subject);
+    var priorValue = util.normalized(facts.priorValue || facts.prior_value);
+    var priorSubject = util.normalized(facts.priorSubject || facts.prior_subject);
     var needs = plan.needs || [];
     var previousNeeds = (previousPlan && previousPlan.needs) || [];
     var target = null;
@@ -157,8 +155,8 @@ function evidenceFromFacts(facts, plan, previousPlan) {
  * its following unit/scale word.
  */
 function subjectPosition(text, subject) {
-    var haystack = normalized(text);
-    var wanted = normalized(subject);
+    var haystack = util.normalized(text);
+    var wanted = util.normalized(subject);
     if (!haystack || !wanted) {
         return null;
     }
@@ -220,7 +218,7 @@ function findValue(text, subject) {
     }
     var after = rest.slice(number.index + String(number[0]).length);
     var suffix = after.match(/^\s*([^\s,.;:()\[\]{}·•]+)/);
-    return normalized(number[0] + (suffix ? ' ' + suffix[1] : ''));
+    return util.normalized(number[0] + (suffix ? ' ' + suffix[1] : ''));
 }
 
 function valuesFor(item, needs) {
@@ -254,9 +252,9 @@ function evidenceFromResult(result, plan) {
         var item = results[i] || {};
         var source = {
             kind: data.source === 'page' ? 'page' : 'snippet',
-            title: normalized(item.title),
+            title: util.normalized(item.title),
             url: item.url || '',
-            query: normalized(data.query)
+            query: util.normalized(data.query)
         };
         out.push({
             id: 'result-' + (i + 1),
@@ -264,7 +262,7 @@ function evidenceFromResult(result, plan) {
             property: '',
             value: '',
             source: source,
-            raw: normalized((item.title || '') + ': ' + (item.description || '')),
+            raw: util.normalized((item.title || '') + ': ' + (item.description || '')),
             asOf: ''
         });
         // The same snippet can carry a structured value for each need. Keep
@@ -280,7 +278,7 @@ function evidenceFromResult(result, plan) {
                 property: needs[n].property,
                 value: values[n],
                 source: source,
-                raw: normalized(item.description),
+                raw: util.normalized(item.description),
                 asOf: ''
             });
         }
@@ -291,8 +289,8 @@ function evidenceFromResult(result, plan) {
             subject: '',
             property: '',
             value: '',
-            source: { kind: 'text', title: '', url: '', query: normalized(data.query) },
-            raw: normalized(result.text),
+            source: { kind: 'text', title: '', url: '', query: util.normalized(data.query) },
+            raw: util.normalized(result.text),
             asOf: ''
         });
     }
@@ -307,19 +305,19 @@ function evidenceFromExtraction(facts, found, result) {
     var first = firstResult(result);
     return [{
         id: 'extract-1',
-        subject: normalized(facts.reference) ||
-            normalized(facts.priorSubject || facts.prior_subject) ||
-            normalized(facts.compareTo || facts.compare_to),
-        property: normalized(facts.attribute) || normalized(facts.topic),
-        value: normalized(found.answer),
+        subject: util.normalized(facts.reference) ||
+            util.normalized(facts.priorSubject || facts.prior_subject) ||
+            util.normalized(facts.compareTo || facts.compare_to),
+        property: util.normalized(facts.attribute) || util.normalized(facts.topic),
+        value: util.normalized(found.answer),
         source: {
             kind: first.data.source === 'page' ? 'page' : 'snippet',
-            title: normalized(first.item.title),
+            title: util.normalized(first.item.title),
             url: first.item.url || '',
-            query: normalized(first.data.query)
+            query: util.normalized(first.data.query)
         },
-        raw: normalized(first.item.description) || normalized(result && result.text),
-        asOf: normalized(found.date)
+        raw: util.normalized(first.item.description) || util.normalized(result && result.text),
+        asOf: util.normalized(found.date)
     }];
 }
 
@@ -346,7 +344,7 @@ function propertyMatches(needValue, evidence) {
 }
 
 function scaleSuffix(value) {
-    return lower(normalized(value).replace(/^[-+]?\d+(?:[.,]\d+)?/, ''))
+    return lower(util.normalized(value).replace(/^[-+]?\d+(?:[.,]\d+)?/, ''))
         .replace(/^[\s,]+/, '');
 }
 
@@ -433,7 +431,7 @@ function summarize(prompt, facts, ctx, result, found) {
         .concat(evidenceFromExtraction(facts, found, result))
         .concat(evidenceFromResult(result, plan));
     return {
-        prompt: normalized(prompt),
+        prompt: util.normalized(prompt),
         relation: plan.relation,
         needs: plan.needs,
         constraints: plan.constraints,

@@ -118,7 +118,7 @@ globalThis.XMLHttpRequest = class {
     }
 };
 
-const smartHome = require('../../src/pkjs/lib/smart-home.js');
+const smartHome = require('../../src/pkjs/agent/smart-home.js');
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 
 const HUE = smartHome.HUE_UUID;

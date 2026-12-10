@@ -7,7 +7,7 @@
   ],
   "private": true,
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run && node tools/ui-preview/layout-check.mjs",
     "check-memory": "node tools/memory-budget.mjs --check",
     "eval:pairs": "node tools/eval/pairs.mjs",
     "eval:analyze": "node tools/eval/analyze.mjs",

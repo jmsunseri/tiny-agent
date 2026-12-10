@@ -178,7 +178,6 @@ exports.MODELS = MODELS;
 exports.PAID_DEFAULT = PAID_DEFAULT;
 exports.FREE_DEFAULT = FREE_DEFAULT;
 exports.defineModel = defineModel;
-exports.thinking = thinking;
 exports.effortParam = effortParam;
 exports.find = find;
 exports.resolve = resolve;

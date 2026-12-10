@@ -26,9 +26,9 @@ var settings = require('../settings');
 var text = require('../text');
 var location = require('../../location');
 var replies = require('../replies');
+var cache = require('../cache');
 
 var MAX_RESULTS = 5;
-var MAX_SYNTHESIS_RESULTS = 4;
 // Roughly a 3 km box around the centre: enough for a walk or a short drive.
 var SPAN_METERS = 3000;
 var CACHE_KEY = 'ta.places';
@@ -244,38 +244,14 @@ function cacheKey(query, lat, lng, language, units) {
         String(units || 'metric').toLowerCase();
 }
 
-function storage() {
-    try {
-        return typeof localStorage === 'undefined' ? null : localStorage;
-    } catch (e) {
-        return null;
-    }
-}
-
 function readCacheStore() {
-    var store = storage();
-    if (!store) {
-        return {};
-    }
-    try {
-        var raw = store.getItem(CACHE_KEY);
-        var parsed = raw ? JSON.parse(raw) : {};
-        return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch (e) {
-        return {};
-    }
+    return cache.readEntries(CACHE_KEY);
 }
 
 function writeCacheStore(entries) {
-    var store = storage();
-    if (!store) {
-        return;
-    }
-    try {
-        store.setItem(CACHE_KEY, JSON.stringify(entries));
-    } catch (e) {
+    cache.writeEntries(CACHE_KEY, entries, function(e) {
         log.warn('places.cache-failed', e);
-    }
+    });
 }
 
 // Two lookups in the same ten minutes are a menu re-render, not a new question.
@@ -305,15 +281,7 @@ function writeCache(query, lat, lng, language, units, places) {
         at: Date.now(),
         places: places
     };
-    var keys = Object.keys(entries);
-    keys.sort(function(a, b) {
-        var left = entries[a] && typeof entries[a].at === 'number' ? entries[a].at : 0;
-        var right = entries[b] && typeof entries[b].at === 'number' ? entries[b].at : 0;
-        return left - right;
-    });
-    while (keys.length > MAX_CACHE_ENTRIES) {
-        delete entries[keys.shift()];
-    }
+    cache.evictOldest(entries, MAX_CACHE_ENTRIES);
     writeCacheStore(entries);
 }
 
@@ -611,28 +579,6 @@ exports.location = {
     // The deterministic template keeps the distance formatting and the Google
     // attribution consistent. The model should not rewrite a list of shops.
     noSynthesis: true,
-    synthesisData: function(result) {
-        var data = result.data || {};
-        var places = [];
-        var source = data.places || [];
-        for (var i = 0; i < source.length && i < MAX_SYNTHESIS_RESULTS; i++) {
-            var place = source[i] || {};
-            places.push({
-                name: place.name,
-                distance: place.distance,
-                categories: place.categories,
-                address: place.address,
-                street: place.street
-            });
-        }
-        return {
-            query: data.query,
-            location: data.location,
-            places: places,
-            attribution: data.attribution
-        };
-    },
-    synthesisNote: 'Lead with the closest place and include its distance. Do not mention places that are not in the result. Do not add an attribution; the app adds it separately.',
     formatResult: function(result) {
         var data = result.data || {};
         if (data.mode === 'current') {
@@ -647,23 +593,15 @@ exports.location = {
             attribution: hasPlaces ? (data.attribution || '') : ''
         };
     },
-    thought: function() {
-        return replies.progress('Looking nearby');
-    },
     run: run
 };
 
 exports.ATTRIBUTION = ATTRIBUTION;
 exports.UNAVAILABLE = UNAVAILABLE;
 exports.OFF_MESSAGE = OFF_MESSAGE;
-exports.CURRENT_QUERY = CURRENT_QUERY;
-exports.LOCALITY_RADIUS_METERS = LOCALITY_RADIUS_METERS;
-exports.currentLocation = currentLocation;
 exports.parsePlaces = parsePlaces;
-exports.viewportPb = viewportPb;
 exports.searchUrl = searchUrl;
 exports.distanceText = distanceText;
 exports.measure = measure;
 exports.localeFor = localeFor;
-exports.cacheKey = cacheKey;
 exports.MAX_CACHE_ENTRIES = MAX_CACHE_ENTRIES;

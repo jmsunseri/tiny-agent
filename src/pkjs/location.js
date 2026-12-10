@@ -121,4 +121,3 @@ exports.getPos = function() {
     return { lon: cachedLon, lat: cachedLat };
 };
 
-exports.errorMessage = errorMessage;

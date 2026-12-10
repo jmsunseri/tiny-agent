@@ -12,7 +12,6 @@ var log = require('../log');
 var settings = require('../settings');
 var text = require('../text');
 var location = require('../../location');
-var replies = require('../replies');
 
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -457,17 +456,9 @@ exports.weather = {
     formatResult: function(result, args, ctx) {
         return { text: weatherText(result, ctx) };
     },
-    thought: function() {
-        return replies.progress('Checking the weather');
-    },
     run: run
 };
 
-exports.conditionName = conditionName;
 exports.summary = summary;
-exports.temperature = temperature;
-exports.buildResult = buildResult;
 exports.findDay = findDay;
 exports.whenFor = whenFor;
-exports.weekdayFromText = weekdayFromText;
-exports.weekdayName = weekdayName;

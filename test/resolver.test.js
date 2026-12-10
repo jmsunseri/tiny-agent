@@ -21,54 +21,6 @@ afterEach(() => {
 });
 
 describe("resolver", () => {
-	it("flags relative time and follow-ups from Clef", async () => {
-		cloudflare.clef = vi.fn(function(state, questions, callback) {
-			expect(questions.needs_resolution).toBeTruthy();
-			expect(questions.needs_context).toBeTruthy();
-			expect(questions.target).toBeTruthy();
-			callback(null, {
-				answers: {
-					needs_resolution: { noul: 0.9 },
-					needs_context: { noul: 0.8 },
-					target: { choice: "time" },
-					polar: { noul: 0.9 },
-				},
-			});
-		});
-		const signal = await new Promise(resolve => {
-			resolver.detect("Do the Pelicans have a game today?", "", (err, value) => resolve(value));
-		});
-		expect(signal).toEqual({
-			needed: true,
-			needsResolution: true,
-			needsContext: true,
-			target: "time",
-			polar: true,
-		});
-	});
-
-	it("does not run for a self-contained request", async () => {
-		cloudflare.clef = vi.fn(function(state, questions, callback) {
-			callback(null, {
-				answers: {
-					needs_resolution: { noul: 0.1 },
-					needs_context: { noul: 0.1 },
-					polar: { noul: 0.1 },
-				},
-			});
-		});
-		const signal = await new Promise(resolve => {
-			resolver.detect("What is the capital of Australia?", "", (err, value) => resolve(value));
-		});
-		expect(signal).toEqual({
-			needed: false,
-			needsResolution: false,
-			needsContext: false,
-			target: "other",
-			polar: false,
-		});
-	});
-
 	it("reuses the router decision for a clean prompt without a second Clef call", async () => {
 		cloudflare.clef = vi.fn(function(state, questions, callback) {
 			expect(questions.tool).toBeTruthy();
@@ -134,25 +86,6 @@ describe("resolver", () => {
 		expect(result.queries[0]).toBe("New Orleans Pelicans game start time November 29 2026");
 		expect(cloudflare.clef).toHaveBeenCalledTimes(1);
 		expect(cloudflare.clairic).toHaveBeenCalledTimes(1);
-	});
-
-	it("resolves a prompt whose relative wording is borderline", async () => {
-		cloudflare.clef = vi.fn(function(state, questions, callback) {
-			callback(null, {
-				answers: {
-					needs_resolution: { noul: 0.46 },
-					needs_context: { noul: 0.49 },
-					target: { choice: "time" },
-					polar: { noul: 0.02 },
-				},
-			});
-		});
-		const signal = await new Promise(resolve => {
-			resolver.detect("When is the next New Orleans Pelicans game?", "", (err, value) => resolve(value));
-		});
-		expect(signal.needed).toBe(true);
-		expect(signal.needsResolution).toBe(true);
-		expect(signal.needsContext).toBe(false);
 	});
 
 	it("builds an absolute window and topic from Clairic facts", async () => {

@@ -189,8 +189,6 @@ function rangeText(window) {
 exports.build = build;
 exports.contains = contains;
 exports.dateInWindow = dateInWindow;
-exports.localDayStart = localDayStart;
 exports.rangeText = rangeText;
 exports.queryDates = queryDates;
 exports.queries = queries;
-exports.DAY_MS = DAY_MS;

@@ -22,7 +22,7 @@ import { QUESTIONS, PAIRS } from './cases.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ENDPOINT = 'https://api.cloudflare.com/client/v4/accounts/';
-const MODEL = '@cf/cloudflare/clef';
+const MODEL = '@cf/cloudflare/clef-2';
 
 // One question, fixed wording. Changing it changes every historical score, so
 // it lives here as a constant.
@@ -55,7 +55,7 @@ async function callClef(creds, state, attempt = 0) {
             'Authorization': 'Bearer ' + creds.cloudflareToken,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ model: 'clef', state: state, questions: QUESTIONS_SCHEMA }),
+        body: JSON.stringify({ model: 'clef-2', state: state, questions: QUESTIONS_SCHEMA }),
     });
     const text = await response.text();
     let json = null;

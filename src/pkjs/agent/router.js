@@ -130,7 +130,7 @@ function buildQuestions(toolCriteria) {
     var questions = {
         tool: {
             type: 'choice',
-            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task. Match the request against each option\'s criteria, not only its name. Choose chat when no tool\'s criteria fit the current request.',
+            instructions: 'Which option should handle the current user request? The current request is the last "User:" line in the state. Use earlier turns only to resolve references such as "that" or "six a"; do not let them change the task. Match the request against each option\'s criteria, not only its name. If the request needs a fact that is not already in the conversation, choose websearch rather than chat; do not assume chat knows it. Choose chat when no tool\'s criteria fit the current request.',
             criteria: toolCriteria
         },
         needs_synthesis: {

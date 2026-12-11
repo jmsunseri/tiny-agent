@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.1 — 2026-12-12
+
+- **The System One decision model is now Clef 2.** The pre-tool gate, router,
+  and post-tool controller call `@cf/cloudflare/clef-2`. The eval judge and
+  score metadata use the same model, so new rubric scores are not directly
+  comparable with earlier ones.
+- **A follow-up that needs a fact absent from the conversation now searches.**
+  Clef 2 scored "How much smaller is Osaka?" as chat often enough that the
+  router let the chat model answer from memory instead of looking up Osaka's
+  population; Clef 1 had always searched. The router's tool question now says
+  that a missing fact means `websearch`, not `chat`, and does not assume chat
+  knows it. The follow-up routing probes route p1-p4 to websearch again, while
+  mixed-action routing and the combined preflight are unchanged.
+
 ## 0.5.0 — 2026-12-11
 
 - **Unit conversion is a mode of the calculator.** The standalone `convert` tool

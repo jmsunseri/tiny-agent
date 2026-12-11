@@ -13,7 +13,7 @@ The loop is deliberately split into five jobs:
    window, date, place, reference, topic and target; `time-window.js` turns the window
    into absolute UTC instants; and the engine builds one precise query per
    date. No chat model is needed before the tool.
-2. **Route** with full `clef`. The phone sends the conversation state and a
+2. **Route** with full `clef-2`. The phone sends the conversation state and a
    schema with one `choice` question listing every available tool, plus a
    `noul` question asking whether the result needs synthesis.
 3. **Extract** arguments with `clairic` when the chosen tool declares typed

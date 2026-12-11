@@ -420,7 +420,7 @@ try {
         },
         costPer1kTurns: costPer1kTurns,
         judge: {
-            model: '@cf/cloudflare/clef',
+            model: '@cf/cloudflare/clef-2',
             cases: judged.map(item => ({
                 id: item.id,
                 caseId: item.caseId || item.id,

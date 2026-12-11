@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("cloudflare client", () => {
-	it("routes with the full Clef model", async () => {
+	it("routes with Clef 2", async () => {
 		let sent = null;
 		http.postJson = vi.fn(function(url, headers, body, timeout, callback) {
 			sent = body;
@@ -35,7 +35,7 @@ describe("cloudflare client", () => {
 		});
 
 		expect(result.err).toBe(null);
-		expect(sent.model).toBe("clef");
+		expect(sent.model).toBe("clef-2");
 		expect(sent.state).toBe("User: hello");
 	});
 

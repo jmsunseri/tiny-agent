@@ -431,7 +431,7 @@ exports.DEADLINE_CODE = DEADLINE_CODE;
 exports.DEADLINE_MESSAGE = DEADLINE_MESSAGE;
 
 exports.clef = function(state, questions, callback) {
-    runClef('@cf/cloudflare/clef', 'clef', state, questions, callback);
+    runClef('@cf/cloudflare/clef-2', 'clef-2', state, questions, callback);
 };
 
 function runClef(modelId, modelName, state, questions, callback) {

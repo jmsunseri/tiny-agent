@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Manual note editing in the Notes tab.** Expanding a note and tapping
+  **Edit** opens inputs for its title, prose, and items — one note at a time —
+  with a drag handle to reorder items, a field to add an item, and
+  **Done**/**Cancel** to stage or discard the change. Edits apply on Clay
+  **Save** alongside pending deletions, are refused if they would empty the
+  note or exceed the character caps, snapshot the previous version for voice
+  undo, and forward a notes-app copy like a voice edit when that option is on.
+
 ## 0.5.1 — 2026-12-12
 
 - **The System One decision model is now Clef 2.** The pre-tool gate, router,

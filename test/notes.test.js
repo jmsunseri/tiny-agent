@@ -236,6 +236,54 @@ describe("notes store", () => {
 		expect(redone.items).toEqual(["milk", "eggs", "carrots"]);
 	});
 
+	it("applies a manual edit, preserving cleanup state and keeping undo", () => {
+		const note = notes.add({ title: "Groceries", content: "For dinner", items: ["milk"] }, true);
+		const edited = notes.applyManualEdit(note.id, {
+			title: "Shopping",
+			content: "For Friday",
+			items: ["milk", "eggs"],
+		});
+		expect(edited.title).toBe("Shopping");
+		expect(edited.content).toBe("For Friday");
+		expect(edited.items).toEqual(["milk", "eggs"]);
+		expect(edited.cleaned).toBe(true);
+		expect(edited.updatedAt).toBeGreaterThan(note.updatedAt);
+		expect(edited.previous.title).toBe("Groceries");
+		const undone = notes.undo(note.id);
+		expect(undone.title).toBe("Groceries");
+		expect(undone.items).toEqual(["milk"]);
+	});
+
+	it("treats a manual edit that matches the stored note as a no-op", () => {
+		const note = notes.add({ title: "Groceries", items: ["milk", "eggs"] }, false);
+		const same = notes.applyManualEdit(note.id, {
+			title: " Groceries ",
+			content: "",
+			items: ["milk", "eggs", "milk"],
+		});
+		expect(same.updatedAt).toBe(note.updatedAt);
+		expect(same.previous).toBe(null);
+		expect(same.cleaned).toBe(false);
+	});
+
+	it("refuses an empty manual edit and an unknown note", () => {
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		expect(notes.applyManualEdit(note.id, { title: "", content: "", items: [] })).toBe(null);
+		expect(notes.applyManualEdit("missing", { title: "Nope" })).toBe(null);
+		expect(notes.get(note.id).title).toBe("Groceries");
+	});
+
+	it("clamps a manual edit to the title cap", () => {
+		const note = notes.add({ title: "Groceries", items: ["milk"] }, false);
+		const edited = notes.applyManualEdit(note.id, {
+			title: "x".repeat(90),
+			content: "",
+			items: ["milk"],
+		});
+		expect(edited.title).toHaveLength(notes.MAX_TITLE_CHARS);
+		expect(edited.items).toEqual(["milk"]);
+	});
+
 	it("tracks the most recently changed note with something to undo", () => {
 		const old = notes.add({ title: "Old" }, false);
 		const newer = notes.add({ title: "Newer" }, false);

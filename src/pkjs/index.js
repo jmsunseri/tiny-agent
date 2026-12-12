@@ -15,7 +15,8 @@ const watch = require("./lib/watch");
 const { buildConfig } = require("./lib/clay-config");
 const { tabsComponent, clayTabsCustomFn } = require("./lib/clay-tabs");
 const { notesListComponent } = require("./lib/notes-list");
-const { parse: parseNoteDeletions } = require("./lib/note-deletions");
+const { parse: parseNoteChanges } = require("./lib/note-changes");
+const indexFeed = require("./agent/index-feed");
 const actionDialog = require("./lib/action-dialog");
 
 const SETTINGS_KEY = "clay-settings";
@@ -106,6 +107,56 @@ function notify(text) {
 
 function sendSettings() {
 	send({ Settings: JSON.stringify(settingsLib.getWatchSettings()) });
+}
+
+/*
+ * Apply what the Notes tab staged. Edits land first so item removals can
+ * target the edited list, and whole-note deletions run last; a deleted note
+ * skips both. A manual edit forwards a copy exactly like a voice edit when
+ * the notes-app copy option is on; copy() itself checks the toggle and
+ * dedupes unchanged text, and format comparison keeps a re-saved note from
+ * forwarding at all.
+ */
+function deletedSet(ids) {
+	const set = {};
+	for (let i = 0; i < ids.length; i++)
+		set[ids[i]] = true;
+	return set;
+}
+
+function applyNoteEdit(edit, deleted) {
+	if (deleted[edit.id])
+		return;
+	const note = notes.get(edit.id);
+	if (!note)
+		return;
+	const before = notes.format(note);
+	const updated = notes.applyManualEdit(edit.id, edit);
+	if (updated && notes.format(updated) !== before)
+		indexFeed.copy(updated);
+}
+
+function applyNoteEdits(edits, deleted) {
+	for (let i = 0; i < edits.length; i++)
+		applyNoteEdit(edits[i], deleted);
+}
+
+function applyItemRemovals(groups, deleted) {
+	for (let i = 0; i < groups.length; i++) {
+		if (deleted[groups[i].id])
+			continue;
+		const note = notes.get(groups[i].id);
+		if (note)
+			notes.removeItems(groups[i].id, groups[i].items, note.cleaned);
+	}
+}
+
+function applyNoteChanges(changes) {
+	const deleted = deletedSet(changes.notes);
+	applyNoteEdits(changes.edits, deleted);
+	applyItemRemovals(changes.items, deleted);
+	for (let i = 0; i < changes.notes.length; i++)
+		notes.remove(changes.notes[i]);
 }
 
 // The watch shows an X while a turn is running and sends Cancel instead of a
@@ -257,6 +308,7 @@ Pebble.addEventListener("showConfiguration", function() {
 	// clay.setSettings() merges and would otherwise keep the old keys.
 	delete current.CLEAR_HISTORY;
 	delete current.DELETED_NOTES;
+	delete current.NOTE_CHANGES;
 	saveSettings(current);
 	// Opening this page puts the watch app on screen and the phone app closes
 	// the page when that app exits, so tell the watch to hold its idle clock.
@@ -304,9 +356,10 @@ Pebble.addEventListener("webviewclosed", function(event) {
 		values[key] = value && typeof value === "object" && "value" in value ? value.value : value;
 	}
 	const clearRequested = flag(values.CLEAR_HISTORY);
-	const deletions = parseNoteDeletions(values.DELETED_NOTES);
+	const changes = parseNoteChanges(values.NOTE_CHANGES);
 	delete values.CLEAR_HISTORY;
 	delete values.DELETED_NOTES;
+	delete values.NOTE_CHANGES;
 
 	const current = readSettings();
 	const next = Object.assign(current, values, { VERSION: VERSION });
@@ -315,18 +368,10 @@ Pebble.addEventListener("webviewclosed", function(event) {
 	// repeat the destructive action.
 	delete next.CLEAR_HISTORY;
 	delete next.DELETED_NOTES;
+	delete next.NOTE_CHANGES;
 	saveSettings(next);
 
-	for (const id of deletions.notes)
-		notes.remove(id);
-
-	// Item removals come from the expanded note list. Preserve the note's
-	// cleanup state, since removing one item does not make the rest unclean.
-	for (const group of deletions.items) {
-		const note = notes.get(group.id);
-		if (note)
-			notes.removeItems(group.id, group.items, note.cleaned);
-	}
+	applyNoteChanges(changes);
 
 	if (clearRequested) {
 		history.clear();

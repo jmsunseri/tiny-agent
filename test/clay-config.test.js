@@ -67,6 +67,7 @@ describe("Clay config", () => {
 			{ id: "new", title: "Eggs", items: ["a"], createdAt: 2, updatedAt: 2 },
 		]);
 		const list = config.find(item => item.type === "notes-list");
+		expect(list.messageKey).toBe("NOTE_CHANGES");
 		expect(list.notes.map(note => note.title)).toEqual(["Eggs", "Milk"]);
 		expect(list.notes[0]).toEqual({
 			id: "new",
@@ -256,6 +257,7 @@ describe("Clay config", () => {
 		expect(config.some(item => item.defaultValue === "Setup, appearance, notes, and legal information.")).toBe(false);
 		const intro = config.find(item => item.group === "notes" && typeof item.defaultValue === "string" && item.defaultValue.includes("Notes are stored"));
 		expect(intro.defaultValue).not.toContain("newest");
+		expect(intro.defaultValue).toContain("tap Edit");
 	});
 
 	it("tucks clear conversation away in About", () => {

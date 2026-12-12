@@ -455,6 +455,50 @@ function applyEdit(id, value, cleaned) {
     return note;
 }
 
+function isEmptyValue(value) {
+    return !value.title && !value.content && !value.items.length;
+}
+
+function sameItems(a, b) {
+    if (a.length !== b.length) {
+        return false;
+    }
+    for (var i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameValue(note, next) {
+    return note.title === next.title && note.content === next.content &&
+        sameItems(note.items, next.items);
+}
+
+/**
+ * A manual edit staged from the Clay Notes tab. Like applyEdit, except the
+ * note's cleanup state is preserved (typing in the settings page is not a
+ * dictation to clean up) and an edit that normalizes to the stored value is
+ * a no-op: no undo snapshot is consumed and updatedAt does not move, so the
+ * caller can compare formats to tell a real change from a re-save.
+ */
+function applyManualEdit(id, value) {
+    var data = load();
+    var note = findBy(data, id);
+    if (!note) {
+        return null;
+    }
+    var next = clampValue(normalizeValue(value));
+    if (isEmptyValue(next)) {
+        return null;
+    }
+    if (sameValue(note, next)) {
+        return note;
+    }
+    return applyEdit(id, next, note.cleaned);
+}
+
 function appendItems(id, items, cleaned) {
     var data = load();
     var note = findBy(data, id);
@@ -734,6 +778,7 @@ exports.all = all;
 exports.get = get;
 exports.setNote = setNote;
 exports.applyEdit = applyEdit;
+exports.applyManualEdit = applyManualEdit;
 exports.appendItems = appendItems;
 exports.removeItems = removeItems;
 exports.undo = undo;

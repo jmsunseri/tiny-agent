@@ -150,6 +150,23 @@ export const NEARBY = [
         expect: 'opening-time phrasing reaches the same hours path',
     },
     {
+        id: 'n-address-followup',
+        prompt: "what's its address?",
+        seedPlace: {
+            name: 'Ramen Chikumo Xinyi Branch',
+            street: 'No. 16號, Section 5, Xinyi Rd',
+            address: 'No. 16號, Section 5, Xinyi Rd, Xinyi District, Taipei City',
+            lat: 25.0335,
+            lng: 121.571,
+            query: 'ramen',
+        },
+        expectMode: 'address',
+        expectTool: 'location',
+        expectAddress: true,
+        expectAttribution: true,
+        expect: 'the address follow-up is answered from the place just shown',
+    },
+    {
         id: 'n-moon',
         prompt: 'how far is the moon',
         expectNotTool: 'location',

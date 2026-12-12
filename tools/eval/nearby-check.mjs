@@ -77,6 +77,7 @@ const tools = require('../../src/pkjs/agent/tools/index.js');
 const extract = require('../../src/pkjs/agent/extract.js');
 const templates = require('../../src/pkjs/agent/templates.js');
 const places = require('../../src/pkjs/agent/tools/places.js');
+const history = require('../../src/pkjs/agent/history.js');
 const location = require('../../src/pkjs/location.js');
 const settings = require('../../src/pkjs/agent/settings.js');
 
@@ -226,9 +227,11 @@ function check(item, row) {
             failures.push('places not sorted by distance');
         }
     }
+    // Only a list answer must carry places; current, opening_hours and address
+    // return a single place (or coordinates) by design.
     if (item.expectTool === 'location' && row.live && !row.unavailable &&
         !row.refusal && !row.clarification && !row.off &&
-        (!row.args || (row.args.mode !== 'current' && row.args.mode !== 'opening_hours'))) {
+        (((row.args && row.args.mode) || 'nearby') === 'nearby')) {
         if (!row.places || row.places.length === 0) {
             failures.push('live result had no places');
         }
@@ -272,6 +275,13 @@ let failures = 0;
 for (const item of probes) {
     setSettings(item.enabled !== false, item.units);
     setFixture(item.location);
+    // A follow-up case starts from a place the previous turn showed; the fact
+    // is what the tool reads instead of searching again.
+    if (item.seedPlace) {
+        history.setPlaceFact(item.seedPlace);
+    } else {
+        history.clearPlaceFact();
+    }
     const started = performance.now();
     const routed = await route(item.prompt);
     const row = {

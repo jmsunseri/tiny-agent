@@ -119,7 +119,7 @@ describe("location availability", () => {
 		expect(places.location.fields.query.acceptGrounded).toBe(true);
 		expect(places.location.fields.mode).toMatchObject({
 			type: "enum",
-			enum: ["current", "nearby", "named_place", "opening_hours", "directions"],
+			enum: ["current", "nearby", "named_place", "opening_hours", "address", "directions"],
 		});
 		expect(places.location.required).toEqual([]);
 		expect(places.location.requiresSetting).toBeUndefined();
@@ -436,6 +436,49 @@ describe("location request", () => {
 		const reply = templates.forTool(tools.get("location"),
 			{ query: "Ichiran Shibuya", mode: "opening_hours" }, result, {});
 		expect(reply.text).toBe("ICHIRAN Shibuya Spain-zaka. Open 24 hours.");
+	});
+
+	it("answers the address of the place just shown without searching again", async () => {
+		const getText = vi.fn();
+		http.getText = getText;
+		history.setPlaceFact({
+			name: "Ramen Chikumo Xinyi Branch",
+			street: "No. 16號, Section 5, Xinyi Rd",
+			address: "No. 16號, Section 5, Xinyi Rd, Xinyi District, Taipei City",
+			lat: 25.0335,
+			lng: 121.571,
+			query: "ramen",
+		});
+		const result = await runTool({ mode: "address" }, {});
+		expect(result.ok).toBe(true);
+		expect(result.data.mode).toBe("address");
+		expect(result.data.place.name).toBe("Ramen Chikumo Xinyi Branch");
+		const reply = templates.forTool(tools.get("location"), { mode: "address" }, result, {});
+		expect(reply.text).toBe("Ramen Chikumo Xinyi Branch @ No. 16號, Section 5, Xinyi Rd.");
+		expect(reply.attribution).toBe("courtesy Google Maps");
+		expect(getText).not.toHaveBeenCalled();
+	});
+
+	it("asks which place when the address request names nothing and nothing was shown", async () => {
+		history.clearPlaceFact();
+		const result = await runTool({ mode: "address" }, {});
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe("Which place should I get the address for?");
+	});
+
+	it("looks up a resolved reference when no place was shown", async () => {
+		history.clearPlaceFact();
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("Corner Ramen", "某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區"),
+		]));
+		const result = await runTool({ mode: "address" }, {
+			resolvedFacts: { reference: "Corner Ramen" },
+		});
+		expect(result.ok).toBe(true);
+		expect(result.data.place.name).toBe("Corner Ramen");
+		const reply = templates.forTool(tools.get("location"), { mode: "address" }, result, {});
+		expect(reply.text).toBe("Corner Ramen @ 某路2號.");
 	});
 
 	it("still refuses directions", async () => {

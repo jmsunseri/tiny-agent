@@ -563,7 +563,9 @@ Edit `cases.mjs`. It holds seven lists:
   exists, and repeat that block's own status line (or today's ranges) in the
   reply. A live provider miss is tolerated the same way it is for the other
   nearby cases; a refusal, a clarification, or a reply that drops the hours
-  the tool returned fails.
+  the tool returned fails. `seedPlace` reproduces the place fact a previous
+  turn left behind, so `n-address-followup` covers "what's its address?"
+  answering from that place with no second search.
 - `DIRECTIONS` — alpha directions probes for `eval:directions`.
   `expectTravel` checks walking/driving; `seedPlace` and `recent` recreate the
   place fact and previous exchange for a travel-mode follow-up;

@@ -567,6 +567,65 @@ function hoursBuild(query, origin, places) {
     };
 }
 
+// "What's its address?" names no place: it points at the one just shown, which
+// is exactly what the place fact from the last lookup holds. Answering from
+// the fact needs no network and cannot drift to another restaurant. A resolved
+// reference or an explicit query covers a place the fact does not describe.
+function addressResult(place) {
+    return {
+        ok: true,
+        text: null,
+        data: {
+            mode: 'address',
+            query: text.clean(place.name),
+            attribution: ATTRIBUTION,
+            place: {
+                name: place.name,
+                street: place.street,
+                address: place.address,
+                distance: '',
+                meters: null
+            }
+        }
+    };
+}
+
+function addressBuild(query, origin, places) {
+    var place = places && places[0];
+    if (!place) {
+        return { ok: false, error: 'I couldn\'t find ' + query + ' near you.' };
+    }
+    var near = typeof place.meters === 'number' && place.meters <= SPAN_METERS;
+    var result = addressResult(place);
+    result.data.place.distance = near ? place.distance : '';
+    result.data.place.meters = near ? place.meters : null;
+    return result;
+}
+
+function addressLookup(args, ctx, callback) {
+    var fact = history.getPlaceFact();
+    var known = fact && (cleanOrNull(fact.street) || cleanOrNull(fact.address));
+    var query = searchTerm(args);
+    if (!query && known) {
+        callback(addressResult(fact));
+        return;
+    }
+    if (!query) {
+        query = searchTerm({ query: ctx && ctx.resolvedFacts && ctx.resolvedFacts.reference });
+    }
+    if (!query) {
+        callback({ ok: false, error: 'Which place should I get the address for?' });
+        return;
+    }
+    // The fact already describes this place when the request repeats its name
+    // or the search term that found it, so no second lookup is needed.
+    if (known && (text.clean(fact.name) === query || text.clean(fact.query) === query)) {
+        callback(addressResult(fact));
+        return;
+    }
+    lookup(query, ctx, addressBuild, callback);
+}
+
 function run(args, ctx, callback) {
     args = args || {};
     // The tool stays visible to Clef when the alpha is off so both "where am
@@ -599,6 +658,10 @@ function run(args, ctx, callback) {
             return;
         }
         lookup(query, ctx, hoursBuild, callback);
+        return;
+    }
+    if (mode === 'address') {
+        addressLookup(args, ctx, callback);
         return;
     }
     if (!query) {
@@ -656,6 +719,21 @@ function hoursText(result) {
     return 'I don\'t have opening hours for ' + name + '.';
 }
 
+// The address answer is the place and its street, both already from Maps.
+function addressText(result) {
+    var data = result.data || {};
+    var place = data.place;
+    if (!place) {
+        return replies.noPlaces(text.clean(data.query) || 'places');
+    }
+    var name = text.clean(place.name) || 'That place';
+    var where = text.clean(place.street) || text.clean(place.address);
+    if (!where) {
+        return 'I don\'t have the address for ' + name + '.';
+    }
+    return name + ' @ ' + where + '.';
+}
+
 function currentLocationText(result) {
     var data = result.data || {};
     var place = data.place;
@@ -688,7 +766,7 @@ function currentLocationText(result) {
 exports.location = {
     name: 'location',
     description: 'Location services for where the user is now: their current city, neighbourhood, or address, and businesses and services near them with distance, street address, and opening hours. Experimental.',
-    criteria: 'Location services for where the user is now: their current city, neighbourhood, address, or coordinates, and businesses, services, or places near them such as coffee, food, a pharmacy, a bank, or a shop, with distance, street address, and today\'s opening hours. Use this when the user asks where they are, what city or area they are in, what is near them, to find a business or service around their current location, or whether a named business or a place near them is open now or when it opens or closes. Do not use it for directions or navigation, for facts about a place other than opening hours, or for the weather. Never use it when the request names a city, neighbourhood, landmark, or address such as "coffee in Taipei"; this tool searches for a business, not around a named area.',
+    criteria: 'Location services for where the user is now: their current city, neighbourhood, address, or coordinates, and businesses, services, or places near them such as coffee, food, a pharmacy, a bank, or a shop, with distance, street address, and today\'s opening hours. Use this when the user asks where they are, what city or area they are in, what is near them, to find a business or service around their current location, whether a named business or a place near them is open now or when it opens or closes, or the street address of the place they were just shown. Do not use it for directions or navigation, for facts about a place other than opening hours or its address, or for the weather. Never use it when the request names a city, neighbourhood, landmark, or address such as "coffee in Taipei"; this tool searches for a business, not around a named area.',
     fields: {
         query: {
             type: 'text',
@@ -697,8 +775,8 @@ exports.location = {
         },
         mode: {
             type: 'enum',
-            enum: ['current', 'nearby', 'named_place', 'opening_hours', 'directions'],
-            instructions: 'Classify the request. Use current when the user asks where they are, their current city, neighbourhood, or address, or their current location. Use nearby for a business or service around where the user is now. Use named_place if the user names a city, neighbourhood, landmark, or street address to search around. Use opening_hours if the user asks whether a place is open or when it opens or closes. Use directions if the user asks how to get somewhere or for navigation.'
+            enum: ['current', 'nearby', 'named_place', 'opening_hours', 'address', 'directions'],
+            instructions: 'Classify the request. Use current when the user asks where they are, their current city, neighbourhood, or address, or their current location. Use nearby for a business or service around where the user is now. Use named_place if the user names a city, neighbourhood, landmark, or street address to search around. Use opening_hours if the user asks whether a place is open or when it opens or closes. Use address if the user asks for the street address of the place just shown, such as "what is its address" or "where is that". Use directions if the user asks how to get somewhere or for navigation.'
         }
     },
     required: [],
@@ -720,6 +798,12 @@ exports.location = {
                 attribution: data.place ? (data.attribution || '') : ''
             };
         }
+        if (data.mode === 'address') {
+            return {
+                text: addressText(result),
+                attribution: data.place ? (data.attribution || '') : ''
+            };
+        }
         var hasPlaces = data.places && data.places.length;
         return {
             text: placesText(result),
@@ -735,6 +819,7 @@ exports.OFF_MESSAGE = OFF_MESSAGE;
 exports.parsePlaces = parsePlaces;
 exports.parseHours = parseHours;
 exports.hoursText = hoursText;
+exports.addressText = addressText;
 exports.searchUrl = searchUrl;
 exports.distanceText = distanceText;
 exports.measure = measure;

@@ -166,7 +166,8 @@ function check(item, row) {
     if (item.expectOff && !row.off) {
         failures.push('off message missing');
     }
-    if (item.expectCity && row.reply && !/^You're in /i.test(row.reply)) {
+    if (item.expectCity && row.reply && !row.unavailable && !row.off &&
+        !row.clarification && !/^You're in /i.test(row.reply)) {
         failures.push('city fallback missing');
     }
     if (item.expectRefusal && !row.refusal && row.tool === 'location') {
@@ -180,11 +181,41 @@ function check(item, row) {
         !row.off && !row.reply.includes(' @ ')) {
         failures.push('address missing');
     }
+    // An hours case must reach the hours path and answer with real place data.
+    // A live provider miss is tolerated the way it is for every other nearby
+    // case; a refusal, a clarification or a reply with no time in it is not.
+    if (item.expectHours && row.tool === 'location') {
+        if (row.refusal) {
+            failures.push('hours request refused');
+        }
+        if (row.clarification) {
+            failures.push('hours request clarified');
+        }
+        if (row.live && !row.unavailable && !row.refusal && !row.clarification && !row.off) {
+            if (!row.place) {
+                failures.push('no place returned');
+            } else if (!row.place.hours) {
+                failures.push('no hours on the place');
+            } else {
+                // The template prints the payload's own status line or today's
+                // ranges, so the reply must carry that exact string. Comparing
+                // against the data keeps this language-neutral and fails when
+                // the reply loses the hours the tool returned.
+                const shown = row.place.hours.status || row.place.hours.today;
+                if (!shown) {
+                    failures.push('hours block is empty');
+                } else if (!String(row.reply || '').includes(shown)) {
+                    failures.push('reply drops the hours "' + shown + '"');
+                }
+            }
+        }
+    }
     if (item.expectUnit === 'imperial' && row.tool === 'location' && row.reply &&
-        !row.off && !/\b(?:ft|mi)\b/.test(row.reply)) {
+        !row.off && !row.unavailable && !/\b(?:ft|mi)\b/.test(row.reply)) {
         failures.push('imperial distance missing');
     }
-    if (item.expectUnit === 'imperial' && row.reply && !row.off && /\b(?:m|km)\b/.test(row.reply)) {
+    if (item.expectUnit === 'imperial' && row.reply && !row.off && !row.unavailable &&
+        /\b(?:m|km)\b/.test(row.reply)) {
         failures.push('metric distance leaked');
     }
     if (row.tool === 'location' && row.live && !row.unavailable && !row.refusal &&
@@ -197,7 +228,7 @@ function check(item, row) {
     }
     if (item.expectTool === 'location' && row.live && !row.unavailable &&
         !row.refusal && !row.clarification && !row.off &&
-        (!row.args || row.args.mode !== 'current')) {
+        (!row.args || (row.args.mode !== 'current' && row.args.mode !== 'opening_hours'))) {
         if (!row.places || row.places.length === 0) {
             failures.push('live result had no places');
         }

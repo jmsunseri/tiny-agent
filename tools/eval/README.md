@@ -45,7 +45,7 @@ npm run eval:router   # where the router sends each follow-up
 npm run eval:multi    # where the router sends mixed-action prompts
 npm run eval:preflight # one combined Clef call vs detect + router, same prompts
 npm run eval:weather   # weather day selection: now, today, tomorrow, weekday, week
-npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live availability, attribution
+npm run eval:nearby    # alpha nearby: opt-in gate, routing, extraction, live availability, opening hours, attribution
 npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
 npm run eval:timer     # timer/alarm destinations, clock times, extraction and seconds
 npm run eval:agenda    # fused reminders + calendar: scope, order and calendar fallback
@@ -558,7 +558,12 @@ Edit `cases.mjs`. It holds seven lists:
   `expectRefusal` covers unsupported requests; `n-starbucks` proves a brand
   name is a nearby query rather than a named search area;
   `expectAttribution` and `expectUnit` cover the reply footer and
-  `UNIT_PREFERENCE`.
+  `UNIT_PREFERENCE`. `expectHours` covers opening and closing times: the case
+  must reach the tool's hours mode, return a place whose parsed `hours` block
+  exists, and repeat that block's own status line (or today's ranges) in the
+  reply. A live provider miss is tolerated the same way it is for the other
+  nearby cases; a refusal, a clarification, or a reply that drops the hours
+  the tool returned fails.
 - `DIRECTIONS` — alpha directions probes for `eval:directions`.
   `expectTravel` checks walking/driving; `seedPlace` and `recent` recreate the
   place fact and previous exchange for a travel-mode follow-up;

@@ -53,7 +53,7 @@ function stubResponse(body, status = 200) {
 	return () => ({ url: requested, headers: sent });
 }
 
-function businessItem(name, address, lat, lng, city, area) {
+function businessItem(name, address, lat, lng, city, area, hours) {
 	const item = [];
 	item[10] = name;
 	item[11] = name;
@@ -61,7 +61,25 @@ function businessItem(name, address, lat, lng, city, area) {
 	item[9] = [null, null, lat, lng];
 	item[166] = area || city;
 	item[183] = [null, [null, null, null, null, null, city, "TW"]];
+	if (hours) {
+		item[203] = hours;
+	}
 	return item;
+}
+
+// Field 203: [0] is seven day rows starting with today, each
+// [dayName, weekday, date, [[text, [[openH, openM], [closeH, closeM]]], ...]];
+// [1] is today's summary, whose [4] and [5] carry Maps' own status line.
+function hoursBlock(ranges, status) {
+	const row = () => ["Saturday", 6, [2026, 12, 12], ranges];
+	const days = Array.from({ length: 7 }, row);
+	return [
+		days,
+		[days[0], 1, 1, null,
+			status ? [status, []] : null,
+			status ? [status, []] : null,
+			null, [24], ["Open", []]],
+	];
 }
 
 function placesBody(items) {
@@ -131,6 +149,18 @@ describe("location place parsing", () => {
 	it("fails rather than inventing places when the body is a captcha page", () => {
 		expect(places.parsePlaces("<html><body>unusual traffic</body></html>")).toBeNull();
 		expect(places.parsePlaces("")).toBeNull();
+	});
+
+	it("reads the hours block, and treats a missing block as unknown", () => {
+		expect(places.parseHours(hoursBlock([["11 AM–2 AM", [[11], [2]]]], "Open · Closes 2 AM")))
+			.toEqual({ today: "11 AM–2 AM", status: "Open · Closes 2 AM" });
+		expect(places.parseHours(hoursBlock([["Open 24 hours", [[], []]]], "Open 24 hours")))
+			.toEqual({ today: "Open 24 hours", status: "Open 24 hours" });
+		expect(places.parseHours(undefined)).toBeNull();
+		expect(places.parseHours([])).toBeNull();
+		expect(places.parsePlaces(placesBody([
+			businessItem("Corner Cafe", "某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區"),
+		]))[0].hours).toBeNull();
 	});
 
 	it("cleans HTML entities and strips tags from display text", () => {
@@ -325,13 +355,93 @@ describe("location request", () => {
 		expect(asked).toBe(false);
 	});
 
-	it("refuses opening hours and directions instead of answering the wrong question", async () => {
-		const hours = await runTool({ query: "pharmacy", mode: "opening_hours" });
-		expect(hours.ok).toBe(false);
-		expect(hours.error).toContain("opening hours or directions");
-		const directions = await runTool({ query: "pharmacy", mode: "directions" });
-		expect(directions.ok).toBe(false);
-		expect(directions.error).toContain("opening hours or directions");
+	it("answers opening hours from the closest matching business", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("Far Ramen", "某路1號", 25.06, 121.53, "臺北市大安區", "臺北市大安區",
+				hoursBlock([["11 AM–9 PM", [[11], [21]]]], "Open · Closes 9 PM")),
+			businessItem("Corner Ramen", "某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區",
+				hoursBlock([["11 AM–2 AM", [[11], [2]]]], "Open · Closes 2 AM")),
+		]));
+		const result = await runTool({ query: "ramen", mode: "opening_hours" });
+		expect(result.ok).toBe(true);
+		expect(result.data.mode).toBe("hours");
+		expect(result.data.place.name).toBe("Corner Ramen");
+		expect(result.data.place.hours).toEqual({ today: "11 AM–2 AM", status: "Open · Closes 2 AM" });
+		expect(history.getPlaceFact().name).toBe("Corner Ramen");
+		const reply = templates.forTool(tools.get("location"),
+			{ query: "ramen", mode: "opening_hours" }, result, {});
+		expect(reply.text).toContain("Corner Ramen");
+		expect(reply.text).toContain("Open · Closes 2 AM");
+		expect(reply.attribution).toBe("courtesy Google Maps");
+	});
+
+	it("falls back to today's ranges when Maps gives no status line", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("Corner Ramen", "某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區",
+				hoursBlock([
+					["11:30 AM–2:30 PM", [[11, 30], [14, 30]]],
+					["5–9 PM", [[17], [21]]],
+				])),
+		]));
+		const result = await runTool({ query: "ramen", mode: "opening_hours" });
+		expect(result.ok).toBe(true);
+		expect(result.data.place.hours).toEqual({
+			today: "11:30 AM–2:30 PM, 5–9 PM",
+			status: null,
+		});
+		const reply = templates.forTool(tools.get("location"),
+			{ query: "ramen", mode: "opening_hours" }, result, {});
+		expect(reply.text).toContain("Today 11:30 AM–2:30 PM, 5–9 PM");
+	});
+
+	it("says it has no hours rather than guessing", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("Corner Ramen", "某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區"),
+		]));
+		const result = await runTool({ query: "ramen", mode: "opening_hours" });
+		expect(result.ok).toBe(true);
+		expect(result.data.place.hours).toBeNull();
+		const reply = templates.forTool(tools.get("location"),
+			{ query: "ramen", mode: "opening_hours" }, result, {});
+		expect(reply.text).toBe("I don't have opening hours for Corner Ramen.");
+		// The name still came from Maps, so the attribution stays.
+		expect(reply.attribution).toBe("courtesy Google Maps");
+	});
+
+	it("asks which place when opening hours arrive with no name", async () => {
+		let asked = false;
+		location.request = () => {
+			asked = true;
+			throw new Error("location should not be requested without a name");
+		};
+		const result = await runTool({ mode: "opening_hours" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe("Which place should I check?");
+		expect(asked).toBe(false);
+	});
+
+	it("drops the distance when the matching business is outside the search box", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("ICHIRAN Shibuya Spain-zaka", "Japan, Tokyo", 35.66, 139.7,
+				"東京", "渋谷", hoursBlock([["Open 24 hours", [[], []]]], "Open 24 hours")),
+		]));
+		const result = await runTool({ query: "Ichiran Shibuya", mode: "opening_hours" });
+		expect(result.ok).toBe(true);
+		expect(result.data.place.distance).toBe("");
+		expect(result.data.place.meters).toBeNull();
+		const reply = templates.forTool(tools.get("location"),
+			{ query: "Ichiran Shibuya", mode: "opening_hours" }, result, {});
+		expect(reply.text).toBe("ICHIRAN Shibuya Spain-zaka. Open 24 hours.");
+	});
+
+	it("still refuses directions", async () => {
+		const result = await runTool({ query: "pharmacy", mode: "directions" });
+		expect(result.ok).toBe(false);
+		expect(result.error).toBe("I can only find nearby places, not directions.");
 	});
 
 	it("defaults to a nearby search when no mode was extracted", async () => {

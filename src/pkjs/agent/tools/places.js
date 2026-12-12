@@ -100,6 +100,45 @@ function cleanList(value) {
     return out;
 }
 
+// Field 203 is the hours block. [0] holds seven day rows starting with today,
+// each `[dayName, weekday, date, [[text, [[openH, openM], [closeH, closeM]]],
+// ...]]`, so a split shift is two entries and a 24-hour day is the text
+// "Open 24 hours". [1] is today's summary, whose [4] (or [5]) is the status
+// line Maps itself shows, such as "Open · Closes 2 AM" or "Closed · Opens
+// 11 AM". Both are already localized and formatted by Google, so they are
+// shown exactly as they arrive and never re-parsed; a missing block means
+// hours are unknown, not a guess.
+function dayRanges(day) {
+    var ranges = value(day, 3);
+    if (!isArray(ranges)) {
+        return '';
+    }
+    var out = [];
+    for (var i = 0; i < ranges.length; i++) {
+        var label = cleanOrNull(value(ranges[i], 0));
+        if (label) {
+            out.push(label);
+        }
+    }
+    return out.join(', ');
+}
+
+function parseHours(node) {
+    if (!isArray(node)) {
+        return null;
+    }
+    var days = value(node, 0);
+    var today = isArray(days) && days.length ? dayRanges(days[0]) : '';
+    var status = cleanOrNull(value(node, 1, 4, 0)) || cleanOrNull(value(node, 1, 5, 0));
+    if (!today && !status) {
+        return null;
+    }
+    return {
+        today: today,
+        status: status
+    };
+}
+
 // `!4m12!1m3` opens the viewport envelope: 1d is its height in metres, 2d the
 // centre longitude and 3d the centre latitude. The rest is the size of the
 // result window and the request flags Maps itself sends.
@@ -200,7 +239,8 @@ function parsePlaces(body) {
             city: city,
             lat: numberOrNull(value(item, 9, 2)),
             lng: numberOrNull(value(item, 9, 3)),
-            placeId: placeId
+            placeId: placeId,
+            hours: parseHours(value(item, 203))
         });
     }
     return out;
@@ -458,6 +498,75 @@ function currentLocation(ctx, callback) {
     });
 }
 
+function searchTerm(args) {
+    return String(args.query || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+}
+
+// One nearby fetch shared by the list and the opening-hours answers: same
+// origin, same cache, same measured order, same remembered place.
+function lookup(query, ctx, build, callback) {
+    resolveOrigin(ctx, function(err, origin) {
+        if (err) {
+            callback({ ok: false, error: err.message || UNAVAILABLE });
+            return;
+        }
+        var cached = readCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units);
+        if (cached) {
+            log.info('places.cache-hit', { query: query, count: cached.length });
+            rememberPlace(ctx, query, cached);
+            callback(build(query, origin, cached));
+            return;
+        }
+        fetchShared(query, origin, ctx, function(fetchErr, places) {
+            if (fetchErr) {
+                callback({ ok: false, error: fetchErr.message || UNAVAILABLE });
+                return;
+            }
+            var measured = measure(places, origin.lat, origin.lon, ctx && ctx.units);
+            writeCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units, measured);
+            rememberPlace(ctx, query, measured);
+            log.info('places.result', { query: query, count: measured.length });
+            callback(build(query, origin, measured));
+        });
+    });
+}
+
+function nearbyBuild(query, origin, places) {
+    return { ok: true, data: buildResult(query, origin, places), text: null };
+}
+
+// Opening hours are answered from the same search: the closest matching
+// business is the one the user is asking about, and its hours come from the
+// payload. Only the closest is returned, so a wrong branch cannot be quoted.
+// Google still matches a business named in another city, so the distance is
+// dropped when it falls outside the search box: "2097.7 km" is noise on a
+// watch, and the name the user gave is the identification that matters.
+function hoursBuild(query, origin, places) {
+    var place = places && places[0];
+    if (!place) {
+        return { ok: false, error: 'I couldn\'t find ' + query + ' near you.' };
+    }
+    var near = typeof place.meters === 'number' && place.meters <= SPAN_METERS;
+    return {
+        ok: true,
+        text: null,
+        data: {
+            mode: 'hours',
+            query: query,
+            location: origin.label || 'your location',
+            attribution: ATTRIBUTION,
+            place: {
+                name: place.name,
+                address: place.address,
+                street: place.street,
+                distance: near ? place.distance : '',
+                meters: near ? place.meters : null,
+                hours: place.hours || null
+            }
+        }
+    };
+}
+
 function run(args, ctx, callback) {
     args = args || {};
     // The tool stays visible to Clef when the alpha is off so both "where am
@@ -479,39 +588,24 @@ function run(args, ctx, callback) {
         callback({ ok: false, error: 'I can only look near you right now.' });
         return;
     }
-    if (mode === 'opening_hours' || mode === 'directions') {
-        callback({ ok: false, error: 'I can only find nearby places, not opening hours or directions.' });
+    if (mode === 'directions') {
+        callback({ ok: false, error: 'I can only find nearby places, not directions.' });
         return;
     }
-    var query = String(args.query || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var query = searchTerm(args);
+    if (mode === 'opening_hours') {
+        if (!query) {
+            callback({ ok: false, error: 'Which place should I check?' });
+            return;
+        }
+        lookup(query, ctx, hoursBuild, callback);
+        return;
+    }
     if (!query) {
         callback({ ok: false, error: 'What should I look for nearby?' });
         return;
     }
-    resolveOrigin(ctx, function(err, origin) {
-        if (err) {
-            callback({ ok: false, error: err.message || UNAVAILABLE });
-            return;
-        }
-        var cached = readCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units);
-        if (cached) {
-            log.info('places.cache-hit', { query: query, count: cached.length });
-            rememberPlace(ctx, query, cached);
-            callback({ ok: true, data: buildResult(query, origin, cached), text: null });
-            return;
-        }
-        fetchShared(query, origin, ctx, function(fetchErr, places) {
-            if (fetchErr) {
-                callback({ ok: false, error: fetchErr.message || UNAVAILABLE });
-                return;
-            }
-            var measured = measure(places, origin.lat, origin.lon, ctx && ctx.units);
-            writeCache(query, origin.lat, origin.lon, ctx && ctx.language, ctx && ctx.units, measured);
-            rememberPlace(ctx, query, measured);
-            log.info('places.result', { query: query, count: measured.length });
-            callback({ ok: true, data: buildResult(query, origin, measured), text: null });
-        });
-    });
+    lookup(query, ctx, nearbyBuild, callback);
 }
 
 function placesText(result) {
@@ -536,6 +630,30 @@ function placesText(result) {
         return replies.noPlaces(what);
     }
     return parts.join(' • ') + '.';
+}
+
+// The status line Maps shows today already reads as an answer ("Open · Closes
+// 10 PM", "Closed · Opens 11 AM"), so it is used as it arrives. A place with
+// no status line still has its day ranges; a place with neither is reported as
+// unknown rather than guessed.
+function hoursText(result) {
+    var data = result.data || {};
+    var place = data.place;
+    if (!place) {
+        return replies.noPlaces(text.clean(data.query) || 'places');
+    }
+    var name = text.clean(place.name) || 'That place';
+    var hours = place.hours || {};
+    var status = text.clean(hours.status);
+    var today = text.clean(hours.today);
+    var where = text.clean(place.distance) ? ', ' + text.clean(place.distance) : '';
+    if (status) {
+        return name + where + '. ' + status + '.';
+    }
+    if (today) {
+        return name + where + '. Today ' + today + '.';
+    }
+    return 'I don\'t have opening hours for ' + name + '.';
 }
 
 function currentLocationText(result) {
@@ -569,13 +687,13 @@ function currentLocationText(result) {
 
 exports.location = {
     name: 'location',
-    description: 'Location services for where the user is now: their current city, neighbourhood, or address, and businesses and services near them with distance and street address. Experimental.',
-    criteria: 'Location services for where the user is now: their current city, neighbourhood, address, or coordinates, and businesses, services, or places near them such as coffee, food, a pharmacy, a bank, or a shop, with distance and street address. Use this when the user asks where they are, what city or area they are in, what is near them, or to find a business or service around their current location. Do not use it for directions or navigation, for opening hours or whether a place is open now, for facts about a place, or for the weather. Never use it when the request names a city, neighbourhood, landmark, or address such as "coffee in Taipei"; this tool cannot search a named place.',
+    description: 'Location services for where the user is now: their current city, neighbourhood, or address, and businesses and services near them with distance, street address, and opening hours. Experimental.',
+    criteria: 'Location services for where the user is now: their current city, neighbourhood, address, or coordinates, and businesses, services, or places near them such as coffee, food, a pharmacy, a bank, or a shop, with distance, street address, and today\'s opening hours. Use this when the user asks where they are, what city or area they are in, what is near them, to find a business or service around their current location, or whether a named business or a place near them is open now or when it opens or closes. Do not use it for directions or navigation, for facts about a place other than opening hours, or for the weather. Never use it when the request names a city, neighbourhood, landmark, or address such as "coffee in Taipei"; this tool searches for a business, not around a named area.',
     fields: {
         query: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'The business, brand, or service type to search for, as a short term: "coffee", "pharmacy", "ramen", or "Starbucks". A business or brand name is allowed. Do not put a city, neighbourhood, landmark, or street address here. Leave empty when the user gives no type, as in a bare "what is near me", or when they are asking where they are.'
+            instructions: 'The business, brand, or service type to search for, as a short term: "coffee", "pharmacy", "ramen", or "Starbucks". A business or brand name is allowed, and opening-hours questions put the business name here. Do not put a city, neighbourhood, landmark, or street address here. Leave empty when the user gives no type, as in a bare "what is near me", or when they are asking where they are.'
         },
         mode: {
             type: 'enum',
@@ -596,6 +714,12 @@ exports.location = {
                 attribution: data.attribution || ''
             };
         }
+        if (data.mode === 'hours') {
+            return {
+                text: hoursText(result),
+                attribution: data.place ? (data.attribution || '') : ''
+            };
+        }
         var hasPlaces = data.places && data.places.length;
         return {
             text: placesText(result),
@@ -609,6 +733,8 @@ exports.ATTRIBUTION = ATTRIBUTION;
 exports.UNAVAILABLE = UNAVAILABLE;
 exports.OFF_MESSAGE = OFF_MESSAGE;
 exports.parsePlaces = parsePlaces;
+exports.parseHours = parseHours;
+exports.hoursText = hoursText;
 exports.searchUrl = searchUrl;
 exports.distanceText = distanceText;
 exports.measure = measure;

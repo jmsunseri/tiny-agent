@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **The resolver’s facts pass is skipped when the routed tool never reads
+  it.** Deterministic tools that extract their own arguments (timers, alarms,
+  notes, messages, reminders, and the other actions) — and multi-tool
+  verdicts, which are rejected outright — no longer pay a sequential Clairic
+  round trip for a resolved window/reference that is discarded. Typed
+  extraction fields resolve relative times against the reference date
+  themselves, so “remind me tomorrow …” needs no facts pass to find its
+  time. Tools that consume the facts (`websearch`, `weather`, `get_agenda`,
+  the time tool’s place reroute) and context-dependent requests still
+  resolve. Async messages (`Error`) now append to the watch transcript
+  without settling a pending turn, so a background note failure cannot drop
+  the answer to the question asked after it.
+
 - **Manual note editing in the Notes tab.** Expanding a note and tapping
   **Edit** opens inputs for its title, prose, and items — one note at a time —
   with a drag handle to reorder items, a field to add an item, and

@@ -1193,16 +1193,19 @@ function setupMessage() {
 }
 
 function handleReply(text, isError, attribution) {
-	// An asynchronous error can land while a dialog is waiting for an answer.
-	// It belongs in the transcript, but it must not cancel the dialog's turn.
-	if (isError && dialog) {
+	// An Error is an async message posted after its own turn already
+	// answered (a note edit failing in the background). It belongs in the
+	// transcript, but it must never settle a turn — a newer question may be
+	// pending (or a dialog waiting), and clearing either would drop the
+	// answer that turn is still owed. Append it and leave the turn alone.
+	if (isError) {
 		appendMessage("assistant", String(text || "Something went wrong."));
 		return;
 	}
 	// The watch already gave up after COMMAND_TIMEOUT and showed "That took
 	// too long." A late answer must not arrive under that message as a second,
-	// unrelated reply. Async note errors still belong in the conversation.
-	if (!isError && !pending)
+	// unrelated reply.
+	if (!pending)
 		return;
 	settleHistory();
 	responseTimer = stopTO(responseTimer);

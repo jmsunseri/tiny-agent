@@ -168,6 +168,18 @@ async function checkMode() {
 	assert("abusive history keeps the legit turn",
 		abuse.abuseDone.calls.some(call => call[0] === "drawText" && call[1] === "legit two"));
 
+	// An async Error while a turn is pending joins the transcript and leaves
+	// the pending turn alive to receive its own reply.
+	const promptReply = stepMap(await runOne(
+		{ platform: "gabbro", font: "1", scenario: "promptreply" },
+		path.join(TMP, "promptreply.json")));
+	assert("async error draws while a turn is pending",
+		promptReply.asyncError.calls.some(call =>
+			call[0] === "drawText" && String(call[1]).includes("Reminder set")));
+	assert("async error does not drop the pending reply",
+		promptReply.secondReplyLanded.calls.some(call =>
+			call[0] === "drawText" && String(call[1]).includes("second answer")));
+
 	if (failures.length) {
 		console.error(`layout-check: ${failures.length} failure(s)`);
 		process.exit(1);
@@ -364,6 +376,17 @@ async function childMain(platformName, fontIndex, scenarioName, outPath) {
 		deliver({ Reply: prose(700), Attribution: "Source: example.com" });
 		await tick();
 		snapshot("replyLanded", true);
+		// An async finish for an earlier turn lands while a second prompt is
+		// pending: it joins the transcript without settling the second turn.
+		__dictation.options.onReadable.call({ read: () => "second prompt here now please ok" });
+		await tick();
+		snapshot("secondPromptSent", true);
+		deliver({ Error: "Reminder set: milk tomorrow at 9 am." });
+		await tick();
+		snapshot("asyncError", true);
+		deliver({ Reply: "second answer text here" });
+		await tick();
+		snapshot("secondReplyLanded", true);
 	}
 	else if (scenarioName === "settingsflow") {
 		await loadHistory(HISTORIES.prose.slice(0, 4));

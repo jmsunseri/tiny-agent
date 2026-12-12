@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { require } from "./helpers.mjs";
+import { require, setClaySettings } from "./helpers.mjs";
 const resolver = require("../src/pkjs/agent/resolver.js");
 const cloudflare = require("../src/pkjs/agent/cloudflare.js");
 
@@ -45,6 +45,168 @@ describe("resolver", () => {
 		expect(result.decision.kind).toBe("tool");
 		expect(result.decision.tool).toBe("websearch");
 		expect(cloudflare.clef).toHaveBeenCalledTimes(1);
+		expect(cloudflare.clairic).not.toHaveBeenCalled();
+	});
+
+	it("skips the facts pass for set_reminder, which extracts its own arguments", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback(null, {
+				answers: {
+					tool: {
+						choice: "set_reminder",
+						probabilities: { set_reminder: 0.9, chat: 0.02 },
+						confidence: 0.9,
+					},
+					needs_resolution: { noul: 0.9 },
+					needs_context: { noul: 0.1 },
+					uses_prior: { noul: 0.1 },
+					target: { choice: "other" },
+					polar: { noul: 0.1 },
+				},
+			});
+		});
+		cloudflare.clairic = vi.fn();
+		const result = await new Promise(resolve => {
+			resolver.preflight("Remind me tomorrow to buy milk", [], (err, value) => resolve(value));
+		});
+		expect(result.needed).toBe(false);
+		expect(result.decision.tool).toBe("set_reminder");
+		expect(cloudflare.clairic).not.toHaveBeenCalled();
+	});
+
+	it("still extracts facts for set_reminder when the request needs context", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback(null, {
+				answers: {
+					tool: {
+						choice: "set_reminder",
+						probabilities: { set_reminder: 0.9, chat: 0.02 },
+						confidence: 0.9,
+					},
+					needs_resolution: { noul: 0.9 },
+					needs_context: { noul: 0.9 },
+					uses_prior: { noul: 0.9 },
+					target: { choice: "other" },
+					polar: { noul: 0.1 },
+				},
+			});
+		});
+		cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+			callback(null, {
+				answers: {
+					window: { value: "tomorrow" },
+					date: { value: null },
+					place: { value: null },
+					reference: { value: "milk" },
+					topic: { value: "reminder" },
+				},
+			});
+		});
+		const result = await new Promise(resolve => {
+			resolver.preflight("Remind me about that tomorrow", [], (err, value) => resolve(value));
+		});
+		expect(result.needed).toBe(true);
+		expect(cloudflare.clairic).toHaveBeenCalledTimes(1);
+	});
+
+	it("skips the facts pass for routed tools that never read the facts", async () => {
+		// directions only reaches the router criteria with the alpha setting on.
+		setClaySettings({ NEARBY_ALPHA: true });
+		// calculate is absent: it is chat-owned (noRouter), so the router
+		// never picks it and the skip predicate rightly never applies.
+		const skipped = [
+			"set_reminder", "set_alarm", "set_timer", "cancel_timer", "save_note",
+			"update_note", "delete_note", "delete_reminder", "find_phone",
+			"send_message", "location", "directions",
+		];
+		for (const choice of skipped) {
+			cloudflare.clef = vi.fn(function(state, questions, callback) {
+				const probabilities = { chat: 0.02 };
+				probabilities[choice] = 0.9;
+				callback(null, {
+					answers: {
+						tool: { choice, probabilities, confidence: 0.9 },
+						needs_resolution: { noul: 0.9 },
+						needs_context: { noul: 0.1 },
+						uses_prior: { noul: 0.1 },
+						target: { choice: "other" },
+						polar: { noul: 0.1 },
+					},
+				});
+			});
+			cloudflare.clairic = vi.fn();
+			// eslint-disable-next-line no-await-in-loop
+			const result = await new Promise(resolve => {
+				resolver.preflight("do it tomorrow", [], (err, value) => resolve(value));
+			});
+			expect(result.needed, choice).toBe(false);
+			expect(result.decision.tool, choice).toBe(choice);
+			expect(cloudflare.clairic, choice).not.toHaveBeenCalled();
+		}
+		setClaySettings({});
+	});
+
+	it("keeps the facts pass for tools that read the facts", async () => {
+		const kept = ["weather", "get_agenda", "websearch"];
+		for (const choice of kept) {
+			cloudflare.clef = vi.fn(function(state, questions, callback) {
+				const probabilities = { chat: 0.02 };
+				probabilities[choice] = 0.9;
+				callback(null, {
+					answers: {
+						tool: { choice, probabilities, confidence: 0.9 },
+						needs_resolution: { noul: 0.9 },
+						needs_context: { noul: 0.1 },
+						uses_prior: { noul: 0.1 },
+						target: { choice: "other" },
+						polar: { noul: 0.1 },
+					},
+				});
+			});
+			cloudflare.clairic = vi.fn(function(state, fields, referenceDate, callback) {
+				callback(null, {
+					answers: {
+						window: { value: "tomorrow" },
+						date: { value: null },
+						place: { value: null },
+						reference: { value: "milk" },
+						topic: { value: "reminder" },
+					},
+				});
+			});
+			// eslint-disable-next-line no-await-in-loop
+			const result = await new Promise(resolve => {
+				resolver.preflight("do it tomorrow", [], (err, value) => resolve(value));
+			});
+			expect(result.needed, choice).toBe(true);
+			expect(cloudflare.clairic, choice).toHaveBeenCalledTimes(1);
+		}
+	});
+
+	it("skips the facts pass for a multi verdict, which is rejected without them", async () => {
+		cloudflare.clef = vi.fn(function(state, questions, callback) {
+			callback(null, {
+				answers: {
+					tool: {
+						choice: "multi",
+						probabilities: { multi: 0.9, chat: 0.02 },
+						confidence: 0.9,
+					},
+					needs_resolution: { noul: 0.9 },
+					needs_context: { noul: 0.9 },
+					uses_prior: { noul: 0.1 },
+					target: { choice: "other" },
+					polar: { noul: 0.1 },
+				},
+			});
+		});
+		cloudflare.clairic = vi.fn();
+		const result = await new Promise(resolve => {
+			resolver.preflight("set a timer and tell me the weather tomorrow", [],
+				(err, value) => resolve(value));
+		});
+		expect(result.needed).toBe(false);
+		expect(result.decision.kind).toBe("multi");
 		expect(cloudflare.clairic).not.toHaveBeenCalled();
 	});
 

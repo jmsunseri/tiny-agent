@@ -475,6 +475,27 @@ function resolveWithRouter(prompt, recentMessages, callback) {
             callback(null, { needed: false, needsContext: false, decision: decision });
             return;
         }
+        // A routed tool that extracts its own arguments and never reads the
+        // resolved facts does not need this pass: the window/reference it
+        // would build is discarded, and the extraction state already carries
+        // the prompt verbatim (typed datetime fields resolve relative times
+        // against the reference date themselves). Skipping removes one
+        // sequential Clairic round trip from in front of the reply. A
+        // context-dependent request still resolves: its arguments may come
+        // from the previous turn. Tools with their own resolveArgs
+        // (websearch, weather, get_agenda) read the facts directly and keep
+        // the pass, as does the time tool, whose resolved place reroutes
+        // referential questions away from the watch clock. A multi verdict
+        // is rejected without the facts at all.
+        var routedTool = decision.kind === 'tool' ? tools.find(decision.tool) : null;
+        if (decision.kind === 'multi' ||
+            (routedTool && routedTool.noSynthesis && !routedTool.resolveArgs &&
+                !routedTool.ignoresResolvedPlace &&
+                !decision.usesPrior && !signal.needsContext)) {
+            log.info('resolver.clean', { prompt: prompt, tool: decision.tool });
+            callback(null, { needed: false, needsContext: false, decision: decision });
+            return;
+        }
         function finish(values) {
             var result = build(prompt, messages, signal, values);
             // Keep the preflight decision so the engine can reuse it on this

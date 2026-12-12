@@ -935,6 +935,13 @@ settle safely, so the phone can ask the watch for one tap instead of a turn.
 
 ## Reminder copying
 
+- **No facts pass.** The resolver’s facts pass is skipped for any routed deterministic tool that
+  extracts its own arguments and never reads the facts (no `resolveArgs`, not
+  `ignoresResolvedPlace`, no prior context needed), and for multi verdicts, which are rejected
+  outright. Extraction reads arguments and times from the prompt itself, with relative times
+  resolved against the reference date by the typed fields — the resolved window/reference the
+  facts pass would build is never read by these tools, so the sequential Clairic round trip is
+  not spent on it.
 - **Timeline first.** `set_reminder` resolves the time, writes the local reminder, and inserts the
   Rebble timeline pin exactly as before. The reply is not delayed by any external write.
 - **Optional mirror.** With `SEND_INDEX_REMINDERS` on, `src/pkjs/agent/index-feed.js` also invokes the

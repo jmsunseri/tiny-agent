@@ -1,0 +1,3827 @@
+{
+  "eval": "notes-routing",
+  "command": "npm run eval -- notes-routing",
+  "startedAt": "2026-12-13T12:22:58.892Z",
+  "finishedAt": "2026-12-13T12:23:15.285Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "chat": "@cf/google/gemma-4-26b-a4b-it", "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "effort": "low",
+  "repeats": 1,
+  "cases": [
+    {
+      "id": "route-save",
+      "title": "“make a note that I want pizza for dinner”",
+      "prompt": "make a note that I want pizza for dinner",
+      "reply": "",
+      "hash": "d1e621cd",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1446,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "save_note", "actual": "save_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "content", "contains": "pizza" },
+          "actual": "I want pizza for dinner",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:22:58+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: make a note that I want pizza for dinner",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:22:58+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: make a note that I want pizza for dinner",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "save_note",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0032,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.964,
+                  "update_note": 0.0213,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.001,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0006,
+                  "websearch": 0.0006,
+                  "location": 0.0005,
+                  "chat": 0.0012,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9264
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0082 },
+              "uses_prior": { "type": "noul", "noul": 0.0044 },
+              "needs_resolution": { "type": "noul", "noul": 0.0165 },
+              "needs_context": { "type": "noul", "noul": 0.0056 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0062, "value": 0.0263, "news": 0.0112, "other": 0.9563 },
+                "confidence": 0.8872
+              },
+              "polar": { "type": "noul", "noul": 0.005 }
+            }
+          },
+          "ms": 712,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.964,
+            "margin": 0.9628,
+            "lead": 0.9427,
+            "tool": "save_note",
+            "probabilities": {
+              "time": 0.0005,
+              "set_timer": 0.0005,
+              "set_alarm": 0.0005,
+              "get_timers": 0.0005,
+              "get_alarms": 0.0005,
+              "cancel_timer": 0.0005,
+              "cancel_alarm": 0.0006,
+              "find_phone": 0.0006,
+              "send_message": 0.0005,
+              "set_reminder": 0.0032,
+              "get_agenda": 0.0006,
+              "delete_reminder": 0.0004,
+              "save_note": 0.964,
+              "update_note": 0.0213,
+              "get_notes": 0.0007,
+              "delete_note": 0.001,
+              "undo_note_change": 0.0007,
+              "weather": 0.0006,
+              "websearch": 0.0006,
+              "location": 0.0005,
+              "chat": 0.0012,
+              "multi": 0.0005
+            },
+            "confidence": 0.9264,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 713
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:22:59+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: make a note that I want pizza for dinner",
+            "fields": ["content", "title"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "content": {
+                "type": "text",
+                "value": "I want pizza for dinner",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"I want pizza for dinner\"",
+                "span": [120, 143],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00006573443921343407,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9949802710175134,
+                "log_probability": -0.005032370143226217,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "title": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9689129446976399,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9689129446976399,
+                "log_probability": -0.03158051148056984,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 220
+              }
+            }
+          },
+          "ms": 727,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "save_note",
+          "in": {
+            "name": "save_note",
+            "args": { "content": "I want pizza for dinner" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-remember",
+      "title": "“remember that the spare key is under the mat”",
+      "prompt": "remember that the spare key is under the mat",
+      "reply": "",
+      "hash": "43e282cf",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1123,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "save_note", "actual": "save_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "content", "contains": "spare key" },
+          "actual": "the spare key is under the mat",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:00+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remember that the spare key is under the mat",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:00+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remember that the spare key is under the mat",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "save_note",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.007,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0008,
+                  "save_note": 0.9753,
+                  "update_note": 0.0037,
+                  "get_notes": 0.0009,
+                  "delete_note": 0.001,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0007,
+                  "websearch": 0.0007,
+                  "location": 0.0006,
+                  "chat": 0.0019,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9489
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0138 },
+              "uses_prior": { "type": "noul", "noul": 0.007 },
+              "needs_resolution": { "type": "noul", "noul": 0.0559 },
+              "needs_context": { "type": "noul", "noul": 0.0212 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.007, "value": 0.029, "news": 0.0102, "other": 0.9538 },
+                "confidence": 0.881
+              },
+              "polar": { "type": "noul", "noul": 0.0065 }
+            }
+          },
+          "ms": 322,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9753,
+            "margin": 0.9733999999999999,
+            "lead": 0.9682999999999999,
+            "tool": "save_note",
+            "probabilities": {
+              "time": 0.0006,
+              "set_timer": 0.0005,
+              "set_alarm": 0.0005,
+              "get_timers": 0.0006,
+              "get_alarms": 0.0006,
+              "cancel_timer": 0.0006,
+              "cancel_alarm": 0.0007,
+              "find_phone": 0.0006,
+              "send_message": 0.0006,
+              "set_reminder": 0.007,
+              "get_agenda": 0.0007,
+              "delete_reminder": 0.0008,
+              "save_note": 0.9753,
+              "update_note": 0.0037,
+              "get_notes": 0.0009,
+              "delete_note": 0.001,
+              "undo_note_change": 0.0008,
+              "weather": 0.0007,
+              "websearch": 0.0007,
+              "location": 0.0006,
+              "chat": 0.0019,
+              "multi": 0.0006
+            },
+            "confidence": 0.9489,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 322
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:00+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remember that the spare key is under the mat",
+            "fields": ["content", "title"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "content": {
+                "type": "text",
+                "value": "the spare key is under the mat",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 10,
+                "raw": "\"the spare key is under the mat\"",
+                "span": [117, 147],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000004493170226147079,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7756728728371344,
+                "log_probability": -0.2540244033007184,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "title": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.988942052803956,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.988942052803956,
+                "log_probability": -0.0111195407807827,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 220
+              }
+            }
+          },
+          "ms": 800,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "save_note",
+          "in": {
+            "name": "save_note",
+            "args": { "content": "the spare key is under the mat" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-create-shopping-list",
+      "title": "“I need to make a shopping list to remind me to buy some salsa later.”",
+      "prompt": "I need to make a shopping list to remind me to buy some salsa later.",
+      "reply": "",
+      "hash": "e7b88e77",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1023,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "save_note", "actual": "save_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "content", "contains": "salsa" },
+          "actual": "buy some salsa",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "fixture": {
+        "prior": [
+          { "role": "user", "content": "Translate the phrase Give Me That Thing into traditional Chinese" },
+          { "role": "assistant", "content": "把那個東西給我 (Bǎ nàge dōngxī gěi wǒ)." },
+          { "role": "user", "content": "Set a timer for one minute and thirty seconds." },
+          { "role": "assistant", "content": "Timer set for 1 minute 30 seconds." }
+        ]
+      },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": {
+            "prior": [
+              { "role": "user", "content": "Translate the phrase Give Me That Thing into traditional Chinese" },
+              { "role": "assistant", "content": "把那個東西給我 (Bǎ nàge dōngxī gěi wǒ)." },
+              { "role": "user", "content": "Set a timer for one minute and thirty seconds." },
+              { "role": "assistant", "content": "Timer set for 1 minute 30 seconds." }
+            ]
+          }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: Translate the phrase Give Me That Thing into traditional Chinese\nAssistant: 把那個東西給我 (Bǎ nàge dōngxī gěi wǒ).\nUser: Set a timer for one minute and thirty seconds.\nAssistant: Timer set for 1 minute 30 seconds.\n\nCurrent local time: 2026-12-13T20:23:01+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: I need to make a shopping list to remind me to buy some salsa later.",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: Translate the phrase Give Me That Thing into traditional Chinese\nAssistant: 把那個東西給我 (Bǎ nàge dōngxī gěi wǒ).\nUser: Set a timer for one minute and thirty seconds.\nAssistant: Timer set for 1 minute 30 seconds.\n\nCurrent local time: 2026-12-13T20:23:01+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: I need to make a shopping list to remind me to buy some salsa later.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "save_note",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0003,
+                  "set_alarm": 0.0002,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0002,
+                  "cancel_timer": 0.0003,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0279,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.7948,
+                  "update_note": 0.1539,
+                  "get_notes": 0.0076,
+                  "delete_note": 0.0014,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0003,
+                  "location": 0.0003,
+                  "chat": 0.007,
+                  "multi": 0.0022
+                },
+                "confidence": 0.6399
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0067 },
+              "uses_prior": { "type": "noul", "noul": 0.0076 },
+              "needs_resolution": { "type": "noul", "noul": 0.0222 },
+              "needs_context": { "type": "noul", "noul": 0.0112 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0102, "value": 0.042, "news": 0.0071, "other": 0.9407 },
+                "confidence": 0.849
+              },
+              "polar": { "type": "noul", "noul": 0.0057 }
+            }
+          },
+          "ms": 246,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.7948,
+            "margin": 0.7878,
+            "lead": 0.6408999999999999,
+            "tool": "save_note",
+            "probabilities": {
+              "time": 0.0003,
+              "set_timer": 0.0003,
+              "set_alarm": 0.0002,
+              "get_timers": 0.0004,
+              "get_alarms": 0.0002,
+              "cancel_timer": 0.0003,
+              "cancel_alarm": 0.0003,
+              "find_phone": 0.0004,
+              "send_message": 0.0004,
+              "set_reminder": 0.0279,
+              "get_agenda": 0.0006,
+              "delete_reminder": 0.0004,
+              "save_note": 0.7948,
+              "update_note": 0.1539,
+              "get_notes": 0.0076,
+              "delete_note": 0.0014,
+              "undo_note_change": 0.0004,
+              "weather": 0.0004,
+              "websearch": 0.0003,
+              "location": 0.0003,
+              "chat": 0.007,
+              "multi": 0.0022
+            },
+            "confidence": 0.6399,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 246
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Previous conversation:\nUser: Translate the phrase Give Me That Thing into traditional Chinese\nAssistant: 把那個東西給我 (Bǎ nàge dōngxī gěi wǒ).\nUser: Set a timer for one minute and thirty seconds.\nAssistant: Timer set for 1 minute 30 seconds.\n\nCurrent local time: 2026-12-13T20:23:01+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: I need to make a shopping list to remind me to buy some salsa later.",
+            "fields": ["content", "title"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "content": {
+                "type": "text",
+                "value": "buy some salsa",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"buy some salsa\"",
+                "span": [388, 402],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.1759914985751024,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.2096260943874699,
+                "log_probability": -1.5624298381608241,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 321
+              },
+              "title": {
+                "type": "text",
+                "value": "shopping list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"shopping list\"",
+                "span": [358, 371],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.19876888584026026,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.71254414580235,
+                "log_probability": -0.3389134097378701,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 776,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "save_note",
+          "in": {
+            "name": "save_note",
+            "args": { "content": "buy some salsa" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-save-that",
+      "title": "“Could you save that information to a note?”",
+      "prompt": "Could you save that information to a note?",
+      "reply": "",
+      "hash": "fad6d669",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1225,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "save_note", "actual": "save_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "content", "contains": "Lil Rel Howery" },
+          "actual": "Lil Rel Howery provides the voice for the Chief in the Dog Man movie.",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "fixture": {
+        "prior": [
+          { "role": "user", "content": "Who does the voice for the Chief in the Dogman movie?" },
+          { "role": "assistant", "content": "Lil Rel Howery provides the voice for the Chief in the Dog Man movie." }
+        ]
+      },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": {
+            "prior": [
+              { "role": "user", "content": "Who does the voice for the Chief in the Dogman movie?" },
+              { "role": "assistant", "content": "Lil Rel Howery provides the voice for the Chief in the Dog Man movie." }
+            ]
+          }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: Who does the voice for the Chief in the Dogman movie?\nAssistant: Lil Rel Howery provides the voice for the Chief in the Dog Man movie.\n\nCurrent local time: 2026-12-13T20:23:02+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: Could you save that information to a note?",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: Who does the voice for the Chief in the Dogman movie?\nAssistant: Lil Rel Howery provides the voice for the Chief in the Dog Man movie.\n\nCurrent local time: 2026-12-13T20:23:02+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: Could you save that information to a note?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "save_note",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.9794,
+                  "update_note": 0.0105,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0005,
+                  "websearch": 0.0005,
+                  "location": 0.0004,
+                  "chat": 0.0007,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9574
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0073 },
+              "uses_prior": { "type": "noul", "noul": 0.9865 },
+              "needs_resolution": { "type": "noul", "noul": 0.9683 },
+              "needs_context": { "type": "noul", "noul": 0.991 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.005, "value": 0.0994, "news": 0.0067, "other": 0.8889 },
+                "confidence": 0.7335
+              },
+              "polar": { "type": "noul", "noul": 0.0465 }
+            }
+          },
+          "ms": 304,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9794,
+            "margin": 0.9787,
+            "lead": 0.9689000000000001,
+            "tool": "save_note",
+            "probabilities": {
+              "time": 0.0005,
+              "set_timer": 0.0004,
+              "set_alarm": 0.0003,
+              "get_timers": 0.0004,
+              "get_alarms": 0.0004,
+              "cancel_timer": 0.0005,
+              "cancel_alarm": 0.0005,
+              "find_phone": 0.0004,
+              "send_message": 0.0005,
+              "set_reminder": 0.0005,
+              "get_agenda": 0.0005,
+              "delete_reminder": 0.0005,
+              "save_note": 0.9794,
+              "update_note": 0.0105,
+              "get_notes": 0.0006,
+              "delete_note": 0.0008,
+              "undo_note_change": 0.0007,
+              "weather": 0.0005,
+              "websearch": 0.0005,
+              "location": 0.0004,
+              "chat": 0.0007,
+              "multi": 0.0005
+            },
+            "confidence": 0.9574,
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "needed": true,
+            "needsResolution": true,
+            "needsContext": true,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 304
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Previous conversation:\nUser: Who does the voice for the Chief in the Dogman movie?\nAssistant: Lil Rel Howery provides the voice for the Chief in the Dog Man movie.\n\nCurrent local time: 2026-12-13T20:23:02+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: Could you save that information to a note?",
+            "fields": ["content", "title"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "content": {
+                "type": "text",
+                "value": "Lil Rel Howery provides the voice for the Chief in the Dog Man movie.",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 18,
+                "raw": "\"Lil Rel Howery provides the voice for the Chief in the Dog Man movie.\"",
+                "span": [94, 163],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000003707220911135083,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9908595316944036,
+                "log_probability": -0.00918249870039034,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "title": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9858875981350653,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9858875981350653,
+                "log_probability": -0.014212928712368011,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              }
+            }
+          },
+          "ms": 921,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "save_note",
+          "in": {
+            "name": "save_note",
+            "args": { "content": "Lil Rel Howery provides the voice for the Chief in the Dog Man movie." }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-append",
+      "title": "“add carrots to my grocery list”",
+      "prompt": "add carrots to my grocery list",
+      "reply": "",
+      "hash": "67ac3ec4",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 923,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "update_note", "actual": "update_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "grocery" },
+          "actual": "grocery list",
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "change", "contains": "carrot" },
+          "actual": "add carrots",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:03+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to my grocery list",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:03+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to my grocery list",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "update_note",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0007,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0078,
+                  "update_note": 0.9768,
+                  "get_notes": 0.0031,
+                  "delete_note": 0.0009,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0007,
+                  "websearch": 0.0006,
+                  "location": 0.0006,
+                  "chat": 0.0011,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9521
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0045 },
+              "uses_prior": { "type": "noul", "noul": 0.0074 },
+              "needs_resolution": { "type": "noul", "noul": 0.0358 },
+              "needs_context": { "type": "noul", "noul": 0.0238 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0044, "value": 0.0132, "news": 0.0176, "other": 0.9648 },
+                "confidence": 0.9083
+              },
+              "polar": { "type": "noul", "noul": 0.0044 }
+            }
+          },
+          "ms": 243,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9768,
+            "margin": 0.9757,
+            "lead": 0.969,
+            "tool": "update_note",
+            "probabilities": {
+              "time": 0.0006,
+              "set_timer": 0.0005,
+              "set_alarm": 0.0005,
+              "get_timers": 0.0006,
+              "get_alarms": 0.0006,
+              "cancel_timer": 0.0005,
+              "cancel_alarm": 0.0007,
+              "find_phone": 0.0007,
+              "send_message": 0.0006,
+              "set_reminder": 0.0006,
+              "get_agenda": 0.0006,
+              "delete_reminder": 0.0005,
+              "save_note": 0.0078,
+              "update_note": 0.9768,
+              "get_notes": 0.0031,
+              "delete_note": 0.0009,
+              "undo_note_change": 0.0008,
+              "weather": 0.0007,
+              "websearch": 0.0006,
+              "location": 0.0006,
+              "chat": 0.0011,
+              "multi": 0.0006
+            },
+            "confidence": 0.9521,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 243
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:03+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to my grocery list",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"grocery list\"",
+                "span": [121, 133],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0051374067212416625,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9243334527561988,
+                "log_probability": -0.07868239283556022,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "add carrots",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"add carrots\"",
+                "span": [103, 114],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00013982069211249698,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9458489024548772,
+                "log_probability": -0.0556724452508206,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9996197477942644,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9996197477942644,
+                "log_probability": -0.000380324519937858,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              }
+            }
+          },
+          "ms": 679,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "update_note",
+          "in": {
+            "name": "update_note",
+            "args": { "find": "grocery list", "change": "add carrots" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-remove",
+      "title": "“remove celery from my grocery note”",
+      "prompt": "remove celery from my grocery note",
+      "reply": "",
+      "hash": "d37f94ad",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 877,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "update_note", "actual": "update_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "grocery" },
+          "actual": "grocery",
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "change", "contains": "celery" },
+          "actual": "remove celery",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:04+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remove celery from my grocery note",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:04+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remove celery from my grocery note",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "update_note",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0007,
+                  "update_note": 0.9768,
+                  "get_notes": 0.0009,
+                  "delete_note": 0.0116,
+                  "undo_note_change": 0.001,
+                  "weather": 0.0007,
+                  "websearch": 0.0006,
+                  "location": 0.0005,
+                  "chat": 0.0005,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9521
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0041 },
+              "uses_prior": { "type": "noul", "noul": 0.0067 },
+              "needs_resolution": { "type": "noul", "noul": 0.0182 },
+              "needs_context": { "type": "noul", "noul": 0.0101 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0033, "value": 0.0092, "news": 0.0287, "other": 0.9588 },
+                "confidence": 0.8936
+              },
+              "polar": { "type": "noul", "noul": 0.0041 }
+            }
+          },
+          "ms": 222,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9768,
+            "margin": 0.9763000000000001,
+            "lead": 0.9652000000000001,
+            "tool": "update_note",
+            "probabilities": {
+              "time": 0.0005,
+              "set_timer": 0.0004,
+              "set_alarm": 0.0004,
+              "get_timers": 0.0005,
+              "get_alarms": 0.0005,
+              "cancel_timer": 0.0005,
+              "cancel_alarm": 0.0006,
+              "find_phone": 0.0006,
+              "send_message": 0.0005,
+              "set_reminder": 0.0006,
+              "get_agenda": 0.0006,
+              "delete_reminder": 0.0005,
+              "save_note": 0.0007,
+              "update_note": 0.9768,
+              "get_notes": 0.0009,
+              "delete_note": 0.0116,
+              "undo_note_change": 0.001,
+              "weather": 0.0007,
+              "websearch": 0.0006,
+              "location": 0.0005,
+              "chat": 0.0005,
+              "multi": 0.0005
+            },
+            "confidence": 0.9521,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 222
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:04+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remove celery from my grocery note",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"grocery\"",
+                "span": [125, 132],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0012622444725153834,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6723540205466385,
+                "log_probability": -0.396970260888331,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "remove celery",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"remove celery\"",
+                "span": [103, 116],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00004006067434103635,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9648058376975879,
+                "log_probability": -0.03582840234594187,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998909353997704,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998909353997704,
+                "log_probability": -0.00010907054820563644,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              }
+            }
+          },
+          "ms": 654,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "update_note",
+          "in": {
+            "name": "update_note",
+            "args": { "find": "grocery", "change": "remove celery" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-add-and-remove",
+      "title": "“add carrots and remove celery from my grocery list”",
+      "prompt": "add carrots and remove celery from my grocery list",
+      "reply": "",
+      "hash": "ed58ad73",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1273,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "update_note", "actual": "update_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "grocery" },
+          "actual": "grocery list",
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "change", "contains": "carrot" },
+          "actual": "add carrots and remove celery",
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "change", "contains": "celery" },
+          "actual": "add carrots and remove celery",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:05+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots and remove celery from my grocery list",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:05+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots and remove celery from my grocery list",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "update_note",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0035,
+                  "update_note": 0.9784,
+                  "get_notes": 0.002,
+                  "delete_note": 0.0044,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0007,
+                  "websearch": 0.0004,
+                  "location": 0.0004,
+                  "chat": 0.0007,
+                  "multi": 0.0039
+                },
+                "confidence": 0.9553
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0039 },
+              "uses_prior": { "type": "noul", "noul": 0.0236 },
+              "needs_resolution": { "type": "noul", "noul": 0.0244 },
+              "needs_context": { "type": "noul", "noul": 0.0337 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0032, "value": 0.0102, "news": 0.0181, "other": 0.9685 },
+                "confidence": 0.918
+              },
+              "polar": { "type": "noul", "noul": 0.0029 }
+            }
+          },
+          "ms": 438,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9784,
+            "margin": 0.9777,
+            "lead": 0.9740000000000001,
+            "tool": "update_note",
+            "probabilities": {
+              "time": 0.0004,
+              "set_timer": 0.0004,
+              "set_alarm": 0.0004,
+              "get_timers": 0.0004,
+              "get_alarms": 0.0004,
+              "cancel_timer": 0.0004,
+              "cancel_alarm": 0.0005,
+              "find_phone": 0.0005,
+              "send_message": 0.0004,
+              "set_reminder": 0.0004,
+              "get_agenda": 0.0004,
+              "delete_reminder": 0.0004,
+              "save_note": 0.0035,
+              "update_note": 0.9784,
+              "get_notes": 0.002,
+              "delete_note": 0.0044,
+              "undo_note_change": 0.0006,
+              "weather": 0.0007,
+              "websearch": 0.0004,
+              "location": 0.0004,
+              "chat": 0.0007,
+              "multi": 0.0039
+            },
+            "confidence": 0.9553,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 438
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:05+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots and remove celery from my grocery list",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"grocery list\"",
+                "span": [141, 153],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.006412786669134877,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8641644654659765,
+                "log_probability": -0.1459921747444355,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "add carrots and remove celery",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"add carrots and remove celery\"",
+                "span": [103, 132],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0004878399923710511,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.97220060754856,
+                "log_probability": -0.02819310944960307,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9997964319781567,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997964319781567,
+                "log_probability": -0.00020358874462544918,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 262
+              }
+            }
+          },
+          "ms": 834,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "update_note",
+          "in": {
+            "name": "update_note",
+            "args": { "find": "grocery list", "change": "add carrots and remove celery" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-read",
+      "title": "“what's on my grocery list?”",
+      "prompt": "what's on my grocery list?",
+      "reply": "",
+      "hash": "edd85d75",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 921,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "get_notes", "actual": "get_notes", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "grocery" },
+          "actual": "my grocery list",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:06+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: what's on my grocery list?",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:06+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: what's on my grocery list?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "get_notes",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0007,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0019,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.001,
+                  "update_note": 0.0013,
+                  "get_notes": 0.9809,
+                  "delete_note": 0.0014,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0007,
+                  "websearch": 0.0007,
+                  "location": 0.0006,
+                  "chat": 0.0034,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9605
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.011 },
+              "uses_prior": { "type": "noul", "noul": 0.0061 },
+              "needs_resolution": { "type": "noul", "noul": 0.0211 },
+              "needs_context": { "type": "noul", "noul": 0.0128 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0025, "value": 0.6549, "news": 0.0588, "other": 0.2838 },
+                "confidence": 0.3505
+              },
+              "polar": { "type": "noul", "noul": 0.0071 }
+            }
+          },
+          "ms": 310,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9809,
+            "margin": 0.9775,
+            "lead": 0.979,
+            "tool": "get_notes",
+            "probabilities": {
+              "time": 0.0006,
+              "set_timer": 0.0005,
+              "set_alarm": 0.0005,
+              "get_timers": 0.0008,
+              "get_alarms": 0.0006,
+              "cancel_timer": 0.0006,
+              "cancel_alarm": 0.0006,
+              "find_phone": 0.0006,
+              "send_message": 0.0007,
+              "set_reminder": 0.0006,
+              "get_agenda": 0.0019,
+              "delete_reminder": 0.0006,
+              "save_note": 0.001,
+              "update_note": 0.0013,
+              "get_notes": 0.9809,
+              "delete_note": 0.0014,
+              "undo_note_change": 0.0007,
+              "weather": 0.0007,
+              "websearch": 0.0007,
+              "location": 0.0006,
+              "chat": 0.0034,
+              "multi": 0.0007
+            },
+            "confidence": 0.9605,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "value",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 310
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:07+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: what's on my grocery list?",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "my grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"my grocery list\"",
+                "span": [113, 128],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0013220899889304465,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9940764392233389,
+                "log_probability": -0.005941174655163195,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "latest": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9850286035006137,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9850286035006137,
+                "log_probability": -0.015084599144756794,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 237
+              }
+            }
+          },
+          "ms": 610,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "get_notes",
+          "in": {
+            "name": "get_notes",
+            "args": { "find": "my grocery list" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-delete",
+      "title": "“delete my grocery note”",
+      "prompt": "delete my grocery note",
+      "reply": "",
+      "hash": "dd38157d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 781,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "delete_note", "actual": "delete_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "grocery" },
+          "actual": "grocery",
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:07+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: delete my grocery note",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:07+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: delete my grocery note",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "delete_note",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0003,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0003,
+                  "get_alarms": 0.0003,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0004,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0003,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0013,
+                  "save_note": 0.0004,
+                  "update_note": 0.0019,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.9901,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0004,
+                  "location": 0.0003,
+                  "chat": 0.0003,
+                  "multi": 0.0004
+                },
+                "confidence": 0.9794
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0043 },
+              "uses_prior": { "type": "noul", "noul": 0.0056 },
+              "needs_resolution": { "type": "noul", "noul": 0.0233 },
+              "needs_context": { "type": "noul", "noul": 0.0118 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0046, "value": 0.0149, "news": 0.0172, "other": 0.9633 },
+                "confidence": 0.9046
+              },
+              "polar": { "type": "noul", "noul": 0.0033 }
+            }
+          },
+          "ms": 410,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9901,
+            "margin": 0.9898,
+            "lead": 0.9882,
+            "tool": "delete_note",
+            "probabilities": {
+              "time": 0.0003,
+              "set_timer": 0.0003,
+              "set_alarm": 0.0003,
+              "get_timers": 0.0003,
+              "get_alarms": 0.0003,
+              "cancel_timer": 0.0004,
+              "cancel_alarm": 0.0004,
+              "find_phone": 0.0004,
+              "send_message": 0.0003,
+              "set_reminder": 0.0003,
+              "get_agenda": 0.0004,
+              "delete_reminder": 0.0013,
+              "save_note": 0.0004,
+              "update_note": 0.0019,
+              "get_notes": 0.0004,
+              "delete_note": 0.9901,
+              "undo_note_change": 0.0004,
+              "weather": 0.0004,
+              "websearch": 0.0004,
+              "location": 0.0003,
+              "chat": 0.0003,
+              "multi": 0.0004
+            },
+            "confidence": 0.9794,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 410
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:08+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: delete my grocery note",
+            "fields": ["find"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"grocery\"",
+                "span": [113, 120],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.066435306972257,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7734760325245171,
+                "log_probability": -0.256860595196315,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 369,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "delete_note",
+          "in": {
+            "name": "delete_note",
+            "args": { "find": "grocery" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-undo",
+      "title": "“undo that last change”",
+      "prompt": "undo that last change",
+      "reply": "",
+      "hash": "86c1e50c",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 740,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "undo_note_change", "actual": "undo_note_change", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:08+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: undo that last change",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:08+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: undo that last change",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "undo_note_change",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0002,
+                  "set_alarm": 0.0002,
+                  "get_timers": 0.0002,
+                  "get_alarms": 0.0002,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0002,
+                  "set_reminder": 0.0002,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0011,
+                  "save_note": 0.0003,
+                  "update_note": 0.0009,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0016,
+                  "undo_note_change": 0.9892,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0002,
+                  "chat": 0.0018,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9775
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0101 },
+              "uses_prior": { "type": "noul", "noul": 0.3092 },
+              "needs_resolution": { "type": "noul", "noul": 0.7103 },
+              "needs_context": { "type": "noul", "noul": 0.3707 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0076, "value": 0.0228, "news": 0.0489, "other": 0.9207 },
+                "confidence": 0.801
+              },
+              "polar": { "type": "noul", "noul": 0.0061 }
+            }
+          },
+          "ms": 247,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9892,
+            "margin": 0.9873999999999999,
+            "lead": 0.9875999999999999,
+            "tool": "undo_note_change",
+            "probabilities": {
+              "time": 0.0003,
+              "set_timer": 0.0002,
+              "set_alarm": 0.0002,
+              "get_timers": 0.0002,
+              "get_alarms": 0.0002,
+              "cancel_timer": 0.0007,
+              "cancel_alarm": 0.0009,
+              "find_phone": 0.0003,
+              "send_message": 0.0002,
+              "set_reminder": 0.0002,
+              "get_agenda": 0.0003,
+              "delete_reminder": 0.0011,
+              "save_note": 0.0003,
+              "update_note": 0.0009,
+              "get_notes": 0.0003,
+              "delete_note": 0.0016,
+              "undo_note_change": 0.9892,
+              "weather": 0.0003,
+              "websearch": 0.0003,
+              "location": 0.0002,
+              "chat": 0.0018,
+              "multi": 0.0003
+            },
+            "confidence": 0.9775,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": true,
+            "needsResolution": true,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 247
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:08+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: undo that last change",
+            "fields": ["find"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.998897577131706,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.998897577131706,
+                "log_probability": -0.0011030309833586216,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 200
+              }
+            }
+          },
+          "ms": 492,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "undo_note_change",
+          "in": {
+            "name": "undo_note_change",
+            "args": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "route-weird-shopping-thing",
+      "title": "“add carrots to the shopping thing”",
+      "prompt": "add carrots to the shopping thing",
+      "reply": "",
+      "hash": "a027f9e4",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 940,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "update_note", "actual": "update_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "shopping" },
+          "actual": "shopping thing",
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "change", "contains": "carrot" },
+          "actual": "add carrots",
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "referenceMatches", "expected": true, "actual": true, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Shopping:\nmilk\neggs" },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Shopping:\nmilk\neggs" }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:09+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to the shopping thing",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:09+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to the shopping thing",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "update_note",
+                "probabilities": {
+                  "time": 0.0009,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.001,
+                  "cancel_alarm": 0.0011,
+                  "find_phone": 0.0009,
+                  "send_message": 0.0008,
+                  "set_reminder": 0.001,
+                  "get_agenda": 0.0008,
+                  "delete_reminder": 0.0009,
+                  "save_note": 0.0088,
+                  "update_note": 0.971,
+                  "get_notes": 0.0029,
+                  "delete_note": 0.0014,
+                  "undo_note_change": 0.0013,
+                  "weather": 0.001,
+                  "websearch": 0.0008,
+                  "location": 0.0007,
+                  "chat": 0.001,
+                  "multi": 0.0009
+                },
+                "confidence": 0.9401
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0073 },
+              "uses_prior": { "type": "noul", "noul": 0.0951 },
+              "needs_resolution": { "type": "noul", "noul": 0.2895 },
+              "needs_context": { "type": "noul", "noul": 0.1521 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.008, "value": 0.0292, "news": 0.0501, "other": 0.9127 },
+                "confidence": 0.782
+              },
+              "polar": { "type": "noul", "noul": 0.0058 }
+            }
+          },
+          "ms": 266,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.971,
+            "margin": 0.97,
+            "lead": 0.9621999999999999,
+            "tool": "update_note",
+            "probabilities": {
+              "time": 0.0009,
+              "set_timer": 0.0007,
+              "set_alarm": 0.0007,
+              "get_timers": 0.0007,
+              "get_alarms": 0.0007,
+              "cancel_timer": 0.001,
+              "cancel_alarm": 0.0011,
+              "find_phone": 0.0009,
+              "send_message": 0.0008,
+              "set_reminder": 0.001,
+              "get_agenda": 0.0008,
+              "delete_reminder": 0.0009,
+              "save_note": 0.0088,
+              "update_note": 0.971,
+              "get_notes": 0.0029,
+              "delete_note": 0.0014,
+              "undo_note_change": 0.0013,
+              "weather": 0.001,
+              "websearch": 0.0008,
+              "location": 0.0007,
+              "chat": 0.001,
+              "multi": 0.0009
+            },
+            "confidence": 0.9401,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 266
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:09+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to the shopping thing",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "shopping thing",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"shopping thing\"",
+                "span": [122, 136],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.017984418916120085,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5286421718954422,
+                "log_probability": -0.6374434996396303,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "add carrots",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"add carrots\"",
+                "span": [103, 114],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00017952664513906985,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8920278668515391,
+                "log_probability": -0.11425790602515917,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9996646575567589,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9996646575567589,
+                "log_probability": -0.00033539868309162557,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              }
+            }
+          },
+          "ms": 671,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "update_note",
+          "in": {
+            "name": "update_note",
+            "args": { "find": "shopping thing", "change": "add carrots" }
+          }
+        },
+        {
+          "stage": "notes",
+          "label": "find",
+          "in": { "note": "Shopping:\nmilk\neggs", "find": "shopping thing" },
+          "out": { "matched": true }
+        }
+      ]
+    },
+    {
+      "id": "route-shopping-list",
+      "title": "“add carrots to my shopping list”",
+      "prompt": "add carrots to my shopping list",
+      "reply": "",
+      "hash": "0b83b8cb",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1024,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "update_note", "actual": "update_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "shop" },
+          "actual": "shopping list",
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "change", "contains": "carrot" },
+          "actual": "add carrots",
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "referenceMatches", "expected": true, "actual": true, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs" },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs" }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:10+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to my shopping list",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:10+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to my shopping list",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "update_note",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0008,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0131,
+                  "update_note": 0.9698,
+                  "get_notes": 0.0031,
+                  "delete_note": 0.001,
+                  "undo_note_change": 0.0009,
+                  "weather": 0.0008,
+                  "websearch": 0.0007,
+                  "location": 0.0007,
+                  "chat": 0.001,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9379
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.005 },
+              "uses_prior": { "type": "noul", "noul": 0.012 },
+              "needs_resolution": { "type": "noul", "noul": 0.0363 },
+              "needs_context": { "type": "noul", "noul": 0.0262 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0055, "value": 0.0169, "news": 0.0242, "other": 0.9534 },
+                "confidence": 0.8799
+              },
+              "polar": { "type": "noul", "noul": 0.0044 }
+            }
+          },
+          "ms": 405,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9698,
+            "margin": 0.9688,
+            "lead": 0.9567,
+            "tool": "update_note",
+            "probabilities": {
+              "time": 0.0007,
+              "set_timer": 0.0006,
+              "set_alarm": 0.0007,
+              "get_timers": 0.0007,
+              "get_alarms": 0.0007,
+              "cancel_timer": 0.0006,
+              "cancel_alarm": 0.0008,
+              "find_phone": 0.0008,
+              "send_message": 0.0006,
+              "set_reminder": 0.0007,
+              "get_agenda": 0.0007,
+              "delete_reminder": 0.0006,
+              "save_note": 0.0131,
+              "update_note": 0.9698,
+              "get_notes": 0.0031,
+              "delete_note": 0.001,
+              "undo_note_change": 0.0009,
+              "weather": 0.0008,
+              "websearch": 0.0007,
+              "location": 0.0007,
+              "chat": 0.001,
+              "multi": 0.0007
+            },
+            "confidence": 0.9379,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 406
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:10+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: add carrots to my shopping list",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "shopping list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"shopping list\"",
+                "span": [121, 134],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.006692618296057525,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9420073608132943,
+                "log_probability": -0.05974219040945172,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "add carrots",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"add carrots\"",
+                "span": [103, 114],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00015843457904541236,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9316264706004147,
+                "log_probability": -0.07082332724894513,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9996645384165465,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9996645384165465,
+                "log_probability": -0.0003355178632773459,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              }
+            }
+          },
+          "ms": 617,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "update_note",
+          "in": {
+            "name": "update_note",
+            "args": { "find": "shopping list", "change": "add carrots" }
+          }
+        },
+        {
+          "stage": "notes",
+          "label": "find",
+          "in": { "note": "Groceries:\nmilk\neggs", "find": "shopping list" },
+          "out": { "matched": true }
+        }
+      ]
+    },
+    {
+      "id": "route-food-shop",
+      "title": "“put bread on my list for the food shop”",
+      "prompt": "put bread on my list for the food shop",
+      "reply": "",
+      "hash": "e750c686",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1129,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "update_note", "actual": "update_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "food" },
+          "actual": "list for the food shop",
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "change", "contains": "bread" },
+          "actual": "put bread on my list for the food shop",
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "referenceMatches", "expected": true, "actual": true, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs" },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs" }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:11+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: put bread on my list for the food shop",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:11+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: put bread on my list for the food shop",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "update_note",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0189,
+                  "update_note": 0.9681,
+                  "get_notes": 0.0033,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0006,
+                  "websearch": 0.0005,
+                  "location": 0.0004,
+                  "chat": 0.0006,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9346
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.005 },
+              "uses_prior": { "type": "noul", "noul": 0.0048 },
+              "needs_resolution": { "type": "noul", "noul": 0.031 },
+              "needs_context": { "type": "noul", "noul": 0.0114 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0032, "value": 0.0085, "news": 0.0129, "other": 0.9754 },
+                "confidence": 0.9356
+              },
+              "polar": { "type": "noul", "noul": 0.0029 }
+            }
+          },
+          "ms": 304,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9681,
+            "margin": 0.9674999999999999,
+            "lead": 0.9491999999999999,
+            "tool": "update_note",
+            "probabilities": {
+              "time": 0.0005,
+              "set_timer": 0.0004,
+              "set_alarm": 0.0004,
+              "get_timers": 0.0005,
+              "get_alarms": 0.0005,
+              "cancel_timer": 0.0004,
+              "cancel_alarm": 0.0005,
+              "find_phone": 0.0006,
+              "send_message": 0.0004,
+              "set_reminder": 0.0006,
+              "get_agenda": 0.0005,
+              "delete_reminder": 0.0004,
+              "save_note": 0.0189,
+              "update_note": 0.9681,
+              "get_notes": 0.0033,
+              "delete_note": 0.0007,
+              "undo_note_change": 0.0007,
+              "weather": 0.0006,
+              "websearch": 0.0005,
+              "location": 0.0004,
+              "chat": 0.0006,
+              "multi": 0.0005
+            },
+            "confidence": 0.9346,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 304
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:11+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: put bread on my list for the food shop",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "list for the food shop",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"list for the food shop\"",
+                "span": [119, 141],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.017982652421204712,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5774172474926704,
+                "log_probability": -0.5491901412387961,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "put bread on my list for the food shop",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 12,
+                "raw": "\"put bread on my list for the food shop\"",
+                "span": [103, 141],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0024725581783580468,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.531466762313586,
+                "log_probability": -0.6321146187838167,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9995693631612472,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9995693631612472,
+                "log_probability": -0.00043072958942502737,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 262
+              }
+            }
+          },
+          "ms": 824,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "update_note",
+          "in": {
+            "name": "update_note",
+            "args": { "find": "list for the food shop", "change": "put bread on my list for the food shop" }
+          }
+        },
+        {
+          "stage": "notes",
+          "label": "find",
+          "in": { "note": "Groceries:\nmilk\neggs", "find": "list for the food shop" },
+          "out": { "matched": true }
+        }
+      ]
+    },
+    {
+      "id": "route-weird-car-question",
+      "title": "“what did I write about the car thing?”",
+      "prompt": "what did I write about the car thing?",
+      "reply": "",
+      "hash": "23193e6c",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1121,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "get_notes", "actual": "get_notes", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "car" },
+          "actual": "the car thing",
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "referenceMatches", "expected": true, "actual": true, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Car service: oil change Friday" },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Car service: oil change Friday" }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:12+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: what did I write about the car thing?",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:12+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: what did I write about the car thing?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "get_notes",
+                "probabilities": {
+                  "time": 0.0009,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0009,
+                  "cancel_timer": 0.0008,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0009,
+                  "send_message": 0.0009,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.0017,
+                  "delete_reminder": 0.0009,
+                  "save_note": 0.0013,
+                  "update_note": 0.0015,
+                  "get_notes": 0.9637,
+                  "delete_note": 0.0039,
+                  "undo_note_change": 0.0012,
+                  "weather": 0.0011,
+                  "websearch": 0.0009,
+                  "location": 0.0008,
+                  "chat": 0.0138,
+                  "multi": 0.0012
+                },
+                "confidence": 0.9255
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0862 },
+              "uses_prior": { "type": "noul", "noul": 0.0636 },
+              "needs_resolution": { "type": "noul", "noul": 0.209 },
+              "needs_context": { "type": "noul", "noul": 0.1129 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0046, "value": 0.4838, "news": 0.1171, "other": 0.3945 },
+                "confidence": 0.2045
+              },
+              "polar": { "type": "noul", "noul": 0.0097 }
+            }
+          },
+          "ms": 303,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9637,
+            "margin": 0.9499,
+            "lead": 0.9598,
+            "tool": "get_notes",
+            "probabilities": {
+              "time": 0.0009,
+              "set_timer": 0.0006,
+              "set_alarm": 0.0006,
+              "get_timers": 0.0007,
+              "get_alarms": 0.0009,
+              "cancel_timer": 0.0008,
+              "cancel_alarm": 0.0009,
+              "find_phone": 0.0009,
+              "send_message": 0.0009,
+              "set_reminder": 0.0008,
+              "get_agenda": 0.0017,
+              "delete_reminder": 0.0009,
+              "save_note": 0.0013,
+              "update_note": 0.0015,
+              "get_notes": 0.9637,
+              "delete_note": 0.0039,
+              "undo_note_change": 0.0012,
+              "weather": 0.0011,
+              "websearch": 0.0009,
+              "location": 0.0008,
+              "chat": 0.0138,
+              "multi": 0.0012
+            },
+            "confidence": 0.9255,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "value",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 303
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:12+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: what did I write about the car thing?",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "the car thing",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"the car thing\"",
+                "span": [126, 139],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0009108889447534479,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7980641191473365,
+                "log_probability": -0.2255663349515089,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "latest": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9808251358824076,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9808251358824076,
+                "log_probability": -0.019361086189746857,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 239
+              }
+            }
+          },
+          "ms": 817,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "get_notes",
+          "in": {
+            "name": "get_notes",
+            "args": { "find": "the car thing" }
+          }
+        },
+        {
+          "stage": "notes",
+          "label": "find",
+          "in": { "note": "Car service: oil change Friday", "find": "the car thing" },
+          "out": { "matched": true }
+        }
+      ]
+    },
+    {
+      "id": "route-weird-delete-trip",
+      "title": "“delete the note about the trip”",
+      "prompt": "delete the note about the trip",
+      "reply": "",
+      "hash": "45b82efb",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 725,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "delete_note", "actual": "delete_note", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "trip" },
+          "actual": "the trip",
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "referenceMatches", "expected": true, "actual": true, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Trip packing list:\npassport\ncharger" },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Trip packing list:\npassport\ncharger" }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:13+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: delete the note about the trip",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:13+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: delete the note about the trip",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "delete_note",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0047,
+                  "save_note": 0.0007,
+                  "update_note": 0.0023,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.9814,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0007,
+                  "websearch": 0.0006,
+                  "location": 0.0005,
+                  "chat": 0.0008,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9615
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.004 },
+              "uses_prior": { "type": "noul", "noul": 0.0168 },
+              "needs_resolution": { "type": "noul", "noul": 0.0767 },
+              "needs_context": { "type": "noul", "noul": 0.0411 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0062, "value": 0.0146, "news": 0.018, "other": 0.9612 },
+                "confidence": 0.8994
+              },
+              "polar": { "type": "noul", "noul": 0.0035 }
+            }
+          },
+          "ms": 308,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9814,
+            "margin": 0.9806,
+            "lead": 0.9767,
+            "tool": "delete_note",
+            "probabilities": {
+              "time": 0.0005,
+              "set_timer": 0.0005,
+              "set_alarm": 0.0005,
+              "get_timers": 0.0005,
+              "get_alarms": 0.0005,
+              "cancel_timer": 0.0006,
+              "cancel_alarm": 0.0007,
+              "find_phone": 0.0006,
+              "send_message": 0.0005,
+              "set_reminder": 0.0006,
+              "get_agenda": 0.0005,
+              "delete_reminder": 0.0047,
+              "save_note": 0.0007,
+              "update_note": 0.0023,
+              "get_notes": 0.0008,
+              "delete_note": 0.9814,
+              "undo_note_change": 0.0008,
+              "weather": 0.0007,
+              "websearch": 0.0006,
+              "location": 0.0005,
+              "chat": 0.0008,
+              "multi": 0.0007
+            },
+            "confidence": 0.9615,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 308
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:13+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: delete the note about the trip",
+            "fields": ["find"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "the trip",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"the trip\"",
+                "span": [125, 133],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0013245281836167726,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6371711908020463,
+                "log_probability": -0.4507169141434133,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 416,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "delete_note",
+          "in": {
+            "name": "delete_note",
+            "args": { "find": "the trip" }
+          }
+        },
+        {
+          "stage": "notes",
+          "label": "find",
+          "in": { "note": "Trip packing list:\npassport\ncharger", "find": "the trip" },
+          "out": { "matched": true }
+        }
+      ]
+    },
+    {
+      "id": "route-weird-undo-car",
+      "title": "“undo what you just did to the car note”",
+      "prompt": "undo what you just did to the car note",
+      "reply": "",
+      "hash": "2613cf03",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 812,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "undo_note_change", "actual": "undo_note_change", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": [],
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        {
+          "check": "expectArgs",
+          "expected": { "field": "find", "contains": "car" },
+          "actual": "car",
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "referenceMatches", "expected": true, "actual": true, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Car service: oil change Friday" },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Car service: oil change Friday" }
+        },
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:14+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: undo what you just did to the car note",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:14+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: undo what you just did to the car note",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "undo_note_change",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.0003,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.001,
+                  "save_note": 0.0007,
+                  "update_note": 0.0037,
+                  "get_notes": 0.0009,
+                  "delete_note": 0.0159,
+                  "undo_note_change": 0.9677,
+                  "weather": 0.0005,
+                  "websearch": 0.0004,
+                  "location": 0.0004,
+                  "chat": 0.0032,
+                  "multi": 0.0004
+                },
+                "confidence": 0.9337
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.008 },
+              "uses_prior": { "type": "noul", "noul": 0.618 },
+              "needs_resolution": { "type": "noul", "noul": 0.5642 },
+              "needs_context": { "type": "noul", "noul": 0.4943 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0126, "value": 0.037, "news": 0.0608, "other": 0.8896 },
+                "confidence": 0.7289
+              },
+              "polar": { "type": "noul", "noul": 0.0083 }
+            }
+          },
+          "ms": 404,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9677,
+            "margin": 0.9645,
+            "lead": 0.9518,
+            "tool": "undo_note_change",
+            "probabilities": {
+              "time": 0.0004,
+              "set_timer": 0.0003,
+              "set_alarm": 0.0003,
+              "get_timers": 0.0004,
+              "get_alarms": 0.0004,
+              "cancel_timer": 0.0007,
+              "cancel_alarm": 0.0007,
+              "find_phone": 0.0004,
+              "send_message": 0.0004,
+              "set_reminder": 0.0007,
+              "get_agenda": 0.0005,
+              "delete_reminder": 0.001,
+              "save_note": 0.0007,
+              "update_note": 0.0037,
+              "get_notes": 0.0009,
+              "delete_note": 0.0159,
+              "undo_note_change": 0.9677,
+              "weather": 0.0005,
+              "websearch": 0.0004,
+              "location": 0.0004,
+              "chat": 0.0032,
+              "multi": 0.0004
+            },
+            "confidence": 0.9337,
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "needed": true,
+            "needsResolution": true,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 404
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:14+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: undo what you just did to the car note",
+            "fields": ["find"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "car",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"car\"",
+                "span": [133, 136],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.2226909084942787,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6846187564358179,
+                "log_probability": -0.3788931556046009,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 406,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "undo_note_change",
+          "in": {
+            "name": "undo_note_change",
+            "args": { "find": "car" }
+          }
+        },
+        {
+          "stage": "notes",
+          "label": "find",
+          "in": { "note": "Car service: oil change Friday", "find": "car" },
+          "out": { "matched": true }
+        }
+      ]
+    },
+    {
+      "id": "route-weird-remember-plants",
+      "title": "“remember to water the plants”",
+      "prompt": "remember to water the plants",
+      "reply": "",
+      "hash": "bf4d9e7b",
+      "verdict": "fail",
+      "cause": "routing",
+      "ms": 307,
+      "checks": [
+        { "check": "expectKind", "expected": "tool", "actual": "tool", "ok": true },
+        { "check": "expectTool", "expected": "save_note", "actual": "set_reminder", "ok": false }
+      ],
+      "chain": [
+        {
+          "stage": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:14+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remember to water the plants",
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          }
+        },
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:23:14+08:00\nPreferred units: automatic\nLocation available: no\n\nUser: remember to water the plants",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_reminder",
+                "probabilities": {
+                  "time": 0.0002,
+                  "set_timer": 0.0002,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0003,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0002,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.0002,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.6115,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.3819,
+                  "update_note": 0.0007,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0002,
+                  "location": 0.0002,
+                  "chat": 0.001,
+                  "multi": 0.0002
+                },
+                "confidence": 0.4969
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0156 },
+              "uses_prior": { "type": "noul", "noul": 0.004 },
+              "needs_resolution": { "type": "noul", "noul": 0.0094 },
+              "needs_context": { "type": "noul", "noul": 0.0051 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0239, "value": 0.0216, "news": 0.0101, "other": 0.9444 },
+                "confidence": 0.8574
+              },
+              "polar": { "type": "noul", "noul": 0.0038 }
+            }
+          },
+          "ms": 307,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.6115,
+            "margin": 0.6105,
+            "lead": 0.22960000000000003,
+            "tool": "set_reminder",
+            "probabilities": {
+              "time": 0.0002,
+              "set_timer": 0.0002,
+              "set_alarm": 0.0003,
+              "get_timers": 0.0003,
+              "get_alarms": 0.0004,
+              "cancel_timer": 0.0002,
+              "cancel_alarm": 0.0003,
+              "find_phone": 0.0002,
+              "send_message": 0.0003,
+              "set_reminder": 0.6115,
+              "get_agenda": 0.0003,
+              "delete_reminder": 0.0004,
+              "save_note": 0.3819,
+              "update_note": 0.0007,
+              "get_notes": 0.0003,
+              "delete_note": 0.0003,
+              "undo_note_change": 0.0003,
+              "weather": 0.0003,
+              "websearch": 0.0002,
+              "location": 0.0002,
+              "chat": 0.001,
+              "multi": 0.0002
+            },
+            "confidence": 0.4969,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          },
+          "ms": 307
+        }
+      ]
+    }
+  ]
+}

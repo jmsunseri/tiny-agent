@@ -1,0 +1,119 @@
+{
+  "version": "0.5.1",
+  "commit": "4fe0986",
+  "dirty": true,
+  "startedAt": "2026-12-13T12:15:02.947Z",
+  "finishedAt": "2026-12-13T12:28:44.333Z",
+  "evals": [
+    {
+      "id": "weather",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:17:24.311Z"
+    },
+    {
+      "id": "timer",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:18:07.633Z"
+    },
+    {
+      "id": "messages",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:18:21.251Z"
+    },
+    {
+      "id": "smart-home",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:19:04.689Z"
+    },
+    {
+      "id": "agenda",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:19:33.770Z"
+    },
+    {
+      "id": "directions",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:19:53.006Z"
+    },
+    {
+      "id": "nearby",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:20:13.943Z"
+    },
+    {
+      "id": "events",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:20:49.136Z"
+    },
+    {
+      "id": "find-phone",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:20:53.320Z"
+    },
+    {
+      "id": "calc",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:21:51.058Z"
+    },
+    {
+      "id": "notes-cleanup",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:22:16.738Z"
+    },
+    {
+      "id": "notes-edit",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:22:58.557Z"
+    },
+    {
+      "id": "notes-routing",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:23:15.343Z"
+    },
+    {
+      "id": "notes-conversations",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:24:11.367Z"
+    },
+    {
+      "id": "notes-i18n",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:24:27.419Z"
+    },
+    {
+      "id": "web-questions",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:25:19.446Z"
+    },
+    {
+      "id": "web-followups",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:26:00.928Z"
+    },
+    {
+      "id": "web-chains",
+      "exitCode": 1,
+      "finishedAt": "2026-12-13T12:27:58.733Z"
+    },
+    {
+      "id": "multi",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:28:00.155Z"
+    },
+    {
+      "id": "context",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:28:36.444Z"
+    },
+    {
+      "id": "routing",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:28:39.930Z"
+    },
+    {
+      "id": "preflight",
+      "exitCode": 0,
+      "finishedAt": "2026-12-13T12:28:44.326Z"
+    }
+  ]
+}

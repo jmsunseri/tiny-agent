@@ -16,8 +16,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { OUT_DIR, REPO_ROOT } from './config.mjs';
-import { writeJsonReport } from './reports.mjs';
+import { OUT_DIR } from './config.mjs';
+import { EVAL_DIR, stringify, writeAtomic } from './result.mjs';
+import { writeIndex } from './bench-index.mjs';
 
 const require = createRequire(import.meta.url);
 const registry = require('../../src/pkjs/agent/models.js');
@@ -202,11 +203,11 @@ async function main() {
         row.inRegistry &&
         (row.deprecated || (!row.free && row.registryPaid === false)));
 
-    const catalogReportPath = path.join(OUT_DIR, 'catalog-report.json');
-    writeJsonReport(catalogReportPath, {
+    const catalogReportPath = path.join(EVAL_DIR, 'catalog.json');
+    writeAtomic(catalogReportPath, stringify({
         generatedAt: new Date().toISOString(),
         catalogUrl: CATALOG_URL,
-        rows: rows,
+        models: rows,
         newCandidates: newCandidates,
         attention: attention,
         rejected: Array.from(rejected.values()),
@@ -215,7 +216,8 @@ async function main() {
             label: model.label,
             paid: !!model.paid,
         })),
-    });
+    }) + '\n');
+    writeIndex();
 
     const rankOf = state => ({ new: 0, registry: 1, 'registry paid': 1, deprecated: 2, 'paid-only': 2, rejected: 3, free: 4 })[state];
     const stateOf = row => {
@@ -291,7 +293,7 @@ async function main() {
     }
 
     console.log('');
-    console.log('report: ' + catalogReportPath);
+    console.log('catalog: ' + catalogReportPath);
     console.log('Prices are per million tokens from each model page; free means the standard ' +
         'Workers Free tier, paid means the paid-plan notice is on the page.');
 }

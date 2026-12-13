@@ -8,33 +8,30 @@
  * Both are asked in English about the user's own words, so this eval feeds real
  * requests in a few languages and checks the answers, without running a turn.
  *
- * Usage:
- *   npm run eval:notes:i18n
- *   npm run eval:notes:i18n -- --only=clear-zh,scope-ja-all
- *   npm run eval:notes:i18n -- --dry
- *   npm run eval:notes:i18n -- --strict
- *   npm run eval:notes:i18n -- --config=<path>
+ * Writes docs/eval/results/notes-i18n.json.
  *
- * Exit codes:
- *   0  every case matched, or --strict was not set
- *   1  --strict and a case failed
+ * Usage:
+ *   npm run eval -- notes-i18n
+ *   npm run eval -- notes-i18n --only=clear-zh,scope-ja-all   # check only
+ *   npm run eval -- notes-i18n --dry
+ *   npm run eval -- notes-i18n --config=<path>
  */
 
 import { createRequire } from 'node:module';
-import path from 'node:path';
-import { loadCredentials, ensureOutDir, OUT_DIR } from './config.mjs';
-import { argValue, clayFromCreds, installEvalRuntime, makeSelected } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
+import { loadCredentials } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-
-
+const EVAL_ID = argValue('eval', 'notes-i18n');
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
-const { creds, source } = loadCredentials(argValue('config', null));
+const { creds } = loadCredentials(argValue('config', null));
 
 const clay = clayFromCreds(creds);
 installEvalRuntime({
@@ -45,6 +42,7 @@ installEvalRuntime({
 
 const extract = require('../../src/pkjs/agent/extract.js');
 const notesTools = require('../../src/pkjs/agent/tools/notes.js');
+const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 
 /**
  * clear — does Clairic see "empty the list, keep the note"? A yes that should
@@ -97,64 +95,19 @@ const CASES = [
     { id: 'scope-es-one', kind: 'scope', lang: 'es', prompt: 'borra mi nota del súper', expect: false },
 ];
 
+// The prompt alone is the title everywhere except where two cases send the
+// same words to different questions; there the title says which question.
+const TITLES = {
+    'clear-ja-delete': '“買い物リストを削除して” → clear stays off: deleting the list is not emptying it',
+    'scope-ja-one': '“買い物リストを削除して” → delete one note, not every note',
+};
+
 const selected = makeSelected(ONLY);
-
-function call(fn) {
-    return new Promise(resolve => fn((err, value) => resolve({ err, value })));
-}
-
-async function runCaseWithProbability(item) {
-    if (item.kind === 'clear' || item.kind === 'latest') {
-        const state = 'User: ' + item.prompt;
-        const tool = item.kind === 'clear' ? notesTools.updateNote : notesTools.getNotes;
-        const { err, value } = await call(callback => extract.run(tool, state, callback));
-        const args = (value && value.args) || {};
-        const answers = (value && value.answers) || {};
-        if (item.kind === 'latest') {
-            return {
-                got: !!String(args.latest || '').trim(),
-                probability: null,
-                detail: 'find ' + JSON.stringify(args.find || null) +
-                    ', latest ' + JSON.stringify(args.latest || null),
-                err: err ? (err.message || String(err)) : null,
-            };
-        }
-        const answer = answers.clear;
-        return {
-            got: !!args.clear,
-            probability: null,
-            detail: answer ?
-                'confidence ' + (answer.confidence == null ? 'n/a' : Number(answer.confidence).toFixed(2)) +
-                ', p_null ' + (answer.p_null == null ? 'n/a' : Number(answer.p_null).toFixed(2)) +
-                ', span ' + JSON.stringify(answer.value) :
-                'field empty',
-            err: err ? (err.message || String(err)) : null,
-        };
-    }
-    const answer = await new Promise(resolve => {
-        notesTools.deleteScope(item.prompt, null, function(all, probability) {
-            resolve({ all: all, probability: probability });
-        });
-    });
-    return {
-        got: !!answer.all,
-        probability: typeof answer.probability === 'number' ? answer.probability : null,
-        detail: typeof answer.probability === 'number' ?
-            'noul ' + answer.probability.toFixed(2) + ' (bar ' + notesTools.DELETE_ALL_THRESHOLD.toFixed(2) + ')' :
-            'no answer from Clef',
-        err: typeof answer.probability === 'number' ? null : 'no noul'
-    };
-}
-
 const cases = selected(CASES);
 if (!cases.length) {
     console.error('ERROR: no matching cases for --only=' + ONLY);
     process.exit(1);
 }
-
-console.log('credentials: ' + source);
-console.log('model context: ' + (creds.model || 'free default') +
-    ' | delete-all bar: ' + notesTools.DELETE_ALL_THRESHOLD.toFixed(2));
 
 if (DRY) {
     for (const item of cases) {
@@ -163,56 +116,143 @@ if (DRY) {
     process.exit(0);
 }
 
-ensureOutDir();
-const rows = [];
-let failures = 0;
-for (const item of cases) {
-    const run = await runCaseWithProbability(item);
-    const ok = run.err ? false : run.got === item.expect;
-    if (!ok)
-        failures++;
-    rows.push({
-        id: item.id,
-        lang: item.lang,
-        kind: item.kind,
-        prompt: item.prompt,
-        expect: item.expect,
-        got: run.got,
-        probability: run.probability,
-        detail: run.detail,
-        error: run.err,
-        ok: ok,
+// The case being recorded right now. The model wrappers run inside the awaited
+// flow, so exactly one case is active at a time. modelError keeps the failure
+// deleteScope swallows so the case can still be reported as an error.
+let active = null;
+let modelError = null;
+
+const baseClef = cloudflare.clef;
+const baseClairic = cloudflare.clairic;
+
+cloudflare.clef = function(state, questions, callback) {
+    const started = performance.now();
+    const label = questions && questions.all_notes ? 'delete-scope' : 'clef';
+    callWithRetry(() => run(cb => baseClef(state, questions, cb))).then(outcome => {
+        if (outcome.err) {
+            modelError = outcome.err;
+        }
+        if (active) {
+            active.step('clef', {
+                label,
+                in: { state, questions: Object.keys(questions || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
     });
-    console.log('  ' + (ok ? 'ok  ' : 'FAIL') + '  ' + item.id.padEnd(16) +
-        ' expect ' + (item.expect ? 'yes' : 'no ') +
-        ' got ' + (run.got ? 'yes' : 'no ') + '  ' + run.detail + '  ' + JSON.stringify(item.prompt));
-}
-
-const byLanguage = {};
-for (const row of rows) {
-    const bucket = byLanguage[row.lang] = byLanguage[row.lang] || { passed: 0, total: 0 };
-    bucket.total++;
-    if (row.ok)
-        bucket.passed++;
-}
-
-console.log('\n' + (rows.length - failures) + '/' + rows.length + ' cases matched');
-for (const lang of Object.keys(byLanguage)) {
-    console.log('  ' + lang + ': ' + byLanguage[lang].passed + '/' + byLanguage[lang].total);
-}
-
-const report = {
-    startedAt: new Date().toISOString(),
-    model: creds.model || null,
-    threshold: notesTools.DELETE_ALL_THRESHOLD,
-    failures: failures,
-    byLanguage: byLanguage,
-    rows: rows,
 };
-const written = writeJsonReport(path.join(OUT_DIR, 'notes-i18n.json'), report);
-console.log('\nreport: ' + written.file);
 
-if (STRICT && failures) {
-    console.error('\nSTRICT: ' + failures + ' case(s) failed');
-    process.exit(1);
+cloudflare.clairic = function(state, fields, referenceDate, callback) {
+    const started = performance.now();
+    callWithRetry(() => run(cb => baseClairic(state, fields, referenceDate, cb))).then(outcome => {
+        if (outcome.err) {
+            modelError = outcome.err;
+        }
+        if (active) {
+            active.step('clairic', {
+                label: 'extract',
+                in: { state, fields: Object.keys(fields || {}), referenceDate },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
+    });
+};
+
+async function runExtraction(item, rec) {
+    const tool = item.kind === 'clear' ? notesTools.updateNote : notesTools.getNotes;
+    const state = 'User: ' + item.prompt;
+    const extracted = await run(callback => extract.run(tool, state, callback));
+    if (extracted.err) {
+        rec.error(errorInfo(extracted.err).message, errorCause(extracted.err));
+        return;
+    }
+    const value = extracted.value || {};
+    const args = value.args || {};
+    rec.step('notes', {
+        label: tool.name,
+        out: { args, issues: value.issues || [] },
+    });
+    if (item.kind === 'latest') {
+        const got = !!String(args.latest || '').trim();
+        rec.check('expectLatest', item.expect, got, got === item.expect, 'extraction');
+        return;
+    }
+    const got = !!args.clear;
+    rec.check('expectClear', item.expect, got, got === item.expect, 'extraction');
 }
+
+async function runScope(item, rec) {
+    const answer = await new Promise(resolve => {
+        notesTools.deleteScope(item.prompt, null, function(all, probability) {
+            resolve({ all: all, probability: probability });
+        });
+    });
+    const probability = typeof answer.probability === 'number' ? answer.probability : null;
+    rec.step('notes', {
+        label: 'delete_note',
+        out: {
+            all: !!answer.all,
+            probability,
+            bar: notesTools.DELETE_ALL_THRESHOLD,
+        },
+    });
+    if (probability === null) {
+        // deleteScope answers "no" when Clef gives no probability, so the
+        // failure only exists on the recorded step.
+        if (modelError) {
+            rec.error(errorInfo(modelError).message, errorCause(modelError));
+        } else {
+            rec.error('Clef returned no all_notes probability', 'app');
+        }
+        return;
+    }
+    const got = !!answer.all;
+    rec.check('expectDeleteAll', item.expect, got, got === item.expect, 'routing');
+}
+
+const startedAt = new Date().toISOString();
+const records = [];
+
+for (const item of cases) {
+    const started = performance.now();
+    const rec = beginCase(item, {
+        prompt: item.prompt,
+        title: TITLES[item.id],
+        fixture: {
+            kind: item.kind,
+            lang: item.lang,
+            notes: [],
+            runsTurn: false,
+            note: 'no notes are seeded and no turn runs: the tool is asked for its arguments only',
+        },
+    });
+    active = rec;
+    modelError = null;
+
+    if (item.kind === 'clear' || item.kind === 'latest') {
+        await runExtraction(item, rec);
+    } else {
+        await runScope(item, rec);
+    }
+
+    rec.end({ ms: performance.now() - started });
+    active = null;
+    records.push(rec);
+}
+
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases: records,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL },
+    only: ONLY,
+    secrets: secretsFrom(creds),
+});
+process.exit(exitCode);

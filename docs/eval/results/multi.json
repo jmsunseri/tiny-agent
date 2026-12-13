@@ -1,0 +1,206 @@
+{
+  "eval": "multi",
+  "command": "npm run eval -- multi",
+  "startedAt": "2026-12-13T12:27:59.064Z",
+  "finishedAt": "2026-12-13T12:28:00.066Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "chat": "@cf/google/gemma-4-26b-a4b-it", "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "multi-timer-weather",
+      "title": "“Set a timer for 10 minutes and tell me the weather in Paris.” → multi: set_timer + weather",
+      "prompt": "Set a timer for 10 minutes and tell me the weather in Paris.",
+      "reply": "One thing at a time.",
+      "hash": "c938d9e8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 624,
+      "checks": [],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:27 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Set a timer for 10 minutes and tell me the weather in Paris.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "multi",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0119,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0005,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0005,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0074,
+                  "websearch": 0.0007,
+                  "location": 0.0007,
+                  "chat": 0.0012,
+                  "multi": 0.9694
+                },
+                "confidence": 0.9372
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0117 },
+              "uses_prior": { "type": "noul", "noul": 0.0044 },
+              "needs_resolution": { "type": "noul", "noul": 0.0091 },
+              "needs_context": { "type": "noul", "noul": 0.0063 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0326, "value": 0.5426, "news": 0.0599, "other": 0.3649 },
+                "confidence": 0.243
+              },
+              "polar": { "type": "noul", "noul": 0.0073 }
+            }
+          },
+          "ms": 617,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "One thing at a time.", "attribution": "" },
+          "ms": 623
+        }
+      ]
+    },
+    {
+      "id": "multi-note-timer",
+      "title": "“Add milk to my grocery list and set a timer for 10 minutes.” → multi: update_note + set_timer",
+      "prompt": "Add milk to my grocery list and set a timer for 10 minutes.",
+      "reply": "Hmm, one at a time.",
+      "hash": "8a8c5681",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 372,
+      "checks": [],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:27 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Add milk to my grocery list and set a timer for 10 minutes.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "multi",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0019,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0003,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.005,
+                  "update_note": 0.4079,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0005,
+                  "websearch": 0.0003,
+                  "location": 0.0003,
+                  "chat": 0.0004,
+                  "multi": 0.5789
+                },
+                "confidence": 0.4778
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0092 },
+              "uses_prior": { "type": "noul", "noul": 0.0077 },
+              "needs_resolution": { "type": "noul", "noul": 0.0362 },
+              "needs_context": { "type": "noul", "noul": 0.0132 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0645, "value": 0.0527, "news": 0.0166, "other": 0.8662 },
+                "confidence": 0.6766
+              },
+              "polar": { "type": "noul", "noul": 0.0042 }
+            }
+          },
+          "ms": 370,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "Hmm, one at a time.", "attribution": "" },
+          "ms": 372
+        }
+      ]
+    }
+  ]
+}

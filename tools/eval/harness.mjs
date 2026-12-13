@@ -16,6 +16,8 @@
  * would need worker processes per case, not Promise.all.
  */
 
+import { installFreeze } from './freeze.mjs';
+
 export const argv = process.argv.slice(2);
 
 export function argValue(name, fallback, args = argv) {
@@ -177,6 +179,9 @@ export function installEvalRuntime({ clay, seed = {}, persistent = false, reseed
     const store = installLocalStorage(clay, { seed, persistent, reseedOnClear });
     installXMLHttpRequest();
     installPebble(pebbleExtra);
+    // Recording or replaying external inputs happens at the fetch boundary,
+    // so every runner gets it without knowing about it.
+    installFreeze();
     if (quiet) {
         quietAgentLog();
     }

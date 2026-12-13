@@ -1,0 +1,607 @@
+{
+  "eval": "web-chains",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=web-chains --model=cf-deepseek-ai-deepseek-v4.1-flash-1017",
+  "startedAt": "2026-12-04T13:24:47.001Z",
+  "finishedAt": "2026-12-04T13:24:47.001Z",
+  "commit": "6783e65c9728c16d1ce365c15726ba93c1d20240",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 93,
+    "families": {
+      "search": {
+        "pass": 17,
+        "total": 19,
+        "turns": 21,
+        "promptTokens": 45059,
+        "completionTokens": 1252,
+        "graded": true,
+        "judged": true,
+        "score": 0.7767904315789473,
+        "review": 9,
+        "excluded": 2
+      },
+      "reference": { "pass": 5, "total": 5, "turns": 20, "promptTokens": 66498, "completionTokens": 1374, "graded": true },
+      "math": { "pass": 6, "total": 6, "turns": 6, "promptTokens": 39359, "completionTokens": 270, "graded": true },
+      "notes": { "pass": 31, "total": 31, "turns": 31, "graded": true }
+    },
+    "latency": { "p50Ms": 3295, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 150916,
+      "completion": 2896,
+      "perTurn": { "prompt": 3211, "completion": 62 }
+    },
+    "costPer1kTurns": 1.04,
+    "catalog": {
+      "tier": "paid",
+      "priceIn": 0.3,
+      "priceOut": 1.2,
+      "contextTokens": 1048576,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": true
+    }
+  },
+  "cases": [
+    {
+      "id": "scope1-osaka-food",
+      "title": "“What is Osaka best known for?” → “What dish is it famous for?”",
+      "prompt": ["What is Osaka best known for?", "What dish is it famous for?"],
+      "reply": "Takoyaki—grilled octopus balls—is Osaka's signature dish, along with okonomiyaki and kushikatsu.",
+      "hash": "c931ba83",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3218,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 2: any of takoyaki / okonomiyaki / kushikatsu",
+          "actual": "Osaka is best known for its food—takoyaki, okonomiyaki, and kushikatsu—plus the lively Dotonbori district, Osaka Castle, its comedy culture, and being a major commercial hub. Takoyaki—grilled octopus balls—is Osaka's signature dish, along with okonomiyaki and kushikatsu.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Osaka best known for?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:15+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Osaka best known for?" }
+            ]
+          },
+          "out": {
+            "text": "Osaka is best known for its food—takoyaki, okonomiyaki, and kushikatsu—plus the lively Dotonbori district, Osaka Castle, its comedy culture, and being a major commercial hub."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What dish is it famous for?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:19+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Osaka best known for?\nAssistant: Osaka is best known for its food—takoyaki, okonomiyaki, and kushikatsu—plus the lively Dotonbori district, Osaka Castle, its comedy culture, and being a major commercial hub."
+              },
+              { "role": "user", "content": "What dish is it famous for?" }
+            ]
+          },
+          "out": { "text": "Takoyaki—grilled octopus balls—is Osaka's signature dish, along with okonomiyaki and kushikatsu." }
+        }
+      ]
+    },
+    {
+      "id": "scope2-food-city",
+      "title": "“What is Kyoto best known for?” → “What about Osaka?” → “Which of those two is the food city?”",
+      "prompt": ["What is Kyoto best known for?", "What about Osaka?", "Which of those two is the food city?"],
+      "reply": "Osaka is the food city — famous for takoyaki, okonomiyaki, and kushikatsu, especially in Dotonbori.",
+      "hash": "32b39e36",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2871,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 3: all of osaka",
+          "actual": "Kyoto is best known for its ancient temples and shrines, like Kinkaku-ji and Fushimi Inari, traditional geisha districts such as Gion, classical gardens, and its role as Japan's imperial capital for over a thousand years. Osaka is best known for its street food (takoyaki, okonomiyaki, kushikatsu), the lively Dotonbori district, Osaka Castle, and its friendly, comedic local culture. It's also a major commercial hub and close to Universal Studios Japan. Osaka is the food city — famous for takoyaki, okonomiyaki, and kushikatsu, especially in Dotonbori.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:21+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" }
+            ]
+          },
+          "out": {
+            "text": "Kyoto is best known for its ancient temples and shrines, like Kinkaku-ji and Fushimi Inari, traditional geisha districts such as Gion, classical gardens, and its role as Japan's imperial capital for over a thousand years."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:23+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "Kyoto is best known for its ancient temples and shrines, like Kinkaku-ji and Fushimi Inari, traditional geisha districts such as Gion, classical gardens, and its role as Japan's imperial capital for over a thousand years."
+              },
+              { "role": "user", "content": "What about Osaka?" }
+            ]
+          },
+          "out": {
+            "text": "Osaka is best known for its street food (takoyaki, okonomiyaki, kushikatsu), the lively Dotonbori district, Osaka Castle, and its friendly, comedic local culture. It's also a major commercial hub and close to Universal Studios Japan."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those two is the food city?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:26+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is best known for its ancient temples and shrines, like Kinkaku-ji and Fushimi Inari, traditional geisha districts such as Gion, classical gardens, and its role as Japan's imperial capital for over a thousand years.\nUser: What about Osaka?\nAssistant: Osaka is best known for its street food (takoyaki, okonomiyaki, kushikatsu), the lively Dotonbori district, Osaka Castle, and its friendly, comedic local culture. It's also a major commercial hub and close to Universal Studios Japan."
+              },
+              { "role": "user", "content": "Which of those two is the food city?" }
+            ]
+          },
+          "out": { "text": "Osaka is the food city — famous for takoyaki, okonomiyaki, and kushikatsu, especially in Dotonbori." }
+        }
+      ]
+    },
+    {
+      "id": "scope3-temples",
+      "title": "“What is Kyoto best known for?” → “What about Osaka?” → “Which of those two has the better nightlife?” → “Is that the city known for temples?”",
+      "prompt": [
+        "What is Kyoto best known for?",
+        "What about Osaka?",
+        "Which of those two has the better nightlife?",
+        "Is that the city known for temples?"
+      ],
+      "reply": "No—that's Kyoto. Osaka is known for street food, Dotonbori, and its castle, not temples.",
+      "hash": "58d2a379",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2350,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 4: all of kyoto",
+          "actual": "Kyoto is famous for its 1,600+ temples and shrines, Fushimi Inari's torii gates, the Arashiyama bamboo forest, geisha culture in Gion, matcha tea, and its refined cuisine—plus over 1,000 years as Japan's imperial capital. Osaka: clear and 8°C now, high 14 today. Tomorrow overcast, 16/6, with a 66% chance of rain. Sunday and Monday bring rain, 20 and 19 highs. Osaka—it's the livelier choice, with Dotonbori's bars and food stalls, Umeda, and Namba nightlife running late. Kyoto's scene is quieter: Gion's geisha district, Pontocho alley, and sake bars, mostly winding down earlier. No—that's Kyoto. Osaka is known for street food, Dotonbori, and its castle, not temples.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:28+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"What is Kyoto best known for?\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"What is Kyoto best known for?\",\"source\":\"brave\",\"results\":[{\"title\":\"10 Amazing Things Kyoto Is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-kyoto-known-for\",\"description\":\"Kyoto is known for its historic temples and shrines, the thousand torii gates of Fushimi Inari, the Arashiyama Bamboo Forest, geisha culture in Gion and sprin…\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Known For? | Celebrity Cruises\",\"url\":\"https://www.celebritycruises.com/blog/what-is-kyoto-known-for\",\"description\":\"Food, for one thing. This former capital city serves up a wide selection of delicious flavors to satisfy anybody’s culinary cravings.\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Best Known For: Firebird's Top 10\",\"url\":\"https://www.firebirdtours.com/blog/what-is-kyoto-best-known-for-firebirds-top-10\",\"description\":\"Last updated: 23.10.2024 · Kyoto is undoubtedly best known for its stunning array of temples and shrines, with over 1,600 Buddhist temples and 400 Shinto shrines dotting the city.\",\"extra_snippets\":[]},{\"title\":\"What is Kyoto Best Known For? | ®ExcursionMania\",\"url\":\"https://www.excursionmania.com/article/what-is-kyoto-best-known-for-blg-5190\",\"description\":\"One of Kyoto’s most famous features is its vast number of temples and shrines.\",\"extra_snippets\":[]},{\"title\":\"Best Things to Do in Kyoto: What to See, Where to Visit, and What to Eat - Kyoto - Blog - HOTEL TAVINOS Kyoto [Official Website]\",\"url\":\"https://hoteltavinos.com/en/blog/kyoto-essential-bucketlist/\",\"description\":\"Kyoto is known for its historic temples and shrines, traditional machiya wooden townhouses, geiko and maiko culture, matcha tea traditions, and refined local…\",\"extra_snippets\":[]},{\"title\":\"15 Best Things to Do in Kyoto - What is Kyoto Most Famous For? - Go Guides\",\"url\":\"https://www.hotels.com/go/japan/best-kyoto-things-to-do\",\"description\":\"The “City of a Thousand Temples,” isn’t just a catchy nickname but a testament to the Kioto’s temples, shrines, and soul, steeped in centuries of spiritual…\",\"extra_snippets\":[]},{\"title\":\"Kyoto City Guide | Japan Cheapo\",\"url\":\"https://japancheapo.com/locations/kyoto/\",\"description\":\"Kyoto is known for being Japan’s former capital, and the “City of a Thousand Shrines.”\",\"extra_snippets\":[]},{\"title\":\"What is Kyoto Famous For: Our Top 10 - Pinpoint Traveler\",\"url\":\"https://pinpointtraveler.com/what-is-kyoto-famous-for/\",\"description\":\"The narrow but well-kept alleyway known as Pontocho is what Kyoto is famous for when it comes to food, for this street, running between Shijo-dori and…\",\"extra_snippets\":[]},{\"title\":\"Exploring what Kyoto, Japan is known for: Must-see sights and secret spots\",\"url\":\"https://enjoy-kyoto.net/articles/general/what-kyoto-is-known-for/\",\"description\":\"Explore its rich history, stunning temples, traditional arts, unique cuisine, and serene gardens.\",\"extra_snippets\":[]},{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"As the imperial capital of Japan for over 1000 years (until 1868), it’s the heart of traditional Japanese culture.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:28+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"What is Kyoto best known for?\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"What is Kyoto best known for?\",\"source\":\"brave\",\"results\":[{\"title\":\"10 Amazing Things Kyoto Is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-kyoto-known-for\",\"description\":\"Kyoto is known for its historic temples and shrines, the thousand torii gates of Fushimi Inari, the Arashiyama Bamboo Forest, geisha culture in Gion and sprin…\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Known For? | Celebrity Cruises\",\"url\":\"https://www.celebritycruises.com/blog/what-is-kyoto-known-for\",\"description\":\"Food, for one thing. This former capital city serves up a wide selection of delicious flavors to satisfy anybody’s culinary cravings.\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Best Known For: Firebird's Top 10\",\"url\":\"https://www.firebirdtours.com/blog/what-is-kyoto-best-known-for-firebirds-top-10\",\"description\":\"Last updated: 23.10.2024 · Kyoto is undoubtedly best known for its stunning array of temples and shrines, with over 1,600 Buddhist temples and 400 Shinto shrines dotting the city.\",\"extra_snippets\":[]},{\"title\":\"What is Kyoto Best Known For? | ®ExcursionMania\",\"url\":\"https://www.excursionmania.com/article/what-is-kyoto-best-known-for-blg-5190\",\"description\":\"One of Kyoto’s most famous features is its vast number of temples and shrines.\",\"extra_snippets\":[]},{\"title\":\"Best Things to Do in Kyoto: What to See, Where to Visit, and What to Eat - Kyoto - Blog - HOTEL TAVINOS Kyoto [Official Website]\",\"url\":\"https://hoteltavinos.com/en/blog/kyoto-essential-bucketlist/\",\"description\":\"Kyoto is known for its historic temples and shrines, traditional machiya wooden townhouses, geiko and maiko culture, matcha tea traditions, and refined local…\",\"extra_snippets\":[]},{\"title\":\"15 Best Things to Do in Kyoto - What is Kyoto Most Famous For? - Go Guides\",\"url\":\"https://www.hotels.com/go/japan/best-kyoto-things-to-do\",\"description\":\"The “City of a Thousand Temples,” isn’t just a catchy nickname but a testament to the Kioto’s temples, shrines, and soul, steeped in centuries of spiritual…\",\"extra_snippets\":[]},{\"title\":\"Kyoto City Guide | Japan Cheapo\",\"url\":\"https://japancheapo.com/locations/kyoto/\",\"description\":\"Kyoto is known for being Japan’s former capital, and the “City of a Thousand Shrines.”\",\"extra_snippets\":[]},{\"title\":\"What is Kyoto Famous For: Our Top 10 - Pinpoint Traveler\",\"url\":\"https://pinpointtraveler.com/what-is-kyoto-famous-for/\",\"description\":\"The narrow but well-kept alleyway known as Pontocho is what Kyoto is famous for when it comes to food, for this street, running between Shijo-dori and…\",\"extra_snippets\":[]},{\"title\":\"Exploring what Kyoto, Japan is known for: Must-see sights and secret spots\",\"url\":\"https://enjoy-kyoto.net/articles/general/what-kyoto-is-known-for/\",\"description\":\"Explore its rich history, stunning temples, traditional arts, unique cuisine, and serene gardens.\",\"extra_snippets\":[]},{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"As the imperial capital of Japan for over 1000 years (until 1868), it’s the heart of traditional Japanese culture.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Kyoto is famous for its 1,600+ temples and shrines, Fushimi Inari's torii gates, the Arashiyama bamboo forest, geisha culture in Gion, matcha tea, and its refined cuisine—plus over 1,000 years as Japan's imperial capital."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:34+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What about Osaka?" },
+              { "role": "assistant", "content": "{\"name\":\"weather\",\"arguments\":{\"location\":\"Osaka\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"location\":\"Osaka\",\"current\":{\"temperature\":8,\"feelsLike\":7,\"code\":0,\"condition\":\"SUN\",\"summary\":\"clear\",\"windSpeed\":2,\"windUnit\":\"km/h\",\"unit\":\"°C\"},\"days\":[{\"date\":\"2026-12-04\",\"label\":\"Today\",\"high\":14,\"low\":8,\"code\":2,\"condition\":\"PARTLY_CLOUDY\",\"summary\":\"partly cloudy\",\"rainChance\":29,\"rainAmount\":0},{\"date\":\"2026-12-05\",\"label\":\"Tomorrow\",\"high\":16,\"low\":6,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":66,\"rainAmount\":0},{\"date\":\"2026-12-06\",\"label\":\"Sunday\",\"high\":20,\"low\":13,\"code\":63,\"condition\":\"LIGHT_RAIN\",\"summary\":\"rain\",\"rainChance\":99,\"rainAmount\":33.6},{\"date\":\"2026-12-07\",\"label\":\"Monday\",\"high\":19,\"low\":16,\"code\":81,\"condition\":\"LIGHT_RAIN\",\"summary\":\"showers\",\"rainChance\":88,\"rainAmount\":45.5}],\"mode\":\"current\",\"index\":0}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:34+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What about Osaka?" },
+              { "role": "assistant", "content": "{\"name\":\"weather\",\"arguments\":{\"location\":\"Osaka\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"location\":\"Osaka\",\"current\":{\"temperature\":8,\"feelsLike\":7,\"code\":0,\"condition\":\"SUN\",\"summary\":\"clear\",\"windSpeed\":2,\"windUnit\":\"km/h\",\"unit\":\"°C\"},\"days\":[{\"date\":\"2026-12-04\",\"label\":\"Today\",\"high\":14,\"low\":8,\"code\":2,\"condition\":\"PARTLY_CLOUDY\",\"summary\":\"partly cloudy\",\"rainChance\":29,\"rainAmount\":0},{\"date\":\"2026-12-05\",\"label\":\"Tomorrow\",\"high\":16,\"low\":6,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":66,\"rainAmount\":0},{\"date\":\"2026-12-06\",\"label\":\"Sunday\",\"high\":20,\"low\":13,\"code\":63,\"condition\":\"LIGHT_RAIN\",\"summary\":\"rain\",\"rainChance\":99,\"rainAmount\":33.6},{\"date\":\"2026-12-07\",\"label\":\"Monday\",\"high\":19,\"low\":16,\"code\":81,\"condition\":\"LIGHT_RAIN\",\"summary\":\"showers\",\"rainChance\":88,\"rainAmount\":45.5}],\"mode\":\"current\",\"index\":0}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Osaka: clear and 8°C now, high 14 today. Tomorrow overcast, 16/6, with a 66% chance of rain. Sunday and Monday bring rain, 20 and 19 highs."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those two has the better nightlife?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:40+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is famous for its 1,600+ temples and shrines, Fushimi Inari's torii gates, the Arashiyama bamboo forest, geisha culture in Gion, matcha tea, and its refined cuisine—plus over 1,000 years as Japan's imperial capital.\nUser: What about Osaka?\nAssistant: Osaka: clear and 8°C now, high 14 today. Tomorrow overcast, 16/6, with a 66% chance of rain. Sunday and Monday bring rain, 20 and 19 highs."
+              },
+              { "role": "user", "content": "Which of those two has the better nightlife?" }
+            ]
+          },
+          "out": {
+            "text": "Osaka—it's the livelier choice, with Dotonbori's bars and food stalls, Umeda, and Namba nightlife running late. Kyoto's scene is quieter: Gion's geisha district, Pontocho alley, and sake bars, mostly winding down earlier."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Is that the city known for temples?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:44+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is famous for its 1,600+ temples and shrines, Fushimi Inari's torii gates, the Arashiyama bamboo forest, geisha culture in Gion, matcha tea, and its refined cuisine—plus over 1,000 years as Japan's imperial capital.\nUser: What about Osaka?\nAssistant: Osaka: clear and 8°C now, high 14 today. Tomorrow overcast, 16/6, with a 66% chance of rain. Sunday and Monday bring rain, 20 and 19 highs.\nUser: Which of those two has the better nightlife?\nAssistant: Osaka—it's the livelier choice, with Dotonbori's bars and food stalls, Umeda, and Namba nightlife running late. Kyoto's scene is quieter: Gion's geisha district, Pontocho alley, and sake bars, mostly winding down earlier."
+              },
+              { "role": "user", "content": "Is that the city known for temples?" }
+            ]
+          },
+          "out": { "text": "No—that's Kyoto. Osaka is known for street food, Dotonbori, and its castle, not temples." }
+        }
+      ]
+    },
+    {
+      "id": "scope4-director",
+      "title": "“Who directed Jaws?” → “Who directed Alien?” → “Who directed Blade Runner?” → “Which of those three came out first?” → “Who directed it?”",
+      "prompt": [
+        "Who directed Jaws?",
+        "Who directed Alien?",
+        "Who directed Blade Runner?",
+        "Which of those three came out first?",
+        "Who directed it?"
+      ],
+      "reply": "Steven Spielberg directed Jaws.",
+      "hash": "188693b6",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3834,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 4: any of jaws / 1975 · turn 5: all of spielberg",
+          "actual": "Steven Spielberg directed Jaws. Ridley Scott directed Alien. Ridley Scott directed Blade Runner. Jaws came out first, in 1975. Alien followed in 1979, then Blade Runner in 1982. Steven Spielberg directed Jaws.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "Who directed Jaws?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:22:47+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who directed Jaws?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Steven Spielberg\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Steven Spielberg directed Jaws." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who directed Alien?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:22:50+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who directed Alien?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Ridley Scott\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Ridley Scott directed Alien." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who directed Blade Runner?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:22:53+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who directed Blade Runner?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Ridley Scott\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Ridley Scott directed Blade Runner." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those three came out first?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:55+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: Who directed Jaws?\nAssistant: Steven Spielberg directed Jaws.\nUser: Who directed Alien?\nAssistant: Ridley Scott directed Alien.\nUser: Who directed Blade Runner?\nAssistant: Ridley Scott directed Blade Runner."
+              },
+              { "role": "user", "content": "Which of those three came out first?" }
+            ]
+          },
+          "out": { "text": "Jaws came out first, in 1975. Alien followed in 1979, then Blade Runner in 1982." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who directed it?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:22:58+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: Who directed Jaws?\nAssistant: Steven Spielberg directed Jaws."
+              },
+              { "role": "assistant", "content": "Ridley Scott directed Blade Runner." },
+              { "role": "user", "content": "Which of those three came out first?" },
+              { "role": "assistant", "content": "Jaws came out first, in 1975. Alien followed in 1979, then Blade Runner in 1982." },
+              { "role": "user", "content": "Who directed it?" }
+            ]
+          },
+          "out": { "text": "Steven Spielberg directed Jaws." }
+        }
+      ]
+    },
+    {
+      "id": "scope5-first-city",
+      "title": "“What is Kyoto best known for?” → “What about Osaka?” → “What about Nara?” → “What about Kobe?” → “Which of those four is famous for beef?” → “Is that the one with the famous temples?”",
+      "prompt": [
+        "What is Kyoto best known for?",
+        "What about Osaka?",
+        "What about Nara?",
+        "What about Kobe?",
+        "Which of those four is famous for beef?",
+        "Is that the one with the famous temples?"
+      ],
+      "reply": "No — Kobe's fame is beef and its harbor, not temples. The temple cities nearby are Kyoto and Nara.",
+      "hash": "8ffdaae7",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3631,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 6: all of kyoto",
+          "actual": "Kyoto is best known for its ancient temples and shrines, traditional wooden machiya streets, geisha culture in Gion, and classical gardens. It was Japan's imperial capital for over a thousand years and is famous for cherry blossoms and autumn foliage. Osaka is best known for its street food and nightlife, especially takoyaki and okonomiyaki in Dotonbori, plus Osaka Castle and a lively, friendly local culture. It's Japan's kitchen and a major comedy and shopping hub. Nara about what — weather, or something else? Kobe is known for its beef, a scenic harbor, hot springs at Arima, and Kitano's old foreign residences. It rebuilt famously after the 1995 earthquake. Kobe — it's famous for Kobe beef. No — Kobe's fame is beef and its harbor, not temples. The temple cities nearby are Kyoto and Nara.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:23:01+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" }
+            ]
+          },
+          "out": {
+            "text": "Kyoto is best known for its ancient temples and shrines, traditional wooden machiya streets, geisha culture in Gion, and classical gardens. It was Japan's imperial capital for over a thousand years and is famous for cherry blossoms and autumn foliage."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:23:06+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "Kyoto is best known for its ancient temples and shrines, traditional wooden machiya streets, geisha culture in Gion, and classical gardens. It was Japan's imperial capital for over a thousand years and is famous for cherry blossoms and autumn foliage."
+              },
+              { "role": "user", "content": "What about Osaka?" }
+            ]
+          },
+          "out": {
+            "text": "Osaka is best known for its street food and nightlife, especially takoyaki and okonomiyaki in Dotonbori, plus Osaka Castle and a lively, friendly local culture. It's Japan's kitchen and a major comedy and shopping hub."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Nara?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:23:08+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What about Nara?" }
+            ]
+          },
+          "out": { "text": "Nara about what — weather, or something else?" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Kobe?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:23:11+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              {
+                "role": "assistant",
+                "content": "Osaka is best known for its street food and nightlife, especially takoyaki and okonomiyaki in Dotonbori, plus Osaka Castle and a lively, friendly local culture. It's Japan's kitchen and a major comedy and shopping hub."
+              },
+              { "role": "user", "content": "What about Nara?" },
+              { "role": "assistant", "content": "Nara about what — weather, or something else?" },
+              { "role": "user", "content": "What about Kobe?" }
+            ]
+          },
+          "out": {
+            "text": "Kobe is known for its beef, a scenic harbor, hot springs at Arima, and Kitano's old foreign residences. It rebuilt famously after the 1995 earthquake."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those four is famous for beef?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:23:14+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is best known for its ancient temples and shrines, traditional wooden machiya streets, geisha culture in Gion, and classical gardens. It was Japan's imperial capital for over a thousand years and is famous for cherry blossoms and autumn foliage.\nUser: What about Osaka?\nAssistant: Osaka is best known for its street food and nightlife, especially takoyaki and okonomiyaki in Dotonbori, plus Osaka Castle and a lively, friendly local culture. It's Japan's kitchen and a major comedy and shopping hub.\nUser: What about Nara?\nAssistant: Nara about what — weather, or something else?\nUser: What about Kobe?\nAssistant: Kobe is known for its beef, a scenic harbor, hot springs at Arima, and Kitano's old foreign residences. It rebuilt famously after the 1995 earthquake."
+              },
+              { "role": "user", "content": "Which of those four is famous for beef?" }
+            ]
+          },
+          "out": { "text": "Kobe — it's famous for Kobe beef." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Is that the one with the famous temples?",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:23:17+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What about Nara?\nAssistant: Nara about what — weather, or something else?"
+              },
+              {
+                "role": "assistant",
+                "content": "Kobe is known for its beef, a scenic harbor, hot springs at Arima, and Kitano's old foreign residences. It rebuilt famously after the 1995 earthquake."
+              },
+              { "role": "user", "content": "Which of those four is famous for beef?" },
+              { "role": "assistant", "content": "Kobe — it's famous for Kobe beef." },
+              { "role": "user", "content": "Is that the one with the famous temples?" }
+            ]
+          },
+          "out": { "text": "No — Kobe's fame is beef and its harbor, not temples. The temple cities nearby are Kyoto and Nara." }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1130 @@
+{
+  "eval": "find-phone",
+  "command": "npm run eval -- find-phone",
+  "startedAt": "2026-12-13T12:20:49.458Z",
+  "finishedAt": "2026-12-13T12:20:53.290Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "fp-find",
+      "title": "“find my phone” → a find request starts the ring",
+      "prompt": "find my phone",
+      "reply": "Ringing your phone.",
+      "hash": "21961e7f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 946,
+      "checks": [
+        { "check": "expectTool", "expected": "find_phone", "actual": "find_phone", "ok": true },
+        { "check": "expectAction", "expected": "ring", "actual": "ring", "ok": true },
+        { "check": "sourceSubscription", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "ringAction", "expected": "ring", "actual": "ring", "ok": true, "cause": "app" },
+        { "check": "expectReplyContains", "expected": "Ringing your phone", "actual": "Ringing your phone.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:20:49.461Z",
+        "phone": { "subscribed": false, "ringing": false },
+        "stubs": {
+          "Pebble.subscribeToSource": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: find my phone",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "find_phone",
+                "probabilities": {
+                  "time": 0.0002,
+                  "set_timer": 0.0002,
+                  "set_alarm": 0.0002,
+                  "get_timers": 0.0002,
+                  "get_alarms": 0.0002,
+                  "cancel_timer": 0.0002,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.992,
+                  "send_message": 0.0002,
+                  "set_reminder": 0.0002,
+                  "get_agenda": 0.0002,
+                  "delete_reminder": 0.0002,
+                  "save_note": 0.0002,
+                  "update_note": 0.0002,
+                  "get_notes": 0.0002,
+                  "delete_note": 0.0002,
+                  "undo_note_change": 0.0002,
+                  "weather": 0.0002,
+                  "websearch": 0.0002,
+                  "location": 0.0002,
+                  "chat": 0.0039,
+                  "multi": 0.0002
+                },
+                "confidence": 0.9833
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0061 },
+              "uses_prior": { "type": "noul", "noul": 0.0027 },
+              "needs_resolution": { "type": "noul", "noul": 0.0068 },
+              "needs_context": { "type": "noul", "noul": 0.0047 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0035, "value": 0.0314, "news": 0.0185, "other": 0.9466 },
+                "confidence": 0.8631
+              },
+              "polar": { "type": "noul", "noul": 0.0047 }
+            }
+          },
+          "ms": 426,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "find my phone" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.992,
+              "margin": 0.9881,
+              "lead": 0.9917,
+              "tool": "find_phone",
+              "probabilities": {
+                "time": 0.0002,
+                "set_timer": 0.0002,
+                "set_alarm": 0.0002,
+                "get_timers": 0.0002,
+                "get_alarms": 0.0002,
+                "cancel_timer": 0.0002,
+                "cancel_alarm": 0.0003,
+                "find_phone": 0.992,
+                "send_message": 0.0002,
+                "set_reminder": 0.0002,
+                "get_agenda": 0.0002,
+                "delete_reminder": 0.0002,
+                "save_note": 0.0002,
+                "update_note": 0.0002,
+                "get_notes": 0.0002,
+                "delete_note": 0.0002,
+                "undo_note_change": 0.0002,
+                "weather": 0.0002,
+                "websearch": 0.0002,
+                "location": 0.0002,
+                "chat": 0.0039,
+                "multi": 0.0002
+              },
+              "confidence": 0.9833,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 428
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "find_phone",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.992
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "find-phone-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:49+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: find my phone",
+            "fields": ["action"]
+          },
+          "out": {
+            "answers": {
+              "action": {
+                "type": "enum",
+                "value": "ring",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"ring\"",
+                "span": null,
+                "p_null": 8.764248219443636e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999984502814669,
+                "log_probability": -0.0000015497197338731894,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 513,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "action": "ring" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 515
+        },
+        {
+          "stage": "tool",
+          "label": "phone.subscribeToSource",
+          "in": { "category": "phone", "item": "find_my_phone" },
+          "out": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0001-000000000008",
+            "action": "ring",
+            "args": {}
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "find_phone",
+          "in": {
+            "name": "find_phone",
+            "args": { "action": "ring" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "action": "ring", "ringing": true },
+            "text": "Ringing your phone."
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Ringing your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "fp-ring",
+      "title": "“ring my phone” → a ring request starts the ring",
+      "prompt": "ring my phone",
+      "reply": "Ringing your phone.",
+      "hash": "ba85434d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 701,
+      "checks": [
+        { "check": "expectTool", "expected": "find_phone", "actual": "find_phone", "ok": true },
+        { "check": "expectAction", "expected": "ring", "actual": "ring", "ok": true },
+        { "check": "sourceSubscription", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "ringAction", "expected": "ring", "actual": "ring", "ok": true, "cause": "app" },
+        { "check": "expectReplyContains", "expected": "Ringing your phone", "actual": "Ringing your phone.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:20:50.407Z",
+        "phone": { "subscribed": false, "ringing": false },
+        "stubs": {
+          "Pebble.subscribeToSource": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: ring my phone",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "find_phone",
+                "probabilities": {
+                  "time": 0.0001,
+                  "set_timer": 0.0002,
+                  "set_alarm": 0.0002,
+                  "get_timers": 0.0002,
+                  "get_alarms": 0.0002,
+                  "cancel_timer": 0.0001,
+                  "cancel_alarm": 0.0002,
+                  "find_phone": 0.9956,
+                  "send_message": 0.0002,
+                  "set_reminder": 0.0002,
+                  "get_agenda": 0.0002,
+                  "delete_reminder": 0.0002,
+                  "save_note": 0.0002,
+                  "update_note": 0.0002,
+                  "get_notes": 0.0002,
+                  "delete_note": 0.0002,
+                  "undo_note_change": 0.0002,
+                  "weather": 0.0002,
+                  "websearch": 0.0002,
+                  "location": 0.0002,
+                  "chat": 0.0006,
+                  "multi": 0.0002
+                },
+                "confidence": 0.9909
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0037 },
+              "uses_prior": { "type": "noul", "noul": 0.0025 },
+              "needs_resolution": { "type": "noul", "noul": 0.0064 },
+              "needs_context": { "type": "noul", "noul": 0.0044 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0034, "value": 0.0124, "news": 0.0058, "other": 0.9784 },
+                "confidence": 0.9432
+              },
+              "polar": { "type": "noul", "noul": 0.003 }
+            }
+          },
+          "ms": 289,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "ring my phone" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9956,
+              "margin": 0.995,
+              "lead": 0.9954000000000001,
+              "tool": "find_phone",
+              "probabilities": {
+                "time": 0.0001,
+                "set_timer": 0.0002,
+                "set_alarm": 0.0002,
+                "get_timers": 0.0002,
+                "get_alarms": 0.0002,
+                "cancel_timer": 0.0001,
+                "cancel_alarm": 0.0002,
+                "find_phone": 0.9956,
+                "send_message": 0.0002,
+                "set_reminder": 0.0002,
+                "get_agenda": 0.0002,
+                "delete_reminder": 0.0002,
+                "save_note": 0.0002,
+                "update_note": 0.0002,
+                "get_notes": 0.0002,
+                "delete_note": 0.0002,
+                "undo_note_change": 0.0002,
+                "weather": 0.0002,
+                "websearch": 0.0002,
+                "location": 0.0002,
+                "chat": 0.0006,
+                "multi": 0.0002
+              },
+              "confidence": 0.9909,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 289
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "find_phone",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9956
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "find-phone-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:50+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: ring my phone",
+            "fields": ["action"]
+          },
+          "out": {
+            "answers": {
+              "action": {
+                "type": "enum",
+                "value": "ring",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"ring\"",
+                "span": [107, 111],
+                "p_null": 1.5079722038360346e-9,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999997615814777,
+                "log_probability": -2.3841855067985307e-7,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              }
+            }
+          },
+          "ms": 411,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "action": "ring" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 411
+        },
+        {
+          "stage": "tool",
+          "label": "phone.subscribeToSource",
+          "in": { "category": "phone", "item": "find_my_phone" },
+          "out": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0001-000000000008",
+            "action": "ring",
+            "args": {}
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "find_phone",
+          "in": {
+            "name": "find_phone",
+            "args": { "action": "ring" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "action": "ring", "ringing": true },
+            "text": "Ringing your phone."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Ringing your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "fp-where",
+      "title": "“where's my phone” → a location question about the user's own phone rings it",
+      "prompt": "where's my phone",
+      "reply": "Ringing your phone.",
+      "hash": "d4edb777",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 898,
+      "checks": [
+        { "check": "expectTool", "expected": "find_phone", "actual": "find_phone", "ok": true },
+        { "check": "expectAction", "expected": "ring", "actual": "ring", "ok": true },
+        { "check": "sourceSubscription", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "ringAction", "expected": "ring", "actual": "ring", "ok": true, "cause": "app" },
+        { "check": "expectReplyContains", "expected": "Ringing your phone", "actual": "Ringing your phone.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:20:51.108Z",
+        "phone": { "subscribed": false, "ringing": false },
+        "stubs": {
+          "Pebble.subscribeToSource": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: where's my phone",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "find_phone",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0002,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0003,
+                  "get_alarms": 0.0003,
+                  "cancel_timer": 0.0002,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.9914,
+                  "send_message": 0.0002,
+                  "set_reminder": 0.0003,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0002,
+                  "save_note": 0.0002,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0002,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0003,
+                  "chat": 0.0032,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9822
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0074 },
+              "uses_prior": { "type": "noul", "noul": 0.0027 },
+              "needs_resolution": { "type": "noul", "noul": 0.006 },
+              "needs_context": { "type": "noul", "noul": 0.004 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0087, "value": 0.1645, "news": 0.0465, "other": 0.7803 },
+                "confidence": 0.5176
+              },
+              "polar": { "type": "noul", "noul": 0.006 }
+            }
+          },
+          "ms": 629,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "where's my phone" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9914,
+              "margin": 0.9882,
+              "lead": 0.9911,
+              "tool": "find_phone",
+              "probabilities": {
+                "time": 0.0003,
+                "set_timer": 0.0002,
+                "set_alarm": 0.0003,
+                "get_timers": 0.0003,
+                "get_alarms": 0.0003,
+                "cancel_timer": 0.0002,
+                "cancel_alarm": 0.0003,
+                "find_phone": 0.9914,
+                "send_message": 0.0002,
+                "set_reminder": 0.0003,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0002,
+                "save_note": 0.0002,
+                "update_note": 0.0003,
+                "get_notes": 0.0002,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0003,
+                "weather": 0.0003,
+                "websearch": 0.0003,
+                "location": 0.0003,
+                "chat": 0.0032,
+                "multi": 0.0003
+              },
+              "confidence": 0.9822,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 629
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "find_phone",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9914
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "find-phone-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:51+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: where's my phone",
+            "fields": ["action"]
+          },
+          "out": {
+            "answers": {
+              "action": {
+                "type": "enum",
+                "value": "ring",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"ring\"",
+                "span": null,
+                "p_null": 0.0000848110364334263,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997354101196724,
+                "log_probability": -0.0002646248904056847,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 268,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "action": "ring" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 268
+        },
+        {
+          "stage": "tool",
+          "label": "phone.subscribeToSource",
+          "in": { "category": "phone", "item": "find_my_phone" },
+          "out": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0001-000000000008",
+            "action": "ring",
+            "args": {}
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "find_phone",
+          "in": {
+            "name": "find_phone",
+            "args": { "action": "ring" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "action": "ring", "ringing": true },
+            "text": "Ringing your phone."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Ringing your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "fp-stop",
+      "title": "“stop ringing my phone” → a stop request uses the stop action",
+      "prompt": "stop ringing my phone",
+      "reply": "Stopped ringing your phone.",
+      "hash": "85b6e176",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 747,
+      "checks": [
+        { "check": "expectTool", "expected": "find_phone", "actual": "find_phone", "ok": true },
+        { "check": "expectAction", "expected": "stop", "actual": "stop", "ok": true },
+        { "check": "stopAction", "expected": "stop", "actual": "stop", "ok": true, "cause": "app" },
+        { "check": "expectReplyContains", "expected": "Stopped ringing", "actual": "Stopped ringing your phone.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:20:52.005Z",
+        "phone": { "subscribed": false, "ringing": false },
+        "stubs": {
+          "Pebble.subscribeToSource": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: stop ringing my phone",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "find_phone",
+                "probabilities": {
+                  "time": 0.0002,
+                  "set_timer": 0.0002,
+                  "set_alarm": 0.0002,
+                  "get_timers": 0.0002,
+                  "get_alarms": 0.0002,
+                  "cancel_timer": 0.0024,
+                  "cancel_alarm": 0.0344,
+                  "find_phone": 0.9562,
+                  "send_message": 0.0002,
+                  "set_reminder": 0.0002,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0002,
+                  "update_note": 0.0002,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0002,
+                  "weather": 0.0002,
+                  "websearch": 0.0002,
+                  "location": 0.0002,
+                  "chat": 0.0028,
+                  "multi": 0.0002
+                },
+                "confidence": 0.9115
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.009 },
+              "uses_prior": { "type": "noul", "noul": 0.0052 },
+              "needs_resolution": { "type": "noul", "noul": 0.0156 },
+              "needs_context": { "type": "noul", "noul": 0.0077 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0039, "value": 0.0119, "news": 0.0066, "other": 0.9776 },
+                "confidence": 0.9413
+              },
+              "polar": { "type": "noul", "noul": 0.005 }
+            }
+          },
+          "ms": 430,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "stop ringing my phone" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9562,
+              "margin": 0.9534,
+              "lead": 0.9218000000000001,
+              "tool": "find_phone",
+              "probabilities": {
+                "time": 0.0002,
+                "set_timer": 0.0002,
+                "set_alarm": 0.0002,
+                "get_timers": 0.0002,
+                "get_alarms": 0.0002,
+                "cancel_timer": 0.0024,
+                "cancel_alarm": 0.0344,
+                "find_phone": 0.9562,
+                "send_message": 0.0002,
+                "set_reminder": 0.0002,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0005,
+                "save_note": 0.0002,
+                "update_note": 0.0002,
+                "get_notes": 0.0003,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0002,
+                "weather": 0.0002,
+                "websearch": 0.0002,
+                "location": 0.0002,
+                "chat": 0.0028,
+                "multi": 0.0002
+              },
+              "confidence": 0.9115,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 430
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "find_phone",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9562
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "find-phone-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:52+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: stop ringing my phone",
+            "fields": ["action"]
+          },
+          "out": {
+            "answers": {
+              "action": {
+                "type": "enum",
+                "value": "stop",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"stop\"",
+                "span": [107, 111],
+                "p_null": 1.4449802461092448e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999997019776302,
+                "log_probability": -0.000002980228138937946,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              }
+            }
+          },
+          "ms": 316,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "action": "stop" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 317
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0001-000000000008",
+            "action": "stop",
+            "args": {}
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "find_phone",
+          "in": {
+            "name": "find_phone",
+            "args": { "action": "stop" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "action": "stop", "ringing": false },
+            "text": "Stopped ringing your phone."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Stopped ringing your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "fp-control-timer",
+      "title": "“set a timer for 5 minutes” → the router keeps timers out of find_phone",
+      "prompt": "set a timer for 5 minutes",
+      "reply": "",
+      "hash": "0d4cb79b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 537,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:20:52.752Z",
+        "phone": { "subscribed": false, "ringing": false },
+        "stubs": {
+          "Pebble.subscribeToSource": {
+            "instances": [
+              {
+                "properties": {
+                  "ringing": {
+                    "boolean": { "value": true }
+                  }
+                }
+              }
+            ]
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for 5 minutes",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.9894,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0004,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0005,
+                  "undo_note_change": 0.0005,
+                  "weather": 0.0005,
+                  "websearch": 0.0005,
+                  "location": 0.0004,
+                  "chat": 0.0004,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9778
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0074 },
+              "uses_prior": { "type": "noul", "noul": 0.0067 },
+              "needs_resolution": { "type": "noul", "noul": 0.0075 },
+              "needs_context": { "type": "noul", "noul": 0.0075 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.085, "value": 0.2786, "news": 0.0082, "other": 0.6282 },
+                "confidence": 0.306
+              },
+              "polar": { "type": "noul", "noul": 0.0041 }
+            }
+          },
+          "ms": 537,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for 5 minutes" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9894,
+              "margin": 0.989,
+              "lead": 0.9886999999999999,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.9894,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0005,
+                "send_message": 0.0004,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0004,
+                "update_note": 0.0005,
+                "get_notes": 0.0004,
+                "delete_note": 0.0005,
+                "undo_note_change": 0.0005,
+                "weather": 0.0005,
+                "websearch": 0.0005,
+                "location": 0.0004,
+                "chat": 0.0004,
+                "multi": 0.0005
+              },
+              "confidence": 0.9778,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 537
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9894
+          }
+        }
+      ]
+    }
+  ]
+}

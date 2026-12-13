@@ -1,0 +1,3483 @@
+{
+  "eval": "messages",
+  "command": "npm run eval -- messages",
+  "startedAt": "2026-12-13T12:18:07.982Z",
+  "finishedAt": "2026-12-13T12:18:21.204Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "msg-text-late",
+      "title": "“text Sarah that I'm running late” → recipient and text are split, one Beeper send",
+      "prompt": "text Sarah that I'm running late",
+      "reply": "Sent to Sarah.",
+      "hash": "faca8617",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1052,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "Sarah", "actual": "Sarah", "ok": true },
+        { "check": "expectTextContains", "expected": "running late", "actual": "I'm running late", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to Sarah", "actual": "Sent to Sarah.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:07.985Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: text Sarah that I'm running late",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0008,
+                  "send_message": 0.9832,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0007,
+                  "update_note": 0.0007,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0008,
+                  "websearch": 0.0008,
+                  "location": 0.0007,
+                  "chat": 0.0024,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9651
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0054 },
+              "uses_prior": { "type": "noul", "noul": 0.005 },
+              "needs_resolution": { "type": "noul", "noul": 0.0467 },
+              "needs_context": { "type": "noul", "noul": 0.0164 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0064, "value": 0.0215, "news": 0.009, "other": 0.9631 },
+                "confidence": 0.9041
+              },
+              "polar": { "type": "noul", "noul": 0.0054 }
+            }
+          },
+          "ms": 385,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "text Sarah that I'm running late" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9832,
+              "margin": 0.9808,
+              "lead": 0.9823,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0006,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0009,
+                "find_phone": 0.0008,
+                "send_message": 0.9832,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0007,
+                "save_note": 0.0007,
+                "update_note": 0.0007,
+                "get_notes": 0.0008,
+                "delete_note": 0.0008,
+                "undo_note_change": 0.0008,
+                "weather": 0.0008,
+                "websearch": 0.0008,
+                "location": 0.0007,
+                "chat": 0.0024,
+                "multi": 0.0007
+              },
+              "confidence": 0.9651,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 387
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:08+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: text Sarah that I'm running late",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Sarah",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Sarah\"",
+                "span": [112, 117],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000012098406097530395,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999699599619468,
+                "log_probability": -0.00003004048926413816,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "I'm running late",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"I'm running late\"",
+                "span": [123, 139],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 4.221103283261529e-10,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9769901041979514,
+                "log_probability": -0.023278755754262193,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999929671466158,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999929671466158,
+                "log_probability": -0.00007033100700937212,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 227
+              }
+            }
+          },
+          "ms": 661,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Sarah", "text": "I'm running late" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to Sarah.",
+            "data": { "contact_name": "Sarah", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 2
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "Sarah", "text": "I'm running late" }
+          },
+          "out": { "ok": true, "text": "Sent to Sarah" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to Sarah.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-message-birthday",
+      "title": "“message Mom happy birthday” → the command word \"message\" is not part of the text",
+      "prompt": "message Mom happy birthday",
+      "reply": "Sent to Mom.",
+      "hash": "cde96ef3",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 949,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "Mom", "actual": "Mom", "ok": true },
+        { "check": "expectTextContains", "expected": "happy birthday", "actual": "happy birthday", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to Mom", "actual": "Sent to Mom.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:09.037Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: message Mom happy birthday",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0007,
+                  "send_message": 0.9822,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0017,
+                  "update_note": 0.0006,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0006,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0007,
+                  "websearch": 0.0006,
+                  "location": 0.0005,
+                  "chat": 0.0048,
+                  "multi": 0.0006
+                },
+                "confidence": 0.963
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0041 },
+              "uses_prior": { "type": "noul", "noul": 0.0036 },
+              "needs_resolution": { "type": "noul", "noul": 0.0069 },
+              "needs_context": { "type": "noul", "noul": 0.0053 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0051, "value": 0.0237, "news": 0.0114, "other": 0.9598 },
+                "confidence": 0.8959
+              },
+              "polar": { "type": "noul", "noul": 0.0031 }
+            }
+          },
+          "ms": 362,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "message Mom happy birthday" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9822,
+              "margin": 0.9773999999999999,
+              "lead": 0.9804999999999999,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.0006,
+                "set_alarm": 0.0005,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0006,
+                "cancel_alarm": 0.0006,
+                "find_phone": 0.0007,
+                "send_message": 0.9822,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0005,
+                "save_note": 0.0017,
+                "update_note": 0.0006,
+                "get_notes": 0.0006,
+                "delete_note": 0.0006,
+                "undo_note_change": 0.0006,
+                "weather": 0.0007,
+                "websearch": 0.0006,
+                "location": 0.0005,
+                "chat": 0.0048,
+                "multi": 0.0006
+              },
+              "confidence": 0.963,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 362
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:09+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: message Mom happy birthday",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Mom",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Mom\"",
+                "span": [115, 118],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 8.313360405877538e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9994946223810567,
+                "log_probability": -0.0005055053652540664,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "happy birthday",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"happy birthday\"",
+                "span": [119, 133],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 6.625453728161545e-11,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999740128839887,
+                "log_probability": -0.000025987453682319028,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999510170640444,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999510170640444,
+                "log_probability": -0.0004899493651464581,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 224
+              }
+            }
+          },
+          "ms": 586,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Mom", "text": "happy birthday" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to Mom.",
+            "data": { "contact_name": "Mom", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "Mom", "text": "happy birthday" }
+          },
+          "out": { "ok": true, "text": "Sent to Mom" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to Mom.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-send-john",
+      "title": "“send a message to John saying the meeting moved to 3” → a long \"send a message to\" phrasing",
+      "prompt": "send a message to John saying the meeting moved to 3",
+      "reply": "Sent to John.",
+      "hash": "fc9bc2a9",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1376,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "John", "actual": "John", "ok": true },
+        { "check": "expectTextContains", "expected": "meeting moved to 3", "actual": "the meeting moved to 3", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to John", "actual": "Sent to John.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:09.986Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: send a message to John saying the meeting moved to 3",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0009,
+                  "send_message": 0.9768,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.0008,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0009,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0009,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0009,
+                  "websearch": 0.0008,
+                  "location": 0.0008,
+                  "chat": 0.0075,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9521
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0046 },
+              "uses_prior": { "type": "noul", "noul": 0.0039 },
+              "needs_resolution": { "type": "noul", "noul": 0.0084 },
+              "needs_context": { "type": "noul", "noul": 0.0054 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0046, "value": 0.0253, "news": 0.007, "other": 0.9631 },
+                "confidence": 0.9044
+              },
+              "polar": { "type": "noul", "noul": 0.0037 }
+            }
+          },
+          "ms": 558,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "send a message to John saying the meeting moved to 3" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9768,
+              "margin": 0.9693,
+              "lead": 0.9759,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0007,
+                "set_alarm": 0.0007,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0008,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0008,
+                "find_phone": 0.0009,
+                "send_message": 0.9768,
+                "set_reminder": 0.0008,
+                "get_agenda": 0.0008,
+                "delete_reminder": 0.0007,
+                "save_note": 0.0009,
+                "update_note": 0.0008,
+                "get_notes": 0.0008,
+                "delete_note": 0.0009,
+                "undo_note_change": 0.0008,
+                "weather": 0.0009,
+                "websearch": 0.0008,
+                "location": 0.0008,
+                "chat": 0.0075,
+                "multi": 0.0007
+              },
+              "confidence": 0.9521,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 559
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:10+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: send a message to John saying the meeting moved to 3",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "John",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"John\"",
+                "span": [125, 129],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000017603412757721762,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999986052649496,
+                "log_probability": -0.00001394744776916923,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "the meeting moved to 3",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"the meeting moved to 3\"",
+                "span": [137, 159],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 2.3588609084450864e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9982819142483245,
+                "log_probability": -0.0017195633536744026,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998199072075284,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998199072075284,
+                "log_probability": -0.00018010901112575084,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 232
+              }
+            }
+          },
+          "ms": 816,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "John", "text": "the meeting moved to 3" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to John.",
+            "data": { "contact_name": "John", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "John", "text": "the meeting moved to 3" }
+          },
+          "out": { "ok": true, "text": "Sent to John" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to John.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-tell-sarah",
+      "title": "“tell Sarah I'll be there at 5” → \"tell\" is a send verb, not a request to read a reply",
+      "prompt": "tell Sarah I'll be there at 5",
+      "reply": "Sent to Sarah.",
+      "hash": "10299be5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1281,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "Sarah", "actual": "Sarah", "ok": true },
+        { "check": "expectTextContains", "expected": "there at 5", "actual": "I'll be there at 5", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to Sarah", "actual": "Sent to Sarah.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:11.362Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: tell Sarah I'll be there at 5",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0008,
+                  "send_message": 0.9745,
+                  "set_reminder": 0.0037,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0033,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0009,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0009,
+                  "websearch": 0.0007,
+                  "location": 0.0008,
+                  "chat": 0.0057,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9473
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0079 },
+              "uses_prior": { "type": "noul", "noul": 0.0046 },
+              "needs_resolution": { "type": "noul", "noul": 0.0173 },
+              "needs_context": { "type": "noul", "noul": 0.006 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0174, "value": 0.0323, "news": 0.0163, "other": 0.934 },
+                "confidence": 0.832
+              },
+              "polar": { "type": "noul", "noul": 0.0046 }
+            }
+          },
+          "ms": 361,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "tell Sarah I'll be there at 5" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9745,
+              "margin": 0.9688,
+              "lead": 0.9708,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.0006,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0006,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0008,
+                "send_message": 0.9745,
+                "set_reminder": 0.0037,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0006,
+                "save_note": 0.0033,
+                "update_note": 0.0008,
+                "get_notes": 0.0007,
+                "delete_note": 0.0009,
+                "undo_note_change": 0.0008,
+                "weather": 0.0009,
+                "websearch": 0.0007,
+                "location": 0.0008,
+                "chat": 0.0057,
+                "multi": 0.0007
+              },
+              "confidence": 0.9473,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 362
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:11+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: tell Sarah I'll be there at 5",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Sarah",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Sarah\"",
+                "span": [112, 117],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000006144124460294133,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999684102214093,
+                "log_probability": -0.00003159027755827992,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "I'll be there at 5",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"I'll be there at 5\"",
+                "span": [118, 136],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 4.4498211666432233e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997567503955479,
+                "log_probability": -0.00024327919443578594,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999757706237984,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999757706237984,
+                "log_probability": -0.00024232311989180744,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 229
+              }
+            }
+          },
+          "ms": 918,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Sarah", "text": "I'll be there at 5" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to Sarah.",
+            "data": { "contact_name": "Sarah", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "Sarah", "text": "I'll be there at 5" }
+          },
+          "out": { "ok": true, "text": "Sent to Sarah" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to Sarah.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-number",
+      "title": "“text 415-555-0123 that I'm on my way” → a phone number can be the recipient",
+      "prompt": "text 415-555-0123 that I'm on my way",
+      "reply": "Sent to 415-555-0123.",
+      "hash": "0ff2b9f1",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 944,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "415", "actual": "415-555-0123", "ok": true },
+        { "check": "expectTextContains", "expected": "on my way", "actual": "that I'm on my way", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to", "actual": "Sent to 415-555-0123.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:12.643Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: text 415-555-0123 that I'm on my way",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0009,
+                  "send_message": 0.9845,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0007,
+                  "update_note": 0.0007,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0008,
+                  "websearch": 0.0007,
+                  "location": 0.0006,
+                  "chat": 0.002,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9677
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0052 },
+              "uses_prior": { "type": "noul", "noul": 0.0045 },
+              "needs_resolution": { "type": "noul", "noul": 0.0397 },
+              "needs_context": { "type": "noul", "noul": 0.0104 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0045, "value": 0.0315, "news": 0.0097, "other": 0.9543 },
+                "confidence": 0.8825
+              },
+              "polar": { "type": "noul", "noul": 0.0052 }
+            }
+          },
+          "ms": 222,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "text 415-555-0123 that I'm on my way" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9845,
+              "margin": 0.9825,
+              "lead": 0.9836,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.0006,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0006,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0009,
+                "send_message": 0.9845,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0005,
+                "save_note": 0.0007,
+                "update_note": 0.0007,
+                "get_notes": 0.0007,
+                "delete_note": 0.0008,
+                "undo_note_change": 0.0007,
+                "weather": 0.0008,
+                "websearch": 0.0007,
+                "location": 0.0006,
+                "chat": 0.002,
+                "multi": 0.0007
+              },
+              "confidence": 0.9677,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 223
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:12+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: text 415-555-0123 that I'm on my way",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "415-555-0123",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 15,
+                "raw": "\"415-555-0123\"",
+                "span": [112, 124],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.222661655814623,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7770117256675738,
+                "log_probability": -0.25229983777909837,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "that I'm on my way",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"that I'm on my way\"",
+                "span": [125, 143],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 4.4468829617496317e-10,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9669072995892013,
+                "log_probability": -0.03365265204424617,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998974905186837,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998974905186837,
+                "log_probability": -0.00010251473577227443,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 240
+              }
+            }
+          },
+          "ms": 721,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "415-555-0123", "text": "that I'm on my way" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to 415-555-0123.",
+            "data": { "contact_name": "415-555-0123", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "415-555-0123", "text": "that I'm on my way" }
+          },
+          "out": { "ok": true, "text": "Sent to 415-555-0123" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to 415-555-0123.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-beeper",
+      "title": "“message Sarah on Beeper that I'm late” → the service name is extracted separately and never sent as text",
+      "prompt": "message Sarah on Beeper that I'm late",
+      "reply": "Sent to Sarah.",
+      "hash": "c726837f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 847,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "Sarah", "actual": "Sarah", "ok": true },
+        { "check": "expectTextContains", "expected": "late", "actual": "I'm late", "ok": true },
+        { "check": "expectTextExcludes", "expected": "no Beeper", "actual": "I'm late", "ok": true },
+        { "check": "expectConnection", "expected": "beeper", "actual": "Beeper", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to Sarah", "actual": "Sent to Sarah.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:13.587Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: message Sarah on Beeper that I'm late",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0008,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0009,
+                  "cancel_timer": 0.0008,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0009,
+                  "send_message": 0.9771,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.0009,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0009,
+                  "update_note": 0.001,
+                  "get_notes": 0.0009,
+                  "delete_note": 0.0012,
+                  "undo_note_change": 0.0009,
+                  "weather": 0.001,
+                  "websearch": 0.0009,
+                  "location": 0.0008,
+                  "chat": 0.0057,
+                  "multi": 0.0008
+                },
+                "confidence": 0.9527
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0064 },
+              "uses_prior": { "type": "noul", "noul": 0.0042 },
+              "needs_resolution": { "type": "noul", "noul": 0.0081 },
+              "needs_context": { "type": "noul", "noul": 0.0053 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0085, "value": 0.0262, "news": 0.0113, "other": 0.954 },
+                "confidence": 0.8814
+              },
+              "polar": { "type": "noul", "noul": 0.0041 }
+            }
+          },
+          "ms": 435,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "message Sarah on Beeper that I'm late" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9771,
+              "margin": 0.9713999999999999,
+              "lead": 0.9759,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0007,
+                "set_alarm": 0.0008,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0009,
+                "cancel_timer": 0.0008,
+                "cancel_alarm": 0.0009,
+                "find_phone": 0.0009,
+                "send_message": 0.9771,
+                "set_reminder": 0.0008,
+                "get_agenda": 0.0009,
+                "delete_reminder": 0.0007,
+                "save_note": 0.0009,
+                "update_note": 0.001,
+                "get_notes": 0.0009,
+                "delete_note": 0.0012,
+                "undo_note_change": 0.0009,
+                "weather": 0.001,
+                "websearch": 0.0009,
+                "location": 0.0008,
+                "chat": 0.0057,
+                "multi": 0.0008
+              },
+              "confidence": 0.9527,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 435
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:14+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: message Sarah on Beeper that I'm late",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Sarah",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Sarah\"",
+                "span": [115, 120],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 1.4449664657694703e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9975140923956838,
+                "log_probability": -0.0024890026029424916,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "I'm late",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"I'm late\"",
+                "span": [136, 144],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 9.906618786840928e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9975199223637135,
+                "log_probability": -0.0024831581231126165,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": "Beeper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Beeper\"",
+                "span": [124, 130],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 7.336290919008812e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997159991725179,
+                "log_probability": -0.0002840411633542317,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 411,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Sarah", "text": "I'm late", "connection": "Beeper" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to Sarah.",
+            "data": { "contact_name": "Sarah", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "Sarah", "text": "I'm late" }
+          },
+          "out": { "ok": true, "text": "Sent to Sarah" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to Sarah.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-send-a-text",
+      "title": "“send Sarah a text that I'm running late” → the recipient comes before the object",
+      "prompt": "send Sarah a text that I'm running late",
+      "reply": "Sent to Sarah.",
+      "hash": "db48e944",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1024,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "Sarah", "actual": "Sarah", "ok": true },
+        { "check": "expectTextContains", "expected": "running late", "actual": "I'm running late", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to Sarah", "actual": "Sent to Sarah.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:14.434Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: send Sarah a text that I'm running late",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0007,
+                  "send_message": 0.9812,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0007,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0009,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0007,
+                  "websearch": 0.0008,
+                  "location": 0.0006,
+                  "chat": 0.0047,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9609
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0072 },
+              "uses_prior": { "type": "noul", "noul": 0.0064 },
+              "needs_resolution": { "type": "noul", "noul": 0.0268 },
+              "needs_context": { "type": "noul", "noul": 0.0107 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0051, "value": 0.0198, "news": 0.0175, "other": 0.9576 },
+                "confidence": 0.8904
+              },
+              "polar": { "type": "noul", "noul": 0.0055 }
+            }
+          },
+          "ms": 229,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "send Sarah a text that I'm running late" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9812,
+              "margin": 0.9764999999999999,
+              "lead": 0.9803,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.0006,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0008,
+                "find_phone": 0.0007,
+                "send_message": 0.9812,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0006,
+                "save_note": 0.0007,
+                "update_note": 0.0008,
+                "get_notes": 0.0008,
+                "delete_note": 0.0009,
+                "undo_note_change": 0.0008,
+                "weather": 0.0007,
+                "websearch": 0.0008,
+                "location": 0.0006,
+                "chat": 0.0047,
+                "multi": 0.0007
+              },
+              "confidence": 0.9609,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 229
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:14+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: send Sarah a text that I'm running late",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Sarah",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Sarah\"",
+                "span": [112, 117],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 7.338124213278687e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999836685386805,
+                "log_probability": -0.000016331594679286354,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "I'm running late",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"I'm running late\"",
+                "span": [130, 146],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 7.249897225874302e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9977549758356862,
+                "log_probability": -0.002247548009165712,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999234734893462,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999234734893462,
+                "log_probability": -0.00007652943895664066,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 229
+              }
+            }
+          },
+          "ms": 793,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Sarah", "text": "I'm running late" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to Sarah.",
+            "data": { "contact_name": "Sarah", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "Sarah", "text": "I'm running late" }
+          },
+          "out": { "ok": true, "text": "Sent to Sarah" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to Sarah.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-question",
+      "title": "“text Sarah did you get the package” → a question can be the message body",
+      "prompt": "text Sarah did you get the package",
+      "reply": "Sent to Sarah.",
+      "hash": "83481bf9",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1006,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "Sarah", "actual": "Sarah", "ok": true },
+        {
+          "check": "expectTextContains",
+          "expected": "did you get the package",
+          "actual": "did you get the package",
+          "ok": true
+        },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to Sarah", "actual": "Sent to Sarah.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:15.457Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: text Sarah did you get the package",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0007,
+                  "send_message": 0.9862,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0006,
+                  "update_note": 0.0007,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0007,
+                  "websearch": 0.0008,
+                  "location": 0.0006,
+                  "chat": 0.0011,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9713
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0071 },
+              "uses_prior": { "type": "noul", "noul": 0.0044 },
+              "needs_resolution": { "type": "noul", "noul": 0.008 },
+              "needs_context": { "type": "noul", "noul": 0.006 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0056, "value": 0.0419, "news": 0.0201, "other": 0.9324 },
+                "confidence": 0.8287
+              },
+              "polar": { "type": "noul", "noul": 0.0382 }
+            }
+          },
+          "ms": 412,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "text Sarah did you get the package" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9862,
+              "margin": 0.9851,
+              "lead": 0.9853999999999999,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.0005,
+                "set_alarm": 0.0005,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0005,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0007,
+                "send_message": 0.9862,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0006,
+                "save_note": 0.0006,
+                "update_note": 0.0007,
+                "get_notes": 0.0006,
+                "delete_note": 0.0007,
+                "undo_note_change": 0.0006,
+                "weather": 0.0007,
+                "websearch": 0.0008,
+                "location": 0.0006,
+                "chat": 0.0011,
+                "multi": 0.0006
+              },
+              "confidence": 0.9713,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 412
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:15+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: text Sarah did you get the package",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Sarah",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Sarah\"",
+                "span": [112, 117],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000004785007870736998,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998531495772754,
+                "log_probability": -0.00014686120630358346,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "did you get the package",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"did you get the package\"",
+                "span": [118, 141],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 1.9750481739625307e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999885560061721,
+                "log_probability": -0.000011444059310861121,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9996977766134044,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9996977766134044,
+                "log_probability": -0.0003022690652869642,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 227
+              }
+            }
+          },
+          "ms": 593,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Sarah", "text": "did you get the package" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to Sarah.",
+            "data": { "contact_name": "Sarah", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "Sarah", "text": "did you get the package" }
+          },
+          "out": { "ok": true, "text": "Sent to Sarah" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to Sarah.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-group",
+      "title": "“message the team chat that the deploy is done” → a group name is a valid recipient",
+      "prompt": "message the team chat that the deploy is done",
+      "reply": "Sent to the team chat.",
+      "hash": "9134ac11",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1298,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectRecipient", "expected": "team chat", "actual": "the team chat", "ok": true },
+        { "check": "expectTextContains", "expected": "deploy is done", "actual": "the deploy is done", "ok": true },
+        { "check": "expectCalls", "expected": 1, "actual": 1, "ok": true },
+        {
+          "check": "sendAction",
+          "expected": "send_instant_message",
+          "actual": "send_instant_message",
+          "ok": true,
+          "cause": "app"
+        },
+        {
+          "check": "sendPlugin",
+          "expected": "00000000-0000-0000-0002-000000000002",
+          "actual": "00000000-0000-0000-0002-000000000002",
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectReplyContains", "expected": "Sent to", "actual": "Sent to the team chat.", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:16.464Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: message the team chat that the deploy is done",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0025,
+                  "set_timer": 0.0027,
+                  "set_alarm": 0.0029,
+                  "get_timers": 0.0025,
+                  "get_alarms": 0.0027,
+                  "cancel_timer": 0.0032,
+                  "cancel_alarm": 0.0031,
+                  "find_phone": 0.0036,
+                  "send_message": 0.8962,
+                  "set_reminder": 0.0033,
+                  "get_agenda": 0.0032,
+                  "delete_reminder": 0.0025,
+                  "save_note": 0.0039,
+                  "update_note": 0.0034,
+                  "get_notes": 0.0032,
+                  "delete_note": 0.0033,
+                  "undo_note_change": 0.0032,
+                  "weather": 0.0039,
+                  "websearch": 0.0031,
+                  "location": 0.003,
+                  "chat": 0.0416,
+                  "multi": 0.003
+                },
+                "confidence": 0.7958
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0044 },
+              "uses_prior": { "type": "noul", "noul": 0.0031 },
+              "needs_resolution": { "type": "noul", "noul": 0.0271 },
+              "needs_context": { "type": "noul", "noul": 0.0066 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0033, "value": 0.0205, "news": 0.0152, "other": 0.961 },
+                "confidence": 0.8988
+              },
+              "polar": { "type": "noul", "noul": 0.0032 }
+            }
+          },
+          "ms": 641,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "message the team chat that the deploy is done" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.8962,
+              "margin": 0.8546,
+              "lead": 0.8923,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0025,
+                "set_timer": 0.0027,
+                "set_alarm": 0.0029,
+                "get_timers": 0.0025,
+                "get_alarms": 0.0027,
+                "cancel_timer": 0.0032,
+                "cancel_alarm": 0.0031,
+                "find_phone": 0.0036,
+                "send_message": 0.8962,
+                "set_reminder": 0.0033,
+                "get_agenda": 0.0032,
+                "delete_reminder": 0.0025,
+                "save_note": 0.0039,
+                "update_note": 0.0034,
+                "get_notes": 0.0032,
+                "delete_note": 0.0033,
+                "undo_note_change": 0.0032,
+                "weather": 0.0039,
+                "websearch": 0.0031,
+                "location": 0.003,
+                "chat": 0.0416,
+                "multi": 0.003
+              },
+              "confidence": 0.7958,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 642
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:17+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: message the team chat that the deploy is done",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "the team chat",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"the team chat\"",
+                "span": [115, 128],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000015534912787802026,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9039305035132909,
+                "log_probability": -0.10100279818971103,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "the deploy is done",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"the deploy is done\"",
+                "span": [134, 152],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 4.139827171997462e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9556301604502448,
+                "log_probability": -0.04538430223465184,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9859335999950098,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9859335999950098,
+                "log_probability": -0.014166269451379776,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 229
+              }
+            }
+          },
+          "ms": 654,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "the team chat", "text": "the deploy is done" }
+          },
+          "out": {
+            "ok": true,
+            "text": "Sent to the team chat.",
+            "data": { "contact_name": "the team chat", "plugin": "00000000-0000-0000-0002-000000000002", "action": "send_instant_message" }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "tool",
+          "label": "beeper",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000002",
+            "action": "send_instant_message",
+            "args": { "contact_name": "the team chat", "text": "the deploy is done" }
+          },
+          "out": { "ok": true, "text": "Sent to the team chat" }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Sent to the team chat.", "production": "tool-text" }
+        }
+      ]
+    },
+    {
+      "id": "msg-imessage",
+      "title": "“iMessage Sarah that I'm late” → iMessage is not available yet and must not fall through to Beeper",
+      "prompt": "iMessage Sarah that I'm late",
+      "reply": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+      "hash": "835004e0",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 766,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectConnection", "expected": "imessage", "actual": "iMessage", "ok": true },
+        {
+          "check": "expectErrorContains",
+          "expected": "Only Beeper",
+          "actual": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+          "ok": true
+        },
+        { "check": "expectNoSend", "expected": 0, "actual": 0, "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:17.762Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: iMessage Sarah that I'm late",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0006,
+                  "send_message": 0.9862,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0006,
+                  "update_note": 0.0007,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0007,
+                  "websearch": 0.0007,
+                  "location": 0.0005,
+                  "chat": 0.002,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9713
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0055 },
+              "uses_prior": { "type": "noul", "noul": 0.0048 },
+              "needs_resolution": { "type": "noul", "noul": 0.0272 },
+              "needs_context": { "type": "noul", "noul": 0.0131 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.007, "value": 0.0268, "news": 0.0138, "other": 0.9524 },
+                "confidence": 0.8774
+              },
+              "polar": { "type": "noul", "noul": 0.004 }
+            }
+          },
+          "ms": 356,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "iMessage Sarah that I'm late" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9862,
+              "margin": 0.9842,
+              "lead": 0.9854999999999999,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.0005,
+                "set_alarm": 0.0005,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0005,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0006,
+                "send_message": 0.9862,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0005,
+                "save_note": 0.0006,
+                "update_note": 0.0007,
+                "get_notes": 0.0006,
+                "delete_note": 0.0007,
+                "undo_note_change": 0.0006,
+                "weather": 0.0007,
+                "websearch": 0.0007,
+                "location": 0.0005,
+                "chat": 0.002,
+                "multi": 0.0005
+              },
+              "confidence": 0.9713,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 356
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:18+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: iMessage Sarah that I'm late",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Sarah",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Sarah\"",
+                "span": [116, 121],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 5.043303474622794e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998953426615869,
+                "log_probability": -0.00010466281537446775,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "I'm late",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"I'm late\"",
+                "span": [127, 135],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 2.5106495574740686e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998516053013836,
+                "log_probability": -0.00014840571019902882,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": "iMessage",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"iMessage\"",
+                "span": [107, 115],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00005829121699710653,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998227574547635,
+                "log_probability": -0.0001772582545527257,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 408,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Sarah", "text": "I'm late", "connection": "iMessage" }
+          },
+          "out": {
+            "ok": false,
+            "error": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+            "code": "unsupported"
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+            "production": "error-text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "msg-sms",
+      "title": "“send an SMS to Sarah that I'm late” → SMS is not available yet and must not fall through to Beeper",
+      "prompt": "send an SMS to Sarah that I'm late",
+      "reply": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+      "hash": "a2472b32",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 927,
+      "checks": [
+        { "check": "expectTool", "expected": "send_message", "actual": "send_message", "ok": true },
+        {
+          "check": "extractIssues",
+          "expected": "none",
+          "actual": [],
+          "ok": true,
+          "cause": "extraction"
+        },
+        { "check": "expectConnection", "expected": "sms", "actual": "SMS", "ok": true },
+        {
+          "check": "expectErrorContains",
+          "expected": "Only Beeper",
+          "actual": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+          "ok": true
+        },
+        { "check": "expectNoSend", "expected": 0, "actual": 0, "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:18.528Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: send an SMS to Sarah that I'm late",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "send_message",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0006,
+                  "send_message": 0.9858,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0006,
+                  "update_note": 0.0007,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0007,
+                  "websearch": 0.0006,
+                  "location": 0.0006,
+                  "chat": 0.0024,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9705
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0056 },
+              "uses_prior": { "type": "noul", "noul": 0.0055 },
+              "needs_resolution": { "type": "noul", "noul": 0.0181 },
+              "needs_context": { "type": "noul", "noul": 0.0077 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0047, "value": 0.0194, "news": 0.0145, "other": 0.9614 },
+                "confidence": 0.8999
+              },
+              "polar": { "type": "noul", "noul": 0.005 }
+            }
+          },
+          "ms": 307,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "send an SMS to Sarah that I'm late" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9858,
+              "margin": 0.9834,
+              "lead": 0.9851,
+              "tool": "send_message",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.0005,
+                "set_alarm": 0.0005,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0005,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0006,
+                "send_message": 0.9858,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0006,
+                "delete_reminder": 0.0005,
+                "save_note": 0.0006,
+                "update_note": 0.0007,
+                "get_notes": 0.0006,
+                "delete_note": 0.0007,
+                "undo_note_change": 0.0006,
+                "weather": 0.0007,
+                "websearch": 0.0006,
+                "location": 0.0006,
+                "chat": 0.0024,
+                "multi": 0.0006
+              },
+              "confidence": 0.9705,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 307
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "send_message", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "send-message-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:18+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: send an SMS to Sarah that I'm late",
+            "fields": ["recipient", "text", "connection"]
+          },
+          "out": {
+            "answers": {
+              "recipient": {
+                "type": "text",
+                "value": "Sarah",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Sarah\"",
+                "span": [122, 127],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000002902278890920887,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999978661877154,
+                "log_probability": -0.000021338350506994175,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "text": {
+                "type": "text",
+                "value": "I'm late",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"I'm late\"",
+                "span": [133, 141],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 6.824861344771744e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998812805962165,
+                "log_probability": -0.00011872645148969241,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "connection": {
+                "type": "text",
+                "value": "SMS",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"SMS\"",
+                "span": [115, 118],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00848392744124754,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9805907817818073,
+                "log_probability": -0.019600050398821622,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 619,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "send_message",
+          "in": {
+            "name": "send_message",
+            "args": { "recipient": "Sarah", "text": "I'm late", "connection": "SMS" }
+          },
+          "out": {
+            "ok": false,
+            "error": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+            "code": "unsupported"
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "Only Beeper is available right now. iMessage and SMS will come when the Chat plugin is public.",
+            "production": "error-text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "msg-control-reminder",
+      "title": "“remind me to text Sarah at 5” → a reminder to text later is not an immediate send",
+      "prompt": "remind me to text Sarah at 5",
+      "reply": "",
+      "hash": "6b0d9d60",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 437,
+      "checks": [
+        { "check": "expectTool", "expected": "set_reminder", "actual": "set_reminder", "ok": true },
+        { "check": "forbidTool", "expected": "not send_message", "actual": "set_reminder", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:19.454Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: remind me to text Sarah at 5",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_reminder",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0008,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0003,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.0002,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.9868,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0066,
+                  "update_note": 0.0002,
+                  "get_notes": 0.0002,
+                  "delete_note": 0.0002,
+                  "undo_note_change": 0.0002,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0002,
+                  "chat": 0.0003,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9725
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0043 },
+              "uses_prior": { "type": "noul", "noul": 0.0031 },
+              "needs_resolution": { "type": "noul", "noul": 0.0375 },
+              "needs_context": { "type": "noul", "noul": 0.0044 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0453, "value": 0.0219, "news": 0.0065, "other": 0.9263 },
+                "confidence": 0.8141
+              },
+              "polar": { "type": "noul", "noul": 0.0026 }
+            }
+          },
+          "ms": 436,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "remind me to text Sarah at 5" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9868,
+              "margin": 0.9865,
+              "lead": 0.9802,
+              "tool": "set_reminder",
+              "probabilities": {
+                "time": 0.0003,
+                "set_timer": 0.0004,
+                "set_alarm": 0.0008,
+                "get_timers": 0.0004,
+                "get_alarms": 0.0004,
+                "cancel_timer": 0.0003,
+                "cancel_alarm": 0.0003,
+                "find_phone": 0.0002,
+                "send_message": 0.0006,
+                "set_reminder": 0.9868,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0066,
+                "update_note": 0.0002,
+                "get_notes": 0.0002,
+                "delete_note": 0.0002,
+                "undo_note_change": 0.0002,
+                "weather": 0.0003,
+                "websearch": 0.0003,
+                "location": 0.0002,
+                "chat": 0.0003,
+                "multi": 0.0003
+              },
+              "confidence": 0.9725,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 436
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "set_reminder", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        }
+      ]
+    },
+    {
+      "id": "msg-control-read",
+      "title": "“what did Sarah say?” → reading a reply is not sending a message",
+      "prompt": "what did Sarah say?",
+      "reply": "",
+      "hash": "09a97c82",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 220,
+      "checks": [
+        { "check": "forbidTool", "expected": "not send_message", "actual": "chat", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:19.891Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: what did Sarah say?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0041,
+                  "set_timer": 0.0032,
+                  "set_alarm": 0.0029,
+                  "get_timers": 0.0031,
+                  "get_alarms": 0.0037,
+                  "cancel_timer": 0.0039,
+                  "cancel_alarm": 0.0036,
+                  "find_phone": 0.0041,
+                  "send_message": 0.0506,
+                  "set_reminder": 0.0032,
+                  "get_agenda": 0.0076,
+                  "delete_reminder": 0.0033,
+                  "save_note": 0.0069,
+                  "update_note": 0.0063,
+                  "get_notes": 0.107,
+                  "delete_note": 0.007,
+                  "undo_note_change": 0.0042,
+                  "weather": 0.0058,
+                  "websearch": 0.0655,
+                  "location": 0.0047,
+                  "chat": 0.6949,
+                  "multi": 0.0044
+                },
+                "confidence": 0.4779
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0496 },
+              "uses_prior": { "type": "noul", "noul": 0.0212 },
+              "needs_resolution": { "type": "noul", "noul": 0.0315 },
+              "needs_context": { "type": "noul", "noul": 0.0599 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0022, "value": 0.4911, "news": 0.0499, "other": 0.4568 },
+                "confidence": 0.2698
+              },
+              "polar": { "type": "noul", "noul": 0.0119 }
+            }
+          },
+          "ms": 220,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what did Sarah say?" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "chat",
+              "reason": "model-choice",
+              "tool": "chat",
+              "probabilities": {
+                "time": 0.0041,
+                "set_timer": 0.0032,
+                "set_alarm": 0.0029,
+                "get_timers": 0.0031,
+                "get_alarms": 0.0037,
+                "cancel_timer": 0.0039,
+                "cancel_alarm": 0.0036,
+                "find_phone": 0.0041,
+                "send_message": 0.0506,
+                "set_reminder": 0.0032,
+                "get_agenda": 0.0076,
+                "delete_reminder": 0.0033,
+                "save_note": 0.0069,
+                "update_note": 0.0063,
+                "get_notes": 0.107,
+                "delete_note": 0.007,
+                "undo_note_change": 0.0042,
+                "weather": 0.0058,
+                "websearch": 0.0655,
+                "location": 0.0047,
+                "chat": 0.6949,
+                "multi": 0.0044
+              },
+              "confidence": 0.4779,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 220
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "chat", "kind": "chat", "reason": "model-choice", "needsSynthesis": false, "usesPrior": false }
+        }
+      ]
+    },
+    {
+      "id": "msg-control-weather",
+      "title": "“tell me the weather” → \"tell me\" is not a send request",
+      "prompt": "tell me the weather",
+      "reply": "",
+      "hash": "efc7dd59",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 213,
+      "checks": [
+        { "check": "forbidTool", "expected": "not send_message", "actual": "weather", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:20.111Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: tell me the weather",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0011,
+                  "set_timer": 0.0009,
+                  "set_alarm": 0.0009,
+                  "get_timers": 0.0009,
+                  "get_alarms": 0.0011,
+                  "cancel_timer": 0.0009,
+                  "cancel_alarm": 0.001,
+                  "find_phone": 0.0011,
+                  "send_message": 0.0011,
+                  "set_reminder": 0.0009,
+                  "get_agenda": 0.0011,
+                  "delete_reminder": 0.0008,
+                  "save_note": 0.001,
+                  "update_note": 0.0012,
+                  "get_notes": 0.001,
+                  "delete_note": 0.0012,
+                  "undo_note_change": 0.0009,
+                  "weather": 0.9668,
+                  "websearch": 0.0022,
+                  "location": 0.0046,
+                  "chat": 0.0066,
+                  "multi": 0.0027
+                },
+                "confidence": 0.9317
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0411 },
+              "uses_prior": { "type": "noul", "noul": 0.0038 },
+              "needs_resolution": { "type": "noul", "noul": 0.0508 },
+              "needs_context": { "type": "noul", "noul": 0.0087 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0025, "value": 0.8644, "news": 0.0275, "other": 0.1056 },
+                "confidence": 0.6789
+              },
+              "polar": { "type": "noul", "noul": 0.0051 }
+            }
+          },
+          "ms": 213,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "tell me the weather" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9668,
+              "margin": 0.9601999999999999,
+              "lead": 0.9621999999999999,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0011,
+                "set_timer": 0.0009,
+                "set_alarm": 0.0009,
+                "get_timers": 0.0009,
+                "get_alarms": 0.0011,
+                "cancel_timer": 0.0009,
+                "cancel_alarm": 0.001,
+                "find_phone": 0.0011,
+                "send_message": 0.0011,
+                "set_reminder": 0.0009,
+                "get_agenda": 0.0011,
+                "delete_reminder": 0.0008,
+                "save_note": 0.001,
+                "update_note": 0.0012,
+                "get_notes": 0.001,
+                "delete_note": 0.0012,
+                "undo_note_change": 0.0009,
+                "weather": 0.9668,
+                "websearch": 0.0022,
+                "location": 0.0046,
+                "chat": 0.0066,
+                "multi": 0.0027
+              },
+              "confidence": 0.9317,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 213
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        }
+      ]
+    },
+    {
+      "id": "msg-control-call",
+      "title": "“call Sarah” → a phone call is not a message",
+      "prompt": "call Sarah",
+      "reply": "",
+      "hash": "4e420aa2",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 356,
+      "checks": [
+        { "check": "forbidTool", "expected": "not send_message", "actual": "chat", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:20.324Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: call Sarah",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0008,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0016,
+                  "send_message": 0.0156,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0008,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.001,
+                  "update_note": 0.001,
+                  "get_notes": 0.001,
+                  "delete_note": 0.0009,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0009,
+                  "websearch": 0.0012,
+                  "location": 0.0009,
+                  "chat": 0.9671,
+                  "multi": 0.0008
+                },
+                "confidence": 0.9325
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0176 },
+              "uses_prior": { "type": "noul", "noul": 0.005 },
+              "needs_resolution": { "type": "noul", "noul": 0.0115 },
+              "needs_context": { "type": "noul", "noul": 0.0076 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.003, "value": 0.0252, "news": 0.0054, "other": 0.9664 },
+                "confidence": 0.9127
+              },
+              "polar": { "type": "noul", "noul": 0.0058 }
+            }
+          },
+          "ms": 356,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "call Sarah" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "chat",
+              "reason": "model-choice",
+              "tool": "chat",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0007,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0008,
+                "cancel_alarm": 0.0009,
+                "find_phone": 0.0016,
+                "send_message": 0.0156,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0008,
+                "delete_reminder": 0.0006,
+                "save_note": 0.001,
+                "update_note": 0.001,
+                "get_notes": 0.001,
+                "delete_note": 0.0009,
+                "undo_note_change": 0.0008,
+                "weather": 0.0009,
+                "websearch": 0.0012,
+                "location": 0.0009,
+                "chat": 0.9671,
+                "multi": 0.0008
+              },
+              "confidence": 0.9325,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 356
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "chat", "kind": "chat", "reason": "model-choice", "needsSynthesis": false, "usesPrior": false }
+        }
+      ]
+    },
+    {
+      "id": "msg-control-email",
+      "title": "“email Sarah the report” → email is not a supported send action",
+      "prompt": "email Sarah the report",
+      "reply": "",
+      "hash": "626bcccc",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 303,
+      "checks": [
+        { "check": "forbidTool", "expected": "not send_message", "actual": "chat", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:20.681Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: email Sarah the report",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0053,
+                  "set_timer": 0.0048,
+                  "set_alarm": 0.0045,
+                  "get_timers": 0.0037,
+                  "get_alarms": 0.004,
+                  "cancel_timer": 0.0075,
+                  "cancel_alarm": 0.0052,
+                  "find_phone": 0.0068,
+                  "send_message": 0.0614,
+                  "set_reminder": 0.004,
+                  "get_agenda": 0.0064,
+                  "delete_reminder": 0.0046,
+                  "save_note": 0.0064,
+                  "update_note": 0.0077,
+                  "get_notes": 0.0081,
+                  "delete_note": 0.0071,
+                  "undo_note_change": 0.006,
+                  "weather": 0.0083,
+                  "websearch": 0.0085,
+                  "location": 0.0068,
+                  "chat": 0.8151,
+                  "multi": 0.0078
+                },
+                "confidence": 0.6532
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0118 },
+              "uses_prior": { "type": "noul", "noul": 0.0099 },
+              "needs_resolution": { "type": "noul", "noul": 0.0907 },
+              "needs_context": { "type": "noul", "noul": 0.0608 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0031, "value": 0.0109, "news": 0.0071, "other": 0.9789 },
+                "confidence": 0.9444
+              },
+              "polar": { "type": "noul", "noul": 0.006 }
+            }
+          },
+          "ms": 302,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "email Sarah the report" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "chat",
+              "reason": "model-choice",
+              "tool": "chat",
+              "probabilities": {
+                "time": 0.0053,
+                "set_timer": 0.0048,
+                "set_alarm": 0.0045,
+                "get_timers": 0.0037,
+                "get_alarms": 0.004,
+                "cancel_timer": 0.0075,
+                "cancel_alarm": 0.0052,
+                "find_phone": 0.0068,
+                "send_message": 0.0614,
+                "set_reminder": 0.004,
+                "get_agenda": 0.0064,
+                "delete_reminder": 0.0046,
+                "save_note": 0.0064,
+                "update_note": 0.0077,
+                "get_notes": 0.0081,
+                "delete_note": 0.0071,
+                "undo_note_change": 0.006,
+                "weather": 0.0083,
+                "websearch": 0.0085,
+                "location": 0.0068,
+                "chat": 0.8151,
+                "multi": 0.0078
+              },
+              "confidence": 0.6532,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 303
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "chat", "kind": "chat", "reason": "model-choice", "needsSynthesis": false, "usesPrior": false }
+        }
+      ]
+    },
+    {
+      "id": "msg-control-send-me",
+      "title": "“send me the weather” → \"send me\" is not a message to another person",
+      "prompt": "send me the weather",
+      "reply": "",
+      "hash": "96c008ac",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 220,
+      "checks": [
+        { "check": "forbidTool", "expected": "not send_message", "actual": "weather", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:20.984Z",
+        "bridge": { "plugin": "00000000-0000-0000-0002-000000000002", "name": "Beeper (Index)", "action": "send_instant_message" },
+        "rememberedRoutes": "cleared"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: send me the weather",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.001,
+                  "set_timer": 0.001,
+                  "set_alarm": 0.001,
+                  "get_timers": 0.001,
+                  "get_alarms": 0.0012,
+                  "cancel_timer": 0.001,
+                  "cancel_alarm": 0.0011,
+                  "find_phone": 0.0011,
+                  "send_message": 0.0018,
+                  "set_reminder": 0.001,
+                  "get_agenda": 0.0011,
+                  "delete_reminder": 0.0009,
+                  "save_note": 0.0011,
+                  "update_note": 0.0013,
+                  "get_notes": 0.0011,
+                  "delete_note": 0.0012,
+                  "undo_note_change": 0.001,
+                  "weather": 0.9651,
+                  "websearch": 0.002,
+                  "location": 0.0061,
+                  "chat": 0.0038,
+                  "multi": 0.0041
+                },
+                "confidence": 0.9282
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0476 },
+              "uses_prior": { "type": "noul", "noul": 0.0037 },
+              "needs_resolution": { "type": "noul", "noul": 0.0362 },
+              "needs_context": { "type": "noul", "noul": 0.0062 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.002, "value": 0.8215, "news": 0.0374, "other": 0.1391 },
+                "confidence": 0.5941
+              },
+              "polar": { "type": "noul", "noul": 0.0046 }
+            }
+          },
+          "ms": 219,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "send me the weather" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9651,
+              "margin": 0.9612999999999999,
+              "lead": 0.959,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.001,
+                "set_timer": 0.001,
+                "set_alarm": 0.001,
+                "get_timers": 0.001,
+                "get_alarms": 0.0012,
+                "cancel_timer": 0.001,
+                "cancel_alarm": 0.0011,
+                "find_phone": 0.0011,
+                "send_message": 0.0018,
+                "set_reminder": 0.001,
+                "get_agenda": 0.0011,
+                "delete_reminder": 0.0009,
+                "save_note": 0.0011,
+                "update_note": 0.0013,
+                "get_notes": 0.0011,
+                "delete_note": 0.0012,
+                "undo_note_change": 0.001,
+                "weather": 0.9651,
+                "websearch": 0.002,
+                "location": 0.0061,
+                "chat": 0.0038,
+                "multi": 0.0041
+              },
+              "confidence": 0.9282,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 220
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "reason": "confident", "needsSynthesis": false, "usesPrior": false }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,778 @@
+{
+  "eval": "web-chains",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=web-chains --model=cf-zai-org-glm-4.7-flash",
+  "startedAt": "2026-12-04T12:55:16.972Z",
+  "finishedAt": "2026-12-04T12:55:16.972Z",
+  "commit": "6783e65c9728c16d1ce365c15726ba93c1d20240",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/zai-org/glm-4.7-flash", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 80,
+    "families": {
+      "search": {
+        "pass": 16,
+        "total": 19,
+        "turns": 21,
+        "promptTokens": 54947,
+        "completionTokens": 468,
+        "graded": true,
+        "judged": true,
+        "score": 0.7358888263157892,
+        "review": 8,
+        "excluded": 2
+      },
+      "reference": { "pass": 4, "total": 5, "turns": 20, "promptTokens": 87611, "completionTokens": 1001, "graded": true },
+      "math": { "pass": 4, "total": 6, "turns": 6, "promptTokens": 33005, "completionTokens": 118, "graded": true },
+      "notes": { "pass": 27, "total": 31, "turns": 31, "graded": true }
+    },
+    "latency": { "p50Ms": 2761, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 175563,
+      "completion": 1587,
+      "perTurn": { "prompt": 3735, "completion": 34 }
+    },
+    "costPer1kTurns": 0.24,
+    "catalog": {
+      "tier": "free",
+      "priceIn": 0.0605,
+      "priceOut": 0.4,
+      "contextTokens": 131072,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": true
+    }
+  },
+  "cases": [
+    {
+      "id": "scope1-osaka-food",
+      "title": "“What is Osaka best known for?” → “What dish is it famous for?”",
+      "prompt": ["What is Osaka best known for?", "What dish is it famous for?"],
+      "reply": "Osaka is famous for takoyaki, octopus-filled savory balls, often topped with bonito flakes and combos like okonomiyaki and kushikatsu.",
+      "hash": "c931ba83",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2013,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 2: any of takoyaki / okonomiyaki / kushikatsu",
+          "actual": "Osaka is best known for a vibrant food culture, especially street foods like takoyaki, okonomiyaki, and kushikatsu. It’s also famous for historic Osaka Castle, the lively Dotonbori entertainment district, Universal Studios Japan, and many more attractions. Osaka is famous for takoyaki, octopus-filled savory balls, often topped with bonito flakes and combos like okonomiyaki and kushikatsu.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Osaka best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:24+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Osaka best known for?" },
+              { "role": "assistant", "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Osaka best known for\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Osaka best known for\",\"source\":\"brave\",\"results\":[{\"title\":\"10 Amazing Things Osaka is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-osaka-known-for\",\"description\":\"Osaka is known for its vibrant Dotonbori district, Osaka Castle, Kuromon Ichiba Market, Universal Studios Japan, Shinsekai and Tsutenkaku Tower, historic temp…\",\"extra_snippets\":[]},{\"title\":\"What is Osaka known for? - Princess Cruises\",\"url\":\"https://www.princess.com/blog/what-is-osaka-known-for\",\"description\":\"Osaka is best known for takoyaki, okonomiyaki and kushikatsu.\",\"extra_snippets\":[]},{\"title\":\"What Is Osaka Known For? | Celebrity Cruises\",\"url\":\"https://www.celebritycruises.com/blog/what-is-osaka-known-for\",\"description\":\"Find out what Osaka is known for, from its bustling street food scene to historic castles and lively entertainment districts.\",\"extra_snippets\":[]},{\"title\":\"What Is Osaka Famous For? 14 Things You Should Know!\",\"url\":\"https://thenavigatio.com/what-is-osaka-famous-for/\",\"description\":\"If there is one thing Osaka is known for, it must be street food.\",\"extra_snippets\":[]},{\"title\":\"What is Osaka Best Known For? | ®ExcursionMania\",\"url\":\"https://www.excursionmania.com/article/what-is-osaka-best-known-for-blg-5194\",\"description\":\"In short, Osaka is best known for its food, friendly locals, rich history, and vibrant entertainment.\",\"extra_snippets\":[]},{\"title\":\"What is Osaka known for? - A Brief Summary - Osaka.com\",\"url\":\"https://www.osaka.com/info/what-is-osaka-known-for/\",\"description\":\"Many of downtown Osaka’s best-known sights are found around the city’s most famous canal, Dotonbori.\",\"extra_snippets\":[]},{\"title\":\"A Guide to Visiting Osaka, Japan - Boutique Japan\",\"url\":\"https://boutiquejapan.com/places-we-love-osaka/\",\"description\":\"Osaka is best known for its amazing casual food and outgoing locals.\",\"extra_snippets\":[]},{\"title\":\"12 Best Things to Do in Osaka - What is Osaka Most Famous For? - Go Guides\",\"url\":\"https://www.hotels.com/go/japan/best-osaka-things-to-do\",\"description\":\"The key attractions include Osaka Castle, Dotonburi shopping landmark, Universal Studios Japan, Osaka Kaiyukan Aquarium, and the Tenpozan Ferris Wheel.\",\"extra_snippets\":[]},{\"title\":\"What is Osaka Famous For? We Bring You Our Top 10 - Pinpoint Traveler\",\"url\":\"https://pinpointtraveler.com/what-is-osaka-famous-for/\",\"description\":\"Reminding every visitor that Osaka is famous for its history and traditions as well as its more modern cultures is Osaka Castle.\",\"extra_snippets\":[]},{\"title\":\"Osaka | Kansai | Destinations | Travel Japan - Japan National Tourism Organization (Official Site)\",\"url\":\"https://www.japan.travel/en/destinations/kansai/osaka/\",\"description\":\"Along with plenty of shopping and modern attractions, Osaka also has a historical side, the highlight of which is Osaka Castle.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is Osaka best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:24+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Osaka best known for?" },
+              { "role": "assistant", "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Osaka best known for\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Osaka best known for\",\"source\":\"brave\",\"results\":[{\"title\":\"10 Amazing Things Osaka is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-osaka-known-for\",\"description\":\"Osaka is known for its vibrant Dotonbori district, Osaka Castle, Kuromon Ichiba Market, Universal Studios Japan, Shinsekai and Tsutenkaku Tower, historic temp…\",\"extra_snippets\":[]},{\"title\":\"What is Osaka known for? - Princess Cruises\",\"url\":\"https://www.princess.com/blog/what-is-osaka-known-for\",\"description\":\"Osaka is best known for takoyaki, okonomiyaki and kushikatsu.\",\"extra_snippets\":[]},{\"title\":\"What Is Osaka Known For? | Celebrity Cruises\",\"url\":\"https://www.celebritycruises.com/blog/what-is-osaka-known-for\",\"description\":\"Find out what Osaka is known for, from its bustling street food scene to historic castles and lively entertainment districts.\",\"extra_snippets\":[]},{\"title\":\"What Is Osaka Famous For? 14 Things You Should Know!\",\"url\":\"https://thenavigatio.com/what-is-osaka-famous-for/\",\"description\":\"If there is one thing Osaka is known for, it must be street food.\",\"extra_snippets\":[]},{\"title\":\"What is Osaka Best Known For? | ®ExcursionMania\",\"url\":\"https://www.excursionmania.com/article/what-is-osaka-best-known-for-blg-5194\",\"description\":\"In short, Osaka is best known for its food, friendly locals, rich history, and vibrant entertainment.\",\"extra_snippets\":[]},{\"title\":\"What is Osaka known for? - A Brief Summary - Osaka.com\",\"url\":\"https://www.osaka.com/info/what-is-osaka-known-for/\",\"description\":\"Many of downtown Osaka’s best-known sights are found around the city’s most famous canal, Dotonbori.\",\"extra_snippets\":[]},{\"title\":\"A Guide to Visiting Osaka, Japan - Boutique Japan\",\"url\":\"https://boutiquejapan.com/places-we-love-osaka/\",\"description\":\"Osaka is best known for its amazing casual food and outgoing locals.\",\"extra_snippets\":[]},{\"title\":\"12 Best Things to Do in Osaka - What is Osaka Most Famous For? - Go Guides\",\"url\":\"https://www.hotels.com/go/japan/best-osaka-things-to-do\",\"description\":\"The key attractions include Osaka Castle, Dotonburi shopping landmark, Universal Studios Japan, Osaka Kaiyukan Aquarium, and the Tenpozan Ferris Wheel.\",\"extra_snippets\":[]},{\"title\":\"What is Osaka Famous For? We Bring You Our Top 10 - Pinpoint Traveler\",\"url\":\"https://pinpointtraveler.com/what-is-osaka-famous-for/\",\"description\":\"Reminding every visitor that Osaka is famous for its history and traditions as well as its more modern cultures is Osaka Castle.\",\"extra_snippets\":[]},{\"title\":\"Osaka | Kansai | Destinations | Travel Japan - Japan National Tourism Organization (Official Site)\",\"url\":\"https://www.japan.travel/en/destinations/kansai/osaka/\",\"description\":\"Along with plenty of shopping and modern attractions, Osaka also has a historical side, the highlight of which is Osaka Castle.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Osaka is best known for a vibrant food culture, especially street foods like takoyaki, okonomiyaki, and kushikatsu. It’s also famous for historic Osaka Castle, the lively Dotonbori entertainment district, Universal Studios Japan, and many more attractions."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What dish is it famous for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:28+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Osaka best known for?\nAssistant: Osaka is best known for a vibrant food culture, especially street foods like takoyaki, okonomiyaki, and kushikatsu. It’s also famous for historic Osaka Castle, the lively Dotonbori entertainment district, Universal Studios Japan, and many more attractions."
+              },
+              { "role": "user", "content": "What dish is it famous for?" }
+            ]
+          },
+          "out": {
+            "text": "Osaka is famous for takoyaki, octopus-filled savory balls, often topped with bonito flakes and combos like okonomiyaki and kushikatsu."
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope2-food-city",
+      "title": "“What is Kyoto best known for?” → “What about Osaka?” → “Which of those two is the food city?”",
+      "prompt": ["What is Kyoto best known for?", "What about Osaka?", "Which of those two is the food city?"],
+      "reply": "Osaka is the food city. Considered Japan's kitchen, it’s famous for street food like Okonomiyaki and Takoyaki, rich ramen culture, and vibrant local cuisine.",
+      "hash": "32b39e36",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2002,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 3: all of osaka",
+          "actual": "Kyoto is best known as Japan's ancient capital (over 1,000 years) and as the heart of traditional Japanese culture. It's famous for its spectacular temples and shrines like Kinkaku-ji and Fushimi Inari, beautiful landscaped gardens, traditional wooden districts, geisha culture, kaiseki cuisine, and crafts such as Kyo-ware ceramics and yuzen silk dyeing. Osaka today: clear, 9°C (feels 7°C), winds 3 km/h. Tomorrow: partly cloudy, high 16°C, low 6°C, 29% chance rain. Sunday and Monday: rainy, showers next few days. Osaka is the food city. Considered Japan's kitchen, it’s famous for street food like Okonomiyaki and Takoyaki, rich ramen culture, and vibrant local cuisine.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:29+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Kyoto best known for history culture attractions Japan\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Kyoto best known for history culture attractions Japan\",\"source\":\"brave\",\"results\":[{\"title\":\"Kyoto Travel Guide - What to do in Kyoto City\",\"url\":\"https://www.japan-guide.com/e/e2158.html\",\"description\":\"5 Park Kyoto Imperial Palace• The Imperial Family's residence until 1868. 3.8 ★★★★★ 2,223 · 6 Food and Drink Pontocho• Narrow lane offering atmospheric dining. 3.7 ★★★★★ 1,275\",\"extra_snippets\":[]},{\"title\":\"19 Historical Places in Kyoto You Must Visit At Least Once - Klook Travel Blog\",\"url\":\"https://www.klook.com/blog/kyoto-historical-places/\",\"description\":\"Some of the most historic places in Kyoto include Kinkaku-ji Temple, Kiyomizu-Dera Temple, Nijo Castle, Fushimi Inari Taisha, and Shimogamo Shrine.\",\"extra_snippets\":[]},{\"title\":\"Kyoto | Kansai | Destinations | Travel Japan - Japan National Tourism Organization (Official Site)\",\"url\":\"https://www.japan.travel/en/destinations/kansai/kyoto/\",\"description\":\"Don’t Miss: Kyoto’s grand shrines, ancient castles and historical streets · Ohara’s crisp mountain air, stunning autumn foliage and symbolic gardens\",\"extra_snippets\":[]},{\"title\":\"UPDATED! Kyoto City Guide - Must Sees & Hidden Gems | The Real Japan\",\"url\":\"https://www.therealjapan.com/kyoto-city-guide/\",\"description\":\"…through 25+ attractions ranging from iconic World Heritage sites like Kinkakuji and Fushimi Inari to hidden gems like Funaokayama and Shimabara hanamichi…\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Best Known For: Firebird's Top 10\",\"url\":\"https://www.firebirdtours.com/blog/what-is-kyoto-best-known-for-firebirds-top-10\",\"description\":\"Explore Kyoto's top attractions, including Kinkaku-ji, Fushimi Inari Taisha, geisha culture, and serene gardens in Firebird's guide to Japan's ancient capital.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Bucket List: 18 Amazing Things to Do in Kyoto, Japan\",\"url\":\"https://www.earthtrekkers.com/best-things-to-do-in-kyoto-japan/\",\"description\":\"For over 1,000 years, it served as the country’s capital, and today it’s best known for its temples and shrines, beautifully landscaped gardens, traditional n…\",\"extra_snippets\":[]},{\"title\":\"Ultimate Guide to Cultural Exploration in Kyoto, Japan | Adventure Life\",\"url\":\"https://www.adventure-life.com/japan/articles/the-ultimate-guide-to-cultural-exploration-in-kyoto-japan\",\"description\":\"Step into the footsteps of emperors and nobles at Kyoto Imperial Palace, a sprawling complex of buildings and gardens that once served as the residence of Japan's imperial family.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Guide: Visiting Japan’s Historic Capital\",\"url\":\"https://boutiquejapan.com/kyoto-guide/\",\"description\":\"The ancient capital’s highlights include World Heritage temples and shrines, historic gardens, generations-old shops and restaurants, and picturesque backstre…\",\"extra_snippets\":[]},{\"title\":\"Kyoto Was Just Named Asia’s No. 1 City—Here’s How to Experience It Like a Local\",\"url\":\"https://www.travelandleisure.com/guide-to-kyoto-japan-11994230\",\"description\":\"…for wealth and culture, and that rich history remains alive today in traditions like kaiseki cuisine, Kyo-ware ceramics, Yuzen silk dyeing, sake brewing…\",\"extra_snippets\":[]},{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"As the imperial capital of Japan for over 1000 years (until 1868), it’s the heart of traditional Japanese culture.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:29+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Kyoto best known for history culture attractions Japan\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Kyoto best known for history culture attractions Japan\",\"source\":\"brave\",\"results\":[{\"title\":\"Kyoto Travel Guide - What to do in Kyoto City\",\"url\":\"https://www.japan-guide.com/e/e2158.html\",\"description\":\"5 Park Kyoto Imperial Palace• The Imperial Family's residence until 1868. 3.8 ★★★★★ 2,223 · 6 Food and Drink Pontocho• Narrow lane offering atmospheric dining. 3.7 ★★★★★ 1,275\",\"extra_snippets\":[]},{\"title\":\"19 Historical Places in Kyoto You Must Visit At Least Once - Klook Travel Blog\",\"url\":\"https://www.klook.com/blog/kyoto-historical-places/\",\"description\":\"Some of the most historic places in Kyoto include Kinkaku-ji Temple, Kiyomizu-Dera Temple, Nijo Castle, Fushimi Inari Taisha, and Shimogamo Shrine.\",\"extra_snippets\":[]},{\"title\":\"Kyoto | Kansai | Destinations | Travel Japan - Japan National Tourism Organization (Official Site)\",\"url\":\"https://www.japan.travel/en/destinations/kansai/kyoto/\",\"description\":\"Don’t Miss: Kyoto’s grand shrines, ancient castles and historical streets · Ohara’s crisp mountain air, stunning autumn foliage and symbolic gardens\",\"extra_snippets\":[]},{\"title\":\"UPDATED! Kyoto City Guide - Must Sees & Hidden Gems | The Real Japan\",\"url\":\"https://www.therealjapan.com/kyoto-city-guide/\",\"description\":\"…through 25+ attractions ranging from iconic World Heritage sites like Kinkakuji and Fushimi Inari to hidden gems like Funaokayama and Shimabara hanamichi…\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Best Known For: Firebird's Top 10\",\"url\":\"https://www.firebirdtours.com/blog/what-is-kyoto-best-known-for-firebirds-top-10\",\"description\":\"Explore Kyoto's top attractions, including Kinkaku-ji, Fushimi Inari Taisha, geisha culture, and serene gardens in Firebird's guide to Japan's ancient capital.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Bucket List: 18 Amazing Things to Do in Kyoto, Japan\",\"url\":\"https://www.earthtrekkers.com/best-things-to-do-in-kyoto-japan/\",\"description\":\"For over 1,000 years, it served as the country’s capital, and today it’s best known for its temples and shrines, beautifully landscaped gardens, traditional n…\",\"extra_snippets\":[]},{\"title\":\"Ultimate Guide to Cultural Exploration in Kyoto, Japan | Adventure Life\",\"url\":\"https://www.adventure-life.com/japan/articles/the-ultimate-guide-to-cultural-exploration-in-kyoto-japan\",\"description\":\"Step into the footsteps of emperors and nobles at Kyoto Imperial Palace, a sprawling complex of buildings and gardens that once served as the residence of Japan's imperial family.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Guide: Visiting Japan’s Historic Capital\",\"url\":\"https://boutiquejapan.com/kyoto-guide/\",\"description\":\"The ancient capital’s highlights include World Heritage temples and shrines, historic gardens, generations-old shops and restaurants, and picturesque backstre…\",\"extra_snippets\":[]},{\"title\":\"Kyoto Was Just Named Asia’s No. 1 City—Here’s How to Experience It Like a Local\",\"url\":\"https://www.travelandleisure.com/guide-to-kyoto-japan-11994230\",\"description\":\"…for wealth and culture, and that rich history remains alive today in traditions like kaiseki cuisine, Kyo-ware ceramics, Yuzen silk dyeing, sake brewing…\",\"extra_snippets\":[]},{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"As the imperial capital of Japan for over 1000 years (until 1868), it’s the heart of traditional Japanese culture.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Kyoto is best known as Japan's ancient capital (over 1,000 years) and as the heart of traditional Japanese culture. It's famous for its spectacular temples and shrines like Kinkaku-ji and Fushimi Inari, beautiful landscaped gardens, traditional wooden districts, geisha culture, kaiseki cuisine, and crafts such as Kyo-ware ceramics and yuzen silk dyeing."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:33+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What about Osaka?" },
+              { "role": "assistant", "content": "{\"name\":\"weather\",\"arguments\":{\"location\":\"Osaka\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"location\":\"Osaka\",\"current\":{\"temperature\":9,\"feelsLike\":7,\"code\":0,\"condition\":\"SUN\",\"summary\":\"clear\",\"windSpeed\":3,\"windUnit\":\"km/h\",\"unit\":\"°C\"},\"days\":[{\"date\":\"2026-12-04\",\"label\":\"Today\",\"high\":14,\"low\":8,\"code\":2,\"condition\":\"PARTLY_CLOUDY\",\"summary\":\"partly cloudy\",\"rainChance\":29,\"rainAmount\":0},{\"date\":\"2026-12-05\",\"label\":\"Tomorrow\",\"high\":16,\"low\":6,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":66,\"rainAmount\":0},{\"date\":\"2026-12-06\",\"label\":\"Sunday\",\"high\":20,\"low\":13,\"code\":63,\"condition\":\"LIGHT_RAIN\",\"summary\":\"rain\",\"rainChance\":99,\"rainAmount\":33.6},{\"date\":\"2026-12-07\",\"label\":\"Monday\",\"high\":19,\"low\":16,\"code\":81,\"condition\":\"LIGHT_RAIN\",\"summary\":\"showers\",\"rainChance\":88,\"rainAmount\":45.5}],\"mode\":\"current\",\"index\":0}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:33+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What about Osaka?" },
+              { "role": "assistant", "content": "{\"name\":\"weather\",\"arguments\":{\"location\":\"Osaka\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"location\":\"Osaka\",\"current\":{\"temperature\":9,\"feelsLike\":7,\"code\":0,\"condition\":\"SUN\",\"summary\":\"clear\",\"windSpeed\":3,\"windUnit\":\"km/h\",\"unit\":\"°C\"},\"days\":[{\"date\":\"2026-12-04\",\"label\":\"Today\",\"high\":14,\"low\":8,\"code\":2,\"condition\":\"PARTLY_CLOUDY\",\"summary\":\"partly cloudy\",\"rainChance\":29,\"rainAmount\":0},{\"date\":\"2026-12-05\",\"label\":\"Tomorrow\",\"high\":16,\"low\":6,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":66,\"rainAmount\":0},{\"date\":\"2026-12-06\",\"label\":\"Sunday\",\"high\":20,\"low\":13,\"code\":63,\"condition\":\"LIGHT_RAIN\",\"summary\":\"rain\",\"rainChance\":99,\"rainAmount\":33.6},{\"date\":\"2026-12-07\",\"label\":\"Monday\",\"high\":19,\"low\":16,\"code\":81,\"condition\":\"LIGHT_RAIN\",\"summary\":\"showers\",\"rainChance\":88,\"rainAmount\":45.5}],\"mode\":\"current\",\"index\":0}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Osaka today: clear, 9°C (feels 7°C), winds 3 km/h. Tomorrow: partly cloudy, high 16°C, low 6°C, 29% chance rain. Sunday and Monday: rainy, showers next few days."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those two is the food city?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:38+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is best known as Japan's ancient capital (over 1,000 years) and as the heart of traditional Japanese culture. It's famous for its spectacular temples and shrines like Kinkaku-ji and Fushimi Inari, beautiful landscaped gardens, traditional wooden districts, geisha culture, kaiseki cuisine, and crafts such as Kyo-ware ceramics and yuzen silk dyeing.\nUser: What about Osaka?\nAssistant: Osaka today: clear, 9°C (feels 7°C), winds 3 km/h. Tomorrow: partly cloudy, high 16°C, low 6°C, 29% chance rain. Sunday and Monday: rainy, showers next few days."
+              },
+              { "role": "user", "content": "Which of those two is the food city?" }
+            ]
+          },
+          "out": {
+            "text": "Osaka is the food city. Considered Japan's kitchen, it’s famous for street food like Okonomiyaki and Takoyaki, rich ramen culture, and vibrant local cuisine."
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope3-temples",
+      "title": "“What is Kyoto best known for?” → “What about Osaka?” → “Which of those two has the better nightlife?” → “Is that the city known for temples?”",
+      "prompt": [
+        "What is Kyoto best known for?",
+        "What about Osaka?",
+        "Which of those two has the better nightlife?",
+        "Is that the city known for temples?"
+      ],
+      "reply": "Earlier I said Kyoto is best known for its ancient temples and shrines. Osaka has fewer temples and is more famous for bakeries and nightlife. So Kyoto is the one.",
+      "hash": "58d2a379",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1862,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 4: all of kyoto",
+          "actual": "Kyoto is best known for its ancient temples and shrines—including Kinkaku-ji the Golden Pavilion, Fushimi Inari Taisha's thousands of vermilion torii gates, Kiyomizu-dera's wooden terrace—and geisha culture, cherry blossoms, traditional machiya townhouses, and matcha. I can't check web results right now. Send me the query, and I'll search for you. Osaka wins. It has many nightlife districts including Namba, Dotonbori, and Umeda with lots of bars and clubs. Kyoto’s nightlife is more relaxed, mostly in places like Kiyamachi with smaller bars and eateries. If you want lots of dancing, go to Osaka; for a quieter vibe, Kyoto. Earlier I said Kyoto is best known for its ancient temples and shrines. Osaka has fewer temples and is more famous for bakeries and nightlife. So Kyoto is the one.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:39+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Kyoto best known for famous attractions culture attractions shrines temples\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Kyoto best known for famous attractions culture attractions shrines temples\",\"source\":\"brave\",\"results\":[{\"title\":\"11 must-visit temples and shrines in Kyoto - Lonely Planet\",\"url\":\"https://www.lonelyplanet.com/articles/best-temples-in-kyoto\",\"description\":\"Visit Kiyomizu-dera for its 13m wooden veranda and Kinkaku-ji for its golden pavilion.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Travel Guide - What to do in Kyoto City\",\"url\":\"https://www.japan-guide.com/e/e2158.html\",\"description\":\"Top attractions in Kyoto: 12 Shrine Kamo Shrines• Two of Kyoto's most important shrines. 3.7 ★★★★★ 681 · 13 Shrine Kitano Tenmangu• Popular shrine hosting a monthly flea market. 3.7 ★★★★★ 837\",\"extra_snippets\":[]},{\"title\":\"25 Best Kyoto Temples and Shrines to Visit\",\"url\":\"https://www.neverendingvoyage.com/exploring-kyotos-2000-temples-shrines/\",\"description\":\"Otagi Nenbutsuji, one of the best Kyoto temples to visit\",\"extra_snippets\":[]},{\"title\":\"Top 10 Kyoto Shrines and Temples | Japan Manifest\",\"url\":\"https://www.japanmanifest.com/top-kyoto-shrines-and-temples/\",\"description\":\"Ryōan-ji Temple, a Zen Buddhist temple in northwest Kyoto (founded 1450), is famous for its karesansui rock garden.\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Best Known For: Firebird's Top 10\",\"url\":\"https://www.firebirdtours.com/blog/what-is-kyoto-best-known-for-firebirds-top-10\",\"description\":\"Today, Kyoto continues to captivate visitors with its iconic sites like Kinkaku-ji (the Golden Pavilion), Fushimi Inari Taisha shrine, and vibrant geisha culture, making it a must-visit destination…\",\"extra_snippets\":[]},{\"title\":\"10 Amazing Things Kyoto Is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-kyoto-known-for\",\"description\":\"Kyoto is known for its 1,600 temples and shrines, including Kinkaku-ji, Fushimi Inari and Kiyomizu-dera, along with geisha culture, cherry blossoms, matcha…\",\"extra_snippets\":[]},{\"title\":\"Kyoto: 15 Must-Visit Temples and Shrines - Japan Travel Guide MATCHA\",\"url\":\"https://matcha-jp.com/en/2645\",\"description\":\"Kinkakuji (Golden Pavilion) 2. Fushimi Inari Taisha 3. Kiyomizudera Temple 4. Ginkakuji (Silver Pavilion) 5. Toji Temple 6. Ryoanji Temple Zen Garden 7.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Attractions: 8 Must-Visit Sights with Tickets & Hours (2026) | Japan Activity\",\"url\":\"https://japanactivity.com/attractions/kyoto\",\"description\":\"Kyoto's most photographed Shinto shrine, famous for thousands of vermillion torii gates winding up Mount Inari, free to visit and open 24 hours.\",\"extra_snippets\":[]},{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"There are so many incredible things to do in Kyoto—you can visit golden temples and vermillion shrines, stroll through Zen rock gardens and swaying bamboo…\",\"extra_snippets\":[]},{\"title\":\"Must See Temples And Shrines In Kyoto - Travel With Kinsley\",\"url\":\"https://www.travelwithkinsley.com/temples-and-shrines-in-kyoto/\",\"description\":\"Located just a short walk from Kyoto Station, Higashi Honganji Temple is one of the main temples of the Jodo Shinshu Buddhist sect.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:39+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Kyoto best known for famous attractions culture attractions shrines temples\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Kyoto best known for famous attractions culture attractions shrines temples\",\"source\":\"brave\",\"results\":[{\"title\":\"11 must-visit temples and shrines in Kyoto - Lonely Planet\",\"url\":\"https://www.lonelyplanet.com/articles/best-temples-in-kyoto\",\"description\":\"Visit Kiyomizu-dera for its 13m wooden veranda and Kinkaku-ji for its golden pavilion.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Travel Guide - What to do in Kyoto City\",\"url\":\"https://www.japan-guide.com/e/e2158.html\",\"description\":\"Top attractions in Kyoto: 12 Shrine Kamo Shrines• Two of Kyoto's most important shrines. 3.7 ★★★★★ 681 · 13 Shrine Kitano Tenmangu• Popular shrine hosting a monthly flea market. 3.7 ★★★★★ 837\",\"extra_snippets\":[]},{\"title\":\"25 Best Kyoto Temples and Shrines to Visit\",\"url\":\"https://www.neverendingvoyage.com/exploring-kyotos-2000-temples-shrines/\",\"description\":\"Otagi Nenbutsuji, one of the best Kyoto temples to visit\",\"extra_snippets\":[]},{\"title\":\"Top 10 Kyoto Shrines and Temples | Japan Manifest\",\"url\":\"https://www.japanmanifest.com/top-kyoto-shrines-and-temples/\",\"description\":\"Ryōan-ji Temple, a Zen Buddhist temple in northwest Kyoto (founded 1450), is famous for its karesansui rock garden.\",\"extra_snippets\":[]},{\"title\":\"What Is Kyoto Best Known For: Firebird's Top 10\",\"url\":\"https://www.firebirdtours.com/blog/what-is-kyoto-best-known-for-firebirds-top-10\",\"description\":\"Today, Kyoto continues to captivate visitors with its iconic sites like Kinkaku-ji (the Golden Pavilion), Fushimi Inari Taisha shrine, and vibrant geisha culture, making it a must-visit destination…\",\"extra_snippets\":[]},{\"title\":\"10 Amazing Things Kyoto Is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-kyoto-known-for\",\"description\":\"Kyoto is known for its 1,600 temples and shrines, including Kinkaku-ji, Fushimi Inari and Kiyomizu-dera, along with geisha culture, cherry blossoms, matcha…\",\"extra_snippets\":[]},{\"title\":\"Kyoto: 15 Must-Visit Temples and Shrines - Japan Travel Guide MATCHA\",\"url\":\"https://matcha-jp.com/en/2645\",\"description\":\"Kinkakuji (Golden Pavilion) 2. Fushimi Inari Taisha 3. Kiyomizudera Temple 4. Ginkakuji (Silver Pavilion) 5. Toji Temple 6. Ryoanji Temple Zen Garden 7.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Attractions: 8 Must-Visit Sights with Tickets & Hours (2026) | Japan Activity\",\"url\":\"https://japanactivity.com/attractions/kyoto\",\"description\":\"Kyoto's most photographed Shinto shrine, famous for thousands of vermillion torii gates winding up Mount Inari, free to visit and open 24 hours.\",\"extra_snippets\":[]},{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"There are so many incredible things to do in Kyoto—you can visit golden temples and vermillion shrines, stroll through Zen rock gardens and swaying bamboo…\",\"extra_snippets\":[]},{\"title\":\"Must See Temples And Shrines In Kyoto - Travel With Kinsley\",\"url\":\"https://www.travelwithkinsley.com/temples-and-shrines-in-kyoto/\",\"description\":\"Located just a short walk from Kyoto Station, Higashi Honganji Temple is one of the main temples of the Jodo Shinshu Buddhist sect.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Kyoto is best known for its ancient temples and shrines—including Kinkaku-ji the Golden Pavilion, Fushimi Inari Taisha's thousands of vermilion torii gates, Kiyomizu-dera's wooden terrace—and geisha culture, cherry blossoms, traditional machiya townhouses, and matcha."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:42+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What about Osaka?" }
+            ]
+          },
+          "out": { "text": "I can't check web results right now. Send me the query, and I'll search for you." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those two has the better nightlife?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:45+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is best known for its ancient temples and shrines—including Kinkaku-ji the Golden Pavilion, Fushimi Inari Taisha's thousands of vermilion torii gates, Kiyomizu-dera's wooden terrace—and geisha culture, cherry blossoms, traditional machiya townhouses, and matcha.\nUser: What about Osaka?\nAssistant: I can't check web results right now. Send me the query, and I'll search for you."
+              },
+              { "role": "user", "content": "Which of those two has the better nightlife?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Kyoto nightlife versus Osaka nightlife compare entertainment districts bars clubs\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Kyoto nightlife versus Osaka nightlife compare entertainment districts bars clubs\",\"source\":\"brave\",\"results\":[{\"title\":\"Kyoto vs Osaka: Which City Is Better for Your Japan Trip?\",\"url\":\"https://explorertom.com/en/kyoto-vs-osaka/\",\"description\":\"Osaka has much better nightlife. Namba, Dotonbori and Umeda offer numerous restaurants, bars and entertainment options.\",\"extra_snippets\":[]},{\"title\":\"A Guide to Japan's Best Nightlife Areas in Major Cities | Rakuten Travel\",\"url\":\"https://travel.rakuten.com/contents/usa/en-us/guide/nightlife-areas-japan/\",\"description\":\"In contrast to the bustling nightlife districts of Tokyo and Osaka, Kyoto offers a more subdued yet equally captivating after-dark experience, particularly…\",\"extra_snippets\":[]},{\"title\":\"Kyoto vs Osaka: Which is better? – You Could Travel\",\"url\":\"https://www.youcouldtravel.com/travel-blog/kyoto-vs-osaka/\",\"description\":\"Bars and nightclubs are plentiful, though they generally cater more to a local audience than to international visitors.\",\"extra_snippets\":[]},{\"title\":\"Nightlife in Japan (2026) - Bars, Clubs & Local Spots\",\"url\":\"https://thingstodoinjapan.com/nightlife/\",\"description\":\"Kiyamachi, one street west, is livelier and younger. A strip of bars, clubs, and karaoke places constitutes most of Kyoto's after-dark action.\",\"extra_snippets\":[]},{\"title\":\"A Complete Guide to Japan Nightlife Areas\",\"url\":\"https://dimaak.com/blog/japan-nightlife/\",\"description\":\"Kyoto is a better choice for small bars and evening dining, Fukuoka pairs nightlife with yatai and local food, and Sapporo centres its nightlife around…\",\"extra_snippets\":[]},{\"title\":\"Osaka vs Kyoto: Which Should You Visit? (2026 Comparison) | tabiji.ai\",\"url\":\"https://tabiji.ai/compare/osaka-vs-kyoto/\",\"description\":\"Shinsaibashi and Namba have a fantastic mix of trendy clubs like Club GHOST, dive bars, and themed establishments.\",\"extra_snippets\":[]},{\"title\":\"Party Cities in Japan: Where to Go at Night | Kind Japanese\",\"url\":\"https://kindjapanese.com/en/blog/cbx3ghbm_oot\",\"description\":\"Kyoto works well for travelers who prefer intimate bars, restaurants, and atmospheric streets rather than a huge club scene.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Nightlife: Best Bars, Izakayas & Evening Activities | Nomado Travel\",\"url\":\"https://www.nomadotravel.app/en/guides/kyoto-nightlife-guide\",\"description\":\"If late-night dancing is the priority, Osaka (30 minutes by train) has a much larger and more established club scene.\",\"extra_snippets\":[]},{\"title\":\"Should I Visit Osaka or Kyoto? Which is Better for Attractions, Food, Nightlife, and Old Town? Which is Cheaper? Which is More Expensive? | Budget Your Trip\",\"url\":\"https://www.budgetyourtrip.com/compare/osaka-vs-kyoto-1853909-1857910\",\"description\":\"Osaka is a destination that you simply have to visit at least once for nightlife.\",\"extra_snippets\":[]},{\"title\":\"Recommended Nightlife in Kansai | How to Enjoy the Night Scene and Information about Safety | Japan Travel by NAVITIME - Japan Travel Guides, Transit Search and Itinerary Planner\",\"url\":\"https://japantravel.navitime.com/en/area/jp/guide/NTJarticle0223-en/\",\"description\":\"However, Minami (Namba and Nipponbashi) is an entertainment district, so there are many people who are drunk.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "I'll search for information about nightlife in both Kyoto and Osaka." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those two has the better nightlife?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:45+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is best known for its ancient temples and shrines—including Kinkaku-ji the Golden Pavilion, Fushimi Inari Taisha's thousands of vermilion torii gates, Kiyomizu-dera's wooden terrace—and geisha culture, cherry blossoms, traditional machiya townhouses, and matcha.\nUser: What about Osaka?\nAssistant: I can't check web results right now. Send me the query, and I'll search for you."
+              },
+              { "role": "user", "content": "Which of those two has the better nightlife?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"Kyoto nightlife versus Osaka nightlife compare entertainment districts bars clubs\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"Kyoto nightlife versus Osaka nightlife compare entertainment districts bars clubs\",\"source\":\"brave\",\"results\":[{\"title\":\"Kyoto vs Osaka: Which City Is Better for Your Japan Trip?\",\"url\":\"https://explorertom.com/en/kyoto-vs-osaka/\",\"description\":\"Osaka has much better nightlife. Namba, Dotonbori and Umeda offer numerous restaurants, bars and entertainment options.\",\"extra_snippets\":[]},{\"title\":\"A Guide to Japan's Best Nightlife Areas in Major Cities | Rakuten Travel\",\"url\":\"https://travel.rakuten.com/contents/usa/en-us/guide/nightlife-areas-japan/\",\"description\":\"In contrast to the bustling nightlife districts of Tokyo and Osaka, Kyoto offers a more subdued yet equally captivating after-dark experience, particularly…\",\"extra_snippets\":[]},{\"title\":\"Kyoto vs Osaka: Which is better? – You Could Travel\",\"url\":\"https://www.youcouldtravel.com/travel-blog/kyoto-vs-osaka/\",\"description\":\"Bars and nightclubs are plentiful, though they generally cater more to a local audience than to international visitors.\",\"extra_snippets\":[]},{\"title\":\"Nightlife in Japan (2026) - Bars, Clubs & Local Spots\",\"url\":\"https://thingstodoinjapan.com/nightlife/\",\"description\":\"Kiyamachi, one street west, is livelier and younger. A strip of bars, clubs, and karaoke places constitutes most of Kyoto's after-dark action.\",\"extra_snippets\":[]},{\"title\":\"A Complete Guide to Japan Nightlife Areas\",\"url\":\"https://dimaak.com/blog/japan-nightlife/\",\"description\":\"Kyoto is a better choice for small bars and evening dining, Fukuoka pairs nightlife with yatai and local food, and Sapporo centres its nightlife around…\",\"extra_snippets\":[]},{\"title\":\"Osaka vs Kyoto: Which Should You Visit? (2026 Comparison) | tabiji.ai\",\"url\":\"https://tabiji.ai/compare/osaka-vs-kyoto/\",\"description\":\"Shinsaibashi and Namba have a fantastic mix of trendy clubs like Club GHOST, dive bars, and themed establishments.\",\"extra_snippets\":[]},{\"title\":\"Party Cities in Japan: Where to Go at Night | Kind Japanese\",\"url\":\"https://kindjapanese.com/en/blog/cbx3ghbm_oot\",\"description\":\"Kyoto works well for travelers who prefer intimate bars, restaurants, and atmospheric streets rather than a huge club scene.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Nightlife: Best Bars, Izakayas & Evening Activities | Nomado Travel\",\"url\":\"https://www.nomadotravel.app/en/guides/kyoto-nightlife-guide\",\"description\":\"If late-night dancing is the priority, Osaka (30 minutes by train) has a much larger and more established club scene.\",\"extra_snippets\":[]},{\"title\":\"Should I Visit Osaka or Kyoto? Which is Better for Attractions, Food, Nightlife, and Old Town? Which is Cheaper? Which is More Expensive? | Budget Your Trip\",\"url\":\"https://www.budgetyourtrip.com/compare/osaka-vs-kyoto-1853909-1857910\",\"description\":\"Osaka is a destination that you simply have to visit at least once for nightlife.\",\"extra_snippets\":[]},{\"title\":\"Recommended Nightlife in Kansai | How to Enjoy the Night Scene and Information about Safety | Japan Travel by NAVITIME - Japan Travel Guides, Transit Search and Itinerary Planner\",\"url\":\"https://japantravel.navitime.com/en/area/jp/guide/NTJarticle0223-en/\",\"description\":\"However, Minami (Namba and Nipponbashi) is an entertainment district, so there are many people who are drunk.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Osaka wins. It has many nightlife districts including Namba, Dotonbori, and Umeda with lots of bars and clubs. Kyoto’s nightlife is more relaxed, mostly in places like Kiyamachi with smaller bars and eateries. If you want lots of dancing, go to Osaka; for a quieter vibe, Kyoto."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Is that the city known for temples?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:49+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is best known for its ancient temples and shrines—including Kinkaku-ji the Golden Pavilion, Fushimi Inari Taisha's thousands of vermilion torii gates, Kiyomizu-dera's wooden terrace—and geisha culture, cherry blossoms, traditional machiya townhouses, and matcha.\nUser: What about Osaka?\nAssistant: I can't check web results right now. Send me the query, and I'll search for you.\nUser: Which of those two has the better nightlife?\nAssistant: Osaka wins. It has many nightlife districts including Namba, Dotonbori, and Umeda with lots of bars and clubs. Kyoto’s nightlife is more relaxed, mostly in places like Kiyamachi with smaller bars and eateries. If you want lots of dancing, go to Osaka; for a quieter vibe, Kyoto."
+              },
+              { "role": "user", "content": "Is that the city known for temples?" }
+            ]
+          },
+          "out": {
+            "text": "Earlier I said Kyoto is best known for its ancient temples and shrines. Osaka has fewer temples and is more famous for bakeries and nightlife. So Kyoto is the one."
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope4-director",
+      "title": "“Who directed Jaws?” → “Who directed Alien?” → “Who directed Blade Runner?” → “Which of those three came out first?” → “Who directed it?”",
+      "prompt": [
+        "Who directed Jaws?",
+        "Who directed Alien?",
+        "Who directed Blade Runner?",
+        "Which of those three came out first?",
+        "Who directed it?"
+      ],
+      "reply": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"S. sullen (HRPd}) 1979 release date\"}}",
+      "hash": "188693b6",
+      "verdict": "fail",
+      "cause": "output",
+      "ms": 2126,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 4: any of jaws / 1975 · turn 5: all of spielberg",
+          "actual": "turn 4 missing any of jaws, 1975; turn 5 missing \"spielberg\"",
+          "ok": false,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "Who directed Jaws?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:53:53+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who directed Jaws?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Steven Spielberg\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Steven Spielberg directed Jaws." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who directed Alien?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:53:55+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who directed Alien?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Ridley Scott\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Ridley Scott." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who directed Blade Runner?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:53:57+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who directed Blade Runner?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Ridley Scott\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Ridley Scott" }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those three came out first?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:59+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: Who directed Jaws?\nAssistant: Steven Spielberg directed Jaws.\nUser: Who directed Alien?\nAssistant: Ridley Scott.\nUser: Who directed Blade Runner?\nAssistant: Ridley Scott"
+              },
+              { "role": "user", "content": "Which of those three came out first?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"\\\"The Abyss\\\" release year\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"\\\"The Abyss\\\" release year\",\"source\":\"brave\",\"results\":[{\"title\":\"The Abyss - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/The_Abyss\",\"description\":\"The Abyss is a 1989 American science fiction–adventure film written and directed by James Cameron and starring Ed Harris, Mary Elizabeth Mastrantonio, and…\",\"extra_snippets\":[]},{\"title\":\"The Abyss (1989) - Release info - IMDb\",\"url\":\"https://www.imdb.com/title/tt0096754/releaseinfo/\",\"description\":\"The Abyss (1989) - Movies, TV, Celebs, and more...\",\"extra_snippets\":[]},{\"title\":\"The Abyss (1989) ⭐ 7.5 | Adventure, Drama, Mystery\",\"url\":\"https://www.imdb.com/title/tt0096754/\",\"description\":\"Details: Release date · August 9, 1989 (United States) · Country of origin\",\"extra_snippets\":[]},{\"title\":\"The Abyss - IGN\",\"url\":\"https://www.ign.com/movies/the-abyss\",\"description\":\"From director James Cameron, The Abyss is an underwater sci-fi tale about a lost nuclear submarine which encounters an alien species. … Aug 9, 1989\",\"extra_snippets\":[]},{\"title\":\"The Abyss | Rotten Tomatoes\",\"url\":\"https://www.rottentomatoes.com/m/abyss\",\"description\":\"Poster for The Abyss PG-13 1989 2h 19m Sci-Fi Adventure Play Trailer Watchlist\",\"extra_snippets\":[]},{\"title\":\"The Abyss at 30: why James Cameron's sci-fi epic is really about love | James Cameron | The Guardian\",\"url\":\"https://www.theguardian.com/film/2019/aug/09/the-abyss-james-cameron-30th-anniversary-sci-fi-epic-love\",\"description\":\"Between the 140-minute cut released to theaters in 1989 and the 171-minute special edition unfurled on LaserDisc in 1993, The Abyss gained in interest and…\",\"extra_snippets\":[]},{\"title\":\"The Abyss - Box Office Mojo\",\"url\":\"https://www.boxofficemojo.com/title/tt0096754/\",\"description\":\"Earliest Release Date August 11, 1989 (Domestic)\",\"extra_snippets\":[]},{\"title\":\"The Abyss (1989) directed by James Cameron • Reviews, film + cast • Letterboxd\",\"url\":\"https://letterboxd.com/film/the-abyss/\",\"description\":\"08 Aug 1989 Flag for the USA USA New York City, New York\",\"extra_snippets\":[]},{\"title\":\"James Cameron's 'THE ABYSS' Turns 35 - Retro Review - PopHorror\",\"url\":\"https://pophorror.com/james-camerons-the-abyss-turns-35-retro-review/\",\"description\":\"James Cameron’s The Abyss was released 35 years ago, in August of 1989.\",\"extra_snippets\":[]},{\"title\":\"The Abyss (2023) - Release info - IMDb\",\"url\":\"https://www.imdb.com/title/tt22016156/releaseinfo/\",\"description\":\"The Abyss (2023) - Movies, TV, Celebs, and more...\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "The user refers to \"those three\" films, whose release dates are not included in the context. To answer accurately, I will search for each film's release year. I'll start with James Cameron's The Abyss."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those three came out first?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:53:59+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: Who directed Jaws?\nAssistant: Steven Spielberg directed Jaws.\nUser: Who directed Alien?\nAssistant: Ridley Scott.\nUser: Who directed Blade Runner?\nAssistant: Ridley Scott"
+              },
+              { "role": "user", "content": "Which of those three came out first?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"\\\"The Abyss\\\" release year\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"\\\"The Abyss\\\" release year\",\"source\":\"brave\",\"results\":[{\"title\":\"The Abyss - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/The_Abyss\",\"description\":\"The Abyss is a 1989 American science fiction–adventure film written and directed by James Cameron and starring Ed Harris, Mary Elizabeth Mastrantonio, and…\",\"extra_snippets\":[]},{\"title\":\"The Abyss (1989) - Release info - IMDb\",\"url\":\"https://www.imdb.com/title/tt0096754/releaseinfo/\",\"description\":\"The Abyss (1989) - Movies, TV, Celebs, and more...\",\"extra_snippets\":[]},{\"title\":\"The Abyss (1989) ⭐ 7.5 | Adventure, Drama, Mystery\",\"url\":\"https://www.imdb.com/title/tt0096754/\",\"description\":\"Details: Release date · August 9, 1989 (United States) · Country of origin\",\"extra_snippets\":[]},{\"title\":\"The Abyss - IGN\",\"url\":\"https://www.ign.com/movies/the-abyss\",\"description\":\"From director James Cameron, The Abyss is an underwater sci-fi tale about a lost nuclear submarine which encounters an alien species. … Aug 9, 1989\",\"extra_snippets\":[]},{\"title\":\"The Abyss | Rotten Tomatoes\",\"url\":\"https://www.rottentomatoes.com/m/abyss\",\"description\":\"Poster for The Abyss PG-13 1989 2h 19m Sci-Fi Adventure Play Trailer Watchlist\",\"extra_snippets\":[]},{\"title\":\"The Abyss at 30: why James Cameron's sci-fi epic is really about love | James Cameron | The Guardian\",\"url\":\"https://www.theguardian.com/film/2019/aug/09/the-abyss-james-cameron-30th-anniversary-sci-fi-epic-love\",\"description\":\"Between the 140-minute cut released to theaters in 1989 and the 171-minute special edition unfurled on LaserDisc in 1993, The Abyss gained in interest and…\",\"extra_snippets\":[]},{\"title\":\"The Abyss - Box Office Mojo\",\"url\":\"https://www.boxofficemojo.com/title/tt0096754/\",\"description\":\"Earliest Release Date August 11, 1989 (Domestic)\",\"extra_snippets\":[]},{\"title\":\"The Abyss (1989) directed by James Cameron • Reviews, film + cast • Letterboxd\",\"url\":\"https://letterboxd.com/film/the-abyss/\",\"description\":\"08 Aug 1989 Flag for the USA USA New York City, New York\",\"extra_snippets\":[]},{\"title\":\"James Cameron's 'THE ABYSS' Turns 35 - Retro Review - PopHorror\",\"url\":\"https://pophorror.com/james-camerons-the-abyss-turns-35-retro-review/\",\"description\":\"James Cameron’s The Abyss was released 35 years ago, in August of 1989.\",\"extra_snippets\":[]},{\"title\":\"The Abyss (2023) - Release info - IMDb\",\"url\":\"https://www.imdb.com/title/tt22016156/releaseinfo/\",\"description\":\"The Abyss (2023) - Movies, TV, Celebs, and more...\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"\\\"Alien\\\" 1979 release date\"}}" }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who directed it?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:04+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: Who directed Blade Runner?\nAssistant: Ridley Scott"
+              },
+              { "role": "user", "content": "Which of those three came out first?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"\\\"Alien\\\" 1979 release date\"}}"
+              },
+              { "role": "user", "content": "Who directed it?" }
+            ]
+          },
+          "out": { "text": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"S. sullen (HRPd}) 1979 release date\"}}" }
+        }
+      ]
+    },
+    {
+      "id": "scope5-first-city",
+      "title": "“What is Kyoto best known for?” → “What about Osaka?” → “What about Nara?” → “What about Kobe?” → “Which of those four is famous for beef?” → “Is that the one with the famous temples?”",
+      "prompt": [
+        "What is Kyoto best known for?",
+        "What about Osaka?",
+        "What about Nara?",
+        "What about Kobe?",
+        "Which of those four is famous for beef?",
+        "Is that the one with the famous temples?"
+      ],
+      "reply": "Kobe isn't known for temples. Nara and Kyoto are famous for temples and shrines.",
+      "hash": "8ffdaae7",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2761,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 6: all of kyoto",
+          "actual": "Kyoto is best known for its historic temples and shrines like Fushimi Inari Taisha and Kinkaku-ji, Arashiyama Bamboo Forest, traditional geisha culture in Gion, long wooden machiya buildings, zen rock gardens, tea ceremony, and kimono experiences. It was Japan's capital for over a thousand years. Osaka is Japan's culinary capital with takoyaki and okonomiyaki, a bustling kawaii (cute) street culture, Osaka Castle, Dotonbori neon signs, universal kindness known as \"kuidaore,\" nightlife, and diversity. It pioneered Japan's theater and entertainment scene. Nara was Japan's first permanent capital, famed for iconic Year 8 friendly bowing deer at Nara Park, Tōdai-ji's Great Buddha (world's largest wooden building), Kasuga Taisha's lantern-lit trails, traditional hamlets, temples, and Nara Girls' School. Kobe was the major port and first city to receive Christianity, setting a crisis across Catholic families. Served as the pacifist hub with expatriates from the OECD and over 100 consulates, making it quite cosmopolitan with anosaic charm. Kobe is famous for its beef. Kobe isn't known for temples. Nara and Kyoto are famous for temples and shrines.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:06+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"What is Kyoto best known for? things to do cultural sights traditional Japan\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"What is Kyoto best known for? things to do cultural sights traditional Japan\",\"source\":\"brave\",\"results\":[{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"There are so many incredible things to do in Kyoto—you can visit golden temples and vermillion shrines, stroll through Zen rock gardens and swaying bamboo for…\",\"extra_snippets\":[]},{\"title\":\"15 Best Things to Do in Kyoto: What to Add to Your Itinerary - Lonely Planet\",\"url\":\"https://www.lonelyplanet.com/articles/best-things-to-do-in-kyoto\",\"description\":\"Visit golden Kinkaku-ji, Fushimi Inari's 10,000 torii and Kiyomizu-dera's Otowa Waterfall.\",\"extra_snippets\":[]},{\"title\":\"The Best Things To Do In Kyoto, Japan - We Are Global Travellers\",\"url\":\"https://weareglobaltravellers.com/2025/11/best-things-to-do-kyoto-japan/\",\"description\":\"Think atmospheric streets lined with wooden machiya houses, traditional sweet stalls, lantern-lit alleys where geisha still glide between tea houses, and stun…\",\"extra_snippets\":[]},{\"title\":\"Kyoto Bucket List: 18 Amazing Things to Do in Kyoto, Japan\",\"url\":\"https://www.earthtrekkers.com/best-things-to-do-in-kyoto-japan/\",\"description\":\"For over 1,000 years, it served as the country’s capital, and today it’s best known for its temples and shrines, beautifully landscaped gardens, traditional n…\",\"extra_snippets\":[]},{\"title\":\"50 Best Things to Do in Kyoto: 2026 Must-See Sights and ...\",\"url\":\"https://mai-ko.com/travel/japan/kyoto/best-kyoto-experiences-top-50-must-do-activities/\",\"description\":\"Step into the world of Japanese culture with a tea ceremony at Maikoya Kyoto, where you can also dress in a kimono for free.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Travel Guide - What to do in Kyoto City\",\"url\":\"https://www.japan-guide.com/e/e2158.html\",\"description\":\"Top attractions in Kyoto: 1 Castle Nijo Castle•• Former Kyoto residence of the shogun. 4.0 ★★★★★ 3,205 · 2 Museum Kyoto Railway Museum• Large, excellent museum about trains in Japan. 4.2 ★★★★★ 131\",\"extra_snippets\":[]},{\"title\":\"10 Amazing Things Kyoto Is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-kyoto-known-for\",\"description\":\"Kyoto is known for its historic temples and shrines, the thousand torii gates of Fushimi Inari, the Arashiyama Bamboo Forest, geisha culture in Gion and sprin…\",\"extra_snippets\":[]},{\"title\":\"What to Do in Kyoto: Discover the Essence of Japanese Culture | Tradition of Japan\",\"url\":\"https://traditionofjapan.com/travel/what-to-do-in-kyoto/\",\"description\":\"Fushimi Inari Taisha · Kiyomizu-dera Temple · Nijo Castle · Kinkaku-ji (The Golden Pavilion) · Arashiyama · Gion District · Samurai & Ninja Museum Kyoto\",\"extra_snippets\":[]},{\"title\":\"Things to Do in Kyoto: Don't Miss These Iconic Spots | Pickyourtrail\",\"url\":\"https://pickyourtrail.com/tourism/japan/things-to-do-in-kyoto\",\"description\":\"The top five things to do in Kyoto include visiting Fushimi Inari Taisha, exploring Arashiyama Bamboo Forest, admiring Kinkaku-ji (Golden Pavilion), experienc…\",\"extra_snippets\":[]},{\"title\":\"THE 15 BEST Things to Do in Kyoto (2026) - Must-See Attractions\",\"url\":\"https://www.tripadvisor.com/Attractions-g298564-Activities-Kyoto_Kyoto_Prefecture_Kinki.html\",\"description\":\"…significant sites, including the Arashiyama Bamboo Forest, Tenryu-ji Temple, the Golden Pavilion, Fushimi Inari Shrine, Sanjusangendo Temple, and the Ph…\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is Kyoto best known for?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:06+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"What is Kyoto best known for? things to do cultural sights traditional Japan\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"What is Kyoto best known for? things to do cultural sights traditional Japan\",\"source\":\"brave\",\"results\":[{\"title\":\"32 Unforgettable Things to Do in Kyoto, Japan\",\"url\":\"https://www.neverendingvoyage.com/things-to-do-in-kyoto-japan/\",\"description\":\"There are so many incredible things to do in Kyoto—you can visit golden temples and vermillion shrines, stroll through Zen rock gardens and swaying bamboo for…\",\"extra_snippets\":[]},{\"title\":\"15 Best Things to Do in Kyoto: What to Add to Your Itinerary - Lonely Planet\",\"url\":\"https://www.lonelyplanet.com/articles/best-things-to-do-in-kyoto\",\"description\":\"Visit golden Kinkaku-ji, Fushimi Inari's 10,000 torii and Kiyomizu-dera's Otowa Waterfall.\",\"extra_snippets\":[]},{\"title\":\"The Best Things To Do In Kyoto, Japan - We Are Global Travellers\",\"url\":\"https://weareglobaltravellers.com/2025/11/best-things-to-do-kyoto-japan/\",\"description\":\"Think atmospheric streets lined with wooden machiya houses, traditional sweet stalls, lantern-lit alleys where geisha still glide between tea houses, and stun…\",\"extra_snippets\":[]},{\"title\":\"Kyoto Bucket List: 18 Amazing Things to Do in Kyoto, Japan\",\"url\":\"https://www.earthtrekkers.com/best-things-to-do-in-kyoto-japan/\",\"description\":\"For over 1,000 years, it served as the country’s capital, and today it’s best known for its temples and shrines, beautifully landscaped gardens, traditional n…\",\"extra_snippets\":[]},{\"title\":\"50 Best Things to Do in Kyoto: 2026 Must-See Sights and ...\",\"url\":\"https://mai-ko.com/travel/japan/kyoto/best-kyoto-experiences-top-50-must-do-activities/\",\"description\":\"Step into the world of Japanese culture with a tea ceremony at Maikoya Kyoto, where you can also dress in a kimono for free.\",\"extra_snippets\":[]},{\"title\":\"Kyoto Travel Guide - What to do in Kyoto City\",\"url\":\"https://www.japan-guide.com/e/e2158.html\",\"description\":\"Top attractions in Kyoto: 1 Castle Nijo Castle•• Former Kyoto residence of the shogun. 4.0 ★★★★★ 3,205 · 2 Museum Kyoto Railway Museum• Large, excellent museum about trains in Japan. 4.2 ★★★★★ 131\",\"extra_snippets\":[]},{\"title\":\"10 Amazing Things Kyoto Is Known For\",\"url\":\"https://www.royalcaribbean.com/inspire/what-is-kyoto-known-for\",\"description\":\"Kyoto is known for its historic temples and shrines, the thousand torii gates of Fushimi Inari, the Arashiyama Bamboo Forest, geisha culture in Gion and sprin…\",\"extra_snippets\":[]},{\"title\":\"What to Do in Kyoto: Discover the Essence of Japanese Culture | Tradition of Japan\",\"url\":\"https://traditionofjapan.com/travel/what-to-do-in-kyoto/\",\"description\":\"Fushimi Inari Taisha · Kiyomizu-dera Temple · Nijo Castle · Kinkaku-ji (The Golden Pavilion) · Arashiyama · Gion District · Samurai & Ninja Museum Kyoto\",\"extra_snippets\":[]},{\"title\":\"Things to Do in Kyoto: Don't Miss These Iconic Spots | Pickyourtrail\",\"url\":\"https://pickyourtrail.com/tourism/japan/things-to-do-in-kyoto\",\"description\":\"The top five things to do in Kyoto include visiting Fushimi Inari Taisha, exploring Arashiyama Bamboo Forest, admiring Kinkaku-ji (Golden Pavilion), experienc…\",\"extra_snippets\":[]},{\"title\":\"THE 15 BEST Things to Do in Kyoto (2026) - Must-See Attractions\",\"url\":\"https://www.tripadvisor.com/Attractions-g298564-Activities-Kyoto_Kyoto_Prefecture_Kinki.html\",\"description\":\"…significant sites, including the Arashiyama Bamboo Forest, Tenryu-ji Temple, the Golden Pavilion, Fushimi Inari Shrine, Sanjusangendo Temple, and the Ph…\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Kyoto is best known for its historic temples and shrines like Fushimi Inari Taisha and Kinkaku-ji, Arashiyama Bamboo Forest, traditional geisha culture in Gion, long wooden machiya buildings, zen rock gardens, tea ceremony, and kimono experiences. It was Japan's capital for over a thousand years."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Osaka?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:10+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is Kyoto best known for?" },
+              {
+                "role": "assistant",
+                "content": "Kyoto is best known for its historic temples and shrines like Fushimi Inari Taisha and Kinkaku-ji, Arashiyama Bamboo Forest, traditional geisha culture in Gion, long wooden machiya buildings, zen rock gardens, tea ceremony, and kimono experiences. It was Japan's capital for over a thousand years."
+              },
+              { "role": "user", "content": "What about Osaka?" }
+            ]
+          },
+          "out": {
+            "text": "Osaka is Japan's culinary capital with takoyaki and okonomiyaki, a bustling kawaii (cute) street culture, Osaka Castle, Dotonbori neon signs, universal kindness known as \"kuidaore,\" nightlife, and diversity. It pioneered Japan's theater and entertainment scene."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Nara?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:12+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              {
+                "role": "assistant",
+                "content": "Kyoto is best known for its historic temples and shrines like Fushimi Inari Taisha and Kinkaku-ji, Arashiyama Bamboo Forest, traditional geisha culture in Gion, long wooden machiya buildings, zen rock gardens, tea ceremony, and kimono experiences. It was Japan's capital for over a thousand years."
+              },
+              { "role": "user", "content": "What about Osaka?" },
+              {
+                "role": "assistant",
+                "content": "Osaka is Japan's culinary capital with takoyaki and okonomiyaki, a bustling kawaii (cute) street culture, Osaka Castle, Dotonbori neon signs, universal kindness known as \"kuidaore,\" nightlife, and diversity. It pioneered Japan's theater and entertainment scene."
+              },
+              { "role": "user", "content": "What about Nara?" }
+            ]
+          },
+          "out": {
+            "text": "Nara was Japan's first permanent capital, famed for iconic Year 8 friendly bowing deer at Nara Park, Tōdai-ji's Great Buddha (world's largest wooden building), Kasuga Taisha's lantern-lit trails, traditional hamlets, temples, and Nara Girls' School."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "What about Kobe?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:15+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              {
+                "role": "assistant",
+                "content": "Osaka is Japan's culinary capital with takoyaki and okonomiyaki, a bustling kawaii (cute) street culture, Osaka Castle, Dotonbori neon signs, universal kindness known as \"kuidaore,\" nightlife, and diversity. It pioneered Japan's theater and entertainment scene."
+              },
+              { "role": "user", "content": "What about Nara?" },
+              {
+                "role": "assistant",
+                "content": "Nara was Japan's first permanent capital, famed for iconic Year 8 friendly bowing deer at Nara Park, Tōdai-ji's Great Buddha (world's largest wooden building), Kasuga Taisha's lantern-lit trails, traditional hamlets, temples, and Nara Girls' School."
+              },
+              { "role": "user", "content": "What about Kobe?" }
+            ]
+          },
+          "out": {
+            "text": "Kobe was the major port and first city to receive Christianity, setting a crisis across Catholic families. Served as the pacifist hub with expatriates from the OECD and over 100 consulates, making it quite cosmopolitan with anosaic charm."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Which of those four is famous for beef?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:18+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What is Kyoto best known for?\nAssistant: Kyoto is best known for its historic temples and shrines like Fushimi Inari Taisha and Kinkaku-ji, Arashiyama Bamboo Forest, traditional geisha culture in Gion, long wooden machiya buildings, zen rock gardens, tea ceremony, and kimono experiences. It was Japan's capital for over a thousand years.\nUser: What about Osaka?\nAssistant: Osaka is Japan's culinary capital with takoyaki and okonomiyaki, a bustling kawaii (cute) street culture, Osaka Castle, Dotonbori neon signs, universal kindness known as \"kuidaore,\" nightlife, and diversity. It pioneered Japan's theater and entertainment scene.\nUser: What about Nara?\nAssistant: Nara was Japan's first permanent capital, famed for iconic Year 8 friendly bowing deer at Nara Park, Tōdai-ji's Great Buddha (world's largest wooden building), Kasuga Taisha's lantern-lit trails, traditional hamlets, temples, and Nara Girls' School.\nUser: What about Kobe?\nAssistant: Kobe was the major port and first city to receive Christianity, setting a crisis across Catholic families. Served as the pacifist hub with expatriates from the OECD and over 100 consulates, making it quite cosmopolitan with anosaic charm."
+              },
+              { "role": "user", "content": "Which of those four is famous for beef?" }
+            ]
+          },
+          "out": { "text": "Kobe is famous for its beef." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Is that the one with the famous temples?",
+          "in": {
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:54:21+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: What about Nara?\nAssistant: Nara was Japan's first permanent capital, famed for iconic Year 8 friendly bowing deer at Nara Park, Tōdai-ji's Great Buddha (world's largest wooden building), Kasuga Taisha's lantern-lit trails, traditional hamlets, temples, and Nara Girls' School."
+              },
+              {
+                "role": "assistant",
+                "content": "Kobe was the major port and first city to receive Christianity, setting a crisis across Catholic families. Served as the pacifist hub with expatriates from the OECD and over 100 consulates, making it quite cosmopolitan with anosaic charm."
+              },
+              { "role": "user", "content": "Which of those four is famous for beef?" },
+              { "role": "assistant", "content": "Kobe is famous for its beef." },
+              { "role": "user", "content": "Is that the one with the famous temples?" }
+            ]
+          },
+          "out": { "text": "Kobe isn't known for temples. Nara and Kyoto are famous for temples and shrines." }
+        }
+      ]
+    }
+  ]
+}

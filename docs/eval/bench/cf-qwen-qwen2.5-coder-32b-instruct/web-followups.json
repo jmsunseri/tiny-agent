@@ -1,0 +1,586 @@
+{
+  "eval": "web-followups",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/qwen/qwen2.5-coder-32b-instruct",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=web-followups --model=cf-qwen-qwen2.5-coder-32b-instruct",
+  "startedAt": "2026-12-04T13:48:12.481Z",
+  "finishedAt": "2026-12-04T13:48:12.481Z",
+  "commit": "6783e65c9728c16d1ce365c15726ba93c1d20240",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/qwen/qwen2.5-coder-32b-instruct", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 92,
+    "families": {
+      "search": {
+        "pass": 16,
+        "total": 19,
+        "turns": 21,
+        "promptTokens": 49355,
+        "completionTokens": 603,
+        "graded": true,
+        "judged": true,
+        "score": 0.7801689657894737,
+        "review": 8,
+        "excluded": 2
+      },
+      "reference": { "pass": 4, "total": 5, "turns": 20, "promptTokens": 80164, "completionTokens": 890, "graded": true },
+      "math": { "pass": 6, "total": 6, "turns": 6, "promptTokens": 35075, "completionTokens": 175, "graded": true },
+      "notes": { "pass": 31, "total": 31, "turns": 31, "graded": true }
+    },
+    "latency": { "p50Ms": 3627, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 164594,
+      "completion": 1668,
+      "perTurn": { "prompt": 3502, "completion": 35 }
+    },
+    "costPer1kTurns": 2.35,
+    "catalog": {
+      "tier": "free",
+      "priceIn": 0.66,
+      "priceOut": 1,
+      "contextTokens": 32768,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": false
+    }
+  },
+  "cases": [
+    {
+      "id": "p1",
+      "title": "“How tall is Mount Kilimanjaro?” → “Is that taller than Denali?”",
+      "prompt": ["How tall is Mount Kilimanjaro?", "Is that taller than Denali?"],
+      "reply": "No, Denali is taller. It stands at 6,190 meters (20,310 feet) above sea level.",
+      "hash": "3fcb3ad5",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 9086,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Kilimanjaro is 5,895 metres (19,341 feet) tall.",
+          "actual": "Mount Kilimanjaro is 5,895 meters (19,341 feet) tall above sea level.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9887,
+          "confidence": 0.9554,
+          "question": "How tall is Mount Kilimanjaro?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Kilimanjaro is 5,895 m and Denali is about 6,190 m, so Denali is taller and Kilimanjaro is not.",
+          "actual": "No, Denali is taller. It stands at 6,190 meters (20,310 feet) above sea level.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9473,
+          "confidence": 0.8003,
+          "question": "Is that taller than Denali?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How tall is Mount Kilimanjaro?",
+            "rubric": "Kilimanjaro is 5,895 metres (19,341 feet) tall.",
+            "answer": "Mount Kilimanjaro is 5,895 meters (19,341 feet) tall above sea level."
+          },
+          "out": { "choice": "pass", "pPass": 0.9887, "confidence": 0.9554, "score": 0.9669039800000001 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "Is that taller than Denali?",
+            "rubric": "Kilimanjaro is 5,895 m and Denali is about 6,190 m, so Denali is taller and Kilimanjaro is not.",
+            "answer": "No, Denali is taller. It stands at 6,190 meters (20,310 feet) above sea level."
+          },
+          "out": { "choice": "pass", "pPass": 0.9473, "confidence": 0.8003, "score": 0.85797419 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How tall is Mount Kilimanjaro?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:44:54+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: How tall is Mount Kilimanjaro?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"5,895 meters (19,341 feet) above sea level\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Mount Kilimanjaro is 5,895 meters (19,341 feet) tall above sea level." }
+        },
+        {
+          "stage": "chat",
+          "turn": "Is that taller than Denali?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:44:58+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: How tall is Mount Kilimanjaro?\nAssistant: Mount Kilimanjaro is 5,895 meters (19,341 feet) tall above sea level."
+              },
+              { "role": "user", "content": "Is that taller than Denali?" },
+              { "role": "assistant", "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"height of Denali\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"height of Denali\",\"source\":\"brave\",\"results\":[{\"title\":\"Denali - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Denali\",\"description\":\"Elevation: 20,310 ft (6,190 m) NAVD88 · Prominence: 20,156 ft (6,144 m) · Parent peak: Aconcagua · Isolation: 4,621.1 mi (7,436.9 km)\",\"extra_snippets\":[]},{\"title\":\"Mount McKinley | Denali, National Park, Height, Elevation, & Map | Britannica\",\"url\":\"https://www.britannica.com/place/Denali\",\"description\":\"…McKinley) is the tallest mountain in North America, with a height of 20,310 feet (6,190 meters). It is located in the Alaska Range in south-central Alaska.\",\"extra_snippets\":[]},{\"title\":\"New Elevation for Nation’s Highest Peak | U.S. Geological Survey\",\"url\":\"https://www.usgs.gov/news/national-news-release/new-elevation-nations-highest-peak\",\"description\":\"A new, official height for Denali has been measured at 20,310 feet, just 10 feet less than the previous elevation of 20,320 feet which was established using 1950’s era technology.\",\"extra_snippets\":[]},{\"title\":\"Mount Denali (Mount McKinley) | Tallest Mountain in the US\",\"url\":\"https://zaratanzaniaadventures.com/mount-mckinley-tallest-mountain-in-the-us/\",\"description\":\"Denali is 6,190 meters high, equivalent to 20,310 feet above sea level. It’s the official height, as measured by the United States Geological Survey.\",\"extra_snippets\":[]},{\"title\":\"Denali Summit Survey (U.S. National Park Service)\",\"url\":\"https://www.nps.gov/articles/denali-crp-summit-survey.htm\",\"description\":\"This new height of 20,310 feet, which is now accepted by the U.S. Geological Survey and the National Geodetic Survey, usurped the previous height of the mountain that reigned for over 60 years.\",\"extra_snippets\":[]},{\"title\":\"Denali (6,194 m) – USA | PeakVisor\",\"url\":\"https://peakvisor.com/peak/denali.html\",\"description\":\"Denali (6,194 m) is a mountain, USA. Its prominence is 6,158 m.\",\"extra_snippets\":[]},{\"title\":\"Denali– North America 6,190m / 20,310ft. - Madison Mountaineering\",\"url\":\"https://madisonmountaineering.com/expedition/denali/\",\"description\":\"Denali, also known as Mount McKinley, is the highest mountain in North America, with an elevation of 20,310 feet (6,190 m) above sea level, making it one of…\",\"extra_snippets\":[]},{\"title\":\"Denali: Facts About North America's Tallest Mountain | Live Science\",\"url\":\"https://www.livescience.com/40595-denali-mount-mckinley.html\",\"description\":\"Located in south-central Alaska, the mountain's peak is 20,310 feet (6,190 meters) above sea level, also making it the third highest of the Seven Summits —…\",\"extra_snippets\":[]},{\"title\":\"Mount Denali: Height, Name and Where to See the Peak | Is It Visible\",\"url\":\"https://isitvisible.com/blog/mount-denali\",\"description\":\"Mount Denali is 20,310 feet (6,190 m) tall, a figure set by a GPS survey team that reached the summit in June 2015.\",\"extra_snippets\":[]},{\"title\":\"Why is Denali so tall? | UAF news and information\",\"url\":\"https://www.uaf.edu/news/why-is-denali-so-tall.php\",\"description\":\"Denali, North America’s highest peak at 20,310 feet above sea level, always seemed abnormally high to Peter Haeussler.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "Is that taller than Denali?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:44:58+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: How tall is Mount Kilimanjaro?\nAssistant: Mount Kilimanjaro is 5,895 meters (19,341 feet) tall above sea level."
+              },
+              { "role": "user", "content": "Is that taller than Denali?" },
+              { "role": "assistant", "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"height of Denali\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"height of Denali\",\"source\":\"brave\",\"results\":[{\"title\":\"Denali - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Denali\",\"description\":\"Elevation: 20,310 ft (6,190 m) NAVD88 · Prominence: 20,156 ft (6,144 m) · Parent peak: Aconcagua · Isolation: 4,621.1 mi (7,436.9 km)\",\"extra_snippets\":[]},{\"title\":\"Mount McKinley | Denali, National Park, Height, Elevation, & Map | Britannica\",\"url\":\"https://www.britannica.com/place/Denali\",\"description\":\"…McKinley) is the tallest mountain in North America, with a height of 20,310 feet (6,190 meters). It is located in the Alaska Range in south-central Alaska.\",\"extra_snippets\":[]},{\"title\":\"New Elevation for Nation’s Highest Peak | U.S. Geological Survey\",\"url\":\"https://www.usgs.gov/news/national-news-release/new-elevation-nations-highest-peak\",\"description\":\"A new, official height for Denali has been measured at 20,310 feet, just 10 feet less than the previous elevation of 20,320 feet which was established using 1950’s era technology.\",\"extra_snippets\":[]},{\"title\":\"Mount Denali (Mount McKinley) | Tallest Mountain in the US\",\"url\":\"https://zaratanzaniaadventures.com/mount-mckinley-tallest-mountain-in-the-us/\",\"description\":\"Denali is 6,190 meters high, equivalent to 20,310 feet above sea level. It’s the official height, as measured by the United States Geological Survey.\",\"extra_snippets\":[]},{\"title\":\"Denali Summit Survey (U.S. National Park Service)\",\"url\":\"https://www.nps.gov/articles/denali-crp-summit-survey.htm\",\"description\":\"This new height of 20,310 feet, which is now accepted by the U.S. Geological Survey and the National Geodetic Survey, usurped the previous height of the mountain that reigned for over 60 years.\",\"extra_snippets\":[]},{\"title\":\"Denali (6,194 m) – USA | PeakVisor\",\"url\":\"https://peakvisor.com/peak/denali.html\",\"description\":\"Denali (6,194 m) is a mountain, USA. Its prominence is 6,158 m.\",\"extra_snippets\":[]},{\"title\":\"Denali– North America 6,190m / 20,310ft. - Madison Mountaineering\",\"url\":\"https://madisonmountaineering.com/expedition/denali/\",\"description\":\"Denali, also known as Mount McKinley, is the highest mountain in North America, with an elevation of 20,310 feet (6,190 m) above sea level, making it one of…\",\"extra_snippets\":[]},{\"title\":\"Denali: Facts About North America's Tallest Mountain | Live Science\",\"url\":\"https://www.livescience.com/40595-denali-mount-mckinley.html\",\"description\":\"Located in south-central Alaska, the mountain's peak is 20,310 feet (6,190 meters) above sea level, also making it the third highest of the Seven Summits —…\",\"extra_snippets\":[]},{\"title\":\"Mount Denali: Height, Name and Where to See the Peak | Is It Visible\",\"url\":\"https://isitvisible.com/blog/mount-denali\",\"description\":\"Mount Denali is 20,310 feet (6,190 m) tall, a figure set by a GPS survey team that reached the summit in June 2015.\",\"extra_snippets\":[]},{\"title\":\"Why is Denali so tall? | UAF news and information\",\"url\":\"https://www.uaf.edu/news/why-is-denali-so-tall.php\",\"description\":\"Denali, North America’s highest peak at 20,310 feet above sea level, always seemed abnormally high to Peter Haeussler.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "No, Denali is taller. It stands at 6,190 meters (20,310 feet) above sea level." }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "“What is the population of Tokyo?” → “How much smaller is Osaka?”",
+      "prompt": ["What is the population of Tokyo?", "How much smaller is Osaka?"],
+      "reply": "Osaka is approximately 9.8x smaller than the subject being compared.",
+      "hash": "d75a2186",
+      "verdict": "excluded",
+      "cause": "app",
+      "ms": 9836,
+      "excluded": [
+        "turn 2: The extracted answer span was \"9.8x Bigger\" with the subject stripped, so the model was told a ratio it could not attribute. System/extraction issue, not a model failure."
+      ],
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.",
+          "actual": "The population of Tokyo is over 14 million.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9062,
+          "confidence": 0.6601,
+          "question": "What is the population of Tokyo?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Osaka has about 2.7-2.8 million people against Tokyo's 13.6-14.3 million, so Osaka is roughly 5 times smaller (about 11 million fewer people).",
+          "actual": "Osaka is approximately 9.8x smaller than the subject being compared.",
+          "ok": false,
+          "cause": "output",
+          "choice": "fail",
+          "pPass": 0.0248,
+          "confidence": 0.9031,
+          "question": "How much smaller is Osaka?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the population of Tokyo?",
+            "rubric": "Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.",
+            "answer": "The population of Tokyo is over 14 million."
+          },
+          "out": { "choice": "pass", "pPass": 0.9062, "confidence": 0.6601, "score": 0.76813262 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "How much smaller is Osaka?",
+            "rubric": "Osaka has about 2.7-2.8 million people against Tokyo's 13.6-14.3 million, so Osaka is roughly 5 times smaller (about 11 million fewer people).",
+            "answer": "Osaka is approximately 9.8x smaller than the subject being compared."
+          },
+          "out": { "choice": "fail", "pPass": 0.0248, "confidence": 0.9031, "score": 0.07084688 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the population of Tokyo?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:45:03+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: What is the population of Tokyo?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"over 14 million\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The population of Tokyo is over 14 million." }
+        },
+        {
+          "stage": "chat",
+          "turn": "How much smaller is Osaka?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:45:10+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. Relevant previous conversation: User: What is the population of Tokyo?\nAssistant: The population of Tokyo is over 14 million. Resolved reference: Osaka. Resolved topic: Osaka. Resolved attribute: population. Compared with: Tokyo. Previous value: 14 million."
+              },
+              {
+                "role": "user",
+                "content": "Question: How much smaller is Osaka?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"9.8x Bigger\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Osaka is approximately 9.8x smaller than the subject being compared." }
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "“Who is the current CEO of Cloudflare?” → “When did he co-found it?”",
+      "prompt": ["Who is the current CEO of Cloudflare?", "When did he co-found it?"],
+      "reply": "He co-founded it in 2004.",
+      "hash": "d9fd7e1a",
+      "verdict": "fail",
+      "cause": "output",
+      "ms": 6195,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Matthew Prince.",
+          "actual": "Matthew Prince is the current CEO of Cloudflare.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9924,
+          "confidence": 0.9696,
+          "question": "Who is the current CEO of Cloudflare?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Cloudflare was founded in 2009 (July 2009) by Matthew Prince, with Lee Holloway and Michelle Zatlyn.",
+          "actual": "He co-founded it in 2004.",
+          "ok": false,
+          "cause": "output",
+          "choice": "fail",
+          "pPass": 0.0111,
+          "confidence": 0.9561,
+          "question": "When did he co-found it?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "Who is the current CEO of Cloudflare?",
+            "rubric": "Matthew Prince.",
+            "answer": "Matthew Prince is the current CEO of Cloudflare."
+          },
+          "out": { "choice": "pass", "pPass": 0.9924, "confidence": 0.9696, "score": 0.9774310399999999 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "When did he co-found it?",
+            "rubric": "Cloudflare was founded in 2009 (July 2009) by Matthew Prince, with Lee Holloway and Michelle Zatlyn.",
+            "answer": "He co-founded it in 2004."
+          },
+          "out": { "choice": "fail", "pPass": 0.0111, "confidence": 0.9561, "score": 0.03256271000000005 }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who is the current CEO of Cloudflare?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:45:13+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who is the current CEO of Cloudflare?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Matthew Prince\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Matthew Prince is the current CEO of Cloudflare." }
+        },
+        {
+          "stage": "chat",
+          "turn": "When did he co-found it?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:45:16+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: When did he co-found it?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"2004\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "He co-founded it in 2004." }
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "“When was the Pebble smartwatch first released?” → “What eventually happened to the company?” → Pebble wound down after the Fitbit acquisition in 2016; its assets and IP went to Fitbit.",
+      "prompt": ["When was the Pebble smartwatch first released?", "What eventually happened to the company?"],
+      "reply": "I could not find an answer to what eventually happened to the company.",
+      "hash": "405043ff",
+      "verdict": "fail",
+      "cause": "output",
+      "ms": 7910,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "January 23, 2013.",
+          "actual": "The Pebble smartwatch was first released on January 23, 2013.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9913,
+          "confidence": 0.9656,
+          "question": "When was the Pebble smartwatch first released?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Pebble wound down after the Fitbit acquisition in 2016; its assets and IP went to Fitbit.",
+          "actual": "I could not find an answer to what eventually happened to the company.",
+          "ok": false,
+          "cause": "output",
+          "choice": "fail",
+          "pPass": 0.0174,
+          "confidence": 0.9316,
+          "question": "What eventually happened to the company?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "When was the Pebble smartwatch first released?",
+            "rubric": "January 23, 2013.",
+            "answer": "The Pebble smartwatch was first released on January 23, 2013."
+          },
+          "out": { "choice": "pass", "pPass": 0.9913, "confidence": 0.9656, "score": 0.97439928 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "What eventually happened to the company?",
+            "rubric": "Pebble wound down after the Fitbit acquisition in 2016; its assets and IP went to Fitbit.",
+            "answer": "I could not find an answer to what eventually happened to the company."
+          },
+          "out": { "choice": "fail", "pPass": 0.0174, "confidence": 0.9316, "score": 0.050409839999999984 }
+        },
+        {
+          "stage": "chat",
+          "turn": "When was the Pebble smartwatch first released?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:45:19+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: When was the Pebble smartwatch first released?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"January 23, 2013\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The Pebble smartwatch was first released on January 23, 2013." }
+        },
+        {
+          "stage": "chat",
+          "turn": "What eventually happened to the company?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:45:24+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it. Resolved reference: Pebble smartwatch. Resolved topic: company."
+              },
+              {
+                "role": "user",
+                "content": "Question: What eventually happened to the company?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"by Core Devices since 2025\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "I could not find an answer to what eventually happened to the company." }
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "“When did the Berlin Wall fall?” → “How long had it stood?” → About 28 years: built on 13 August 1961, opened on 9 November 1989.",
+      "prompt": ["When did the Berlin Wall fall?", "How long had it stood?"],
+      "reply": "The Berlin Wall stood for 28 years, from its construction in 1961 until its fall in 1989.",
+      "hash": "0e5aa33f",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 5636,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "9 November 1989.",
+          "actual": "The Berlin Wall fell on November 9, 1989.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.991,
+          "confidence": 0.9642,
+          "question": "When did the Berlin Wall fall?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "About 28 years: built on 13 August 1961, opened on 9 November 1989.",
+          "actual": "The Berlin Wall stood for 28 years, from its construction in 1961 until its fall in 1989.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9266,
+          "confidence": 0.7278,
+          "question": "How long had it stood?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "When did the Berlin Wall fall?",
+            "rubric": "9 November 1989.",
+            "answer": "The Berlin Wall fell on November 9, 1989."
+          },
+          "out": { "choice": "pass", "pPass": 0.991, "confidence": 0.9642, "score": 0.9734221999999999 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "How long had it stood?",
+            "rubric": "About 28 years: built on 13 August 1961, opened on 9 November 1989.",
+            "answer": "The Berlin Wall stood for 28 years, from its construction in 1961 until its fall in 1989."
+          },
+          "out": { "choice": "pass", "pPass": 0.9266, "confidence": 0.7278, "score": 0.8104794799999999 }
+        },
+        {
+          "stage": "chat",
+          "turn": "When did the Berlin Wall fall?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:45:25+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "When did the Berlin Wall fall?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"when did the Berlin Wall fall\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"when did the Berlin Wall fall\",\"source\":\"brave\",\"results\":[{\"title\":\"Fall of the Berlin Wall - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Fall_of_the_Berlin_Wall\",\"description\":\"Brinkmann Says It Did\\\" The Wall Street Journal. 1 2 3 \\\"Pressekonferenz DDR-Reiseregelung [09.11.1989]\\\". November 2015.\",\"extra_snippets\":[]},{\"title\":\"Fall of Berlin Wall: How 1989 reshaped the modern world\",\"url\":\"https://www.bbc.com/news/world-europe-50013048\",\"description\":\"It was on 9 November 1989, five days after half a million people gathered in East Berlin in a mass protest, that the Berlin Wall dividing communist East…\",\"extra_snippets\":[]},{\"title\":\"The Rise and Fall of the Berlin Wall - The National Museum of American Diplomacy\",\"url\":\"https://diplomacy.state.gov/berlin-wall/\",\"description\":\"As the political climate changed over the years in a divided Germany, U.S. diplomats continued to work across barriers to advance our nation’s interests even…\",\"extra_snippets\":[]},{\"title\":\"What Was The Berlin Wall And How Did It Fall? - The Cold War | IWM\",\"url\":\"https://www.iwm.org.uk/history/cold-war/germany/berlin-wall\",\"description\":\"After the fall of the Berlin Wall in 1989, individual sections were dismantled and sold and can now be found in over 100 locations all over the world.\",\"extra_snippets\":[]},{\"title\":\"Fall of the Berlin Wall | History | Research Starters | EBSCOhost\",\"url\":\"https://www.ebsco.com/research-starters/history/fall-berlin-wall/\",\"description\":\"The Fall of the Berlin Wall on November 9, 1989, marked a significant turning point in history, symbolizing the end of the Cold War division between East and…\",\"extra_snippets\":[]},{\"title\":\"The Berlin Wall | Berlin Wall Foundation\",\"url\":\"https://www.stiftung-berliner-mauer.de/en/topics/berlin-wall\",\"description\":\"When a new travel law was mistakenly announced on November 9, 1989, crowds rushed to the border, which was opened under the onslaught of so many people.\",\"extra_snippets\":[]},{\"title\":\"The Berlin Wall Falls and USSR Dissolves - Short History - Department History - Office of the Historian\",\"url\":\"https://history.state.gov/departmenthistory/short-history/berlinwall\",\"description\":\"…world was taken by surprise when, during the night of November 9, 1989, crowds of Germans began dismantling the Berlin Wall—a barrier that for almost 30 years had symbolized the Cold War…\",\"extra_snippets\":[]},{\"title\":\"The fall of the Berlin Wall | Miller Center\",\"url\":\"https://millercenter.org/statecraftmovie/berlin-wall\",\"description\":\"President George H. W. Bush believed a unified Germany was the only option Photo: Berlin, Germany, shortly after the fall of the wall on November 9, 1989\",\"extra_snippets\":[]},{\"title\":\"A special historical analysis: Europe’s 35-year journey since the fall of the Berlin Wall\",\"url\":\"https://www.bruegel.org/analysis/special-historical-analysis-europes-35-year-journey-fall-berlin-wall\",\"description\":\"The Berlin Wall fell on 9 November 1989, triggering huge political and economic change; the question now is whether the gains can be safeguarded ...\",\"extra_snippets\":[]},{\"title\":\"On 9 November 1989, the Berlin Wall fell, marking a ...\",\"url\":\"https://www.facebook.com/EuropeanCommission/posts/on-9-november-1989-the-berlin-wall-fell-marking-a-turning-point-in-european-hist/1562166879281769/\",\"description\":\"European Commission. 1,706,626 followers · 48,189 talking about this. News and information from the European Commission.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "When did the Berlin Wall fall?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:45:25+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "When did the Berlin Wall fall?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"when did the Berlin Wall fall\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"when did the Berlin Wall fall\",\"source\":\"brave\",\"results\":[{\"title\":\"Fall of the Berlin Wall - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Fall_of_the_Berlin_Wall\",\"description\":\"Brinkmann Says It Did\\\" The Wall Street Journal. 1 2 3 \\\"Pressekonferenz DDR-Reiseregelung [09.11.1989]\\\". November 2015.\",\"extra_snippets\":[]},{\"title\":\"Fall of Berlin Wall: How 1989 reshaped the modern world\",\"url\":\"https://www.bbc.com/news/world-europe-50013048\",\"description\":\"It was on 9 November 1989, five days after half a million people gathered in East Berlin in a mass protest, that the Berlin Wall dividing communist East…\",\"extra_snippets\":[]},{\"title\":\"The Rise and Fall of the Berlin Wall - The National Museum of American Diplomacy\",\"url\":\"https://diplomacy.state.gov/berlin-wall/\",\"description\":\"As the political climate changed over the years in a divided Germany, U.S. diplomats continued to work across barriers to advance our nation’s interests even…\",\"extra_snippets\":[]},{\"title\":\"What Was The Berlin Wall And How Did It Fall? - The Cold War | IWM\",\"url\":\"https://www.iwm.org.uk/history/cold-war/germany/berlin-wall\",\"description\":\"After the fall of the Berlin Wall in 1989, individual sections were dismantled and sold and can now be found in over 100 locations all over the world.\",\"extra_snippets\":[]},{\"title\":\"Fall of the Berlin Wall | History | Research Starters | EBSCOhost\",\"url\":\"https://www.ebsco.com/research-starters/history/fall-berlin-wall/\",\"description\":\"The Fall of the Berlin Wall on November 9, 1989, marked a significant turning point in history, symbolizing the end of the Cold War division between East and…\",\"extra_snippets\":[]},{\"title\":\"The Berlin Wall | Berlin Wall Foundation\",\"url\":\"https://www.stiftung-berliner-mauer.de/en/topics/berlin-wall\",\"description\":\"When a new travel law was mistakenly announced on November 9, 1989, crowds rushed to the border, which was opened under the onslaught of so many people.\",\"extra_snippets\":[]},{\"title\":\"The Berlin Wall Falls and USSR Dissolves - Short History - Department History - Office of the Historian\",\"url\":\"https://history.state.gov/departmenthistory/short-history/berlinwall\",\"description\":\"…world was taken by surprise when, during the night of November 9, 1989, crowds of Germans began dismantling the Berlin Wall—a barrier that for almost 30 years had symbolized the Cold War…\",\"extra_snippets\":[]},{\"title\":\"The fall of the Berlin Wall | Miller Center\",\"url\":\"https://millercenter.org/statecraftmovie/berlin-wall\",\"description\":\"President George H. W. Bush believed a unified Germany was the only option Photo: Berlin, Germany, shortly after the fall of the wall on November 9, 1989\",\"extra_snippets\":[]},{\"title\":\"A special historical analysis: Europe’s 35-year journey since the fall of the Berlin Wall\",\"url\":\"https://www.bruegel.org/analysis/special-historical-analysis-europes-35-year-journey-fall-berlin-wall\",\"description\":\"The Berlin Wall fell on 9 November 1989, triggering huge political and economic change; the question now is whether the gains can be safeguarded ...\",\"extra_snippets\":[]},{\"title\":\"On 9 November 1989, the Berlin Wall fell, marking a ...\",\"url\":\"https://www.facebook.com/EuropeanCommission/posts/on-9-november-1989-the-berlin-wall-fell-marking-a-turning-point-in-european-hist/1562166879281769/\",\"description\":\"European Commission. 1,706,626 followers · 48,189 talking about this. News and information from the European Commission.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "The Berlin Wall fell on November 9, 1989." }
+        },
+        {
+          "stage": "chat",
+          "turn": "How long had it stood?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:45:29+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: When did the Berlin Wall fall?\nAssistant: The Berlin Wall fell on November 9, 1989."
+              },
+              { "role": "user", "content": "How long had it stood?" }
+            ]
+          },
+          "out": { "text": "The Berlin Wall stood for 28 years, from its construction in 1961 until its fall in 1989." }
+        }
+      ]
+    }
+  ]
+}

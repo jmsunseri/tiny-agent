@@ -1,0 +1,418 @@
+{
+  "eval": "calc",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=calc --model=cf-meta-llama-3.3-70b-instruct-fp8-fast",
+  "startedAt": "2026-12-04T13:08:10.172Z",
+  "finishedAt": "2026-12-04T13:08:10.172Z",
+  "commit": "6783e65c9728c16d1ce365c15726ba93c1d20240",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 89,
+    "families": {
+      "search": {
+        "pass": 18,
+        "total": 19,
+        "turns": 21,
+        "promptTokens": 67955,
+        "completionTokens": 706,
+        "graded": true,
+        "judged": true,
+        "score": 0.8449036794736843,
+        "review": 10,
+        "excluded": 2
+      },
+      "reference": { "pass": 3, "total": 5, "turns": 20, "promptTokens": 88570, "completionTokens": 876, "graded": true },
+      "math": { "pass": 5, "total": 6, "turns": 6, "promptTokens": 29633, "completionTokens": 160, "graded": true },
+      "notes": { "pass": 30, "total": 31, "turns": 31, "graded": true }
+    },
+    "latency": { "p50Ms": 3291, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 186158,
+      "completion": 1742,
+      "perTurn": { "prompt": 3961, "completion": 37 }
+    },
+    "costPer1kTurns": 1.24,
+    "catalog": {
+      "tier": "free",
+      "priceIn": 0.293,
+      "priceOut": 2.253,
+      "contextTokens": 24000,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": false
+    }
+  },
+  "cases": [
+    {
+      "id": "calc-multiply",
+      "title": "“What is 4 times 2?”",
+      "prompt": "What is 4 times 2?",
+      "reply": "8",
+      "hash": "15bb0372",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 4953,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 1: all of 8 · must call calculate",
+          "actual": "8",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is 4 times 2?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:36+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 4 times 2?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"4 * 2\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"4 * 2\",\"result\":8,\"unit\":null,\"formatted\":\"8\"}" }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 4 times 2?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:36+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 4 times 2?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"4 * 2\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"4 * 2\",\"result\":8,\"unit\":null,\"formatted\":\"8\"}" }
+            ]
+          },
+          "out": { "text": "8" }
+        }
+      ]
+    },
+    {
+      "id": "calc-add",
+      "title": "“What is 7 plus 5?”",
+      "prompt": "What is 7 plus 5?",
+      "reply": "12",
+      "hash": "9a93ccc8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2526,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 1: all of 12 · must call calculate",
+          "actual": "12",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is 7 plus 5?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:40+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 7 plus 5?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"7 + 5\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"7 + 5\",\"result\":12,\"unit\":null,\"formatted\":\"12\"}" },
+              { "role": "user", "content": "Answer the question from the tool results already above. Do not call another tool." }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 7 plus 5?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:40+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 7 plus 5?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"7 + 5\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"7 + 5\",\"result\":12,\"unit\":null,\"formatted\":\"12\"}" },
+              { "role": "user", "content": "Answer the question from the tool results already above. Do not call another tool." }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 7 plus 5?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:40+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 7 plus 5?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"7 + 5\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"7 + 5\",\"result\":12,\"unit\":null,\"formatted\":\"12\"}" },
+              { "role": "user", "content": "Answer the question from the tool results already above. Do not call another tool." }
+            ]
+          },
+          "out": { "text": "12" }
+        }
+      ]
+    },
+    {
+      "id": "calc-subtract",
+      "title": "“What is 20 minus 13?”",
+      "prompt": "What is 20 minus 13?",
+      "reply": "7",
+      "hash": "3e3eb801",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1535,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 1: all of 7 · must call calculate",
+          "actual": "7",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is 20 minus 13?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:43+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 20 minus 13?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 - 13\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"20 - 13\",\"result\":7,\"unit\":null,\"formatted\":\"7\"}" }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 20 minus 13?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:43+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 20 minus 13?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"20 - 13\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"20 - 13\",\"result\":7,\"unit\":null,\"formatted\":\"7\"}" }
+            ]
+          },
+          "out": { "text": "7" }
+        }
+      ]
+    },
+    {
+      "id": "calc-divide",
+      "title": "“What is 144 divided by 12?”",
+      "prompt": "What is 144 divided by 12?",
+      "reply": "144 divided by 12 is 12.",
+      "hash": "43af7f5b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1835,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 1: all of 12 · must call calculate",
+          "actual": "144 divided by 12 is 12.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is 144 divided by 12?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:45+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 144 divided by 12?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"144 / 12\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"144 / 12\",\"result\":12,\"unit\":null,\"formatted\":\"12\"}" }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 144 divided by 12?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:45+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 144 divided by 12?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"144 / 12\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"144 / 12\",\"result\":12,\"unit\":null,\"formatted\":\"12\"}" }
+            ]
+          },
+          "out": { "text": "144 divided by 12 is 12." }
+        }
+      ]
+    },
+    {
+      "id": "calc-units",
+      "title": "“What is 5 km plus 3000 m?”",
+      "prompt": "What is 5 km plus 3000 m?",
+      "reply": "Network request timed out.",
+      "hash": "19a066c0",
+      "verdict": "fail",
+      "cause": "output",
+      "ms": 30571,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 1: all of 8 · must call calculate",
+          "actual": "turn 1 missing \"8\"; turn 1 did not use calculate",
+          "ok": false,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is 5 km plus 3000 m?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:06:47+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 5 km plus 3000 m?" }
+            ]
+          },
+          "out": { "text": "" }
+        }
+      ]
+    },
+    {
+      "id": "calc-large-product",
+      "title": "“What is 137 times 29?”",
+      "prompt": "What is 137 times 29?",
+      "reply": "137 times 29 is 3,973.",
+      "hash": "3639defd",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3553,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "turn 1: all of 3973 · must call calculate",
+          "actual": "137 times 29 is 3,973.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "turn": "What is 137 times 29?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:07:17+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 137 times 29?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"137 * 29\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"137 * 29\",\"result\":3973,\"unit\":null,\"formatted\":\"3973\"}" },
+              { "role": "user", "content": "Answer the question from the tool results already above. Do not call another tool." }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 137 times 29?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:07:17+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 137 times 29?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"137 * 29\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"137 * 29\",\"result\":3973,\"unit\":null,\"formatted\":\"3973\"}" },
+              { "role": "user", "content": "Answer the question from the tool results already above. Do not call another tool." }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 137 times 29?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:07:17+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 137 times 29?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"137 * 29\"}}" },
+              { "role": "tool", "content": "{\"expression\":\"137 * 29\",\"result\":3973,\"unit\":null,\"formatted\":\"3973\"}" },
+              { "role": "user", "content": "Answer the question from the tool results already above. Do not call another tool." }
+            ]
+          },
+          "out": { "text": "137 times 29 is 3,973." }
+        }
+      ]
+    }
+  ]
+}

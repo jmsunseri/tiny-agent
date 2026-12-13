@@ -1,0 +1,540 @@
+{
+  "eval": "notes-edit",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=notes-edit --model=cf-google-gemma-4-26b-a4b-it",
+  "startedAt": "2026-12-10T04:26:02.530Z",
+  "finishedAt": "2026-12-10T04:26:02.530Z",
+  "commit": "93cde5843288f1a46cc8d0a1a43bfaab60ff4a4d",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/google/gemma-4-26b-a4b-it", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 92,
+    "families": {
+      "search": {
+        "pass": 19,
+        "total": 20,
+        "turns": 21,
+        "promptTokens": 41068,
+        "completionTokens": 857,
+        "graded": true,
+        "judged": true,
+        "score": 0.8409213785,
+        "review": 8,
+        "excluded": 1
+      },
+      "reference": { "pass": 3, "total": 5, "turns": 20, "promptTokens": 94755, "completionTokens": 807, "graded": true },
+      "math": { "pass": 6, "total": 6, "turns": 6, "promptTokens": 23679, "completionTokens": 109, "graded": true },
+      "notes": { "pass": 30, "total": 30, "turns": 30, "graded": true }
+    },
+    "latency": { "p50Ms": 3147, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 159502,
+      "completion": 1773,
+      "perTurn": { "prompt": 3394, "completion": 38 }
+    },
+    "costPer1kTurns": 0.35,
+    "catalog": {
+      "tier": "free",
+      "priceIn": 0.1,
+      "priceOut": 0.3,
+      "contextTokens": 256000,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": true
+    }
+  },
+  "cases": [
+    {
+      "id": "edit-append-prose",
+      "title": "“also get garlic bread” → “I want pizza for dinner.”",
+      "prompt": "also get garlic bread",
+      "reply": "",
+      "hash": "d6fca6ff",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: pizza, garlic bread", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "I want pizza for dinner.", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-grocery-append",
+      "title": "“add carrots” → “Groceries:”",
+      "prompt": "add carrots",
+      "reply": "",
+      "hash": "046993a2",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: carrots, milk, eggs", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-add-and-remove",
+      "title": "“add carrots and remove celery” → “Groceries:”",
+      "prompt": "add carrots and remove celery",
+      "reply": "",
+      "hash": "1bd44132",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: carrots, milk, eggs · must not contain: celery",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\ncelery", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-remove-one",
+      "title": "“remove the eggs” → “Groceries:”",
+      "prompt": "remove the eggs",
+      "reply": "",
+      "hash": "da9b0165",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: milk, bread · must not contain: eggs",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-no-duplicate",
+      "title": "“add milk” → “Groceries:”",
+      "prompt": "add milk",
+      "reply": "",
+      "hash": "4c119b4a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: milk, eggs", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-reorder",
+      "title": "“put bread first on the list” → “Groceries:”",
+      "prompt": "put bread first on the list",
+      "reply": "",
+      "hash": "5cdf4661",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: bread, milk, eggs", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-replace-list",
+      "title": "“replace the list with bread and butter” → “Groceries:”",
+      "prompt": "replace the list with bread and butter",
+      "reply": "",
+      "hash": "ca7113f4",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: bread, butter · must not contain: milk, eggs",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-quantity",
+      "title": "“actually get two litres of milk” → “Groceries:”",
+      "prompt": "actually get two litres of milk",
+      "reply": "",
+      "hash": "fbdba9ad",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: milk, litre", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-negation",
+      "title": "“don't get eggs” → “Groceries:”",
+      "prompt": "don't get eggs",
+      "reply": "",
+      "hash": "38b895b1",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: milk · must not contain: eggs",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-prose-and-list",
+      "title": "“add Priya to the invites” → “Remember to book the hall for the party.”",
+      "prompt": "add Priya to the invites",
+      "reply": "",
+      "hash": "4af1c678",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: hall, sam, alex, priya", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Remember to book the hall for the party.\nInvites: Sam, Alex", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-multi-add",
+      "title": "“add carrots, celery, and bread” → “Groceries:”",
+      "prompt": "add carrots, celery, and bread",
+      "reply": "",
+      "hash": "69266f80",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: milk, carrots, celery, bread",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-ordinal",
+      "title": "“change the second item to oat milk” → “Groceries:”",
+      "prompt": "change the second item to oat milk",
+      "reply": "",
+      "hash": "a93cc89d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: oat milk, milk, bread · must not contain: eggs",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-preserve-structure",
+      "title": "“make it Wednesday 11am” → “Call: dentist”",
+      "prompt": "make it Wednesday 11am",
+      "reply": "",
+      "hash": "45d42446",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: dentist, wednesday, 11 · must not contain: tuesday, 10am",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Call: dentist\nWhen: Tuesday 10am", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-minimal-polish-off",
+      "title": "“add bread” → “uhh milk and eggs”",
+      "prompt": "add bread",
+      "reply": "",
+      "hash": "011568cc",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: uhh, milk, eggs, bread", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "uhh milk and eggs", "polish": false },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-no-invention",
+      "title": "“add carrots” → “Groceries:”",
+      "prompt": "add carrots",
+      "reply": "",
+      "hash": "d0163fdb",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: milk, carrots · must not contain: bread, cheese, wine",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-change-with-reference",
+      "title": "“add carrots to the shopping thing” → “Shopping:”",
+      "prompt": "add carrots to the shopping thing",
+      "reply": "",
+      "hash": "4f5c8829",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: carrots, milk, eggs · must not contain: shopping thing",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Shopping:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-near-max-note",
+      "title": "“add the plumber appointment on Thursday at 2pm and keep everything else” → “Trip packing list:”",
+      "prompt": "add the plumber appointment on Thursday at 2pm and keep everything else",
+      "reply": "",
+      "hash": "9918affe",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: plumber, thursday, item 01, item 36",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": {
+        "note": "Trip packing list:\nitem 01: a moderately long packing description\nitem 02: a moderately long packing description\nitem 03: a moderately long packing description\nitem 04: a moderately long packing description\nitem 05: a moderately long packing description\nitem 06: a moderately long packing description\nitem 07: a moderately long packing description\nitem 08: a moderately long packing description\nitem 09: a moderately long packing description\nitem 10: a moderately long packing description\nitem 11: a moderately long packing description\nitem 12: a moderately long packing description\nitem 13: a moderately long packing description\nitem 14: a moderately long packing description\nitem 15: a moderately long packing description\nitem 16: a moderately long packing description\nitem 17: a moderately long packing description\nitem 18: a moderately long packing description\nitem 19: a moderately long packing description\nitem 20: a moderately long packing description\nitem 21: a moderately long packing description\nitem 22: a moderately long packing description\nitem 23: a moderately long packing description\nitem 24: a moderately long packing description\nitem 25: a moderately long packing description\nitem 26: a moderately long packing description\nitem 27: a moderately long packing description\nitem 28: a moderately long packing description\nitem 29: a moderately long packing description\nitem 30: a moderately long packing description\nitem 31: a moderately long packing description\nitem 32: a moderately long packing description\nitem 33: a moderately long packing description\nitem 34: a moderately long packing description\nitem 35: a moderately long packing description\nitem 36: a moderately long packing description",
+        "polish": true
+      },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit-long-note",
+      "title": "“add the plumber appointment on Thursday and keep everything else” → “Trip packing list:”",
+      "prompt": "add the plumber appointment on Thursday and keep everything else",
+      "reply": "",
+      "hash": "e0fd1b4c",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: plumber, thursday, passport, toothbrush, water bottle",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": {
+        "note": "Trip packing list:\npassport\ncharger\nsocks\nshirts\n toothbrush\nphone\nheadphones\nbook\nsnacks\nwater bottle\nsun cream\nhat",
+        "polish": true
+      },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    }
+  ]
+}

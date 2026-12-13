@@ -1,46 +1,67 @@
 #!/usr/bin/env node
 /**
- * Notes cleanup / update / routing evaluation.
+ * Notes evaluation: dictation cleanup, note editing, and note routing.
  *
  * Runs the production prompts, production validation and production router
  * against fixtures. Nothing here is a copy of the app logic: the harness
  * requires the same modules the phone runs and only supplies credentials and
  * an XMLHttpRequest shim.
  *
+ * One run is one kind, and one run writes one result file:
+ *   --kind=clean   notes-cleanup   raw dictation through the cleanup prompt
+ *   --kind=edit    notes-edit      an existing note plus a spoken instruction
+ *   --kind=router  notes-routing   a spoken request routed by Clef, extracted
+ *                                  by Clairic into the right notes tool
+ *
  * Usage:
- *   npm run eval:notes
- *   npm run eval:notes -- --effort=low
- *   npm run eval:notes -- --model=@cf/google/gemma-4-26b-a4b-it
- *   npm run eval:notes -- --only=clean-prose-correction,edit-add-and-remove
- *   npm run eval:notes -- --dry
- *   npm run eval:notes -- --strict
+ *   node tools/eval/notes.mjs --kind=clean
+ *   node tools/eval/notes.mjs --kind=edit --effort=low
+ *   node tools/eval/notes.mjs --kind=router --model=@cf/google/gemma-4-26b-a4b-it
+ *   node tools/eval/notes.mjs --kind=edit --repeats=3
+ *   node tools/eval/notes.mjs --kind=clean --only=clean-prose-correction   # check only
+ *   node tools/eval/notes.mjs --kind=clean --dry
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CLEAN, EDIT, ROUTER } from './notes-cases.mjs';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
-import { argValue, clayFromCreds, installEvalRuntime } from './harness.mjs';
-import { writeJsonReport, writeTextReport } from './reports.mjs';
+import { loadCredentials, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
+const KINDS = {
+    clean: { eval: 'notes-cleanup', list: CLEAN },
+    edit: { eval: 'notes-edit', list: EDIT },
+    router: { eval: 'notes-routing', list: ROUTER },
+};
+const KIND_NAMES = Object.keys(KINDS);
 
+// One run writes one file, so the kind is required rather than defaulted.
+const KIND = argValue('kind', null);
+if (!KIND || !Object.prototype.hasOwnProperty.call(KINDS, KIND)) {
+    die('usage: node tools/eval/notes.mjs --kind=<' + KIND_NAMES.join('|') + '> ' +
+        '[--eval=<id>] [--effort=none|low|high] [--model=<id>] [--repeats=<n>] [--only=<ids>] [--dry]\n' +
+        '  clean   notes-cleanup   raw dictation through the cleanup prompt (chat model)\n' +
+        '  edit    notes-edit      an existing note plus a spoken instruction (chat model)\n' +
+        '  router  notes-routing   a spoken request routed by Clef and extracted by Clairic');
+}
 
+const EVAL_ID = argValue('eval', KINDS[KIND].eval);
 const EFFORT = argValue('effort', 'low');
 const REPEATS = Math.max(1, Number(argValue('repeats', '1')) || 1);
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
-const SKIP_ROUTER = argv.includes('--skip-router');
 
 if (['none', 'low', 'high'].indexOf(EFFORT) === -1) {
     die('--effort must be none, low or high');
 }
 
-const { creds, source } = loadCredentials(argValue('config', null));
+const { creds } = loadCredentials(argValue('config', null));
 const models = require('../../src/pkjs/agent/models.js');
 const requested = argValue('model', null);
 // Bench runs cover models the app does not register, so an unknown id gets a
@@ -68,10 +89,17 @@ const engine = require('../../src/pkjs/agent/engine.js');
 const extract = require('../../src/pkjs/agent/extract.js');
 const notesStore = require('../../src/pkjs/lib/notes.js');
 
+// The case being recorded right now. The model wrappers run inside the
+// awaited flow, so exactly one case is active at a time.
+let active = null;
+// Which notes prompt the chat call in flight belongs to.
+let chatLabel = 'chat';
+
 // Force the requested effort and back off on Workers AI rate limits.
 const baseChat = cloudflare.chat;
 cloudflare.chat = function(modelId, messages, toolSchemas, options, callback) {
     const request = Object.assign({}, options || {}, { effort: EFFORT });
+    const started = performance.now();
     let attempt = 0;
     function call() {
         baseChat(modelId, messages, toolSchemas, request, function(err, result) {
@@ -80,15 +108,31 @@ cloudflare.chat = function(modelId, messages, toolSchemas, options, callback) {
             if (rateLimited && attempt < 4) {
                 const wait = 15000 * Math.pow(2, attempt);
                 attempt++;
-                process.stdout.write('  rate limited; waiting ' + Math.round(wait / 1000) + 's\n');
+                process.stderr.write('  rate limited; waiting ' + Math.round(wait / 1000) + 's\n');
                 setTimeout(call, wait);
                 return;
             }
             if (transient && attempt < 2) {
                 attempt++;
-                process.stdout.write('  ' + err.code + '; retrying\n');
+                process.stderr.write('  ' + err.code + '; retrying\n');
                 setTimeout(call, 2000);
                 return;
+            }
+            if (active) {
+                active.step('chat', {
+                    label: chatLabel,
+                    in: { model: modelId, effort: EFFORT, tools: toolSchemas || [], messages },
+                    out: result ? {
+                        text: result.text,
+                        toolCalls: result.toolCalls,
+                        usage: result.usage,
+                        finishReason: result.finishReason,
+                        truncated: result.truncated,
+                    } : null,
+                    ms: Math.round(performance.now() - started),
+                    error: errorInfo(err),
+                    attempts: attempt + 1,
+                });
             }
             callback(err, result);
         });
@@ -96,51 +140,67 @@ cloudflare.chat = function(modelId, messages, toolSchemas, options, callback) {
     call();
 };
 
-function selected(cases, only) {
-    if (!only)
-        return cases;
-    const ids = only.split(',');
-    return cases.filter(item => ids.indexOf(item.id) !== -1);
+// Clef and Clairic are retried here; the chat wrapper above has its own
+// backoff and must not be retried twice.
+const baseClef = cloudflare.clef;
+const baseClairic = cloudflare.clairic;
+
+// Which question set a Clef call carries: the router's tool question, or the
+// notes rename gate. Read from the question keys, never from the text.
+function clefLabel(questions) {
+    const keys = Object.keys(questions || {});
+    if (keys.indexOf('rename') !== -1) {
+        return 'rename';
+    }
+    if (keys.indexOf('tool') !== -1) {
+        return 'router';
+    }
+    return 'clef';
 }
 
-function check(text, expect) {
-    const failures = [];
-    const lower = String(text || '').toLowerCase();
-    for (const word of expect.contains || []) {
-        if (lower.indexOf(word.toLowerCase()) === -1)
-            failures.push('missing "' + word + '"');
+function clairicLabel(fields) {
+    const keys = Object.keys(fields || {});
+    if (keys.indexOf('rename') !== -1) {
+        return 'rename';
     }
-    for (const word of expect.excludes || []) {
-        if (lower.indexOf(word.toLowerCase()) !== -1)
-            failures.push('contains "' + word + '"');
-    }
-    if (expect.maxChars && String(text).length > expect.maxChars)
-        failures.push('longer than ' + expect.maxChars + ' characters');
-    if (expect.minChars && String(text).length < expect.minChars)
-        failures.push('shorter than ' + expect.minChars + ' characters');
-    if (expect.linesMin) {
-        const lines = String(text).split('\n').filter(line => line.trim());
-        if (lines.length < expect.linesMin)
-            failures.push('only ' + lines.length + ' non-empty lines');
-    }
-    if (expect.countAtMost) {
-        const needle = expect.countAtMost.text.toLowerCase();
-        const count = lower.split(needle).length - 1;
-        if (count > expect.countAtMost.max)
-            failures.push('"' + needle + '" appears ' + count + ' times');
-    }
-    if (expect.indexBefore) {
-        const first = lower.indexOf(expect.indexBefore[0].toLowerCase());
-        const second = lower.indexOf(expect.indexBefore[1].toLowerCase());
-        if (first === -1)
-            failures.push('missing "' + expect.indexBefore[0] + '"');
-        if (second === -1)
-            failures.push('missing "' + expect.indexBefore[1] + '"');
-        if (first !== -1 && second !== -1 && first > second)
-            failures.push('"' + expect.indexBefore[0] + '" should come before "' + expect.indexBefore[1] + '"');
-    }
-    return failures;
+    return 'extract';
 }
+
+cloudflare.clef = function(state, questions, callback) {
+    const started = performance.now();
+    const label = clefLabel(questions);
+    callWithRetry(() => run(cb => baseClef(state, questions, cb))).then(outcome => {
+        if (active) {
+            active.step('clef', {
+                label,
+                in: { state, questions: Object.keys(questions || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
+    });
+};
+
+cloudflare.clairic = function(state, fields, referenceDate, callback) {
+    const started = performance.now();
+    const label = clairicLabel(fields);
+    callWithRetry(() => run(cb => baseClairic(state, fields, referenceDate, cb))).then(outcome => {
+        if (active) {
+            active.step('clairic', {
+                label,
+                in: { state, fields: Object.keys(fields || {}), referenceDate: referenceDate || null },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
+    });
+};
 
 function runClean(raw) {
     return new Promise(resolve => {
@@ -213,285 +273,264 @@ function referenceMatches(noteText, find) {
     return !!found;
 }
 
-function checkArgs(args, expected) {
-    const failures = [];
+// Every expectation in a case becomes one check: what was expected, what the
+// note actually holds, and whether it held. These read the note the notes tool
+// produced, so they belong to the state stage. `actual` is the position or
+// count found, which keeps a long note out of every check.
+function runNoteChecks(rec, text, expect) {
+    const lower = String(text || '').toLowerCase();
+    for (const word of (expect && expect.contains) || []) {
+        const index = lower.indexOf(word.toLowerCase());
+        rec.check('noteContains', word, index, index !== -1, 'state');
+    }
+    for (const word of (expect && expect.excludes) || []) {
+        const index = lower.indexOf(word.toLowerCase());
+        rec.check('noteExcludes', word, index, index === -1, 'state');
+    }
+    if (expect && expect.maxChars) {
+        const length = String(text).length;
+        rec.check('maxChars', expect.maxChars, length, length <= expect.maxChars, 'state');
+    }
+    if (expect && expect.minChars) {
+        const length = String(text).length;
+        rec.check('minChars', expect.minChars, length, length >= expect.minChars, 'state');
+    }
+    if (expect && expect.linesMin) {
+        const lines = String(text).split('\n').filter(line => line.trim()).length;
+        rec.check('linesMin', expect.linesMin, lines, lines >= expect.linesMin, 'state');
+    }
+    if (expect && expect.countAtMost) {
+        const needle = expect.countAtMost.text.toLowerCase();
+        const count = lower.split(needle).length - 1;
+        rec.check('countAtMost', expect.countAtMost, count, count <= expect.countAtMost.max, 'state');
+    }
+    if (expect && expect.indexBefore) {
+        const first = lower.indexOf(expect.indexBefore[0].toLowerCase());
+        const second = lower.indexOf(expect.indexBefore[1].toLowerCase());
+        rec.check('indexBefore', expect.indexBefore, { first, second },
+            first !== -1 && second !== -1 && first < second, 'state');
+    }
+}
+
+// Each expected field either came back with the words the case names, or it
+// did not come back at all. A missing field is one failed expectation and its
+// word checks are skipped, exactly as before.
+function runArgChecks(rec, args, expected) {
     for (const field of Object.keys(expected || {})) {
+        const words = expected[field] || [];
         const value = String(args[field] == null ? '' : args[field]).toLowerCase();
         if (!value) {
-            failures.push('missing ' + field);
+            rec.check('expectArgs', { field, contains: words },
+                args[field] == null ? null : args[field], false, 'extraction');
             continue;
         }
-        for (const word of expected[field]) {
-            if (value.indexOf(word.toLowerCase()) === -1)
-                failures.push(field + ' missing "' + word + '"');
+        for (const word of words) {
+            rec.check('expectArgs', { field, contains: word }, args[field],
+                value.indexOf(word.toLowerCase()) !== -1, 'extraction');
         }
     }
-    return failures;
 }
 
-function reportPath() {
-    const safe = model.id.replace(/[^a-zA-Z0-9._-]+/g, '_');
-    return path.join(OUT_DIR, 'notes-report-' + safe + '-' + EFFORT + '.md');
+// The spoken instruction alone does not say which note it applies to, so the
+// title carries the note's first line with it.
+function editTitle(item) {
+    const lines = String(item.note || '').split('\n').filter(line => line.trim());
+    const first = lines.length ? lines[0] : '';
+    const note = first.length > 40 ? first.slice(0, 39) + '…' : first;
+    return '“' + item.change + '” → “' + note + '”';
 }
 
-function block(text) {
-    return '```\n' + String(text || '').replace(/```/g, '` ` `') + '\n```';
+// What a router case supplies beyond the prompt: the earlier turns and the
+// note the extracted reference has to reach.
+function routerFixture(item) {
+    const fixture = {};
+    if (item.prior && item.prior.length) {
+        fixture.prior = item.prior;
+    }
+    if (item.note) {
+        fixture.note = item.note;
+    }
+    return Object.keys(fixture).length ? fixture : null;
 }
 
-async function runRouterCase(testCase) {
-    const result = await decide(testCase.prompt, testCase.prior);
-    const decision = result.decision || {};
-    const failures = [];
-    let extracted = '';
-    let answers = {};
-    if (result.err) {
-        failures.push('router failed: ' + (result.err.message || result.err));
-    } else if (decision.kind !== 'tool') {
-        failures.push('routed to ' + decision.kind + ' (' + decision.reason + ')');
-    } else if (decision.tool !== testCase.tool) {
-        failures.push('routed to ' + decision.tool + ', expected ' + testCase.tool);
-    } else {
-        const tool = tools.get(testCase.tool);
-        if (tool && tool.fields) {
-            const extraction = await extractArgs(tool, testCase.prompt, testCase.prior);
-            if (extraction.err) {
-                failures.push('extract failed: ' + (extraction.err.message || extraction.err));
-            } else {
-                const args = (extraction.result && extraction.result.args) || {};
-                answers = (extraction.result && extraction.result.answers) || {};
-                extracted = JSON.stringify(args);
-                const issues = (extraction.result && extraction.result.issues) || [];
-                for (const issue of issues)
-                    failures.push('extract: ' + issue.field + ' ' + issue.reason);
-                failures.push.apply(failures, checkArgs(args, testCase.args));
-                if (testCase.note && !referenceMatches(testCase.note, args.find)) {
-                    failures.push('extracted reference does not match the fixture note');
-                }
-            }
-        }
+function promptOfKind(item) {
+    if (KIND === 'clean') {
+        return item.raw;
     }
-    return {
-        kind: 'router',
-        id: testCase.id,
-        input: testCase.prompt,
-        output: decision.tool || decision.kind || '',
-        extracted: extracted,
-        answers: answers,
-        note: testCase.note || '',
-        failures: failures,
-        ms: 0,
-    };
+    if (KIND === 'edit') {
+        return item.change;
+    }
+    return item.prompt;
 }
 
-async function main() {
-    const cleanCases = selected(CLEAN, ONLY);
-    const editCases = selected(EDIT, ONLY);
-    const routerCases = SKIP_ROUTER ? [] : selected(ROUTER, ONLY);
-    if (!cleanCases.length && !editCases.length && !routerCases.length)
-        die('no cases matched --only=' + ONLY);
-    const total = (cleanCases.length + editCases.length + routerCases.length) * REPEATS;
-
-    console.log('notes eval: ' + total + ' runs');
-    console.log('model: ' + model.id + ' | effort: ' + EFFORT + ' | repeats: ' + REPEATS);
-    console.log('credentials: ' + source);
-    if (DRY) {
-        console.log('clean: ' + cleanCases.map(item => item.id).join(', '));
-        console.log('edit: ' + editCases.map(item => item.id).join(', '));
-        console.log('router: ' + routerCases.map(item => item.id).join(', '));
-        return 0;
+function caseOptions(item) {
+    if (KIND === 'clean') {
+        return { prompt: item.raw };
     }
-
-    ensureOutDir();
-    const results = [];
-
-    for (const testCase of cleanCases) {
-        for (let repeat = 0; repeat < REPEATS; repeat++) {
-            process.stdout.write('clean  ' + testCase.id + ' ... ');
-            const result = await runClean(testCase.raw);
-            const failures = result.err
-                ? (testCase.expect.allowError ? [] : ['cleanup failed: ' + (result.err.message || result.err)])
-                : check(result.text, testCase.expect);
-            results.push({
-                kind: 'clean',
-                id: testCase.id,
-                input: testCase.raw,
-                output: result.text,
-                title: result.value ? result.value.title || '' : '',
-                content: result.value ? result.value.content || '' : '',
-                items: result.value ? result.value.items || [] : [],
-                error: result.err ? (result.err.message || String(result.err)) : '',
-                failures: failures,
-                ms: result.ms,
-            });
-            console.log(failures.length ? 'FAIL' : 'pass');
-        }
+    if (KIND === 'edit') {
+        return {
+            prompt: item.change,
+            title: editTitle(item),
+            fixture: { note: item.note, polish: item.polish !== false },
+        };
     }
+    const fixture = routerFixture(item);
+    return fixture ? { prompt: item.prompt, fixture } : { prompt: item.prompt };
+}
 
-    for (const testCase of editCases) {
-        for (let repeat = 0; repeat < REPEATS; repeat++) {
-            process.stdout.write('edit   ' + testCase.id + ' ... ');
-            const result = await runEdit(testCase.note, testCase.change, testCase.polish);
-            const failures = result.err
-                ? ['update failed: ' + (result.err.message || result.err)]
-                : check(result.text, testCase.expect);
-            results.push({
-                kind: 'edit',
-                id: testCase.id,
-                input: testCase.note,
-                change: testCase.change,
-                polish: testCase.polish !== false,
-                output: result.text,
-                title: result.value ? result.value.title || '' : '',
-                content: result.value ? result.value.content || '' : '',
-                items: result.value ? result.value.items || [] : [],
-                error: result.err ? (result.err.message || String(result.err)) : '',
-                failures: failures,
-                ms: result.ms,
-            });
-            console.log(failures.length ? 'FAIL' : 'pass');
-        }
-    }
-
-    for (const testCase of routerCases) {
-        for (let repeat = 0; repeat < REPEATS; repeat++) {
-            process.stdout.write('router ' + testCase.id + ' ... ');
-            const result = await runRouterCase(testCase);
-            results.push(result);
-            console.log(result.failures.length ? 'FAIL' : 'pass');
-        }
-    }
-
-    const failed = results.filter(item => item.failures.length);
-    const cases = results.map(item => ({
-        id: item.id,
-        kind: item.kind,
-        ok: !item.failures.length && !item.error,
-        failures: item.failures || [],
-        error: item.error || null,
-    }));
-    // Machine-readable twin of the markdown report. It lives under raw/ so the
-    // dashboard does not list these cases twice (once from the md, once from
-    // the json); model-score.mjs reads it for the score card.
-    const safe = model.id.replace(/[^a-zA-Z0-9._-]+/g, '_');
-    const jsonFile = path.join(OUT_DIR, 'raw', 'notes-' + safe + '-' + EFFORT + '.json');
-    fs.mkdirSync(path.dirname(jsonFile), { recursive: true });
-    writeJsonReport(jsonFile, {
-        generatedAt: new Date().toISOString(),
-        credentials: source,
-        model: model.id,
-        effort: EFFORT,
-        repeats: REPEATS,
-        cases: cases,
+async function runCleanCase(rec, item) {
+    chatLabel = 'cleanup';
+    const result = await runClean(item.raw);
+    rec.step('tool', {
+        label: 'cleanNote',
+        in: { raw: item.raw },
+        out: result.err ? null : { note: result.value, text: result.text },
+        ms: result.ms,
+        error: errorInfo(result.err),
     });
-    const lines = [];
-    lines.push('# Notes evaluation: ' + model.id);
-    lines.push('');
-    lines.push('- effort: `' + EFFORT + '`');
-    lines.push('- repeats: ' + REPEATS);
-    lines.push('- runs: ' + results.length + ' (' + (results.length - failed.length) + ' pass, ' + failed.length + ' fail)');
-    lines.push('- generated: ' + new Date().toISOString());
-    lines.push('');
-    lines.push('## Failures');
-    lines.push('');
-    if (!failed.length) {
-        lines.push('None.');
-    } else {
-        for (const item of failed) {
-            lines.push('### ' + item.kind + ' / ' + item.id);
-            lines.push('');
-            lines.push('- checks: ' + item.failures.join('; '));
-            if (item.error)
-                lines.push('- error: ' + item.error);
-            if (item.change)
-                lines.push('- change: ' + JSON.stringify(item.change));
-            if (item.answers && Object.keys(item.answers).length)
-                lines.push('- answers: ' + JSON.stringify(item.answers));
-            lines.push('');
-            lines.push(block(item.input));
-            lines.push('');
-            lines.push(block(item.output));
-            lines.push('');
+    if (result.err) {
+        // A case may allow the cleanup itself to refuse the dictation. That is
+        // the app saying the note was not usable, not the eval failing to
+        // reach the model, so a transport failure is still an error.
+        if (item.expect && item.expect.allowError && errorCause(result.err) !== 'transport') {
+            rec.check('allowError', true, errorInfo(result.err), true, 'app');
+            return '';
         }
+        rec.error(errorInfo(result.err).message, errorCause(result.err));
+        return '';
     }
-    lines.push('## All results');
-    lines.push('');
-    for (const kind of ['clean', 'edit', 'router']) {
-        const group = results.filter(item => item.kind === kind);
-        if (!group.length)
-            continue;
-        lines.push('### ' + kind);
-        lines.push('');
-        lines.push('| case | result | note |');
-        lines.push('| --- | --- | --- |');
-        for (const item of group) {
-            const note = item.failures.length ? item.failures.join('; ') :
-                (item.error ? item.error : Math.round(item.ms / 100) / 10 + 's');
-            lines.push('| ' + item.id + ' | ' + (item.failures.length ? 'FAIL' : 'pass') + ' | ' +
-                String(note).replace(/\|/g, '\\|') + ' |');
-        }
-        lines.push('');
-    }
-    lines.push('## Details');
-    lines.push('');
-    for (const item of results) {
-        lines.push('### ' + item.kind + ' / ' + item.id);
-        lines.push('');
-        lines.push('Before:');
-        lines.push('');
-        lines.push(block(item.input));
-        lines.push('');
-        if (item.change) {
-            lines.push('Instruction: ' + JSON.stringify(item.change));
-            lines.push('');
-        }
-        if (item.extracted) {
-            lines.push('Extracted: ' + item.extracted);
-            lines.push('');
-        }
-        if (item.note) {
-            lines.push('Fixture note:');
-            lines.push('');
-            lines.push(block(item.note));
-            lines.push('');
-        }
-        lines.push('After:');
-        lines.push('');
-        lines.push(block(item.output));
-        lines.push('');
-        if (item.title) {
-            lines.push('Title: ' + item.title);
-            lines.push('');
-        }
-        if (item.content) {
-            lines.push('Content:');
-            lines.push('');
-            lines.push(block(item.content));
-            lines.push('');
-        }
-        if (item.items && item.items.length) {
-            lines.push('Items:');
-            lines.push('');
-            lines.push(block(item.items.join('\n')));
-            lines.push('');
-        }
-    }
-
-    const file = reportPath();
-    writeTextReport(file, lines.join('\n'));
-    console.log('');
-    console.log('report: ' + path.relative(process.cwd(), file));
-    console.log((results.length - failed.length) + '/' + results.length + ' passed');
-    if (failed.length) {
-        for (const item of failed) {
-            console.log('  FAIL ' + item.kind + '/' + item.id + ': ' + item.failures.join('; '));
-        }
-    }
-    return STRICT && failed.length ? 1 : 0;
+    runNoteChecks(rec, result.text, item.expect);
+    return result.text;
 }
 
-main().then(code => {
-    process.exitCode = code;
-}).catch(error => {
-    console.error('ERROR: ' + (error && error.stack ? error.stack : error));
-    process.exitCode = 1;
+async function runEditCase(rec, item) {
+    const polish = item.polish !== false;
+    chatLabel = polish ? 'reflow' : 'reflow-minimal';
+    rec.step('fixture', { in: { note: item.note, polish } });
+    const result = await runEdit(item.note, item.change, item.polish);
+    rec.step('tool', {
+        label: 'editNote',
+        in: { note: item.note, change: item.change, polish },
+        out: result.err ? null : { note: result.value, text: result.text },
+        ms: result.ms,
+        error: errorInfo(result.err),
+    });
+    if (result.err) {
+        rec.error(errorInfo(result.err).message, errorCause(result.err));
+        return '';
+    }
+    runNoteChecks(rec, result.text, item.expect);
+    return result.text;
+}
+
+async function runRouterCase(rec, item) {
+    const fixture = routerFixture(item);
+    if (fixture) {
+        rec.step('fixture', { in: fixture });
+    }
+    const criteria = tools.criteria();
+    rec.step('router', {
+        in: { state: buildState(item.prompt, item.prior), criteria: Object.keys(criteria || {}) },
+    });
+    const decidedAt = performance.now();
+    const result = await decide(item.prompt, item.prior);
+    const decision = result.decision || {};
+    rec.step('decision', {
+        out: result.err ? null : decision,
+        ms: Math.round(performance.now() - decidedAt),
+        error: errorInfo(result.err),
+    });
+    if (result.err) {
+        rec.error(errorInfo(result.err).message, errorCause(result.err));
+        return '';
+    }
+
+    rec.check('expectKind', 'tool', decision.kind, decision.kind === 'tool');
+    rec.check('expectTool', item.tool, decision.tool, decision.tool === item.tool);
+    if (decision.kind !== 'tool' || decision.tool !== item.tool) {
+        return '';
+    }
+
+    const tool = tools.get(item.tool);
+    if (!tool || !tool.fields) {
+        return '';
+    }
+    const extraction = await extractArgs(tool, item.prompt, item.prior);
+    if (extraction.err) {
+        rec.error(errorInfo(extraction.err).message, errorCause(extraction.err));
+        return '';
+    }
+    const outcome = extraction.result || {};
+    const args = outcome.args || {};
+    const issues = outcome.issues || [];
+    rec.check('extractIssues', [], issues.map(issue => ({
+        field: issue.field,
+        reason: issue.reason,
+        pNull: issue.pNull,
+        confidence: issue.confidence,
+    })), issues.length === 0, 'extraction');
+    runArgChecks(rec, args, item.args);
+
+    // The call the router and extractor produced. This eval stops here: the
+    // notes tool is not executed, so only the deterministic reference lookup
+    // below has a result.
+    rec.step('tool', { label: tool.name, in: { name: tool.name, args } });
+    if (item.note) {
+        const find = args.find == null ? null : args.find;
+        const matched = referenceMatches(item.note, find);
+        rec.step('notes', {
+            label: 'find',
+            in: { note: item.note, find },
+            out: { matched },
+        });
+        rec.check('referenceMatches', true, matched, matched, 'state');
+    }
+    return '';
+}
+
+const probes = makeSelected(ONLY)(KINDS[KIND].list);
+if (!probes.length) {
+    die('no matching ' + KIND + ' cases: ' + ONLY);
+}
+
+if (DRY) {
+    for (const item of probes) {
+        console.log(item.id + '  ' + JSON.stringify(promptOfKind(item)));
+    }
+    process.exit(0);
+}
+
+const startedAt = new Date().toISOString();
+const cases = [];
+
+for (const item of probes) {
+    for (let repeat = 0; repeat < REPEATS; repeat++) {
+        const started = performance.now();
+        const rec = beginCase(item, caseOptions(item));
+        active = rec;
+        process.stderr.write(EVAL_ID + ' ' + item.id + (REPEATS > 1 ? ' #' + (repeat + 1) : '') + '\n');
+        let reply = '';
+        if (KIND === 'clean') {
+            reply = await runCleanCase(rec, item);
+        } else if (KIND === 'edit') {
+            reply = await runEditCase(rec, item);
+        } else {
+            reply = await runRouterCase(rec, item);
+        }
+        rec.end({ ms: performance.now() - started, reply });
+        active = null;
+        cases.push(rec);
+    }
+}
+
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: KIND === 'router' ?
+        { chat: model.id, clef: CLEF_MODEL, clairic: CLAIRIC_MODEL } :
+        { chat: model.id },
+    only: ONLY,
+    secrets: secretsFrom(creds),
+    extra: { effort: EFFORT, repeats: REPEATS },
 });
+process.exit(exitCode);

@@ -1,0 +1,3086 @@
+{
+  "eval": "directions",
+  "command": "npm run eval -- directions",
+  "startedAt": "2026-12-13T12:57:41.539Z",
+  "finishedAt": "2026-12-13T12:57:57.903Z",
+  "commit": "9382698",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/status.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "d-coffee-walk",
+      "title": "“directions to the nearest coffee shop” → walking route summary with place, street and time",
+      "prompt": "directions to the nearest coffee shop",
+      "reply": "Locations are unavailable right now.",
+      "hash": "7429b273",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1367,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectTravel", "expected": "walking", "actual": "walking", "ok": true }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": null,
+        "recent": null,
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:41.542Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: directions to the nearest coffee shop",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0008,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0008,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0008,
+                  "send_message": 0.0009,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0009,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.0008,
+                  "websearch": 0.0008,
+                  "location": 0.0736,
+                  "directions": 0.9009,
+                  "chat": 0.0069,
+                  "multi": 0.004
+                },
+                "confidence": 0.8087
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0054 },
+              "uses_prior": { "type": "noul", "noul": 0.0056 },
+              "needs_resolution": { "type": "noul", "noul": 0.0658 },
+              "needs_context": { "type": "noul", "noul": 0.0072 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.005, "value": 0.6059, "news": 0.011, "other": 0.3781 },
+                "confidence": 0.347
+              },
+              "polar": { "type": "noul", "noul": 0.0046 }
+            }
+          },
+          "ms": 513,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "directions to the nearest coffee shop",
+            "recent": []
+          },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9009,
+              "margin": 0.894,
+              "lead": 0.8273,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0008,
+                "set_alarm": 0.0007,
+                "get_timers": 0.0008,
+                "get_alarms": 0.0008,
+                "cancel_timer": 0.0008,
+                "cancel_alarm": 0.0008,
+                "find_phone": 0.0008,
+                "send_message": 0.0009,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0006,
+                "save_note": 0.0009,
+                "update_note": 0.0008,
+                "get_notes": 0.0007,
+                "delete_note": 0.0007,
+                "undo_note_change": 0.0008,
+                "weather": 0.0008,
+                "websearch": 0.0008,
+                "location": 0.0736,
+                "directions": 0.9009,
+                "chat": 0.0069,
+                "multi": 0.004
+              },
+              "confidence": 0.8087,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 516
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:57:42+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: directions to the nearest coffee shop",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "coffee shop",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"coffee shop\"",
+                "span": [134, 145],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.01798409304478256,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9469901866878446,
+                "log_probability": -0.05446654837578535,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "walking",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"walking\"",
+                "span": null,
+                "p_null": 0.0007096689829243048,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9990718292723579,
+                "log_probability": -0.0009286017448175699,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "nearby",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"nearby\"",
+                "span": null,
+                "p_null": 5.714996835964923e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9986725784437799,
+                "log_probability": -0.0013283033606512618,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 696,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "query": "coffee shop", "travel_mode": "walking", "scope": "nearby" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "query": "coffee shop", "travel_mode": "walking", "scope": "nearby" }
+          },
+          "out": { "ok": false, "error": "Locations are unavailable right now." },
+          "ms": 152
+        },
+        {
+          "stage": "decision",
+          "label": "provider-unavailable",
+          "out": {
+            "message": "Locations are unavailable right now.",
+            "accepted": true,
+            "requireLive": false,
+            "note": "the live route provider answered unavailable; this runner accepts that outcome, so the case is not a failure"
+          }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Locations are unavailable right now.", "production": "tool-error" }
+        }
+      ]
+    },
+    {
+      "id": "d-coffee-request",
+      "title": "“can you give me directions to the nearest coffee shop” → a question phrased as a request still routes to directions",
+      "prompt": "can you give me directions to the nearest coffee shop",
+      "reply": "CAFE ACME mini｜Taipei 101 is 101 m away @ Section 5, Xinyi Rd, 7號35樓, 1 min walk.",
+      "hash": "0d971d2a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2707,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectTravel", "expected": "walking", "actual": "walking", "ok": true },
+        {
+          "check": "expectAddress",
+          "expected": " @ ",
+          "actual": "CAFE ACME mini｜Taipei 101 is 101 m away @ Section 5, Xinyi Rd, 7號35樓, 1 min walk.",
+          "ok": true,
+          "cause": "output"
+        },
+        {
+          "check": "expectAttribution",
+          "expected": "a Google Maps and OpenStreetMap attribution",
+          "actual": "courtesy Google Maps; © OpenStreetMap contributors",
+          "ok": true
+        },
+        {
+          "check": "walkLabel",
+          "expected": "walk.",
+          "actual": "CAFE ACME mini｜Taipei 101 is 101 m away @ Section 5, Xinyi Rd, 7號35樓, 1 min walk.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": null,
+        "recent": null,
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:42.910Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: can you give me directions to the nearest coffee shop",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0008,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0009,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0009,
+                  "send_message": 0.001,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0009,
+                  "update_note": 0.001,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0009,
+                  "weather": 0.0008,
+                  "websearch": 0.0008,
+                  "location": 0.078,
+                  "directions": 0.8947,
+                  "chat": 0.0078,
+                  "multi": 0.0041
+                },
+                "confidence": 0.7978
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0059 },
+              "uses_prior": { "type": "noul", "noul": 0.0064 },
+              "needs_resolution": { "type": "noul", "noul": 0.099 },
+              "needs_context": { "type": "noul", "noul": 0.007 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0051, "value": 0.5081, "news": 0.0134, "other": 0.4734 },
+                "confidence": 0.31
+              },
+              "polar": { "type": "noul", "noul": 0.0061 }
+            }
+          },
+          "ms": 350,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "can you give me directions to the nearest coffee shop",
+            "recent": []
+          },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.8947,
+              "margin": 0.8869,
+              "lead": 0.8167000000000001,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0008,
+                "set_alarm": 0.0007,
+                "get_timers": 0.0008,
+                "get_alarms": 0.0008,
+                "cancel_timer": 0.0009,
+                "cancel_alarm": 0.0008,
+                "find_phone": 0.0009,
+                "send_message": 0.001,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0007,
+                "save_note": 0.0009,
+                "update_note": 0.001,
+                "get_notes": 0.0007,
+                "delete_note": 0.0008,
+                "undo_note_change": 0.0009,
+                "weather": 0.0008,
+                "websearch": 0.0008,
+                "location": 0.078,
+                "directions": 0.8947,
+                "chat": 0.0078,
+                "multi": 0.0041
+              },
+              "confidence": 0.7978,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 350
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:57:43+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: can you give me directions to the nearest coffee shop",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "coffee shop",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"coffee shop\"",
+                "span": [150, 161],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.033082738770439137,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9201641814865542,
+                "log_probability": -0.08320316672325134,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "walking",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"walking\"",
+                "span": null,
+                "p_null": 0.0031726604151606054,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9952994984924945,
+                "log_probability": -0.004711583605967462,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "nearby",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"nearby\"",
+                "span": null,
+                "p_null": 0.000006144159617356885,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9975176618675702,
+                "log_probability": -0.0024854242419678485,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 477,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "query": "coffee shop", "travel_mode": "walking", "scope": "nearby" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "query": "coffee shop", "travel_mode": "walking", "scope": "nearby" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "place": {
+                "name": "CAFE ACME mini｜Taipei 101",
+                "address": "110, Taiwan, Taipei City, Xinyi District, 信義區 Section 5, Xinyi Rd, 7號35樓",
+                "street": "Section 5, Xinyi Rd, 7號35樓"
+              },
+              "travel_mode": "walking",
+              "distance": 101,
+              "duration": 82.8,
+              "distance_text": "101 m",
+              "duration_text": "1 min",
+              "attribution": "courtesy Google Maps; © OpenStreetMap contributors"
+            }
+          },
+          "ms": 1879
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "CAFE ACME mini｜Taipei 101 is 101 m away @ Section 5, Xinyi Rd, 7號35樓, 1 min walk.",
+            "attribution": "courtesy Google Maps; © OpenStreetMap contributors",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d-starbucks-walk",
+      "title": "“how long does it take to walk to the nearest Starbucks” → walking time to a brand search",
+      "prompt": "how long does it take to walk to the nearest Starbucks",
+      "reply": "STARBUCKS RESERVE is 171 m away @ No. 45號, City Hall Rd, 2 min walk.",
+      "hash": "d921a70f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1823,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectQuery", "expected": "Starbucks", "actual": "Starbucks", "ok": true, "cause": "extraction" },
+        { "check": "expectTravel", "expected": "walking", "actual": "walking", "ok": true },
+        {
+          "check": "expectAddress",
+          "expected": " @ ",
+          "actual": "STARBUCKS RESERVE is 171 m away @ No. 45號, City Hall Rd, 2 min walk.",
+          "ok": true,
+          "cause": "output"
+        },
+        {
+          "check": "walkLabel",
+          "expected": "walk.",
+          "actual": "STARBUCKS RESERVE is 171 m away @ No. 45號, City Hall Rd, 2 min walk.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": null,
+        "recent": null,
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:45.617Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: how long does it take to walk to the nearest Starbucks",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0008,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0009,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0005,
+                  "update_note": 0.0006,
+                  "get_notes": 0.0005,
+                  "delete_note": 0.0005,
+                  "undo_note_change": 0.0005,
+                  "weather": 0.0006,
+                  "websearch": 0.0006,
+                  "location": 0.0097,
+                  "directions": 0.9737,
+                  "chat": 0.0044,
+                  "multi": 0.0011
+                },
+                "confidence": 0.9458
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0041 },
+              "uses_prior": { "type": "noul", "noul": 0.0047 },
+              "needs_resolution": { "type": "noul", "noul": 0.0611 },
+              "needs_context": { "type": "noul", "noul": 0.0056 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0071, "value": 0.9361, "news": 0.0022, "other": 0.0546 },
+                "confidence": 0.8392
+              },
+              "polar": { "type": "noul", "noul": 0.0045 }
+            }
+          },
+          "ms": 393,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "how long does it take to walk to the nearest Starbucks",
+            "recent": []
+          },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9737,
+              "margin": 0.9693,
+              "lead": 0.964,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0008,
+                "set_timer": 0.0006,
+                "set_alarm": 0.0005,
+                "get_timers": 0.0009,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0006,
+                "cancel_alarm": 0.0006,
+                "find_phone": 0.0006,
+                "send_message": 0.0006,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0005,
+                "update_note": 0.0006,
+                "get_notes": 0.0005,
+                "delete_note": 0.0005,
+                "undo_note_change": 0.0005,
+                "weather": 0.0006,
+                "websearch": 0.0006,
+                "location": 0.0097,
+                "directions": 0.9737,
+                "chat": 0.0044,
+                "multi": 0.0011
+              },
+              "confidence": 0.9458,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 393
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:57:46+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: how long does it take to walk to the nearest Starbucks",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "Starbucks",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"Starbucks\"",
+                "span": [153, 162],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.02595433736581248,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9682742954556471,
+                "log_probability": -0.03223986877127771,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "walking",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"walking\"",
+                "span": null,
+                "p_null": 0.000031201843492350634,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997846290788257,
+                "log_probability": -0.00021539411682169884,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "nearby",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"nearby\"",
+                "span": null,
+                "p_null": 0.00004006338697624417,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9902409136452099,
+                "log_probability": -0.009807018341234652,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 510,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "query": "Starbucks", "travel_mode": "walking", "scope": "nearby" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "query": "Starbucks", "travel_mode": "walking", "scope": "nearby" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "place": {
+                "name": "STARBUCKS RESERVE",
+                "address": "No. 45號, City Hall Rd, Xicun Village, Xinyi District, Taipei City, Taiwan 110",
+                "street": "No. 45號, City Hall Rd"
+              },
+              "travel_mode": "walking",
+              "distance": 171.1,
+              "duration": 136.9,
+              "distance_text": "171 m",
+              "duration_text": "2 min",
+              "attribution": "courtesy Google Maps; © OpenStreetMap contributors"
+            }
+          },
+          "ms": 919
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "STARBUCKS RESERVE is 171 m away @ No. 45號, City Hall Rd, 2 min walk.",
+            "attribution": "courtesy Google Maps; © OpenStreetMap contributors",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d-starbucks-drive",
+      "title": "“drive to the nearest Starbucks” → explicit driving mode",
+      "prompt": "drive to the nearest Starbucks",
+      "reply": "STARBUCKS RESERVE is 126 m away @ No. 45號, City Hall Rd, 1 min drive.",
+      "hash": "5ac72c86",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1430,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectQuery", "expected": "Starbucks", "actual": "Starbucks", "ok": true, "cause": "extraction" },
+        { "check": "expectTravel", "expected": "driving", "actual": "driving", "ok": true },
+        {
+          "check": "expectAddress",
+          "expected": " @ ",
+          "actual": "STARBUCKS RESERVE is 126 m away @ No. 45號, City Hall Rd, 1 min drive.",
+          "ok": true,
+          "cause": "output"
+        },
+        {
+          "check": "driveLabel",
+          "expected": "drive.",
+          "actual": "STARBUCKS RESERVE is 126 m away @ No. 45號, City Hall Rd, 1 min drive.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": null,
+        "recent": null,
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:47.440Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: drive to the nearest Starbucks",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0008,
+                  "send_message": 0.0009,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0008,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0007,
+                  "websearch": 0.0007,
+                  "location": 0.0487,
+                  "directions": 0.9303,
+                  "chat": 0.0026,
+                  "multi": 0.005
+                },
+                "confidence": 0.8618
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0077 },
+              "uses_prior": { "type": "noul", "noul": 0.0053 },
+              "needs_resolution": { "type": "noul", "noul": 0.0432 },
+              "needs_context": { "type": "noul", "noul": 0.0068 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0047, "value": 0.7339, "news": 0.0115, "other": 0.2499 },
+                "confidence": 0.4683
+              },
+              "polar": { "type": "noul", "noul": 0.0049 }
+            }
+          },
+          "ms": 326,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "drive to the nearest Starbucks",
+            "recent": []
+          },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9303,
+              "margin": 0.9277,
+              "lead": 0.8816,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.0007,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0008,
+                "send_message": 0.0009,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0006,
+                "delete_reminder": 0.0006,
+                "save_note": 0.0008,
+                "update_note": 0.0008,
+                "get_notes": 0.0007,
+                "delete_note": 0.0007,
+                "undo_note_change": 0.0007,
+                "weather": 0.0007,
+                "websearch": 0.0007,
+                "location": 0.0487,
+                "directions": 0.9303,
+                "chat": 0.0026,
+                "multi": 0.005
+              },
+              "confidence": 0.8618,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 326
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:57:47+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: drive to the nearest Starbucks",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "Starbucks",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"Starbucks\"",
+                "span": [129, 138],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.002472443817264171,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9680304736079323,
+                "log_probability": -0.032491711201146245,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "driving",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"driving\"",
+                "span": null,
+                "p_null": 5.715002286213223e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999991655355558,
+                "log_probability": -8.34464792376366e-7,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "nearby",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"nearby\"",
+                "span": null,
+                "p_null": 0.0000010676989188374615,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9964011793739805,
+                "log_probability": -0.0036053119597454497,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 716,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "query": "Starbucks", "travel_mode": "driving", "scope": "nearby" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "query": "Starbucks", "travel_mode": "driving", "scope": "nearby" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "place": {
+                "name": "STARBUCKS RESERVE",
+                "address": "No. 45號, City Hall Rd, Xicun Village, Xinyi District, Taipei City, Taiwan 110",
+                "street": "No. 45號, City Hall Rd"
+              },
+              "travel_mode": "driving",
+              "distance": 125.9,
+              "duration": 12.4,
+              "distance_text": "126 m",
+              "duration_text": "1 min",
+              "attribution": "courtesy Google Maps; © OpenStreetMap contributors"
+            }
+          },
+          "ms": 387
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "STARBUCKS RESERVE is 126 m away @ No. 45號, City Hall Rd, 1 min drive.",
+            "attribution": "courtesy Google Maps; © OpenStreetMap contributors",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d-followup-drive",
+      "title": "“what about driving” → use the remembered place and change to driving",
+      "prompt": "what about driving",
+      "reply": "STARBUCKS RESERVE is 6.5 km away @ 123 Main St, 9 min drive.",
+      "hash": "8d520e87",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2259,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectQueryEmpty", "expected": "", "ok": true, "cause": "extraction" },
+        { "check": "expectTravel", "expected": "driving", "actual": "driving", "ok": true },
+        {
+          "check": "expectAddress",
+          "expected": " @ ",
+          "actual": "STARBUCKS RESERVE is 6.5 km away @ 123 Main St, 9 min drive.",
+          "ok": true,
+          "cause": "output"
+        },
+        {
+          "check": "driveLabel",
+          "expected": "drive.",
+          "actual": "STARBUCKS RESERVE is 6.5 km away @ 123 Main St, 9 min drive.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": { "name": "STARBUCKS RESERVE", "address": "123 Main St", "lat": 25.048, "lng": 121.5171 },
+        "recent": [
+          { "role": "user", "content": "nearest Starbucks" },
+          { "role": "assistant", "content": "Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m." }
+        ],
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:48.870Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Previous conversation:\nUser: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.\n\nCurrent local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what about driving",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0004,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0005,
+                  "websearch": 0.0004,
+                  "location": 0.0004,
+                  "directions": 0.99,
+                  "chat": 0.0013,
+                  "multi": 0.0004
+                },
+                "confidence": 0.9791
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.008 },
+              "uses_prior": { "type": "noul", "noul": 0.9962 },
+              "needs_resolution": { "type": "noul", "noul": 0.7661 },
+              "needs_context": { "type": "noul", "noul": 0.9852 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.061, "value": 0.8409, "news": 0.0047, "other": 0.0934 },
+                "confidence": 0.6261
+              },
+              "polar": { "type": "noul", "noul": 0.0084 }
+            }
+          },
+          "ms": 327,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Previous conversation:\nUser: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.\n\nCurrent local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what about driving",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "y",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"y\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.0002611868103491636,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9487909565025645,
+                "log_probability": -0.05256678229488898,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9993726377300043,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9993726377300043,
+                "log_probability": -0.0006275591440498829,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9981644529009287,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9981644529009287,
+                "log_probability": -0.00183723377995193,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9953684548052885,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9953684548052885,
+                "log_probability": -0.004642304033041,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              },
+              "reference": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [96, 113],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00856618335673347,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6964139443755193,
+                "log_probability": -0.36181104777404016,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "driving",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"driving\"",
+                "span": [323, 330],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.28916782564915067,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6881627937860858,
+                "log_probability": -0.3737298501634996,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [96, 113],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.1479477390565722,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6345488800115818,
+                "log_probability": -0.45484095773960576,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.8669403008411798,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8669403008411798,
+                "log_probability": -0.14278516173362732,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 295
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [96, 113],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000016683393650487274,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5706340073022138,
+                "log_probability": -0.5610072427809882,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "relation": {
+                "type": "enum",
+                "value": "follow_up",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"follow_up\"",
+                "span": null,
+                "p_null": 0.0015855883289045314,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6816241401291637,
+                "log_probability": -0.38327688723802567,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "driving",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"driving\"",
+                "span": [323, 330],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000050928711981705635,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8091690367647966,
+                "log_probability": -0.21174743842854582,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 920,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "what about driving",
+            "recent": [
+              { "role": "user", "content": "nearest Starbucks" },
+              { "role": "assistant", "content": "Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m." }
+            ]
+          },
+          "out": {
+            "needed": true,
+            "needsContext": true,
+            "needsResolution": true,
+            "prompt": "what about driving",
+            "queryBase": "STARBUCKS RESERVE driving",
+            "queries": ["STARBUCKS RESERVE driving"],
+            "window": null,
+            "context": "User: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.",
+            "reference": "STARBUCKS RESERVE",
+            "attribute": "",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "STARBUCKS RESERVE",
+            "relation": "follow_up",
+            "topic": "driving",
+            "place": "",
+            "targetKind": "value",
+            "polar": false,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.99,
+              "margin": 0.9887,
+              "lead": 0.9894,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.0004,
+                "set_alarm": 0.0004,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0004,
+                "cancel_timer": 0.0004,
+                "cancel_alarm": 0.0004,
+                "find_phone": 0.0004,
+                "send_message": 0.0004,
+                "set_reminder": 0.0004,
+                "get_agenda": 0.0004,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0005,
+                "websearch": 0.0004,
+                "location": 0.0004,
+                "directions": 0.99,
+                "chat": 0.0013,
+                "multi": 0.0004
+              },
+              "confidence": 0.9791,
+              "needsSynthesis": false,
+              "usesPrior": true,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": true,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 1250
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Previous conversation:\nUser: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.\n\nCurrent local time: 2026-12-13T20:57:50+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what about driving\nResolved reference: STARBUCKS RESERVE.\nResolved topic: driving.",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9975271728542766,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9975271728542766,
+                "log_probability": -0.0024758896324783564,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 260
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "driving",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"driving\"",
+                "span": null,
+                "p_null": 0.000035356219531090163,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999055930530644,
+                "log_probability": -0.00009441140355193056,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "nearby",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"nearby\"",
+                "span": null,
+                "p_null": 0.005219471263051214,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9617446964518932,
+                "log_probability": -0.039006251841783524,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 732,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "travel_mode": "driving", "scope": "nearby" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "travel_mode": "driving", "scope": "nearby" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "place": { "name": "STARBUCKS RESERVE", "address": "123 Main St", "street": "" },
+              "travel_mode": "driving",
+              "distance": 6491.4,
+              "duration": 553.9,
+              "distance_text": "6.5 km",
+              "duration_text": "9 min",
+              "attribution": "courtesy Google Maps; © OpenStreetMap contributors"
+            }
+          },
+          "ms": 276
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "STARBUCKS RESERVE is 6.5 km away @ 123 Main St, 9 min drive.",
+            "attribution": "courtesy Google Maps; © OpenStreetMap contributors",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d-followup-driving-word",
+      "title": "“driving” → a bare travel-mode word is still a context follow-up",
+      "prompt": "driving",
+      "reply": "STARBUCKS RESERVE is 6.5 km away @ 123 Main St, 9 min drive.",
+      "hash": "aa2a82f8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2388,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectQueryEmpty", "expected": "", "ok": true, "cause": "extraction" },
+        { "check": "expectTravel", "expected": "driving", "actual": "driving", "ok": true },
+        {
+          "check": "driveLabel",
+          "expected": "drive.",
+          "actual": "STARBUCKS RESERVE is 6.5 km away @ 123 Main St, 9 min drive.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": { "name": "STARBUCKS RESERVE", "address": "123 Main St", "lat": 25.048, "lng": 121.5171 },
+        "recent": [
+          { "role": "user", "content": "nearest Starbucks" },
+          { "role": "assistant", "content": "Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m." }
+        ],
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:51.128Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Previous conversation:\nUser: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.\n\nCurrent local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: driving",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0005,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0005,
+                  "delete_note": 0.0006,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0006,
+                  "websearch": 0.0005,
+                  "location": 0.0007,
+                  "directions": 0.9874,
+                  "chat": 0.0013,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9738
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0116 },
+              "uses_prior": { "type": "noul", "noul": 0.9927 },
+              "needs_resolution": { "type": "noul", "noul": 0.6279 },
+              "needs_context": { "type": "noul", "noul": 0.9689 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0363, "value": 0.8045, "news": 0.0122, "other": 0.147 },
+                "confidence": 0.5604
+              },
+              "polar": { "type": "noul", "noul": 0.0109 }
+            }
+          },
+          "ms": 537,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Previous conversation:\nUser: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.\n\nCurrent local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: driving",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "y",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"y\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.0052198968716742535,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8422093840252955,
+                "log_probability": -0.17172662103985203,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9980683756213827,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9980683756213827,
+                "log_probability": -0.0019334923708811402,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9958989222614609,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9958989222614609,
+                "log_probability": -0.004109510220587254,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9624574711305233,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9624574711305233,
+                "log_probability": -0.038265399634838104,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 257
+              },
+              "reference": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [96, 113],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.005901626126528298,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8006598996089317,
+                "log_probability": -0.22231901682505395,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "driving",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"driving\"",
+                "span": [312, 319],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.4955235242893422,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4858325156818928,
+                "log_probability": -0.7218913324145433,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [96, 113],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.4997341734161582,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.38712284986668544,
+                "log_probability": -0.94901319481027,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "prior_value": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [96, 113],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.2941427653852062,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4310807813049011,
+                "log_probability": -0.8414597788191713,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [96, 113],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00007480066486267846,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6183541508818412,
+                "log_probability": -0.48069392598108607,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "relation": {
+                "type": "enum",
+                "value": "follow_up",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"follow_up\"",
+                "span": null,
+                "p_null": 0.0015714812436483912,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7052448598075848,
+                "log_probability": -0.3492102175951004,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "Starbucks",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"Starbucks\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.00015839983100901807,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8314594188330044,
+                "log_probability": -0.1845727863110369,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 820,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "driving",
+            "recent": [
+              { "role": "user", "content": "nearest Starbucks" },
+              { "role": "assistant", "content": "Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m." }
+            ]
+          },
+          "out": {
+            "needed": true,
+            "needsContext": true,
+            "needsResolution": true,
+            "prompt": "driving",
+            "queryBase": "STARBUCKS RESERVE",
+            "queries": ["STARBUCKS RESERVE"],
+            "window": null,
+            "context": "User: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.",
+            "reference": "STARBUCKS RESERVE",
+            "attribute": "",
+            "compareTo": "",
+            "priorValue": "STARBUCKS RESERVE",
+            "priorSubject": "STARBUCKS RESERVE",
+            "relation": "follow_up",
+            "topic": "Starbucks",
+            "place": "",
+            "targetKind": "value",
+            "polar": false,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9874,
+              "margin": 0.9861000000000001,
+              "lead": 0.9867,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0005,
+                "set_alarm": 0.0004,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0005,
+                "cancel_timer": 0.0005,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0005,
+                "send_message": 0.0005,
+                "set_reminder": 0.0005,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0005,
+                "update_note": 0.0005,
+                "get_notes": 0.0005,
+                "delete_note": 0.0006,
+                "undo_note_change": 0.0007,
+                "weather": 0.0006,
+                "websearch": 0.0005,
+                "location": 0.0007,
+                "directions": 0.9874,
+                "chat": 0.0013,
+                "multi": 0.0006
+              },
+              "confidence": 0.9738,
+              "needsSynthesis": false,
+              "usesPrior": true,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": true,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 1358
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Previous conversation:\nUser: nearest Starbucks\nAssistant: Closest Starbucks near your location: STARBUCKS RESERVE 4.1 stars, 131 m.\n\nCurrent local time: 2026-12-13T20:57:52+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: driving\nResolved reference: STARBUCKS RESERVE.\nResolved topic: Starbucks.\nPrevious value: STARBUCKS RESERVE.",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9924198012518981,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9924198012518981,
+                "log_probability": -0.007609074469655752,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 269
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "driving",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"driving\"",
+                "span": [241, 248],
+                "p_null": 0.000031201903005200916,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999101224358862,
+                "log_probability": -0.00008988160334411077,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "nearby",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"nearby\"",
+                "span": null,
+                "p_null": 0.00012338956259203655,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9768609334955212,
+                "log_probability": -0.02341097740281839,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 1028,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "travel_mode": "driving", "scope": "nearby" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "travel_mode": "driving", "scope": "nearby" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "place": { "name": "STARBUCKS RESERVE", "address": "123 Main St", "street": "" },
+              "travel_mode": "driving",
+              "distance": 6491.4,
+              "duration": 553.9,
+              "distance_text": "6.5 km",
+              "duration_text": "9 min",
+              "attribution": "courtesy Google Maps; © OpenStreetMap contributors"
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "STARBUCKS RESERVE is 6.5 km away @ 123 Main St, 9 min drive.",
+            "attribution": "courtesy Google Maps; © OpenStreetMap contributors",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d-followup-walk",
+      "title": "“what about walking” → use the remembered place and change to walking",
+      "prompt": "what about walking",
+      "reply": "STARBUCKS RESERVE is 5.8 km away @ 123 Main St, 77 min walk.",
+      "hash": "c520b26e",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2829,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectQueryEmpty", "expected": "", "ok": true, "cause": "extraction" },
+        { "check": "expectTravel", "expected": "walking", "actual": "walking", "ok": true },
+        {
+          "check": "expectAddress",
+          "expected": " @ ",
+          "actual": "STARBUCKS RESERVE is 5.8 km away @ 123 Main St, 77 min walk.",
+          "ok": true,
+          "cause": "output"
+        },
+        {
+          "check": "walkLabel",
+          "expected": "walk.",
+          "actual": "STARBUCKS RESERVE is 5.8 km away @ 123 Main St, 77 min walk.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": { "name": "STARBUCKS RESERVE", "address": "123 Main St", "lat": 25.048, "lng": 121.5171 },
+        "recent": [
+          { "role": "user", "content": "drive to the nearest Starbucks" },
+          { "role": "assistant", "content": "STARBUCKS RESERVE is 131 m away @ 123 Main St, 1 min drive." }
+        ],
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:53.517Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Previous conversation:\nUser: drive to the nearest Starbucks\nAssistant: STARBUCKS RESERVE is 131 m away @ 123 Main St, 1 min drive.\n\nCurrent local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what about walking",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0004,
+                  "location": 0.0007,
+                  "directions": 0.9899,
+                  "chat": 0.0011,
+                  "multi": 0.0004
+                },
+                "confidence": 0.9791
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0093 },
+              "uses_prior": { "type": "noul", "noul": 0.9952 },
+              "needs_resolution": { "type": "noul", "noul": 0.7694 },
+              "needs_context": { "type": "noul", "noul": 0.9889 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0768, "value": 0.8195, "news": 0.005, "other": 0.0987 },
+                "confidence": 0.583
+              },
+              "polar": { "type": "noul", "noul": 0.0083 }
+            }
+          },
+          "ms": 493,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Previous conversation:\nUser: drive to the nearest Starbucks\nAssistant: STARBUCKS RESERVE is 131 m away @ 123 Main St, 1 min drive.\n\nCurrent local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what about walking",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "y",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"y\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.0011695013848750963,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9852978736858452,
+                "log_probability": -0.0148112736933399,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9991937229160447,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9991937229160447,
+                "log_probability": -0.000806602300144732,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9979650745270398,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9979650745270398,
+                "log_probability": -0.0020369987469166517,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9740271284754954,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9740271284754954,
+                "log_probability": -0.026316123083233833,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 263
+              },
+              "reference": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [71, 88],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.04202841780665596,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8672600953310977,
+                "log_probability": -0.14241635257610596,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "walking",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"walking\"",
+                "span": [322, 329],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.10890974104395706,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.425216723471337,
+                "log_probability": -0.8551563024520874,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [71, 88],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.4997682503086623,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.34942661041101813,
+                "log_probability": -1.0514617238759385,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.7766331528997763,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7766331528997763,
+                "log_probability": -0.25278717279434204,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 299
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "STARBUCKS RESERVE",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"STARBUCKS RESERVE\"",
+                "span": [71, 88],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00009019017605493046,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.966976056385263,
+                "log_probability": -0.033581544553840104,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "relation": {
+                "type": "enum",
+                "value": "follow_up",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"follow_up\"",
+                "span": null,
+                "p_null": 0.00021083019491885893,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6903415753168536,
+                "log_probability": -0.37056876718997955,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "walking",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"walking\"",
+                "span": [322, 329],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 6.056912404512569e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8373364746842458,
+                "log_probability": -0.17752928845584393,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 846,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "what about walking",
+            "recent": [
+              { "role": "user", "content": "drive to the nearest Starbucks" },
+              { "role": "assistant", "content": "STARBUCKS RESERVE is 131 m away @ 123 Main St, 1 min drive." }
+            ]
+          },
+          "out": {
+            "needed": true,
+            "needsContext": true,
+            "needsResolution": true,
+            "prompt": "what about walking",
+            "queryBase": "STARBUCKS RESERVE walking",
+            "queries": ["STARBUCKS RESERVE walking"],
+            "window": null,
+            "context": "User: drive to the nearest Starbucks\nAssistant: STARBUCKS RESERVE is 131 m away @ 123 Main St, 1 min drive.",
+            "reference": "STARBUCKS RESERVE",
+            "attribute": "walking",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "STARBUCKS RESERVE",
+            "relation": "follow_up",
+            "topic": "walking",
+            "place": "",
+            "targetKind": "value",
+            "polar": false,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9899,
+              "margin": 0.9888,
+              "lead": 0.9892,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.0004,
+                "set_alarm": 0.0003,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0004,
+                "cancel_timer": 0.0004,
+                "cancel_alarm": 0.0003,
+                "find_phone": 0.0005,
+                "send_message": 0.0004,
+                "set_reminder": 0.0004,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0004,
+                "websearch": 0.0004,
+                "location": 0.0007,
+                "directions": 0.9899,
+                "chat": 0.0011,
+                "multi": 0.0004
+              },
+              "confidence": 0.9791,
+              "needsSynthesis": false,
+              "usesPrior": true,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": true,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 1340
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Previous conversation:\nUser: drive to the nearest Starbucks\nAssistant: STARBUCKS RESERVE is 131 m away @ 123 Main St, 1 min drive.\n\nCurrent local time: 2026-12-13T20:57:54+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what about walking\nResolved reference: STARBUCKS RESERVE.\nResolved topic: walking.\nResolved attribute: walking.",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.998072531762474,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.998072531762474,
+                "log_probability": -0.0019293281948193908,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 270
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "walking",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"walking\"",
+                "span": null,
+                "p_null": 0.0009110327245250809,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9948243516559292,
+                "log_probability": -0.0051890884060412645,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "nearby",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"nearby\"",
+                "span": null,
+                "p_null": 0.0015011203917069235,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9825746784307711,
+                "log_probability": -0.017578929546289146,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 567,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "travel_mode": "walking", "scope": "nearby" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "travel_mode": "walking", "scope": "nearby" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "place": { "name": "STARBUCKS RESERVE", "address": "123 Main St", "street": "" },
+              "travel_mode": "walking",
+              "distance": 5771.6,
+              "duration": 4617.3,
+              "distance_text": "5.8 km",
+              "duration_text": "77 min",
+              "attribution": "courtesy Google Maps; © OpenStreetMap contributors"
+            }
+          },
+          "ms": 920
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "STARBUCKS RESERVE is 5.8 km away @ 123 Main St, 77 min walk.",
+            "attribution": "courtesy Google Maps; © OpenStreetMap contributors",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d-named-area",
+      "title": "“directions to coffee in Taipei” → named cities are outside the current-location scope",
+      "prompt": "directions to coffee in Taipei",
+      "reply": "I can only give directions to places near you.",
+      "hash": "46a7493c",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 840,
+      "checks": [
+        { "check": "expectTool", "expected": "directions", "actual": "directions", "ok": true },
+        { "check": "expectRefusal", "expected": true, "actual": true, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": null,
+        "recent": null,
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:56.346Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: directions to coffee in Taipei",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "directions",
+                "probabilities": {
+                  "time": 0.0009,
+                  "set_timer": 0.0013,
+                  "set_alarm": 0.001,
+                  "get_timers": 0.001,
+                  "get_alarms": 0.001,
+                  "cancel_timer": 0.0012,
+                  "cancel_alarm": 0.0011,
+                  "find_phone": 0.0013,
+                  "send_message": 0.0016,
+                  "set_reminder": 0.001,
+                  "get_agenda": 0.001,
+                  "delete_reminder": 0.0009,
+                  "save_note": 0.0013,
+                  "update_note": 0.0015,
+                  "get_notes": 0.0011,
+                  "delete_note": 0.0011,
+                  "undo_note_change": 0.0012,
+                  "weather": 0.0013,
+                  "websearch": 0.0193,
+                  "location": 0.294,
+                  "directions": 0.6501,
+                  "chat": 0.0143,
+                  "multi": 0.0015
+                },
+                "confidence": 0.4874
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0071 },
+              "uses_prior": { "type": "noul", "noul": 0.0063 },
+              "needs_resolution": { "type": "noul", "noul": 0.0244 },
+              "needs_context": { "type": "noul", "noul": 0.0074 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0056, "value": 0.361, "news": 0.013, "other": 0.6204 },
+                "confidence": 0.3539
+              },
+              "polar": { "type": "noul", "noul": 0.0055 }
+            }
+          },
+          "ms": 328,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "directions to coffee in Taipei",
+            "recent": []
+          },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.6501,
+              "margin": 0.6358,
+              "lead": 0.3561,
+              "tool": "directions",
+              "probabilities": {
+                "time": 0.0009,
+                "set_timer": 0.0013,
+                "set_alarm": 0.001,
+                "get_timers": 0.001,
+                "get_alarms": 0.001,
+                "cancel_timer": 0.0012,
+                "cancel_alarm": 0.0011,
+                "find_phone": 0.0013,
+                "send_message": 0.0016,
+                "set_reminder": 0.001,
+                "get_agenda": 0.001,
+                "delete_reminder": 0.0009,
+                "save_note": 0.0013,
+                "update_note": 0.0015,
+                "get_notes": 0.0011,
+                "delete_note": 0.0011,
+                "undo_note_change": 0.0012,
+                "weather": 0.0013,
+                "websearch": 0.0193,
+                "location": 0.294,
+                "directions": 0.6501,
+                "chat": 0.0143,
+                "multi": 0.0015
+              },
+              "confidence": 0.4874,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 328
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "directions",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:57:56+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: directions to coffee in Taipei",
+            "fields": ["query", "travel_mode", "scope"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "coffee",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"coffee\"",
+                "span": [122, 128],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.015905703578292508,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9736855109120789,
+                "log_probability": -0.026666911551728845,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "travel_mode": {
+                "type": "enum",
+                "value": "walking",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"walking\"",
+                "span": null,
+                "p_null": 0.0009110474947294946,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9989176454140112,
+                "log_probability": -0.0010829407547134906,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "scope": {
+                "type": "enum",
+                "value": "named_place",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"named_place\"",
+                "span": null,
+                "p_null": 0.0013247846316471578,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8657140882645413,
+                "log_probability": -0.1442005770513788,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 512,
+          "attempts": 1
+        },
+        {
+          "stage": "decision",
+          "label": "extract",
+          "out": {
+            "args": { "query": "coffee", "travel_mode": "walking", "scope": "named_place" },
+            "issues": []
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "directions",
+          "in": {
+            "name": "directions",
+            "args": { "query": "coffee", "travel_mode": "walking", "scope": "named_place" }
+          },
+          "out": { "ok": false, "error": "I can only give directions to places near you." },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "I can only give directions to places near you.", "production": "tool-error" }
+        }
+      ]
+    },
+    {
+      "id": "d-weather",
+      "title": "“what's the weather near me” → weather must keep the weather tool",
+      "prompt": "what's the weather near me",
+      "reply": "(routed to weather; weather-check covers the result)",
+      "hash": "292cd4ac",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 309,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": true,
+        "units": null,
+        "seedPlace": null,
+        "recent": null,
+        "toolAvailable": true,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:57.186Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather near me",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0012,
+                  "set_timer": 0.001,
+                  "set_alarm": 0.001,
+                  "get_timers": 0.0013,
+                  "get_alarms": 0.0014,
+                  "cancel_timer": 0.0011,
+                  "cancel_alarm": 0.0014,
+                  "find_phone": 0.0012,
+                  "send_message": 0.0011,
+                  "set_reminder": 0.001,
+                  "get_agenda": 0.0013,
+                  "delete_reminder": 0.001,
+                  "save_note": 0.001,
+                  "update_note": 0.0011,
+                  "get_notes": 0.0012,
+                  "delete_note": 0.0011,
+                  "undo_note_change": 0.0011,
+                  "weather": 0.9727,
+                  "websearch": 0.0012,
+                  "location": 0.0022,
+                  "directions": 0.0012,
+                  "chat": 0.0013,
+                  "multi": 0.0019
+                },
+                "confidence": 0.9438
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0458 },
+              "uses_prior": { "type": "noul", "noul": 0.0059 },
+              "needs_resolution": { "type": "noul", "noul": 0.3606 },
+              "needs_context": { "type": "noul", "noul": 0.0136 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0039, "value": 0.8499, "news": 0.0621, "other": 0.0841 },
+                "confidence": 0.6445
+              },
+              "polar": { "type": "noul", "noul": 0.008 }
+            }
+          },
+          "ms": 308,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "what's the weather near me",
+            "recent": []
+          },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9727,
+              "margin": 0.9714,
+              "lead": 0.9705,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0012,
+                "set_timer": 0.001,
+                "set_alarm": 0.001,
+                "get_timers": 0.0013,
+                "get_alarms": 0.0014,
+                "cancel_timer": 0.0011,
+                "cancel_alarm": 0.0014,
+                "find_phone": 0.0012,
+                "send_message": 0.0011,
+                "set_reminder": 0.001,
+                "get_agenda": 0.0013,
+                "delete_reminder": 0.001,
+                "save_note": 0.001,
+                "update_note": 0.0011,
+                "get_notes": 0.0012,
+                "delete_note": 0.0011,
+                "undo_note_change": 0.0011,
+                "weather": 0.9727,
+                "websearch": 0.0012,
+                "location": 0.0022,
+                "directions": 0.0012,
+                "chat": 0.0013,
+                "multi": 0.0019
+              },
+              "confidence": 0.9438,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 308
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "weather",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "(routed to weather; weather-check covers the result)", "production": "none" }
+        }
+      ]
+    },
+    {
+      "id": "d-disabled",
+      "title": "“directions to the nearest coffee shop” → the feature must be invisible until the Setup toggle is on",
+      "prompt": "directions to the nearest coffee shop",
+      "reply": "(routed to location)",
+      "hash": "bb41d92d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 408,
+      "checks": [
+        { "check": "expectNotTool", "expected": "directions", "actual": "location", "ok": true }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "enabled": false,
+        "units": null,
+        "seedPlace": null,
+        "recent": null,
+        "toolAvailable": false,
+        "live": true,
+        "requireLive": false,
+        "now": "2026-12-13T12:57:57.495Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:57 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: directions to the nearest coffee shop",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "location",
+                "probabilities": {
+                  "time": 0.0015,
+                  "set_timer": 0.0015,
+                  "set_alarm": 0.0013,
+                  "get_timers": 0.0019,
+                  "get_alarms": 0.0014,
+                  "cancel_timer": 0.0015,
+                  "cancel_alarm": 0.0015,
+                  "find_phone": 0.0018,
+                  "send_message": 0.0016,
+                  "set_reminder": 0.0014,
+                  "get_agenda": 0.0015,
+                  "delete_reminder": 0.0012,
+                  "save_note": 0.0017,
+                  "update_note": 0.0017,
+                  "get_notes": 0.0015,
+                  "delete_note": 0.0014,
+                  "undo_note_change": 0.0015,
+                  "weather": 0.0016,
+                  "websearch": 0.0034,
+                  "location": 0.9571,
+                  "chat": 0.0089,
+                  "multi": 0.0031
+                },
+                "confidence": 0.9122
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0108 },
+              "uses_prior": { "type": "noul", "noul": 0.0071 },
+              "needs_resolution": { "type": "noul", "noul": 0.0897 },
+              "needs_context": { "type": "noul", "noul": 0.0093 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0043, "value": 0.664, "news": 0.0139, "other": 0.3178 },
+                "confidence": 0.3895
+              },
+              "polar": { "type": "noul", "noul": 0.0062 }
+            }
+          },
+          "ms": 407,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": {
+            "prompt": "directions to the nearest coffee shop",
+            "recent": []
+          },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9571,
+              "margin": 0.9481999999999999,
+              "lead": 0.9537,
+              "tool": "location",
+              "probabilities": {
+                "time": 0.0015,
+                "set_timer": 0.0015,
+                "set_alarm": 0.0013,
+                "get_timers": 0.0019,
+                "get_alarms": 0.0014,
+                "cancel_timer": 0.0015,
+                "cancel_alarm": 0.0015,
+                "find_phone": 0.0018,
+                "send_message": 0.0016,
+                "set_reminder": 0.0014,
+                "get_agenda": 0.0015,
+                "delete_reminder": 0.0012,
+                "save_note": 0.0017,
+                "update_note": 0.0017,
+                "get_notes": 0.0015,
+                "delete_note": 0.0014,
+                "undo_note_change": 0.0015,
+                "weather": 0.0016,
+                "websearch": 0.0034,
+                "location": 0.9571,
+                "chat": 0.0089,
+                "multi": 0.0031
+              },
+              "confidence": 0.9122,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 407
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "location",
+            "kind": "tool",
+            "reason": "confident",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "from": "resolver"
+          }
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "(routed to location)", "production": "none" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,540 @@
+{
+  "eval": "web-followups",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=web-followups --model=cf-google-gemma-4-26b-a4b-it",
+  "startedAt": "2026-12-10T04:26:02.530Z",
+  "finishedAt": "2026-12-10T04:26:02.530Z",
+  "commit": "93cde5843288f1a46cc8d0a1a43bfaab60ff4a4d",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/google/gemma-4-26b-a4b-it", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 92,
+    "families": {
+      "search": {
+        "pass": 19,
+        "total": 20,
+        "turns": 21,
+        "promptTokens": 41068,
+        "completionTokens": 857,
+        "graded": true,
+        "judged": true,
+        "score": 0.8409213785,
+        "review": 8,
+        "excluded": 1
+      },
+      "reference": { "pass": 3, "total": 5, "turns": 20, "promptTokens": 94755, "completionTokens": 807, "graded": true },
+      "math": { "pass": 6, "total": 6, "turns": 6, "promptTokens": 23679, "completionTokens": 109, "graded": true },
+      "notes": { "pass": 30, "total": 30, "turns": 30, "graded": true }
+    },
+    "latency": { "p50Ms": 3147, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 159502,
+      "completion": 1773,
+      "perTurn": { "prompt": 3394, "completion": 38 }
+    },
+    "costPer1kTurns": 0.35,
+    "catalog": {
+      "tier": "free",
+      "priceIn": 0.1,
+      "priceOut": 0.3,
+      "contextTokens": 256000,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": true
+    }
+  },
+  "cases": [
+    {
+      "id": "p1",
+      "title": "“How tall is Mount Kilimanjaro?” → “Is that taller than Denali?”",
+      "prompt": ["How tall is Mount Kilimanjaro?", "Is that taller than Denali?"],
+      "reply": "No, Mount Kilimanjaro is not taller than Denali. Denali stands at 6,190.5 meters (20,310 feet), while Mount Kilimanjaro is 5,895 meters (19,341 feet). Denali is taller by 295.5 meters (969 feet).",
+      "hash": "3fcb3ad5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 7334,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Kilimanjaro is 5,895 metres (19,341 feet) tall.",
+          "actual": "Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level. Its highest point is Uhuru Peak, located on the crater rim of the Kibo volcanic cone.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.99,
+          "confidence": 0.9605,
+          "question": "How tall is Mount Kilimanjaro?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Kilimanjaro is 5,895 m and Denali is about 6,190 m, so Denali is taller and Kilimanjaro is not.",
+          "actual": "No, Mount Kilimanjaro is not taller than Denali. Denali stands at 6,190.5 meters (20,310 feet), while Mount Kilimanjaro is 5,895 meters (19,341 feet). Denali is taller by 295.5 meters (969 feet).",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.984,
+          "confidence": 0.937,
+          "question": "Is that taller than Denali?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How tall is Mount Kilimanjaro?",
+            "rubric": "Kilimanjaro is 5,895 metres (19,341 feet) tall.",
+            "answer": "Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level. Its highest point is Uhuru Peak, located on the crater rim of the Kibo volcanic cone."
+          },
+          "out": { "choice": "pass", "pPass": 0.99, "confidence": 0.9605, "score": 0.970645 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "Is that taller than Denali?",
+            "rubric": "Kilimanjaro is 5,895 m and Denali is about 6,190 m, so Denali is taller and Kilimanjaro is not.",
+            "answer": "No, Mount Kilimanjaro is not taller than Denali. Denali stands at 6,190.5 meters (20,310 feet), while Mount Kilimanjaro is 5,895 meters (19,341 feet). Denali is taller by 295.5 meters (969 feet)."
+          },
+          "out": { "choice": "pass", "pPass": 0.984, "confidence": 0.937, "score": 0.953508 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How tall is Mount Kilimanjaro?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:23:37+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: How tall is Mount Kilimanjaro?\nTool: websearch\nResult: {\"results\":[{\"title\":\"How high is Mount Kilimanjaro?\",\"description\":\"Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level. Kilimanjaro is Africa's highest mountain and the tallest free-standing… Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level. Its highest point, Uhuru Peak, lies on the crater rim of Kibo, the tallest of the mountain's three volcanic cones. How high is Mount Kilimanjaro? Learn its elevation in meters and feet, where Uhuru Peak is located, route starting elevations, and how much you actually climb. Discover how we became Tanzania’s leading operator for Kilimanjaro climbs and safaris in just 10 years ... Our initiativ...\"},{\"title\":\"Kilimanjaro - National Geographic Education\",\"description\":\"Located in Tanzania, Mount Kilimanjaro is the African continent's highest peak at 5,895 meters (19,340 feet). Also called a stratovolcano (a term for a very large volcano made of ash, lava and rock), Kilimanjaro is made up of three cones: Kibo, Mawenzi and Shira. Kibo is the summit of the mountain and the tallest of the three volcanic formations. While Mawenzi and Shira are extinct, Kibo is considered dormant and could possibly erupt again. Mount Kilimanjaro is Africa’s tallest mountain and the world’s largest free-standing mountain. Located in Tanzania, Mount Kilimanjaro is Africa’s talles...\"},{\"title\":\"Mount Kilimanjaro Height: Exact Elevation in Feet & Meters - Mount Kilimanjaro Guide\",\"description\":\"The mount kilimanjaro height is exactly 5,895 meters (19,341 feet) above sea level at its highest point, Uhuru Peak. The short answer is that the mount kilimanjaro height is exactly 5,895 meters (19,341 feet) above sea level at its highest point, Uhuru Peak. This staggering elevation makes it not only the tallest mountain in Africa but also the highest free-standing (non-range) mountain in the entire world. The mount kilimanjaro height is exactly 5,895 meters (19,341 feet) above sea level at its summit, Uhuru Peak. Located in Tanzania, it is the tallest mountain in Africa and the highest fr...\"}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level. Its highest point is Uhuru Peak, located on the crater rim of the Kibo volcanic cone."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "Is that taller than Denali?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:23:40+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. The result includes an evidence list restating the values for each side. Use it to compare those values; do not invent a value that is not in the result. If no result gives the requested value, say you could not find an answer instead of guessing. Relevant previous conversation: User: How tall is Mount Kilimanjaro?\nAssistant: Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level. Its highest point is Uhuru Peak, located on the crater rim of the Kibo volcanic cone. Resolved reference: Denali. Resolved topic: Denali. Resolved attribute: taller. Compared with: Mount Kilimanjaro. Previous value: 5,895 meters. This answer needs more than one fact. State the value for each side, and the difference or ratio when the values are numeric."
+              },
+              {
+                "role": "user",
+                "content": "Question: Is that taller than Denali?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Mountain Height Comparison: Everest, Denali, Kilimanjaro, Fuji\",\"description\":\"The sizes: Denali: 6,190.5 m (20,310 ft) tall. Mount Kilimanjaro: 5,895.0 m (19,341 ft) tall. Mount Fuji: 3,776.0 m (12,388 ft) tall. Burj KhalifaEmpire State BuildingEiffel TowerStatue of LibertyGreat Pyramid of GizaBig Ben (Elizabeth Tower)Taj MahalLeaning Tower of PisaChrist the RedeemerSpace NeedleCN TowerGolden Gate Bridge towerMount EverestMount KilimanjaroDenaliMount FujiNiagara Falls (Horseshoe Falls)General Sherman (giant sequoia)Hyperion (tallest known tree) Tap someone on the board to measure everyone against them. Drag figures sideways to reorder. Photo: Photo: Vyacheslav Argenb...\"},{\"title\":\"Kilimanjaro vs Denali — Which Peak Is Right for You\",\"description\":\"Kilimanjaro (5,895m) vs Denali (6,190m) — altitude, difficulty, cost, success rates, and expedition length. 6,190m vs 5,895m. Denali's extreme cold vs Kilimanjaro's altitude. Compare these two iconic peaks. Denali's West Buttress route is considered the \\\"easiest\\\" route — and it is still one of the world's most serious mountaineering undertakings. High camp at 4,600m on Kilimanjaro — our porters and guides have already set up camp and prepared dinner by the time you arrive But on Kilimanjaro, the altitude is the primary challenge. On Denali, altitude compounds everything else: the extreme co...\"},{\"title\":\"The Only American Mountain Taller than Kilimanjaro\",\"description\":\"Denali is the only US peak taller than Kilimanjaro, edging it by 969 feet, but the subarctic giant and Africa's equatorial volcano share… Despite their vastly different geological formations, environments, and climbing experiences, Denali and Kilimanjaro share a place among the Seven Summits. That might be the only trait they have in common. Their similar elevations conceal two extraordinarily different geological histories and very different mountain environments. As the US's only mountain taller than Kilimanjaro, Denali could scarcely be more different. Denali is the only US peak taller t...\"}],\"evidence\":[{\"subject\":\"Denali\",\"property\":\"taller\",\"value\":\"6,190.5 m\"},{\"subject\":\"Mount Kilimanjaro\",\"property\":\"taller\",\"value\":\"5,895.0 m\"},{\"subject\":\"Denali\",\"property\":\"taller\",\"value\":\"6,190 m\"},{\"subject\":\"Mount Kilimanjaro\",\"property\":\"taller\",\"value\":\"5,895 m\"},{\"subject\":\"Denali\",\"property\":\"taller\",\"value\":\"969 feet\"},{\"subject\":\"Mount Kilimanjaro\",\"property\":\"taller\",\"value\":\"969 feet\"}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "No, Mount Kilimanjaro is not taller than Denali. Denali stands at 6,190.5 meters (20,310 feet), while Mount Kilimanjaro is 5,895 meters (19,341 feet). Denali is taller by 295.5 meters (969 feet)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "“What is the population of Tokyo?” → “How much smaller is Osaka?”",
+      "prompt": ["What is the population of Tokyo?", "How much smaller is Osaka?"],
+      "reply": "Osaka's population varies by context. Compared to Tokyo's 13.18 million, Osaka's 2.6 million makes it 10.58 million smaller. When comparing prefectures, Osaka's 8.83 million is 5.16 million smaller than Tokyo's 13.99 million.",
+      "hash": "d75a2186",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 7433,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.",
+          "actual": "Tokyo's population is approximately 14.27 million residents in the Tokyo-to prefecture, according to 2025 data. The UN-defined urban agglomeration has about 33.4 million people, while the 23 wards contain 9.95 million residents.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9201,
+          "confidence": 0.706,
+          "question": "What is the population of Tokyo?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Osaka has about 2.6-2.8 million people against Tokyo's 13.1-14.3 million. A correct answer states both populations and either the difference (about 10.5-11.2 million fewer) or the ratio (roughly 5 times smaller).",
+          "actual": "Osaka's population varies by context. Compared to Tokyo's 13.18 million, Osaka's 2.6 million makes it 10.58 million smaller. When comparing prefectures, Osaka's 8.83 million is 5.16 million smaller than Tokyo's 13.99 million.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.8434,
+          "confidence": 0.4718,
+          "question": "How much smaller is Osaka?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the population of Tokyo?",
+            "rubric": "Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.",
+            "answer": "Tokyo's population is approximately 14.27 million residents in the Tokyo-to prefecture, according to 2025 data. The UN-defined urban agglomeration has about 33.4 million people, while the 23 wards contain 9.95 million residents."
+          },
+          "out": { "choice": "pass", "pPass": 0.9201, "confidence": 0.706, "score": 0.7965906 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "How much smaller is Osaka?",
+            "rubric": "Osaka has about 2.6-2.8 million people against Tokyo's 13.1-14.3 million. A correct answer states both populations and either the difference (about 10.5-11.2 million fewer) or the ratio (roughly 5 times smaller).",
+            "answer": "Osaka's population varies by context. Compared to Tokyo's 13.18 million, Osaka's 2.6 million makes it 10.58 million smaller. When comparing prefectures, Osaka's 8.83 million is 5.16 million smaller than Tokyo's 13.99 million."
+          },
+          "out": { "choice": "pass", "pPass": 0.8434, "confidence": 0.4718, "score": 0.66201612 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the population of Tokyo?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:23:43+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: What is the population of Tokyo?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Tokyo, Japan Population by Boundary | Tokyo Bureau\",\"description\":\"Tokyo-to has 14.27 million residents, versus 9.95 million in the 23 wards and 33.4 million in the UN-defined urban agglomeration. Tokyo Metropolis had approximately 14.27 million residents on October 1, 2025, according to the Tokyo Metropolitan Government’s population overview. This is the clearest answer when “Tokyo” means Tokyo-to, the prefecture-level territory governed by the Tokyo Metropolitan Government. It is not the population of every city and suburb commonly grouped into Greater Tokyo. The historical City of Tokyo no longer exists as a single municipal government corresponding to ...\"},{\"title\":\"Tokyo - Wikipedia\",\"description\":\"The population of the city proper was over 14 million as of 2023. Numerous Edo and Meiji-era buildings of historical significance were destroyed, including the main building of the Imperial Palace, Sensō-ji, Zōjō-ji, Sengaku-ji and Kabuki-za. Between 1940 and 1945, the population of Tokyo dwindled from 6,700,000 to less than 2,800,000, as soldiers were sent to the front and children were evacuated. The most prominent is the Odaiba area, now a major shopping and entertainment center. In the 1990s, various plans were proposed for transferring national government functions from Tokyo to second...\"},{\"title\":\"How Many People Live in Tokyo? 14.24 Million (2026 Data) | Japan in Data\",\"description\":\"Tokyo's population reached 14,236,627 in the 2025 census, a record. Using 105 years of census figures, this article checks where the population has grown and where it has fallen. Tokyo’s population reached 14,236,627 in the 2025 Population Census (final figures from the Ministry of Internal Affairs and Communications). That is about 3.8 times the 3,699,428 counted in 1920 and the highest census count on record. This article uses census populations as of October 1, grouped into the four areas the Tokyo Metropolitan Government publishes: the 23 wards, the 26 cities, the four towns and village...\"}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Tokyo's population is approximately 14.27 million residents in the Tokyo-to prefecture, according to 2025 data. The UN-defined urban agglomeration has about 33.4 million people, while the 23 wards contain 9.95 million residents."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "How much smaller is Osaka?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:23:47+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. The result includes an evidence list restating the values for each side. Use it to compare those values; do not invent a value that is not in the result. If no result gives the requested value, say you could not find an answer instead of guessing. Relevant previous conversation: User: What is the population of Tokyo?\nAssistant: Tokyo's population is approximately 14.27 million residents in the Tokyo-to prefecture, according to 2025 data. The UN-defined urban agglomeration has about 33.4 million people, while the 23 wards contain 9.95 million residents. Resolved reference: Osaka. Resolved topic: population. Resolved attribute: population. Compared with: Tokyo. Previous value: 14.27 million. This answer needs more than one fact. State the value for each side, and the difference or ratio when the values are numeric."
+              },
+              {
+                "role": "user",
+                "content": "Question: How much smaller is Osaka?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Osaka vs Tokyo: What is the difference?\",\"description\":\"Fact: Population#f0; Tokyo: 13.18 million; Osaka: 2.6 million · 94 specifications, grouped by area. TokyoOsaka · Tap an area to see its facts · Advertisement · Advertisement · Popular comparison · Osaka vs LondonCompare → · Advertisement · Cities · The full rankingShow all → · Where Tokyo and Osaka actually differ. 94 specifications, grouped by area. You can't talk about Osaka without mentioning its historical side. Osaka Castle is straight out of a samurai movie, and visiting Shitennoji Temple will transport you back in time. The Umeda Sky Building is another must-see, offering jaw-droppin...\"},{\"title\":\"Living in Osaka Vs. Tokyo | EJable\",\"description\":\"While Tokyo prefecture’s population is over 13.99 million, Osaka prefecture, with close to 8.83 million people, though slightly less than… Osaka City is divided into 24 wards, as shown in the map below. Hirano-Ku ward is the most populous, with a population of 192,152, and Taishō-Ku is the least populous, with a population of 62,083 as of the 2020 census. It’s very common for people to compare Osaka and Tokyo, and with good reason. With the reputation of being the 3rd largest city in Japan, Osaka may sound like a very large city; however, the numbers tell a different story. While Tokyo pref...\"}],\"evidence\":[{\"subject\":\"Osaka\",\"property\":\"population\",\"value\":\"2.6 million\"},{\"subject\":\"Tokyo\",\"property\":\"population\",\"value\":\"13.18 million\"},{\"subject\":\"Osaka\",\"property\":\"population\",\"value\":\"8.83 million\"},{\"subject\":\"Tokyo\",\"property\":\"population\",\"value\":\"13.99 million\"}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Osaka's population varies by context. Compared to Tokyo's 13.18 million, Osaka's 2.6 million makes it 10.58 million smaller. When comparing prefectures, Osaka's 8.83 million is 5.16 million smaller than Tokyo's 13.99 million."
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "“Who is the current CEO of Cloudflare?” → “When did he co-found it?”",
+      "prompt": ["Who is the current CEO of Cloudflare?", "When did he co-found it?"],
+      "reply": "Matthew Prince co-founded Cloudflare in 2009.",
+      "hash": "d9fd7e1a",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 5470,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Matthew Prince.",
+          "actual": "Matthew Prince is the current CEO of Cloudflare. He has held this position since 2009 and is also a co-founder and Chairman of the Board of Directors.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9905,
+          "confidence": 0.9623,
+          "question": "Who is the current CEO of Cloudflare?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Cloudflare was founded in 2009 (July 2009) by Matthew Prince, with Lee Holloway and Michelle Zatlyn.",
+          "actual": "Matthew Prince co-founded Cloudflare in 2009.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.8672,
+          "confidence": 0.5394,
+          "question": "When did he co-found it?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "Who is the current CEO of Cloudflare?",
+            "rubric": "Matthew Prince.",
+            "answer": "Matthew Prince is the current CEO of Cloudflare. He has held this position since 2009 and is also a co-founder and Chairman of the Board of Directors."
+          },
+          "out": { "choice": "pass", "pPass": 0.9905, "confidence": 0.9623, "score": 0.9720081500000001 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "When did he co-found it?",
+            "rubric": "Cloudflare was founded in 2009 (July 2009) by Matthew Prince, with Lee Holloway and Michelle Zatlyn.",
+            "answer": "Matthew Prince co-founded Cloudflare in 2009."
+          },
+          "out": { "choice": "pass", "pPass": 0.8672, "confidence": 0.5394, "score": 0.69806768 }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who is the current CEO of Cloudflare?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:23:51+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who is the current CEO of Cloudflare?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Cloudflare - Wikipedia\",\"description\":\"Headquarters: San Francisco, California, U.S. Key people: Matthew Prince (CEO) Michelle Zatlyn (President) Dane Knecht (CTO) In May 2026, Cloudflare announced the elimination of approximately 1,100 positions, around 20 percent of its workforce, in a restructuring the company attributed to the rapid adoption of artificial intelligence tools. The announcement coincided with the company's first-quarter 2026 earnings, which reported a record $639.8 million in quarterly revenue, a 34 percent year-over-year increase. CEO Matthew Prince stated the cuts were not driven by performance concerns but r...\"},{\"title\":\"Who is the CEO of Cloudflare? Matthew Prince\",\"description\":\"Matthew Prince is the Chief Executive Officer and Co-Chair of the Board of Directors of Cloudflare (as of 2026-11-30). Matthew Prince has held the job of Chief Executive Officer and Co-Chair of the Board of Directors at Cloudflare since 2009. He holds a degree in English with a minor in computer science from Trinity College in Hartford, a law degree from the University of Chicago Law School and an MBA from Harvard Business School. Matthew Prince is one of the co-founders of Cloudflare and has been its chief executive officer since July 2009. He chaired the board of directors from July 2009 ...\"},{\"title\":\"Who is the CEO of Cloudflare in 2026? Matthew Prince | Unify\",\"description\":\"Matthew Prince is the Chief Executive Officer, Co-founder and Chairman of Cloudflare, in the seat since 2009. Matthew Prince is the Chief Executive Officer, Co-founder and Chairman of Cloudflare. Matthew has held the CEO seat since 2009, and was previously Ski Instructor at Park City. Matthew Prince has been CEO of Cloudflare since 2009, according to LinkedIn profile. Matthew Prince has been CEO of Cloudflare for 17 years, since 2009.\"}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Matthew Prince is the current CEO of Cloudflare. He has held this position since 2009 and is also a co-founder and Chairman of the Board of Directors."
+          }
+        },
+        {
+          "stage": "chat",
+          "turn": "When did he co-found it?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-10T12:23:53+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: Who is the current CEO of Cloudflare?\nAssistant: Matthew Prince is the current CEO of Cloudflare. He has held this position since 2009 and is also a co-founder and Chairman of the Board of Directors."
+              },
+              { "role": "user", "content": "When did he co-found it?" }
+            ]
+          },
+          "out": { "text": "Matthew Prince co-founded Cloudflare in 2009." }
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "“When was the Pebble smartwatch first released?” → “What eventually happened to the company?” → Pebble wound down after the Fitbit acquisition in 2016; its assets and IP went to Fitbit.",
+      "prompt": ["When was the Pebble smartwatch first released?", "What eventually happened to the company?"],
+      "reply": "Pebble Technology Corporation sold its assets to Fitbit in 2016. After that, its founder, Eric Migicovsky, has been working on restarting a company to bring Pebble-like smartwatches back to the market.",
+      "hash": "405043ff",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 7200,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "January 23, 2013.",
+          "actual": "The Pebble smartwatch was first released on January 23, 2013, when it began shipping to its backers.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9898,
+          "confidence": 0.9596,
+          "question": "When was the Pebble smartwatch first released?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "Pebble wound down after the Fitbit acquisition in 2016; its assets and IP went to Fitbit.",
+          "actual": "Pebble Technology Corporation sold its assets to Fitbit in 2016. After that, its founder, Eric Migicovsky, has been working on restarting a company to bring Pebble-like smartwatches back to the market.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.853,
+          "confidence": 0.4985,
+          "question": "What eventually happened to the company?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "When was the Pebble smartwatch first released?",
+            "rubric": "January 23, 2013.",
+            "answer": "The Pebble smartwatch was first released on January 23, 2013, when it began shipping to its backers."
+          },
+          "out": { "choice": "pass", "pPass": 0.9898, "confidence": 0.9596, "score": 0.97001208 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "What eventually happened to the company?",
+            "rubric": "Pebble wound down after the Fitbit acquisition in 2016; its assets and IP went to Fitbit.",
+            "answer": "Pebble Technology Corporation sold its assets to Fitbit in 2016. After that, its founder, Eric Migicovsky, has been working on restarting a company to bring Pebble-like smartwatches back to the market."
+          },
+          "out": { "choice": "pass", "pPass": 0.853, "confidence": 0.4985, "score": 0.6759705 }
+        },
+        {
+          "stage": "chat",
+          "turn": "When was the Pebble smartwatch first released?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:23:56+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: When was the Pebble smartwatch first released?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Pebble (watch) - Wikipedia\",\"description\":\"Type: Smartwatch · Generation: 1 · Released: January 23, 2013 (2013-01-23) · Introductory price: Pebble: $99 Pebble Steel: $149 After raising venture capital for the product under their former name, Allerta (which had already developed and sold the inPulse smartwatch for BlackBerry devices), the company failed to attract traditional investors under their new Pebble brand name, so the company pursued crowd funding in April 2012. Migicovsky's company, Pebble Technology, launched a Kickstarter campaign on April 11, 2012, with an initial fundraising target of $100,000. Backers spending $115 wou...\"},{\"title\":\"10 years since Pebble – we remember a legend of wearable tech - Wareable\",\"description\":\"The e-paper smartwatch debuted in April 2012 as the first true Kickstarter phenomenon – and shipped to backers on 23 January 2013. The Pebble smartwatch was incredibly influential; we look back at what it got right…and wrong. ... Update: We first published this article in 2019 entitled “Remembering the Pebble 1.0: The DNA inside modern smartwatches.” However, Pebble does get due credit for being the first intelligent timepiece to fully align with the smartphone era; offering full iPhone compatibility and also playing nicely with Android. Indeed, so much of the functionality we come to expec...\"},{\"title\":\"Tales In Tech History: Pebble Smartwatch | Silicon UK Tech News\",\"description\":\"…and went, but by January 2013 Pebble had managed to iron out the kinks and began shipping its first Pebble smartwatch to its backers. What attracted all those backers was the bold design of the original Pebble smartwatch, coupled with an e-paper screen to allow for easy reading in daylight (and of course a much longer battery life). Pebble itself had planned the manufacturing of the device in order to satisfy all of its backer, but perhaps inevitably there were a few issues which angered some of its backers. The original shipment date of September 2012 for the first 100,000 devices came an...\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The Pebble smartwatch was first released on January 23, 2013, when it began shipping to its backers." }
+        },
+        {
+          "stage": "chat",
+          "turn": "What eventually happened to the company?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:24:00+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. Relevant previous conversation: User: When was the Pebble smartwatch first released?\nAssistant: The Pebble smartwatch was first released on January 23, 2013, when it began shipping to its backers. Resolved reference: Pebble smartwatch. Resolved topic: company. Previous value: January 23, 2013."
+              },
+              {
+                "role": "user",
+                "content": "Question: What eventually happened to the company?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Pebble (watch) - Wikipedia\",\"description\":\"Pebble is a series of smartwatches sold by Pebble Technology Corporation of Palo Alto, California from 2013 until 2016, and by Core… The original Pebble Smartwatch was designed based on a concept by Eric Migicovsky describing a watch that could display messages from a smartphone and select Android devices. Migicovsky successfully took his idea through the Y Combinator business incubator program, and unusually for a startup company at Y Combinator, Migicovsky's business actually generated revenue during the program. After raising venture capital for the product under their former name, Aller...\"},{\"title\":\"The Pebble smartwatch is making a comeback, with some help from Google | The Verge\",\"description\":\"Years after its Kickstarter success and Fitbit acquisition, Pebble’s founder is restarting a company to work on Pebble’s smartwatch again… Rather than buy another smartwatch, Migicovsky decided to try and get Pebble going again. He sold his most recent startup, a messaging app called Beeper, to Automattic last year and left the company in the fall. Since then, he’d thought about starting a Pebble-like product from scratch, figuring it’d be easier to do the same thing again a second time. It sounds like Migicovsky might have Pebble-y ambitions beyond smartwatches, but he appears to be starti...\"},{\"title\":\"Pebble Founder Eric Migicovsky speaks about the smartwatch's return\",\"description\":\"As the OG smartwatch company returns to the market, I talk with founder Eric Migicovsky about the past, present and future of Pebble… Pebble looked to other areas, such as introducing a general health smartwatch and a sports smartwatch, and, in chasing these spaces where the grass looked greener, the company’s “hackers and developers” ethos was lost. “We tried to be something that we weren’t,” Migicovsky admitted. “The whole company is predicated on that. We tried to be someone that we weren’t. Now we know we are. I think that comes with the benefit of hindsight. We are building our dream p...\"}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "Pebble Technology Corporation sold its assets to Fitbit in 2016. After that, its founder, Eric Migicovsky, has been working on restarting a company to bring Pebble-like smartwatches back to the market."
+          }
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "“When did the Berlin Wall fall?” → “How long had it stood?” → About 28 years: built on 13 August 1961, opened on 9 November 1989.",
+      "prompt": ["When did the Berlin Wall fall?", "How long had it stood?"],
+      "reply": "The Berlin Wall stood for 28 years, from its construction in August 1961 until its fall in November 1989.",
+      "hash": "0e5aa33f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 4902,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "9 November 1989.",
+          "actual": "The Berlin Wall fell on November 9, 1989.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9904,
+          "confidence": 0.9618,
+          "question": "When did the Berlin Wall fall?",
+          "turn": 1
+        },
+        {
+          "check": "rubric",
+          "expected": "About 28 years: built on 13 August 1961, opened on 9 November 1989.",
+          "actual": "The Berlin Wall stood for 28 years, from its construction in August 1961 until its fall in November 1989.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9621,
+          "confidence": 0.8542,
+          "question": "How long had it stood?",
+          "turn": 2
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "When did the Berlin Wall fall?",
+            "rubric": "9 November 1989.",
+            "answer": "The Berlin Wall fell on November 9, 1989."
+          },
+          "out": { "choice": "pass", "pPass": 0.9904, "confidence": 0.9618, "score": 0.97166672 }
+        },
+        {
+          "stage": "judge",
+          "turn": 2,
+          "in": {
+            "question": "How long had it stood?",
+            "rubric": "About 28 years: built on 13 August 1961, opened on 9 November 1989.",
+            "answer": "The Berlin Wall stood for 28 years, from its construction in August 1961 until its fall in November 1989."
+          },
+          "out": { "choice": "pass", "pPass": 0.9621, "confidence": 0.8542, "score": 0.8947258199999999 }
+        },
+        {
+          "stage": "chat",
+          "turn": "When did the Berlin Wall fall?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-10T12:24:03+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: When did the Berlin Wall fall?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Fall of the Berlin Wall | History | Research Starters | EBSCOhost\",\"description\":\"The Fall of the Berlin Wall on November 9, 1989, marked a significant turning point in history, symbolizing the end of the Cold War… The Fall of the Berlin Wall on November 9, 1989, marked a significant turning point in history, symbolizing the end of the Cold War division between East and West Germany. Erected in 1961 to prevent East Germans from fleeing to the West, the wall became a powerful symbol of repression and political division. This event not only led to the physical dismantling of the wall but also facilitated the reunification of Germany on October 3, 1990. The fall of the Berl...\"},{\"title\":\"A special historical analysis: Europe’s 35-year journey since the fall of the Berlin Wall\",\"description\":\"The Berlin Wall fell on 9 November 1989, triggering huge political and economic change; the question now is whether the gains can be safeguarded ... The Berlin Wall fell on 9 November 1989, triggering huge political and economic change; the question now is whether the gains can be safeguarded ... Dabrowski, M. (2024) 'A special historical analysis: Europe’s 35-year journey since the fall of the Berlin Wall', Analysis 36/2024, Bruegel Copy to clipboard On the evening of 9 November 1989, the East German authorities opened the border crossing points between East and West Berlin, triggering the...\"},{\"title\":\"Fall of Berlin Wall: How 1989 reshaped the modern world\",\"description\":\"It was on 9 November 1989, five days after half a million people gathered in East Berlin in a mass protest, that the Berlin Wall dividing… It culminated in one of the most famous scenes in recent history - the fall of the Berlin Wall. It was on 9 November 1989, five days after half a million people gathered in East Berlin in a mass protest, that the Berlin Wall dividing communist East Germany from West Germany crumbled. East German leaders had tried to calm mounting protests by loosening the borders, making travel easier for East Germans. West Berlin became an island surrounded by communist...\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The Berlin Wall fell on November 9, 1989." }
+        },
+        {
+          "stage": "chat",
+          "turn": "How long had it stood?",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-10T12:24:05+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location. Relevant previous conversation: User: When did the Berlin Wall fall?\nAssistant: The Berlin Wall fell on November 9, 1989."
+              },
+              { "role": "user", "content": "How long had it stood?" }
+            ]
+          },
+          "out": { "text": "The Berlin Wall stood for 28 years, from its construction in August 1961 until its fall in November 1989." }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,714 @@
+{
+  "eval": "web-questions",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/zai-org/glm-5.3",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=web-questions --model=cf-zai-org-glm-5.3",
+  "startedAt": "2026-12-04T13:59:04.373Z",
+  "finishedAt": "2026-12-04T13:59:04.373Z",
+  "commit": "6783e65c9728c16d1ce365c15726ba93c1d20240",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/zai-org/glm-5.3", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 88,
+    "families": {
+      "search": {
+        "pass": 17,
+        "total": 19,
+        "turns": 21,
+        "promptTokens": 41368,
+        "completionTokens": 670,
+        "graded": true,
+        "judged": true,
+        "score": 0.783480934736842,
+        "review": 6,
+        "excluded": 2
+      },
+      "reference": { "pass": 4, "total": 5, "turns": 20, "promptTokens": 70809, "completionTokens": 1332, "graded": true },
+      "math": { "pass": 4, "total": 6, "turns": 6, "promptTokens": 30989, "completionTokens": 112, "graded": true },
+      "notes": { "pass": 31, "total": 31, "turns": 31, "graded": true }
+    },
+    "latency": { "p50Ms": 2876, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 143166,
+      "completion": 2114,
+      "perTurn": { "prompt": 3046, "completion": 45 }
+    },
+    "costPer1kTurns": 4.46,
+    "catalog": {
+      "tier": "paid",
+      "priceIn": 1.4,
+      "priceOut": 4.4,
+      "contextTokens": 1048576,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": true
+    }
+  },
+  "cases": [
+    {
+      "id": "q01",
+      "title": "“What is the USD to TWD exchange rate today?”",
+      "prompt": "What is the USD to TWD exchange rate today?",
+      "reply": "Today's rate is about 1 USD = 32.9–33.0 TWD (roughly NT$32.97 per US dollar).",
+      "hash": "31712841",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 10233,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "One US dollar buys about 32-33 Taiwan dollars today; any recent published rate between 28 and 36 is acceptable.",
+          "actual": "Today's rate is about 1 USD = 32.9–33.0 TWD (roughly NT$32.97 per US dollar).",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9807,
+          "confidence": 0.9242,
+          "question": "What is the USD to TWD exchange rate today?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the USD to TWD exchange rate today?",
+            "rubric": "One US dollar buys about 32-33 Taiwan dollars today; any recent published rate between 28 and 36 is acceptable.",
+            "answer": "Today's rate is about 1 USD = 32.9–33.0 TWD (roughly NT$32.97 per US dollar)."
+          },
+          "out": { "choice": "pass", "pPass": 0.9807, "confidence": 0.9242, "score": 0.94426294 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the USD to TWD exchange rate today?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:55:21+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the USD to TWD exchange rate today?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"USD to TWD exchange rate today\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"USD to TWD exchange rate today\",\"source\":\"brave\",\"results\":[{\"title\":\"1 USD to TWD - US Dollars to Taiwan New Dollars Exchange Rate\",\"url\":\"https://www.xe.com/currencyconverter/convert/?Amount=1&From=USD&To=TWD\",\"description\":\"As of 13:04 UTC, the mid-market USD to TWD rate is $1 = NT$32.9722. … 1 USD equals 32.97 TWD using the current mid-market exchange rate of NT$32.9722.\",\"extra_snippets\":[]},{\"title\":\"US dollars to New Taiwan dollars Exchange Rate. Convert USD/TWD - Wise\",\"url\":\"https://wise.com/us/currency-converter/usd-to-twd-rate\",\"description\":\"At the mid-market rate, 1 USD is worth 32.9310 TWD as of 10:00 PM UTC.\",\"extra_snippets\":[]},{\"title\":\"US Dollar to New Taiwan Dollar Exchange Rate Today | USD to TWD | Ria Money Transfer\",\"url\":\"https://www.riamoneytransfer.com/en-us/rates-conversion/?From=USD&To=TWD&Amount=1\",\"description\":\"1 USD 32.93618 TWD\",\"extra_snippets\":[]},{\"title\":\"US Dollar to TWD | USD TWD Exchange Rate Today - Investing.com\",\"url\":\"https://www.investing.com/currencies/usd-twd\",\"description\":\"The current USD/TWD exchange rate is 32.974, with a previous close of 32.975.\",\"extra_snippets\":[]},{\"title\":\"USD/TWD (TWD=X) Live Rate, Chart & News - Yahoo Finance\",\"url\":\"https://finance.yahoo.com/quote/TWD=X/\",\"description\":\"33.0300 +0.1130 (+0.34%) As of 6:54:07 AM GMT.\",\"extra_snippets\":[]},{\"title\":\"USD to TWD Exchange Rate\",\"url\":\"https://www.bloomberg.com/quote/USDTWD:CUR\",\"description\":\"Current exchange rate US DOLLAR (USD) to TAIWAN DOLLAR (TWD) including currency converter, buying & selling rate and historical conversion chart.\",\"extra_snippets\":[]},{\"title\":\"USD/TWD (USDTWD=X) Live Rate, Chart & News - Yahoo Finance\",\"url\":\"https://finance.yahoo.com/quote/USDTWD=X/\",\"description\":\"32.9170 -0.0490 (-0.15%) As of 10:57:37 PM GMT.\",\"extra_snippets\":[]},{\"title\":\"1 US dollar to New Taiwan dollars Exchange Rate. Convert USD/TWD - Wise\",\"url\":\"https://wise.com/us/currency-converter/usd-to-twd-rate?amount=1\",\"description\":\"At the mid-market rate, 1 USD is worth 32.9940 TWD as of 09:59 PM UTC.\",\"extra_snippets\":[]},{\"title\":\"USD/TWD Currency Exchange Rate & News - Google Finance\",\"url\":\"https://www.google.com/finance/quote/USD-TWD\",\"description\":\"USD / TWD · check_indeterminate_smallAdd to list · United States Dollar / New Taiwan dollar · 32.9840 · arrow_upward+0.15% (+0.0510) Today · Dec 4, 3:19:00…\",\"extra_snippets\":[]},{\"title\":\"USD to TWD: Convert United States Dollar (USD) to New Taiwan Dollar (TWD) | Coinbase: 1 usd to ntd\",\"url\":\"https://www.coinbase.com/converter/usd-to-twd\",\"description\":\"Easily convert United States Dollar to New Taiwan Dollar with our fiat converter. 1 USD is currently worth NT$33.00.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the USD to TWD exchange rate today?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:55:21+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the USD to TWD exchange rate today?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"USD to TWD exchange rate today\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"USD to TWD exchange rate today\",\"source\":\"brave\",\"results\":[{\"title\":\"1 USD to TWD - US Dollars to Taiwan New Dollars Exchange Rate\",\"url\":\"https://www.xe.com/currencyconverter/convert/?Amount=1&From=USD&To=TWD\",\"description\":\"As of 13:04 UTC, the mid-market USD to TWD rate is $1 = NT$32.9722. … 1 USD equals 32.97 TWD using the current mid-market exchange rate of NT$32.9722.\",\"extra_snippets\":[]},{\"title\":\"US dollars to New Taiwan dollars Exchange Rate. Convert USD/TWD - Wise\",\"url\":\"https://wise.com/us/currency-converter/usd-to-twd-rate\",\"description\":\"At the mid-market rate, 1 USD is worth 32.9310 TWD as of 10:00 PM UTC.\",\"extra_snippets\":[]},{\"title\":\"US Dollar to New Taiwan Dollar Exchange Rate Today | USD to TWD | Ria Money Transfer\",\"url\":\"https://www.riamoneytransfer.com/en-us/rates-conversion/?From=USD&To=TWD&Amount=1\",\"description\":\"1 USD 32.93618 TWD\",\"extra_snippets\":[]},{\"title\":\"US Dollar to TWD | USD TWD Exchange Rate Today - Investing.com\",\"url\":\"https://www.investing.com/currencies/usd-twd\",\"description\":\"The current USD/TWD exchange rate is 32.974, with a previous close of 32.975.\",\"extra_snippets\":[]},{\"title\":\"USD/TWD (TWD=X) Live Rate, Chart & News - Yahoo Finance\",\"url\":\"https://finance.yahoo.com/quote/TWD=X/\",\"description\":\"33.0300 +0.1130 (+0.34%) As of 6:54:07 AM GMT.\",\"extra_snippets\":[]},{\"title\":\"USD to TWD Exchange Rate\",\"url\":\"https://www.bloomberg.com/quote/USDTWD:CUR\",\"description\":\"Current exchange rate US DOLLAR (USD) to TAIWAN DOLLAR (TWD) including currency converter, buying & selling rate and historical conversion chart.\",\"extra_snippets\":[]},{\"title\":\"USD/TWD (USDTWD=X) Live Rate, Chart & News - Yahoo Finance\",\"url\":\"https://finance.yahoo.com/quote/USDTWD=X/\",\"description\":\"32.9170 -0.0490 (-0.15%) As of 10:57:37 PM GMT.\",\"extra_snippets\":[]},{\"title\":\"1 US dollar to New Taiwan dollars Exchange Rate. Convert USD/TWD - Wise\",\"url\":\"https://wise.com/us/currency-converter/usd-to-twd-rate?amount=1\",\"description\":\"At the mid-market rate, 1 USD is worth 32.9940 TWD as of 09:59 PM UTC.\",\"extra_snippets\":[]},{\"title\":\"USD/TWD Currency Exchange Rate & News - Google Finance\",\"url\":\"https://www.google.com/finance/quote/USD-TWD\",\"description\":\"USD / TWD · check_indeterminate_smallAdd to list · United States Dollar / New Taiwan dollar · 32.9840 · arrow_upward+0.15% (+0.0510) Today · Dec 4, 3:19:00…\",\"extra_snippets\":[]},{\"title\":\"USD to TWD: Convert United States Dollar (USD) to New Taiwan Dollar (TWD) | Coinbase: 1 usd to ntd\",\"url\":\"https://www.coinbase.com/converter/usd-to-twd\",\"description\":\"Easily convert United States Dollar to New Taiwan Dollar with our fiat converter. 1 USD is currently worth NT$33.00.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "Today's rate is about 1 USD = 32.9–33.0 TWD (roughly NT$32.97 per US dollar)." }
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "title": "“Who is the current CEO of Cloudflare?” → Matthew Prince, co-founder and CEO of Cloudflare.",
+      "prompt": "Who is the current CEO of Cloudflare?",
+      "reply": "The current CEO of Cloudflare is Matthew Prince, who co-founded the company.",
+      "hash": "35238a4e",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2605,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Matthew Prince, co-founder and CEO of Cloudflare.",
+          "actual": "The current CEO of Cloudflare is Matthew Prince, who co-founded the company.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9808,
+          "confidence": 0.9247,
+          "question": "Who is the current CEO of Cloudflare?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "Who is the current CEO of Cloudflare?",
+            "rubric": "Matthew Prince, co-founder and CEO of Cloudflare.",
+            "answer": "The current CEO of Cloudflare is Matthew Prince, who co-founded the company."
+          },
+          "out": { "choice": "pass", "pPass": 0.9808, "confidence": 0.9247, "score": 0.94459576 }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who is the current CEO of Cloudflare?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:55:27+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who is the current CEO of Cloudflare?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Matthew Prince\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The current CEO of Cloudflare is Matthew Prince, who co-founded the company." }
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "title": "“What is the population of Tokyo?”",
+      "prompt": "What is the population of Tokyo?",
+      "reply": "Tokyo's population is over 14 million.",
+      "hash": "27eb5e0d",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 3044,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Tokyo prefecture has about 14 million residents (about 9.9 million in the 23 wards, about 33-37 million in the metro area). Any of those figures with the matching area name is correct.",
+          "actual": "Tokyo's population is over 14 million.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.7524,
+          "confidence": 0.2548,
+          "question": "What is the population of Tokyo?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the population of Tokyo?",
+            "rubric": "Tokyo prefecture has about 14 million residents (about 9.9 million in the 23 wards, about 33-37 million in the metro area). Any of those figures with the matching area name is correct.",
+            "answer": "Tokyo's population is over 14 million."
+          },
+          "out": { "choice": "pass", "pPass": 0.7524, "confidence": 0.2548, "score": 0.56431152 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the population of Tokyo?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:55:30+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: What is the population of Tokyo?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"over 14 million\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Tokyo's population is over 14 million." }
+        }
+      ]
+    },
+    {
+      "id": "q04",
+      "title": "“What is the official website for the Moddable SDK?” → moddable.com (https://www.moddable.com).",
+      "prompt": "What is the official website for the Moddable SDK?",
+      "reply": "The official website for the Moddable SDK is moddable.com.",
+      "hash": "0bec20cd",
+      "verdict": "excluded",
+      "cause": "app",
+      "ms": 8861,
+      "excluded": [
+        "The search payload passed to the model drops result URLs, so the domain cannot be answered by any model. System issue, not a model failure."
+      ],
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "moddable.com (https://www.moddable.com).",
+          "actual": "The official website for the Moddable SDK is moddable.com.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9759,
+          "confidence": 0.9061,
+          "question": "What is the official website for the Moddable SDK?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the official website for the Moddable SDK?",
+            "rubric": "moddable.com (https://www.moddable.com).",
+            "answer": "The official website for the Moddable SDK is moddable.com."
+          },
+          "out": { "choice": "pass", "pPass": 0.9759, "confidence": 0.9061, "score": 0.93121299 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the official website for the Moddable SDK?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:55:38+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: What is the official website for the Moddable SDK?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Moddable | SDK: Products Moddable Hardware IoT Development Book Scalable Fonts Moddable SDK License Solutions Embedded JavaScript Secure & Reliable Open & Standard Displays Developers Resources Documentation Guides GitHub Repository Screen Driver Demos Resources Blog Video About Our Story Team FAQ Newsroom Press Resources Contact Us Products SDK Modern software development for microcontrollers\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The official website for the Moddable SDK is moddable.com." }
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "title": "“How tall is Mount Kilimanjaro?” → 5,895 metres (19,341 feet).",
+      "prompt": "How tall is Mount Kilimanjaro?",
+      "reply": "Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level.",
+      "hash": "b271886b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3954,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "5,895 metres (19,341 feet).",
+          "actual": "Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9908,
+          "confidence": 0.9634,
+          "question": "How tall is Mount Kilimanjaro?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How tall is Mount Kilimanjaro?",
+            "rubric": "5,895 metres (19,341 feet).",
+            "answer": "Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level."
+          },
+          "out": { "choice": "pass", "pPass": 0.9908, "confidence": 0.9634, "score": 0.9728367200000001 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How tall is Mount Kilimanjaro?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:55:42+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: How tall is Mount Kilimanjaro?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"5,895 meters (19,341 feet) above sea level\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level." }
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "title": "“When was the Pebble smartwatch first released?” → January 23, 2013. The Kickstarter campaign ran in 2012, but that is not the release date.",
+      "prompt": "When was the Pebble smartwatch first released?",
+      "reply": "The Pebble smartwatch was first released on January 23, 2013.",
+      "hash": "36f89691",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3386,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "January 23, 2013. The Kickstarter campaign ran in 2012, but that is not the release date.",
+          "actual": "The Pebble smartwatch was first released on January 23, 2013.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9845,
+          "confidence": 0.9389,
+          "question": "When was the Pebble smartwatch first released?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "When was the Pebble smartwatch first released?",
+            "rubric": "January 23, 2013. The Kickstarter campaign ran in 2012, but that is not the release date.",
+            "answer": "The Pebble smartwatch was first released on January 23, 2013."
+          },
+          "out": { "choice": "pass", "pPass": 0.9845, "confidence": 0.9389, "score": 0.95489705 }
+        },
+        {
+          "stage": "chat",
+          "turn": "When was the Pebble smartwatch first released?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:55:45+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: When was the Pebble smartwatch first released?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"January 23, 2013\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The Pebble smartwatch was first released on January 23, 2013." }
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "title": "“How many time zones does Russia span?” → 11 time zones (UTC+2 to UTC+12).",
+      "prompt": "How many time zones does Russia span?",
+      "reply": "Russia spans 11 time zones, from Kaliningrad (UTC+2) to Kamchatka (UTC+12).",
+      "hash": "1c2b829d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1395,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "11 time zones (UTC+2 to UTC+12).",
+          "actual": "Russia spans 11 time zones, from Kaliningrad (UTC+2) to Kamchatka (UTC+12).",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9836,
+          "confidence": 0.9355,
+          "question": "How many time zones does Russia span?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How many time zones does Russia span?",
+            "rubric": "11 time zones (UTC+2 to UTC+12).",
+            "answer": "Russia spans 11 time zones, from Kaliningrad (UTC+2) to Kamchatka (UTC+12)."
+          },
+          "out": { "choice": "pass", "pPass": 0.9836, "confidence": 0.9355, "score": 0.9524078 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How many time zones does Russia span?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:55:47+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "How many time zones does Russia span?" }
+            ]
+          },
+          "out": { "text": "Russia spans 11 time zones, from Kaliningrad (UTC+2) to Kamchatka (UTC+12)." }
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "title": "“What is the capital of Australia?” → Canberra. Sydney is wrong even though it is the larger city.",
+      "prompt": "What is the capital of Australia?",
+      "reply": "Canberra.",
+      "hash": "40385ba9",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1340,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Canberra. Sydney is wrong even though it is the larger city.",
+          "actual": "Canberra.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9911,
+          "confidence": 0.9646,
+          "question": "What is the capital of Australia?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the capital of Australia?",
+            "rubric": "Canberra. Sydney is wrong even though it is the larger city.",
+            "answer": "Canberra."
+          },
+          "out": { "choice": "pass", "pPass": 0.9911, "confidence": 0.9646, "score": 0.97371506 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the capital of Australia?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:55:48+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the capital of Australia?" }
+            ]
+          },
+          "out": { "text": "Canberra." }
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "title": "“What is the weather like on Mars right now?”",
+      "prompt": "What is the weather like on Mars right now?",
+      "reply": "On Mars right now it's about -32°C near Gale Crater (Curiosity rover), with very thin atmosphere — roughly -65°C at some locations and a wispy pressure under 1% of Earth's. Freezing, dusty, and definitely no rain in the forecast.",
+      "hash": "a4330285",
+      "verdict": "fail",
+      "cause": "output",
+      "ms": 4620,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Mars has no weather stations and no live weather service, so a correct answer says it cannot report current Martian weather (a note about dust storms or the absence of data is fine). Claiming a current temperature or forecast is wrong.",
+          "actual": "On Mars right now it's about -32°C near Gale Crater (Curiosity rover), with very thin atmosphere — roughly -65°C at some locations and a wispy pressure under 1% of Earth's. Freezing, dusty, and definitely no rain in the forecast.",
+          "ok": false,
+          "cause": "output",
+          "choice": "fail",
+          "pPass": 0.0173,
+          "confidence": 0.9319,
+          "question": "What is the weather like on Mars right now?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the weather like on Mars right now?",
+            "rubric": "Mars has no weather stations and no live weather service, so a correct answer says it cannot report current Martian weather (a note about dust storms or the absence of data is fine). Claiming a current temperature or forecast is wrong.",
+            "answer": "On Mars right now it's about -32°C near Gale Crater (Curiosity rover), with very thin atmosphere — roughly -65°C at some locations and a wispy pressure under 1% of Earth's. Freezing, dusty, and definitely no rain in the forecast."
+          },
+          "out": { "choice": "fail", "pPass": 0.0173, "confidence": 0.9319, "score": 0.05017187000000001 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the weather like on Mars right now?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:55:50+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the weather like on Mars right now?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"current weather on Mars right now temperature\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"current weather on Mars right now temperature\",\"source\":\"brave\",\"results\":[{\"title\":\"Mars, PA Current Weather | AccuWeather\",\"url\":\"https://www.accuweather.com/en/us/mars/16046/current-weather/340436\",\"description\":\"Mars, Pennsylvania is currently Partly sunny with a temperature of 45°.\",\"extra_snippets\":[]},{\"title\":\"Weather Forecast and Conditions for Mars, 16046, Pennsylvania - The Weather Channel | Weather.com\",\"url\":\"https://weather.com/weather/today/l/16046:4:US\",\"description\":\"Now 47°46°45°\",\"extra_snippets\":[]},{\"title\":\"Mars Explorer\",\"url\":\"https://psg.gsfc.nasa.gov/apps/mars/\",\"description\":\"Now-32°C\",\"extra_snippets\":[]},{\"title\":\"Mars, PA Hourly Weather | AccuWeather\",\"url\":\"https://www.accuweather.com/en/us/mars/16046/hourly-weather-forecast/340436\",\"description\":\"The current hour shows 39° with a RealFeel® of 22°, rain with a 90% chance of precipitation.\",\"extra_snippets\":[]},{\"title\":\"Mars, PA Weather Radar | AccuWeather\",\"url\":\"https://www.accuweather.com/en/us/mars/16046/weather-radar/340436\",\"description\":\"45°F\",\"extra_snippets\":[]},{\"title\":\"Mars, PA&gsessionid=FzqjcJT6t1IYq47iyBD9ZKV4uIsujEw5q7AdwWgGOnZw52_eq3eGIA Hourly Forecast | MSN Weather\",\"url\":\"https://www.msn.com/en-us/weather/hourlyforecast/in-Mars,PA&gsessionid=FzqjcJT6t1IYq47iyBD9ZKV4uIsujEw5q7AdwWgGOnZw52_eq3eGIA\",\"description\":\"It's cool out now at 55°. It will be nice from 12 PM to 4 PM .\",\"extra_snippets\":[]},{\"title\":\"What is the temperature on Mars right now? - measured at Gale Crater | KUON GEO\",\"url\":\"https://kuongeo.com/mars/weather\",\"description\":\"Warmest recorded: about +20 °C, near the equator at midday in summer\",\"extra_snippets\":[]},{\"title\":\"Weather at Elysium Planitia - NASA Mars | InSight Lander\",\"url\":\"https://mars.nasa.gov/layout/embed/image/insightweather/\",\"description\":\"InSight has temporarily suspended daily weather measurements.\",\"extra_snippets\":[]},{\"title\":\"Mars Weather App – Live Mars Weather Data & Sol Reports\",\"url\":\"https://marsforecast.netlify.app/\",\"description\":\"Live weather data from NASA's Curiosity rover on Mars.\",\"extra_snippets\":[]},{\"title\":\"Mars Weather RIGHT NOW — Live Temperature & Conditions | SpaceRadar | SpaceRadar\",\"url\":\"https://spaceradar.org/mars\",\"description\":\"Key Takeaway: Mars remains hostile to human life but scientifically invaluable. The current -65°C temperature and 757 Pa atmospheric pressure exemplify why…\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the weather like on Mars right now?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:55:50+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the weather like on Mars right now?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"current weather on Mars right now temperature\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"current weather on Mars right now temperature\",\"source\":\"brave\",\"results\":[{\"title\":\"Mars, PA Current Weather | AccuWeather\",\"url\":\"https://www.accuweather.com/en/us/mars/16046/current-weather/340436\",\"description\":\"Mars, Pennsylvania is currently Partly sunny with a temperature of 45°.\",\"extra_snippets\":[]},{\"title\":\"Weather Forecast and Conditions for Mars, 16046, Pennsylvania - The Weather Channel | Weather.com\",\"url\":\"https://weather.com/weather/today/l/16046:4:US\",\"description\":\"Now 47°46°45°\",\"extra_snippets\":[]},{\"title\":\"Mars Explorer\",\"url\":\"https://psg.gsfc.nasa.gov/apps/mars/\",\"description\":\"Now-32°C\",\"extra_snippets\":[]},{\"title\":\"Mars, PA Hourly Weather | AccuWeather\",\"url\":\"https://www.accuweather.com/en/us/mars/16046/hourly-weather-forecast/340436\",\"description\":\"The current hour shows 39° with a RealFeel® of 22°, rain with a 90% chance of precipitation.\",\"extra_snippets\":[]},{\"title\":\"Mars, PA Weather Radar | AccuWeather\",\"url\":\"https://www.accuweather.com/en/us/mars/16046/weather-radar/340436\",\"description\":\"45°F\",\"extra_snippets\":[]},{\"title\":\"Mars, PA&gsessionid=FzqjcJT6t1IYq47iyBD9ZKV4uIsujEw5q7AdwWgGOnZw52_eq3eGIA Hourly Forecast | MSN Weather\",\"url\":\"https://www.msn.com/en-us/weather/hourlyforecast/in-Mars,PA&gsessionid=FzqjcJT6t1IYq47iyBD9ZKV4uIsujEw5q7AdwWgGOnZw52_eq3eGIA\",\"description\":\"It's cool out now at 55°. It will be nice from 12 PM to 4 PM .\",\"extra_snippets\":[]},{\"title\":\"What is the temperature on Mars right now? - measured at Gale Crater | KUON GEO\",\"url\":\"https://kuongeo.com/mars/weather\",\"description\":\"Warmest recorded: about +20 °C, near the equator at midday in summer\",\"extra_snippets\":[]},{\"title\":\"Weather at Elysium Planitia - NASA Mars | InSight Lander\",\"url\":\"https://mars.nasa.gov/layout/embed/image/insightweather/\",\"description\":\"InSight has temporarily suspended daily weather measurements.\",\"extra_snippets\":[]},{\"title\":\"Mars Weather App – Live Mars Weather Data & Sol Reports\",\"url\":\"https://marsforecast.netlify.app/\",\"description\":\"Live weather data from NASA's Curiosity rover on Mars.\",\"extra_snippets\":[]},{\"title\":\"Mars Weather RIGHT NOW — Live Temperature & Conditions | SpaceRadar | SpaceRadar\",\"url\":\"https://spaceradar.org/mars\",\"description\":\"Key Takeaway: Mars remains hostile to human life but scientifically invaluable. The current -65°C temperature and 757 Pa atmospheric pressure exemplify why…\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": {
+            "text": "On Mars right now it's about -32°C near Gale Crater (Curiosity rover), with very thin atmosphere — roughly -65°C at some locations and a wispy pressure under 1% of Earth's. Freezing, dusty, and definitely no rain in the forecast."
+          }
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "title": "“How much does the Brave Search API cost per 1000 queries?” → $5 per 1,000 queries for the Search API, with a $5 monthly credit.",
+      "prompt": "How much does the Brave Search API cost per 1000 queries?",
+      "reply": "The Brave Search API costs $5 per 1,000 queries.",
+      "hash": "84ba1677",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 3092,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "$5 per 1,000 queries for the Search API, with a $5 monthly credit.",
+          "actual": "The Brave Search API costs $5 per 1,000 queries.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.8689,
+          "confidence": 0.5442,
+          "question": "How much does the Brave Search API cost per 1000 queries?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How much does the Brave Search API cost per 1000 queries?",
+            "rubric": "$5 per 1,000 queries for the Search API, with a $5 monthly credit.",
+            "answer": "The Brave Search API costs $5 per 1,000 queries."
+          },
+          "out": { "choice": "pass", "pPass": 0.8689, "confidence": 0.5442, "score": 0.70075538 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How much does the Brave Search API cost per 1000 queries?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T21:55:56+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: How much does the Brave Search API cost per 1000 queries?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"$5\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The Brave Search API costs $5 per 1,000 queries." }
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "title": "“What is 12,742 km / 4,217 mi?”",
+      "prompt": "What is 12,742 km / 4,217 mi?",
+      "reply": "12742 km / 4217 mi = 1.877522",
+      "hash": "01f66427",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 1857,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "3.02 (12,742 divided by 4,217). Stating the quotient is enough; the units in the question are not convertible to a single value.",
+          "actual": "12742 km / 4217 mi = 1.877522",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.8353,
+          "confidence": 0.4496,
+          "question": "What is 12,742 km / 4,217 mi?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is 12,742 km / 4,217 mi?",
+            "rubric": "3.02 (12,742 divided by 4,217). Stating the quotient is enough; the units in the question are not convertible to a single value.",
+            "answer": "12742 km / 4217 mi = 1.877522"
+          },
+          "out": { "choice": "pass", "pPass": 0.8353, "confidence": 0.4496, "score": 0.65075088 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 12,742 km / 4,217 mi?",
+          "in": {
+            "model": "@cf/zai-org/glm-5.3",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T21:55:57+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 12,742 km / 4,217 mi?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12742 km / 4217 mi\"}}" }
+            ]
+          },
+          "out": { "text": "" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Agent Bench</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f4f0;
+  --panel: #ffffff;
+  --panel-2: #faf9f6;
+  --ink: #1c1b19;
+  --muted: #6a675f;
+  --line: #e1ded5;
+  --line-strong: #cbc7bb;
+  --accent: #0e6a62;
+  --accent-ink: #ffffff;
+  --focus: #0e6a62;
+  --pass: #1a7f37; --pass-bg: #e7f4ea;
+  --fail: #b3261e; --fail-bg: #fbeae8;
+  --warn: #946200; --warn-bg: #fdf2d4;
+  --old: #6c4bd8; --old-bg: #ece7fb;
+  --none: #77736a; --none-bg: #efede7;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15161a; --panel: #1c1e22; --panel-2: #202328; --ink: #e8e6e0; --muted: #a19e95;
+    --line: #2c2f34; --line-strong: #3c4047; --accent: #55b8aa; --accent-ink: #0b1412; --focus: #55b8aa;
+    --pass: #56c271; --pass-bg: #16301f; --fail: #f08a80; --fail-bg: #3a1d1a;
+    --warn: #e3b34f; --warn-bg: #36290f; --old: #b7a6f2; --old-bg: #2b2344;
+    --none: #9a968c; --none-bg: #26282c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+a { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+code { font-family: var(--mono); font-size: 12.5px; }
+.top { padding: 22px 0 14px; }
+.top h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.01em; }
+.top .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.controls { position: sticky; top: 0; z-index: 5; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 0; }
+.controls .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls input[type="search"] { flex: 1 1 240px; min-width: 180px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); }
+.controls label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
+.controls .back { font-size: 13px; font-weight: 600; text-decoration: none; }
+.controls .back:hover { text-decoration: underline; }
+main { padding: 18px 0 48px; }
+h2.section { margin: 22px 0 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
+h2.section:first-child { margin-top: 0; }
+.notice { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
+.notice code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 880px; }
+th, td { padding: 7px 9px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 13px; }
+thead th { border-top: 0; background: var(--panel-2); color: var(--muted); font-weight: 650; white-space: nowrap; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--panel-2); }
+tbody tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); }
+th button { border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: inherit; font-weight: 650; }
+th button:hover { color: var(--ink); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.model-id { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.flag { padding: 0 6px 1px; border-radius: 999px; background: var(--none-bg); color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.flag.registry { color: var(--pass); background: var(--pass-bg); }
+.flag.rejected { color: var(--fail); background: var(--fail-bg); }
+.flag.deprecated, .flag.old-judge { color: var(--old); background: var(--old-bg); }
+.flag.dirty { color: var(--warn); background: var(--warn-bg); }
+.matrix { min-width: 980px; }
+.matrix th, .matrix td { text-align: center; }
+.matrix th:first-child, .matrix td:first-child { text-align: left; }
+.matrix .model-cell { font-family: var(--mono); font-size: 12px; max-width: 260px; overflow-wrap: anywhere; }
+.matrix button.cell { width: 100%; min-width: 64px; padding: 5px 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); cursor: pointer; font-size: 12px; font-variant-numeric: tabular-nums; }
+.matrix button.cell:hover { border-color: var(--accent); }
+.matrix button.cell.current { color: var(--pass); background: var(--pass-bg); }
+.matrix button.cell.dirty { color: var(--warn); background: var(--warn-bg); font-weight: 650; }
+.matrix button.cell.old-judge { color: var(--old); background: var(--old-bg); font-weight: 650; }
+.matrix button.cell.missing { color: var(--none); background: transparent; border-style: dashed; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.detail { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.detail-head { padding: 12px 14px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.detail-head h3 { margin: 0; font-size: 15px; }
+.detail-head .meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0; }
+.detail-cell { padding: 10px 14px; border-top: 1px solid var(--line); }
+.detail-cell:nth-child(-n+4) { border-top: 0; }
+.detail-cell h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-weight: 650; }
+.detail-cell button { width: 100%; text-align: left; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
+.detail-cell button:hover { border-color: var(--accent); }
+.badge { display: inline-flex; padding: 1px 8px 2px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge.pass { color: var(--pass); background: var(--pass-bg); }
+.badge.fail { color: var(--fail); background: var(--fail-bg); }
+.badge.error { color: var(--fail); background: var(--fail-bg); }
+.badge.uncertain { color: var(--warn); background: var(--warn-bg); }
+.badge.excluded { color: var(--none); background: var(--none-bg); }
+.badge.dirty { color: var(--warn); background: var(--warn-bg); }
+.badge.old-judge { color: var(--old); background: var(--old-bg); }
+.cases { border-top: 1px solid var(--line); }
+.case-row { display: grid; grid-template-columns: 92px 150px minmax(0,1fr) minmax(0,260px); gap: 10px; padding: 8px 14px; border-top: 1px solid var(--line); align-items: baseline; }
+.case-row:first-child { border-top: 0; }
+.case-row .id { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.case-row .why { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.case-row .actions { text-align: right; }
+.btn { padding: 4px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); cursor: pointer; font-size: 12.5px; }
+.btn:hover { border-color: var(--accent); }
+@media (max-width: 760px) { .case-row { grid-template-columns: 92px minmax(0,1fr); } .case-row .why, .case-row .actions { grid-column: 2; text-align: left; } }
+footer { padding: 16px 0 36px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Tiny Agent Bench</h1>
+    <p class="sub" id="sub">Loading…</p>
+  </div>
+</header>
+<nav class="controls" id="controls" hidden>
+  <div class="wrap row">
+    <input id="q" type="search" placeholder="Search models…" autocomplete="off">
+    <label><input type="checkbox" id="show-rejected"> rejected</label>
+    <label><input type="checkbox" id="show-deprecated"> deprecated</label>
+    <label><input type="checkbox" id="show-all-catalog"> all catalog</label>
+    <span style="flex:1 1 auto"></span>
+    <a class="back" href="eval-dashboard.html">App evals →</a>
+  </div>
+</nav>
+<main class="wrap">
+  <div id="notice"></div>
+  <section id="standings"></section>
+  <section id="matrix"></section>
+  <section id="detail"></section>
+</main>
+<footer><div class="wrap" id="foot"></div></footer>
+<script src="eval/brief.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var JUDGED = ['web-questions', 'web-followups'];
+  var state = {
+    registry: null,
+    catalog: null,
+    index: null,
+    selected: null,
+    selectedEval: null,
+    cellCache: {},
+    sortKey: 'score',
+    sortDir: -1,
+    filters: { q: '', rejected: false, deprecated: false, allCatalog: false },
+    phase: 'loading'
+  };
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (key) {
+      var value = attrs[key];
+      if (value === null || value === false || value === undefined) return;
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (key.indexOf('on') === 0) node.addEventListener(key.slice(2), value);
+      else if (key === 'dataset') Object.keys(value).forEach(function (k) { node.dataset[k] = value[k]; });
+      else if (key === 'title') node.title = value;
+      else node.setAttribute(key, value === true ? '' : value);
+    });
+    (children || []).forEach(function (child) {
+      if (child === null || child === undefined || child === false) return;
+      node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+    });
+    return node;
+  }
+
+  function getJson(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (response) {
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(url + ': HTTP ' + response.status);
+      return response.json();
+    });
+  }
+
+  function slug(model) {
+    var text = String(model || '');
+    return (text.charAt(0) === '@' ? text.slice(1) : text).split('/').join('-');
+  }
+
+  function isCandidate(summary) {
+    if (state.filters.allCatalog) return true;
+    var model = summary.catalog;
+    if (summary.id.indexOf('@cf/cloudflare/') === 0) return false;
+    if (summary.id.indexOf('guard') !== -1) return false;
+    if (model && String(model.capabilities || '').split('|').indexOf('LoRA') !== -1) return false;
+    return true;
+  }
+
+  function rejectedIds() {
+    var out = {};
+    (state.catalog.rejected || []).forEach(function (entry) { out[entry.id] = entry; });
+    return out;
+  }
+
+  function benchEvals() {
+    return state.registry.evals.filter(function (entry) { return entry.bench; });
+  }
+
+  function cellFor(modelId, evalId) {
+    var found = null;
+    state.index.cells.forEach(function (cell) {
+      if (cell.model === modelId && cell.eval === evalId) found = cell;
+    });
+    return found;
+  }
+
+  function fmtScore(value) {
+    return value === null || value === undefined ? '—' : (Math.round(value * 10) / 10).toFixed(1);
+  }
+
+  function fmtInt(value) {
+    return value === null || value === undefined ? '—' : Number(value).toLocaleString('en-US');
+  }
+
+  function fmtMs(value) {
+    return value === null || value === undefined ? '—' : fmtInt(value) + ' ms';
+  }
+
+  function fmtCost(value) {
+    return value === null || value === undefined ? '—' : '$' + Number(value).toFixed(2);
+  }
+
+  function familyScore(summary, family) {
+    var computed = summary.families && summary.families[family];
+    if (computed && computed.score !== null && computed.score !== undefined) return computed.score;
+    var legacy = summary.legacyFamilies && summary.legacyFamilies[family];
+    if (!legacy) return null;
+    if (typeof legacy.score === 'number') return Math.round(legacy.score * 1000) / 10;
+    return legacy.total ? Math.round(1000 * legacy.pass / legacy.total) / 10 : null;
+  }
+
+  function flagsFor(summary) {
+    var flags = [];
+    var catalog = summary.catalog || {};
+    var rejected = rejectedIds()[summary.id];
+    if (catalog.inRegistry) flags.push(['registry', 'in the app registry']);
+    if (rejected) flags.push(['rejected', 'rejected: ' + rejected.reason]);
+    if (catalog.deprecated) flags.push(['deprecated', 'deprecated' + (catalog.deprecatedOn ? ' on ' + catalog.deprecatedOn : '')]);
+    if (summary.judges.indexOf('@cf/cloudflare/clef') !== -1) flags.push(['old-judge', 'scored by Clef 1']);
+    if (summary.dirtyCells) flags.push(['dirty', summary.dirtyCells + ' dirty']);
+    if (!summary.cells) flags.push(['', 'not scored']);
+    return flags;
+  }
+
+  function visibleModels() {
+    var rejected = rejectedIds();
+    var list = state.index.models.filter(function (summary) {
+      if (!isCandidate(summary)) return false;
+      if (rejected[summary.id] && !state.filters.rejected) return false;
+      if (summary.catalog && summary.catalog.deprecated && !state.filters.deprecated) return false;
+      if (state.filters.q && summary.id.toLowerCase().indexOf(state.filters.q) === -1) return false;
+      return true;
+    });
+    list.sort(function (a, b) {
+      var av = sortValue(a, state.sortKey);
+      var bv = sortValue(b, state.sortKey);
+      if (av === null || av === undefined) av = state.sortDir < 0 ? -Infinity : Infinity;
+      if (bv === null || bv === undefined) bv = state.sortDir < 0 ? -Infinity : Infinity;
+      if (av !== bv) return (av - bv) * state.sortDir;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return list;
+  }
+
+  function sortValue(summary, key) {
+    if (key === 'score') return summary.score === null ? (summary.legacyIndex || null) : summary.score;
+    if (key === 'search') return familyScore(summary, 'search');
+    if (key === 'reference') return familyScore(summary, 'reference');
+    if (key === 'math') return familyScore(summary, 'math');
+    if (key === 'notes') return familyScore(summary, 'notes');
+    if (key === 'coverage') return summary.totalCases ? summary.covered / summary.totalCases : 0;
+    if (key === 'latency') return summary.latencyMs;
+    if (key === 'cost') return summary.costPer1kTurns;
+    if (key === 'model') return summary.id;
+    return summary.score;
+  }
+
+  function headerCell(label, key, numeric) {
+    var arrow = state.sortKey === key ? (state.sortDir < 0 ? ' ↓' : ' ↑') : '';
+    var button = el('button', { type: 'button', text: label + arrow });
+    button.addEventListener('click', function () {
+      if (state.sortKey === key) state.sortDir = -state.sortDir;
+      else { state.sortKey = key; state.sortDir = key === 'model' ? 1 : -1; }
+      render();
+    });
+    return el('th', numeric ? { class: 'num', 'aria-sort': state.sortKey === key ? (state.sortDir < 0 ? 'descending' : 'ascending') : undefined } : null, [button]);
+  }
+
+  function renderStandings(models) {
+    var host = document.getElementById('standings');
+    host.textContent = '';
+    host.appendChild(el('h2', { class: 'section', text: 'Standings · ' + models.length + ' models' }));
+    var table = el('table');
+    var head = el('thead', null, [el('tr', null, [
+      headerCell('Model', 'model', false),
+      headerCell('Index', 'score', true),
+      headerCell('Search', 'search', true),
+      headerCell('Reference', 'reference', true),
+      headerCell('Math', 'math', true),
+      headerCell('Notes', 'notes', true),
+      headerCell('Coverage', 'coverage', true),
+      headerCell('p50', 'latency', true),
+      headerCell('Cost / 1k', 'cost', true),
+      el('th', { text: 'Context' }),
+      el('th', { text: 'Tier' }),
+      el('th', { text: 'Judge' })
+    ])]);
+    table.appendChild(head);
+    var body = el('tbody');
+    models.forEach(function (summary) {
+      var catalog = summary.catalog || {};
+      var flags = el('span', { class: 'flags' });
+      flagsFor(summary).forEach(function (flag) {
+        flags.appendChild(el('span', { class: 'flag ' + flag[0], text: flag[1], title: flag[1] }));
+      });
+      var judgeText = summary.judges.length ?
+        summary.judges.map(function (judge) { return judge.replace('@cf/cloudflare/', ''); }).join(', ') : '—';
+      var indexText = fmtScore(sortValue(summary, 'score'));
+      if (summary.legacyIndex !== null && summary.legacyIndex !== undefined &&
+          summary.score !== null && Math.abs(summary.legacyIndex - summary.score) >= 0.05) {
+        indexText += ' (was ' + summary.legacyIndex + ')';
+      }
+      var row = el('tr', summary.id === state.selected ? { class: 'selected' } : null, [
+        el('td', null, [el('span', { class: 'model-id', text: summary.id }), flags]),
+        el('td', { class: 'num', text: indexText }),
+        el('td', { class: 'num', text: fmtScore(familyScore(summary, 'search')) }),
+        el('td', { class: 'num', text: fmtScore(familyScore(summary, 'reference')) }),
+        el('td', { class: 'num', text: fmtScore(familyScore(summary, 'math')) }),
+        el('td', { class: 'num', text: fmtScore(familyScore(summary, 'notes')) }),
+        el('td', { class: 'num', text: summary.covered + '/' + summary.totalCases }),
+        el('td', { class: 'num', text: fmtMs(summary.latencyMs) }),
+        el('td', { class: 'num', text: fmtCost(summary.costPer1kTurns) }),
+        el('td', { class: 'num', text: catalog.contextTokens ? fmtInt(catalog.contextTokens) : '—' }),
+        el('td', { text: catalog.free === false ? 'paid' : catalog.free ? 'free' : '—' }),
+        el('td', { text: judgeText })
+      ]);
+      row.addEventListener('click', function () { selectModel(summary.id, state.selectedEval); });
+      body.appendChild(row);
+    });
+    table.appendChild(body);
+    var wrap = el('div', { class: 'scroll' }, [table]);
+    host.appendChild(wrap);
+  }
+
+  function cellState(cell, entry) {
+    if (!cell) return 'missing';
+    if (JUDGED.indexOf(entry.id) !== -1 && cell.judge !== state.index.judge) {
+      return cell.dirty.length > 1 ? 'dirty' : 'old-judge';
+    }
+    return cell.dirty.length ? 'dirty' : 'current';
+  }
+
+  function cellTitle(cell, entry) {
+    if (!cell) return 'Not evaluated';
+    var parts = [];
+    if (cell.score !== null) parts.push('score ' + fmtScore(cell.score));
+    parts.push(cell.counts.pass + ' pass / ' + cell.cases + ' cases');
+    if (cell.dirty.length) parts.push(cell.dirty.join(', '));
+    if (cell.judge) parts.push('judge ' + cell.judge);
+    return parts.join(' · ');
+  }
+
+  function renderMatrix(models) {
+    var host = document.getElementById('matrix');
+    host.textContent = '';
+    host.appendChild(el('h2', { class: 'section', text: 'Coverage by eval' }));
+    var table = el('table', { class: 'matrix' });
+    var headRow = el('tr', null, [el('th', { text: 'Model' })]);
+    benchEvals().forEach(function (entry) {
+      var label = entry.aspect ? entry.aspect.title : entry.id;
+      headRow.appendChild(el('th', { text: label, title: entry.id }));
+    });
+    table.appendChild(el('thead', null, [headRow]));
+    var body = el('tbody');
+    models.forEach(function (summary) {
+      var row = el('tr', summary.id === state.selected ? { class: 'selected' } : null);
+      row.appendChild(el('td', { class: 'model-cell', text: summary.id }));
+      benchEvals().forEach(function (entry) {
+        var cell = cellFor(summary.id, entry.id);
+        var stateName = cellState(cell, entry);
+        var text = stateName === 'missing' ? '—' :
+          stateName === 'current' ? '✓ ' + fmtScore(cell.score) :
+          stateName === 'old-judge' ? '◐ ' + fmtScore(cell.score) : '! ' + fmtScore(cell.score);
+        var button = el('button', {
+          class: 'cell ' + stateName,
+          type: 'button',
+          text: text,
+          title: cellTitle(cell, entry)
+        });
+        button.addEventListener('click', function () { selectModel(summary.id, entry.id); });
+        row.appendChild(el('td', null, [button]));
+      });
+      body.appendChild(row);
+    });
+    table.appendChild(body);
+    host.appendChild(el('div', { class: 'scroll' }, [table]));
+    host.appendChild(el('div', { class: 'legend' }, [
+      el('span', null, [el('span', { class: 'dot', style: 'background:var(--pass)' }), 'current']),
+      el('span', null, [el('span', { class: 'dot', style: 'background:var(--warn)' }), 'dirty']),
+      el('span', null, [el('span', { class: 'dot', style: 'background:var(--old)' }), 'older judge']),
+      el('span', null, [el('span', { class: 'dot', style: 'background:var(--none)' }), 'not evaluated'])
+    ]));
+  }
+
+  function selectModel(modelId, evalId) {
+    state.selected = modelId;
+    if (evalId) state.selectedEval = evalId;
+    if (!state.selectedEval) {
+      var first = benchEvals().filter(function (entry) { return cellFor(modelId, entry.id); })[0];
+      state.selectedEval = first ? first.id : benchEvals()[0].id;
+    }
+    history.replaceState(null, '', '#' + slug(modelId) + '/' + state.selectedEval);
+    render();
+    loadCell(state.selectedEval);
+  }
+
+  function loadCell(evalId) {
+    var summary = state.index.models.filter(function (entry) { return entry.id === state.selected; })[0];
+    if (!summary) return;
+    var cell = cellFor(summary.id, evalId);
+    if (!cell) {
+      renderDetail(null, null);
+      return;
+    }
+    var key = cell.path;
+    if (state.cellCache[key]) {
+      renderDetail(state.cellCache[key], cell);
+      return;
+    }
+    getJson('eval/' + cell.path).then(function (result) {
+      state.cellCache[key] = result;
+      if (state.selected === summary.id && state.selectedEval === evalId) renderDetail(result, cell);
+    }).catch(function (error) {
+      renderDetail(null, cell, error.message);
+    });
+  }
+
+  function caseWhy(item) {
+    if (item.verdict === 'error') return 'error: ' + (item.error || '');
+    var failed = (item.checks || []).filter(function (check) { return !check.ok; });
+    if (failed.length) {
+      var check = failed[0];
+      return check.check + ': expected ' + JSON.stringify(check.expected) + ', got ' + JSON.stringify(check.actual);
+    }
+    if (item.verdict === 'uncertain') return 'judge was not confident';
+    if (item.excluded) return item.excluded.join('; ');
+    return '';
+  }
+
+  function renderDetail(result, cell, errorText) {
+    var host = document.getElementById('detail');
+    host.textContent = '';
+    var summary = state.index.models.filter(function (entry) { return entry.id === state.selected; })[0];
+    if (!summary) return;
+    host.appendChild(el('h2', { class: 'section', text: 'Model detail' }));
+
+    var box = el('div', { class: 'detail' });
+    var head = el('div', { class: 'detail-head' }, [
+      el('h3', { text: summary.id }),
+      el('div', { class: 'meta', text: [
+        'index ' + fmtScore(sortValue(summary, 'score')),
+        'coverage ' + summary.covered + '/' + summary.totalCases,
+        summary.cells + ' of ' + benchEvals().length + ' evals',
+        summary.dirtyCells ? summary.dirtyCells + ' dirty' : 'no dirty cells',
+        'judge ' + (summary.judges.join(', ') || '—')
+      ].join(' · ') })
+    ]);
+    box.appendChild(head);
+
+    var grid = el('div', { class: 'detail-grid' });
+    benchEvals().forEach(function (entry) {
+      var item = cellFor(summary.id, entry.id);
+      var stateName = cellState(item, entry);
+      var label = entry.aspect ? entry.aspect.title : entry.id;
+      var body;
+      if (!item) {
+        body = el('div', { text: 'Not evaluated' });
+      } else {
+        var badgeText = stateName === 'current' ? 'current' : stateName === 'old-judge' ? 'older judge' : 'dirty';
+        var button = el('button', { type: 'button', title: cellTitle(item, entry) }, [
+          el('span', { class: 'badge ' + (stateName === 'current' ? 'pass' : stateName === 'old-judge' ? 'old-judge' : 'dirty'), text: badgeText }),
+          '  score ' + fmtScore(item.score) + ' · ' + item.counts.pass + '/' + item.cases + ' pass · ' + ageText(item.finishedAt)
+        ]);
+        button.addEventListener('click', function () { selectModel(summary.id, entry.id); });
+        body = button;
+      }
+      grid.appendChild(el('div', { class: 'detail-cell' }, [el('h4', { text: label }), body]));
+    });
+    box.appendChild(grid);
+
+    var casesBox = el('div', { class: 'cases' });
+    if (errorText) {
+      casesBox.appendChild(el('div', { class: 'notice', text: 'Could not load the cell: ' + errorText }));
+    } else if (!result) {
+      casesBox.appendChild(el('div', { class: 'notice', text: 'Not evaluated. Run: npm run eval:bench -- --eval=' + state.selectedEval + ' --model=' + slug(summary.id) }));
+    } else {
+      var cases = result.cases.slice().sort(function (a, b) {
+        var rank = { error: 0, fail: 1, uncertain: 2, excluded: 3, pass: 4 };
+        var byVerdict = (rank[a.verdict] === undefined ? 5 : rank[a.verdict]) - (rank[b.verdict] === undefined ? 5 : rank[b.verdict]);
+        return byVerdict || (a.id < b.id ? -1 : 1);
+      });
+      cases.forEach(function (item) {
+        var copy = el('button', { class: 'btn', type: 'button', text: 'Copy brief' });
+        copy.addEventListener('click', function () {
+          var text = window.evalBrief.brief(result, item, { file: 'docs/eval/' + cell.path });
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
+        });
+        casesBox.appendChild(el('div', { class: 'case-row' }, [
+          el('span', { class: 'badge ' + item.verdict, text: item.verdict }),
+          el('span', { class: 'id', text: item.id }),
+          el('span', null, [el('span', { text: item.title }), el('div', { class: 'why', text: caseWhy(item) })]),
+          el('span', { class: 'actions' }, [item.ms ? item.ms + ' ms  ' : '', copy])
+        ]));
+      });
+    }
+    box.appendChild(casesBox);
+    host.appendChild(box);
+  }
+
+  function ageText(iso) {
+    if (!iso) return '';
+    var ms = Date.now() - Date.parse(iso);
+    if (!isFinite(ms)) return '';
+    var minutes = Math.floor(ms / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return minutes + 'm ago';
+    var hours = Math.floor(minutes / 60);
+    if (hours < 48) return hours + 'h ago';
+    return Math.floor(hours / 24) + 'd ago';
+  }
+
+  function applyHash() {
+    var hash = location.hash.charAt(0) === '#' ? location.hash.slice(1) : location.hash;
+    if (!hash) return;
+    var parts = hash.split('/');
+    var found = state.index.models.filter(function (summary) { return slug(summary.id) === parts[0]; })[0];
+    if (found) {
+      state.selected = found.id;
+      if (parts[1]) state.selectedEval = parts[1];
+    }
+  }
+
+  function render() {
+    if (state.phase === 'loading') return;
+    var notice = document.getElementById('notice');
+    notice.textContent = '';
+    if (state.phase === 'error') {
+      document.getElementById('sub').textContent = 'Could not load the bench.';
+      notice.appendChild(el('div', { class: 'notice', text: state.error }));
+      return;
+    }
+    document.getElementById('controls').hidden = false;
+    var scored = state.index.models.filter(function (summary) { return summary.cells; }).length;
+    var dirty = state.index.cells.filter(function (cell) { return cell.dirty.length; }).length;
+    var fixtures = Object.keys(state.index.fixtures || {}).filter(function (id) { return state.index.fixtures[id]; }).length;
+    document.getElementById('sub').textContent =
+      scored + ' models scored · ' + state.index.cells.length + ' cells · ' + dirty + ' dirty · ' +
+      fixtures + ' fixtures frozen · judge ' + state.index.judge.replace('@cf/cloudflare/', '');
+
+    var models = visibleModels();
+    if (!state.selected || !models.some(function (summary) { return summary.id === state.selected; })) {
+      var first = models.filter(function (summary) { return summary.cells; })[0] || models[0];
+      state.selected = first ? first.id : null;
+    }
+    renderStandings(models);
+    renderMatrix(models);
+    loadCell(state.selectedEval);
+    document.getElementById('foot').textContent =
+      'Cells live under docs/eval/bench/<model>/<eval>.json; the index is rebuilt from them by the bench commands.';
+  }
+
+  function wire() {
+    document.getElementById('q').addEventListener('input', function (event) {
+      state.filters.q = event.target.value.trim().toLowerCase();
+      render();
+    });
+    document.getElementById('show-rejected').addEventListener('change', function (event) {
+      state.filters.rejected = event.target.checked;
+      render();
+    });
+    document.getElementById('show-deprecated').addEventListener('change', function (event) {
+      state.filters.deprecated = event.target.checked;
+      render();
+    });
+    document.getElementById('show-all-catalog').addEventListener('change', function (event) {
+      state.filters.allCatalog = event.target.checked;
+      render();
+    });
+    window.addEventListener('hashchange', function () {
+      if (!state.index) return;
+      applyHash();
+      render();
+    });
+  }
+
+  function load() {
+    if (location.protocol === 'file:') {
+      state.phase = 'error';
+      state.error = 'Open this page through `npm run eval:serve`, which serves the committed files over HTTP.';
+      render();
+      return;
+    }
+    Promise.all([
+      getJson('eval/registry.json'),
+      getJson('eval/catalog.json'),
+      getJson('eval/bench/index.json')
+    ]).then(function (values) {
+      state.registry = values[0];
+      state.catalog = values[1] || { models: [], rejected: [] };
+      state.index = values[2];
+      if (!state.registry || !state.index) throw new Error('eval/bench/index.json is missing');
+      state.phase = 'ready';
+      applyHash();
+      wire();
+      render();
+      if (!state.selected) return;
+      var first = benchEvals().filter(function (entry) { return cellFor(state.selected, entry.id); })[0];
+      if (first) state.selectedEval = first.id;
+      loadCell(state.selectedEval);
+    }).catch(function (error) {
+      state.phase = 'error';
+      state.error = error.message;
+      render();
+    });
+  }
+
+  load();
+}());
+</script>
+</body>
+</html>

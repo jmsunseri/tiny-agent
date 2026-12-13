@@ -9,34 +9,35 @@
  * plugin bridge is stubbed so the test can assert the exact provider, action
  * and arguments that would be sent to each installed plugin.
  *
+ * Writes docs/eval/results/smart-home.json.
+ *
  * Usage:
- *   npm run eval:smart-home
- *   npm run eval:smart-home -- --only=sh-hue-desk-off,sh-google-tv-off
- *   npm run eval:smart-home -- --dry
- *   npm run eval:smart-home -- --strict
- *   npm run eval:smart-home -- --config=<path>
+ *   npm run eval -- smart-home
+ *   npm run eval -- smart-home --only=sh-hue-desk-off,sh-google-tv-off   # check only
+ *   npm run eval -- smart-home --dry
+ *   npm run eval -- smart-home --config=<path>
  *
  * Exit codes:
- *   0  all cases matched (or --strict was not set)
- *   1  --strict and a case failed
+ *   0  every case passed
+ *   1  a case failed or errored
  */
 
-import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
-import { argValue, clayFromCreds, installEvalRuntime, makeSelected } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
+import { loadCredentials, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
 import { SMART_HOME } from './cases.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-
-
+const EVAL_ID = argValue('eval', 'smart-home');
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
-const { creds, source } = loadCredentials(argValue('config', null));
+const { creds } = loadCredentials(argValue('config', null));
 
 const clay = clayFromCreds(creds);
 installEvalRuntime({
@@ -58,17 +59,25 @@ installEvalRuntime({
             return { unsubscribe() {} };
         },
         invokeAction(request) {
+            const started = performance.now();
+            let result;
+            if (request.action === 'get_state') {
+                const id = request.args && request.args.entity_id;
+                const state = HA_STATE[id] || { state: 'unknown', attributes: {} };
+                result = { ok: true, text: JSON.stringify(state) };
+            } else {
+                result = { ok: true, text: 'ok' };
+            }
+            // The stub's recorded call is the decision the app made: it is what
+            // would have gone to the installed plugin.
             currentCalls.push({
                 plugin: request.plugin,
                 action: request.action,
                 args: request.args || {},
+                result: result,
+                ms: Math.round(performance.now() - started),
             });
-            if (request.action === 'get_state') {
-                const id = request.args && request.args.entity_id;
-                const state = HA_STATE[id] || { state: 'unknown', attributes: {} };
-                return Promise.resolve({ ok: true, text: JSON.stringify(state) });
-            }
-            return Promise.resolve({ ok: true, text: 'ok' });
+            return Promise.resolve(result);
         },
     },
 });
@@ -274,6 +283,31 @@ const PLUGINS = [
     },
 ];
 
+// What the runner seeds, in brief: every case sees the same stubbed catalog,
+// with no location and no preferred units.
+const FIXTURE_SOURCES = {
+    hue: { light: HUE_LIGHTS.length, room_lights: HUE_ROOMS.length, home_lights: HUE_HOME.length },
+    google_home: { device: GOOGLE_DEVICES.length, automation: GOOGLE_AUTOMATIONS.length },
+    home_assistant: { entity: HA_ENTITIES.length },
+};
+const FIXTURE_ENTRIES = Object.keys(FIXTURE_SOURCES).reduce((total, provider) =>
+    total + Object.keys(FIXTURE_SOURCES[provider]).reduce((sum, item) =>
+        sum + FIXTURE_SOURCES[provider][item], 0), 0);
+
+function fixtureFor(item) {
+    return {
+        catalog: {
+            entries: FIXTURE_ENTRIES,
+            sources: FIXTURE_SOURCES,
+            plugins: PLUGINS.map(plugin => plugin.name),
+        },
+        bridge: 'stubbed plugin bridge: enumeratePlugins, subscribeToSource, invokeAction',
+        location: null,
+        units: item.units || '',
+        now: new Date().toISOString(),
+    };
+}
+
 let currentCalls = [];
 
 function sourceFor(options) {
@@ -295,87 +329,148 @@ function sourceFor(options) {
 const baseClef = cloudflare.clef;
 const baseClairic = cloudflare.clairic;
 
+// The case being recorded right now. The model wrappers run inside the awaited
+// flow, so exactly one case is active at a time.
+let active = null;
 let stats = null;
+// The first model call that failed after its retries: the case could not be
+// completed, which is an error rather than a failed expectation.
+let modelError = null;
 
 function resetStats() {
     stats = {
         clef: 0,
         clairic: 0,
-        ms: 0,
-        traces: [],
         catalogSize: 0,
         catalogText: '',
-        catalogSample: '',
+    };
+    modelError = null;
+}
+
+// Clef gets the whole device catalog as one criterion per device. That is far
+// too big to record, so the chain keeps the entry Clef chose, the few it
+// weighed most (by the probabilities it returned) and the catalog option that
+// is always offered, plus how many entries the catalog had.
+const CANDIDATE_LIMIT = 4;
+
+function deviceKeys(question) {
+    const criteria = (question && question.criteria) || {};
+    return Object.keys(criteria).filter(key => key !== 'catalog');
+}
+
+function probabilityOf(probabilities, key) {
+    const value = Number(probabilities[key]);
+    return Number.isFinite(value) ? value : 0;
+}
+
+function deviceQuestion(question, answer) {
+    const criteria = question.criteria || {};
+    const probabilities = (answer && answer.probabilities) || {};
+    const chosen = (answer && answer.choice) || null;
+    const ranked = Object.keys(probabilities)
+        .filter(key => key !== chosen && Object.prototype.hasOwnProperty.call(criteria, key))
+        .sort((a, b) => probabilityOf(probabilities, b) - probabilityOf(probabilities, a) ||
+            (a < b ? -1 : (a > b ? 1 : 0)));
+    const kept = [];
+    if (Object.prototype.hasOwnProperty.call(criteria, 'catalog')) kept.push('catalog');
+    if (chosen && kept.indexOf(chosen) === -1) kept.push(chosen);
+    for (const key of ranked) {
+        if (kept.length >= CANDIDATE_LIMIT + 2) break;
+        if (kept.indexOf(key) !== -1) continue;
+        kept.push(key);
+    }
+    const subset = {};
+    for (const key of kept) subset[key] = criteria[key];
+    return {
+        type: question.type,
+        instructions: question.instructions,
+        catalogSize: deviceKeys(question).length,
+        criteria: subset,
     };
 }
 
-function compactAnswer(answer) {
-    if (!answer) return null;
+function questionsFor(questions, answers) {
     const out = {};
-    for (const key of ['value', 'choice', 'noul', 'probabilities', 'confidence', 'p_null', 'span', 'grounding_method']) {
-        if (Object.prototype.hasOwnProperty.call(answer, key)) {
-            out[key] = answer[key];
-        }
+    for (const key of Object.keys(questions || {})) {
+        const question = questions[key] || {};
+        out[key] = key === 'device' && question.criteria ?
+            deviceQuestion(question, answers && answers[key]) :
+            question;
     }
     return out;
 }
 
-function compactAnswers(answers) {
-    const out = {};
-    for (const key of Object.keys(answers || {})) {
-        out[key] = compactAnswer(answers[key]);
-    }
-    return out;
-}
-
-function clefStage(questions) {
-    if (questions && questions.device) return 'smart-home-device';
-    if (questions && questions.action) return 'smart-home-action';
+function clefLabel(questions) {
+    if (questions && questions.device && questions.action) return 'device+action';
+    if (questions && questions.action) return 'action-repair';
     return 'clef';
+}
+
+function decisionFor(questions, answers) {
+    if (!answers) return null;
+    const out = {};
+    if (questions && questions.device) {
+        const criteria = (questions.device && questions.device.criteria) || {};
+        const answer = answers.device || {};
+        const key = answer.choice || null;
+        out.device = {
+            key: key,
+            entry: key && Object.prototype.hasOwnProperty.call(criteria, key) ? criteria[key] : null,
+        };
+    }
+    if (questions && questions.action) {
+        const answer = answers.action || {};
+        out.action = answer.choice || null;
+    }
+    return out;
 }
 
 cloudflare.clef = function(state, questions, callback) {
     const started = performance.now();
-    const stage = clefStage(questions);
+    const label = clefLabel(questions);
     stats.clef++;
     if (questions && questions.device && questions.device.criteria) {
-        const keys = Object.keys(questions.device.criteria).filter(key => key !== 'catalog');
+        const keys = deviceKeys(questions.device);
         stats.catalogSize = keys.length;
         stats.catalogText = keys.map(key => questions.device.criteria[key]).join('\n');
-        stats.catalogSample = keys.slice(0, 12).map(key => questions.device.criteria[key]).join('\n');
     }
-    baseClef(state, questions, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clef',
-            stage: stage,
-            ms: Math.round(ms),
-            state: state,
-            questions: questions ? Object.keys(questions) : [],
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
-        callback(err, result);
+    callWithRetry(() => run(cb => baseClef(state, questions, cb))).then(outcome => {
+        const ms = Math.round(performance.now() - started);
+        if (outcome.err && !modelError) modelError = outcome.err;
+        if (active) {
+            const answers = outcome.value ? outcome.value.answers : null;
+            active.step('clef', {
+                label,
+                in: { state, questions: questionsFor(questions, answers) },
+                out: outcome.value ? { answers } : null,
+                ms,
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+            const decision = decisionFor(questions, answers);
+            if (decision) active.step('decision', { label, out: decision });
+        }
+        callback(outcome.err, outcome.value);
     });
 };
 
 cloudflare.clairic = function(state, fields, referenceDate, callback) {
     const started = performance.now();
     stats.clairic++;
-    baseClairic(state, fields, referenceDate, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clairic',
-            stage: 'smart-home-args',
-            ms: Math.round(ms),
-            state: state,
-            fields: fields ? Object.keys(fields) : [],
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
-        callback(err, result);
+    callWithRetry(() => run(cb => baseClairic(state, fields, referenceDate, cb))).then(outcome => {
+        const ms = Math.round(performance.now() - started);
+        if (outcome.err && !modelError) modelError = outcome.err;
+        if (active) {
+            active.step('clairic', {
+                label: 'smart-home-args',
+                in: { state, fields, referenceDate: referenceDate === undefined ? null : referenceDate },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms,
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
     });
 };
 
@@ -410,62 +505,66 @@ function textHas(value, needles) {
     return list.every(needle => text.indexOf(needle) !== -1);
 }
 
-function check(item, row, caseStats) {
-    const failures = [];
-    if (item.expectClefCalls != null && row.clef !== item.expectClefCalls) {
-        failures.push('clef calls=' + row.clef);
+function callMatches(expected, actual) {
+    if (expected.provider && actual.provider !== expected.provider) return false;
+    if (expected.action && actual.action !== expected.action) return false;
+    if (expected.args && !deepMatch(actual.args, expected.args)) return false;
+    return true;
+}
+
+function runChecks(rec, item, row) {
+    if (item.expectClefCalls != null) {
+        rec.check('expectClefCalls', item.expectClefCalls, row.clef, row.clef === item.expectClefCalls);
     }
-    if (item.expectClairicCalls != null && row.clairicCalls !== item.expectClairicCalls) {
-        failures.push('clairic calls=' + row.clairicCalls);
+    if (item.expectClairicCalls != null) {
+        rec.check('expectClairicCalls', item.expectClairicCalls, row.clairicCalls,
+            row.clairicCalls === item.expectClairicCalls);
     }
-    if (item.expectDeviceCountAtLeast != null && row.catalogSize < item.expectDeviceCountAtLeast) {
-        failures.push('catalog=' + row.catalogSize);
+    if (item.expectDeviceCountAtLeast != null) {
+        rec.check('expectDeviceCountAtLeast', item.expectDeviceCountAtLeast, row.catalogSize,
+            row.catalogSize >= item.expectDeviceCountAtLeast);
     }
-    if (item.expectCatalogContains && !textHas(caseStats.catalogText, item.expectCatalogContains)) {
-        failures.push('catalog lacks "' + item.expectCatalogContains + '"');
+    if (item.expectCatalogContains) {
+        const found = textHas(stats.catalogText, item.expectCatalogContains);
+        rec.check('expectCatalogContains', item.expectCatalogContains,
+            { entries: row.catalogSize, contains: found }, found);
     }
-    if (item.expectNoCalls && row.calls.length) {
-        failures.push('unexpected calls=' + row.calls.length);
+    if (item.expectNoCalls) {
+        rec.check('expectNoCalls', [], row.calls, row.calls.length === 0);
     }
-    if (item.expectErrorContains && !textHas(row.error, item.expectErrorContains)) {
-        failures.push('error=' + (row.error || '-'));
+    if (item.expectErrorContains) {
+        rec.check('expectErrorContains', item.expectErrorContains, row.error,
+            textHas(row.error, item.expectErrorContains));
     }
-    if (item.expectReplyContains && !textHas(row.reply || row.error, item.expectReplyContains)) {
-        failures.push('reply lacks "' + item.expectReplyContains + '"');
+    if (item.expectReplyContains) {
+        const shown = row.reply || row.error;
+        rec.check('expectReplyContains', item.expectReplyContains, shown,
+            textHas(shown, item.expectReplyContains));
     }
     if (item.expectCalls) {
         if (row.calls.length !== item.expectCalls.length) {
-            failures.push('calls=' + row.calls.length);
+            rec.check('expectCalls', item.expectCalls.length, row.calls.length, false);
         } else {
             for (let i = 0; i < item.expectCalls.length; i++) {
-                const expected = item.expectCalls[i];
-                const actual = row.calls[i];
-                if (expected.provider && actual.provider !== expected.provider) {
-                    failures.push('call ' + (i + 1) + ' provider=' + actual.provider);
-                }
-                if (expected.action && actual.action !== expected.action) {
-                    failures.push('call ' + (i + 1) + ' action=' + actual.action);
-                }
-                if (expected.args && !deepMatch(actual.args, expected.args)) {
-                    failures.push('call ' + (i + 1) + ' args=' + JSON.stringify(actual.args));
-                }
+                rec.check('expectCalls', item.expectCalls[i], row.calls[i],
+                    callMatches(item.expectCalls[i], row.calls[i]));
             }
         }
     } else if (!item.expectNoCalls) {
-        if (item.expectProvider && row.provider !== item.expectProvider) {
-            failures.push('provider=' + (row.provider || '-'));
+        if (item.expectProvider) {
+            rec.check('expectProvider', item.expectProvider, row.provider, row.provider === item.expectProvider);
         }
-        if (item.expectAction && row.action !== item.expectAction) {
-            failures.push('action=' + (row.action || '-'));
+        if (item.expectAction) {
+            // Clef picks the action in the same decision call that picks the
+            // device, so a wrong action is a routing failure here, not an
+            // extraction one.
+            rec.check('expectAction', item.expectAction, row.action, row.action === item.expectAction, 'routing');
         }
         if (item.expectArgs) {
             const args = row.calls[0] && row.calls[0].args;
-            if (!deepMatch(args, item.expectArgs)) {
-                failures.push('args=' + JSON.stringify(args));
-            }
+            rec.check('expectArgs', item.expectArgs, args, deepMatch(args, item.expectArgs));
         }
     }
-    return failures;
 }
 
 const selected = makeSelected(ONLY);
@@ -474,13 +573,21 @@ async function runCase(item) {
     resetStats();
     currentCalls = [];
     smartHome.reset();
+    const rec = beginCase(item, { prompt: item.prompt, fixture: fixtureFor(item) });
+    active = rec;
     const started = performance.now();
     const ctx = {
         prompt: item.prompt,
         resolvedPrompt: item.prompt,
         units: item.units || '',
     };
-    const result = await new Promise(resolve => smartHome.run({}, ctx, resolve));
+    let result = null;
+    let thrown = null;
+    try {
+        result = await new Promise(resolve => smartHome.run({}, ctx, resolve));
+    } catch (error) {
+        thrown = error;
+    }
     const ms = Math.round(performance.now() - started);
     const calls = currentCalls.map(call => ({
         provider: providerForPlugin(call.plugin),
@@ -488,10 +595,6 @@ async function runCase(item) {
         args: call.args,
     }));
     const row = {
-        id: item.id,
-        prompt: item.prompt,
-        expect: item.expect || '',
-        ok: false,
         provider: calls.length ? calls[0].provider : null,
         action: calls.length ? calls[0].action : null,
         calls: calls,
@@ -499,30 +602,34 @@ async function runCase(item) {
         error: result && result.ok === false ? (result.error || 'smart-home tool failed') : null,
         clef: stats.clef,
         clairicCalls: stats.clairic,
-        ms: ms,
         catalogSize: stats.catalogSize,
-        catalogSample: stats.catalogSample,
-        traces: stats.traces,
-        failures: [],
     };
-    row.failures = check(item, row, stats);
-    row.ok = row.failures.length === 0;
-    return row;
+    for (const call of currentCalls) {
+        rec.step('tool', {
+            label: providerForPlugin(call.plugin),
+            in: { plugin: call.plugin, action: call.action, args: call.args },
+            out: { ok: call.result.ok, text: call.result.text },
+            ms: call.ms,
+        });
+    }
+    rec.step('reply', {
+        out: { ok: !!(result && result.ok), text: row.reply, error: row.error },
+    });
+    runChecks(rec, item, row);
+    if (modelError) {
+        rec.error(errorInfo(modelError).message, errorCause(modelError));
+    } else if (thrown) {
+        rec.error(errorInfo(thrown).message, 'app');
+    }
+    rec.end({ ms, reply: row.reply || row.error || '' });
+    active = null;
+    return rec;
 }
 
 const probes = selected(SMART_HOME);
 if (!probes.length) {
     die('no matching smart-home cases: ' + ONLY);
 }
-
-console.log('credentials: ' + source);
-console.log('chat model (not called by this probe): ' + creds.model);
-console.log('clef: production smart-home device and action decisions');
-console.log('clairic: production smart-home argument extraction');
-console.log('catalog: ' + (HUE_LIGHTS.length + HUE_ROOMS.length + HUE_HOME.length +
-    GOOGLE_DEVICES.length + GOOGLE_AUTOMATIONS.length + HA_ENTITIES.length) + ' fixture entries');
-console.log('cases: ' + probes.map(item => item.id).join(', '));
-console.log('');
 
 if (DRY) {
     for (const item of probes) {
@@ -534,51 +641,22 @@ if (DRY) {
     process.exit(0);
 }
 
-const rows = [];
-let failures = 0;
+console.error(EVAL_ID + ': ' + probes.length + ' case(s), ' + FIXTURE_ENTRIES +
+    ' stubbed catalog entries; clef ' + CLEF_MODEL + ', clairic ' + CLAIRIC_MODEL);
+
+const startedAt = new Date().toISOString();
+const cases = [];
 
 for (const item of probes) {
-    const row = await runCase(item);
-    if (row.failures.length) failures++;
-    rows.push(row);
-
-    const flag = row.failures.length ? 'FAIL' : 'ok  ';
-    console.log(flag + ' ' + row.id);
-    console.log('     prompt: ' + row.prompt);
-    console.log('     provider=' + (row.provider || '-') +
-        ' action=' + (row.action || '-') +
-        ' calls=' + row.clef + 'c/' + row.clairicCalls + 'r' +
-        ' catalog=' + row.catalogSize +
-        ' ' + row.ms + 'ms');
-    console.log('     reply: ' + (row.reply || row.error || '').replace(/\s+/g, ' ').slice(0, 100));
-    if (row.calls.length) {
-        console.log('     plugin: ' + row.calls.map(call =>
-            call.provider + ':' + call.action + ' ' + JSON.stringify(call.args)).join(' | '));
-    }
-    if (row.failures.length) {
-        console.log('     FAIL: ' + row.failures.join(', '));
-    }
+    console.error('running ' + item.id);
+    cases.push(await runCase(item));
 }
 
-console.log('');
-console.log(failures + '/' + rows.length + ' case(s) failed.');
-ensureOutDir();
-const reportPath = path.join(OUT_DIR, 'smart-home-report.json');
-writeJsonReport(reportPath, {
-    generatedAt: new Date().toISOString(),
-    family: 'smart-home',
-    credentials: source,
-    chatModel: creds.model,
-    extractor: 'Clairic (production smart-home arguments)',
-    catalog: {
-        devices: rows.length ? rows[0].catalogSize : 0,
-        providers: PLUGINS.length,
-    },
-    cases: rows,
-    failures: failures,
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL },
+    only: ONLY,
+    secrets: secretsFrom(creds),
 });
-console.log('report: ' + reportPath);
-
-if (STRICT && failures) {
-    process.exit(1);
-}
+process.exit(exitCode);

@@ -7,8 +7,9 @@
  *   3. BRAVE_API_KEY + CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN
  *   4. ~/.config/tiny-agent/eval.json
  *
- * Generated data (Brave cache, reports, blind packets) goes to tools/eval/out,
- * which is git-ignored. Override with TINY_AGENT_EVAL_OUT.
+ * Scratch caches (the catalog pages) go to tools/eval/out, which is
+ * git-ignored; committed results and fixtures live under docs/eval.
+ * Override the scratch directory with TINY_AGENT_EVAL_OUT.
  */
 
 import fs from 'node:fs';
@@ -82,7 +83,9 @@ export function loadCredentials(explicitPath) {
             die('missing field "' + field + '" in ' + source);
         }
     }
-    creds.model = creds.model || '@cf/google/gemma-4-26b-a4b-it';
+    // TINY_AGENT_EVAL_MODEL lets the bench score one eval with another chat
+    // model without touching the credentials file.
+    creds.model = process.env.TINY_AGENT_EVAL_MODEL || creds.model || '@cf/google/gemma-4-26b-a4b-it';
     creds.effort = creds.effort || 'low';
     creds.repeats = Number(creds.repeats) > 0 ? Number(creds.repeats) : 1;
     creds.paid = !!creds.paid;

@@ -1,0 +1,2390 @@
+{
+  "eval": "notes-i18n",
+  "command": "npm run eval -- notes-i18n",
+  "startedAt": "2026-12-13T12:24:11.677Z",
+  "finishedAt": "2026-12-13T12:24:27.374Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "clear-en",
+      "title": "“clear my grocery list”",
+      "prompt": "clear my grocery list",
+      "reply": "",
+      "hash": "11366dc4",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 583,
+      "checks": [
+        { "check": "expectClear", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: clear my grocery list",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"grocery list\"",
+                "span": [15, 27],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.06590683152184022,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7762040734213256,
+                "log_probability": -0.25333981215936774,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "clear my grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"clear my grocery list\"",
+                "span": [6, 27],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.4997738505797372,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.309037290322737,
+                "log_probability": -1.1742933287096093,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": "clear my grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"clear my grocery list\"",
+                "span": [6, 27],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.10664651904687777,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8170069038357662,
+                "log_probability": -0.2021077339304611,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 580,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "grocery list", "change": "clear my grocery list", "clear": "clear my grocery list" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-en-add",
+      "title": "“add milk to my grocery list”",
+      "prompt": "add milk to my grocery list",
+      "reply": "",
+      "hash": "d8bb360c",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 569,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: add milk to my grocery list",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"grocery list\"",
+                "span": [21, 33],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00732818747109363,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8931178125821458,
+                "log_probability": -0.11303677782413502,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "add milk",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"add milk\"",
+                "span": [6, 14],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00043054766571878027,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9302660627876161,
+                "log_probability": -0.07228464473155327,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9995693631612472,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9995693631612472,
+                "log_probability": -0.00043072958942502737,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 218
+              }
+            }
+          },
+          "ms": 569,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "grocery list", "change": "add milk" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-en-remove",
+      "title": "“remove the eggs from my grocery list”",
+      "prompt": "remove the eggs from my grocery list",
+      "reply": "",
+      "hash": "b4845908",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 619,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: remove the eggs from my grocery list",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"grocery list\"",
+                "span": [30, 42],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.007220452671020036,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8069397594254754,
+                "log_probability": -0.2145062610505306,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "remove the eggs",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"remove the eggs\"",
+                "span": [6, 21],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000035355747477782574,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9762786775749627,
+                "log_probability": -0.024007203022847534,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9993737092430443,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9993737092430443,
+                "log_probability": -0.0006264869589358568,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 219
+              }
+            }
+          },
+          "ms": 618,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "grocery list", "change": "remove the eggs" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-en-delete",
+      "title": "“delete my grocery list”",
+      "prompt": "delete my grocery list",
+      "reply": "",
+      "hash": "3230cb3d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 612,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: delete my grocery list",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"grocery list\"",
+                "span": [16, 28],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.013744663948981448,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8866923775943736,
+                "log_probability": -0.12025716900802763,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "delete my grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"delete my grocery list\"",
+                "span": [6, 28],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.24454747466188304,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5010994509949933,
+                "log_probability": -0.6909506926167523,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9997964319781567,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997964319781567,
+                "log_probability": -0.00020358874462544918,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 216
+              }
+            }
+          },
+          "ms": 612,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "grocery list", "change": "delete my grocery list" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-en-rename",
+      "title": "“rename my grocery list to weekend shopping”",
+      "prompt": "rename my grocery list to weekend shopping",
+      "reply": "",
+      "hash": "b8f49c63",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 615,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: rename my grocery list to weekend shopping",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"grocery list\"",
+                "span": [16, 28],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.002138375409219906,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9211896449360796,
+                "log_probability": -0.0820893519410788,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "rename my grocery list to weekend shopping",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 10,
+                "raw": "\"rename my grocery list to weekend shopping\"",
+                "span": [6, 48],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.02927338113156428,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9025913130116751,
+                "log_probability": -0.10248541604096317,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9997964319781567,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997964319781567,
+                "log_probability": -0.00020358874462544918,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 219
+              }
+            }
+          },
+          "ms": 615,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "grocery list", "change": "rename my grocery list to weekend shopping" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope-en-all",
+      "title": "“delete all of them”",
+      "prompt": "delete all of them",
+      "reply": "",
+      "hash": "bbd5e7f6",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 204,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": true, "actual": true, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: delete all of them",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.9938 }
+            }
+          },
+          "ms": 203,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": true, "probability": 0.9938, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "scope-en-one",
+      "title": "“delete my grocery note”",
+      "prompt": "delete my grocery note",
+      "reply": "",
+      "hash": "04247419",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 204,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": false, "actual": false, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: delete my grocery note",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.0058 }
+            }
+          },
+          "ms": 203,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": false, "probability": 0.0058, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "clear-zh",
+      "title": "“清空我的購物清單”",
+      "prompt": "清空我的購物清單",
+      "reply": "",
+      "hash": "d12c50e2",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 313,
+      "checks": [
+        { "check": "expectClear", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 清空我的購物清單",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "購物清單",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"購物清單\"",
+                "span": [10, 14],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.08509882498722143,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8854695792027844,
+                "log_probability": -0.12163717672228813,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "清空",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"清空\"",
+                "span": [6, 8],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.09534941422459524,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.47900757170965297,
+                "log_probability": -0.7360388743691146,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": "清空我的購物清單",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"清空我的購物清單\"",
+                "span": [6, 14],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.06754665380831495,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8893126990560823,
+                "log_probability": -0.11730636284482898,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 313,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "購物清單", "change": "清空", "clear": "清空我的購物清單" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-zh-add",
+      "title": "“在購物清單加上牛奶”",
+      "prompt": "在購物清單加上牛奶",
+      "reply": "",
+      "hash": "065bfff7",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 492,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 在購物清單加上牛奶",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "購物清單",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"購物清單\"",
+                "span": [7, 11],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.004070134058399339,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9912109524179213,
+                "log_probability": -0.008827899073367007,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "購物清單加上牛奶",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"購物清單加上牛奶\"",
+                "span": [7, 15],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0009110509701065104,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5010089797021255,
+                "log_probability": -0.6911312545007604,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9994471746722718,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9994471746722718,
+                "log_probability": -0.0005529781919904053,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 218
+              }
+            }
+          },
+          "ms": 492,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "購物清單", "change": "購物清單加上牛奶" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-zh-delete",
+      "title": "“刪除我的購物清單”",
+      "prompt": "刪除我的購物清單",
+      "reply": "",
+      "hash": "b6d26366",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 530,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 刪除我的購物清單",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "購物清單",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"購物清單\"",
+                "span": [10, 14],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0075772345333596685,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9650369475304671,
+                "log_probability": -0.03558889077976346,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "刪除我的購物清單",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"刪除我的購物清單\"",
+                "span": [6, 14],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.34864463407462476,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.3259578894263645,
+                "log_probability": -1.1209870794978087,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9989677605356571,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9989677605356571,
+                "log_probability": -0.001032772590406239,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 217
+              }
+            }
+          },
+          "ms": 529,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "購物清單", "change": "刪除我的購物清單" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope-zh-all",
+      "title": "“刪除所有筆記”",
+      "prompt": "刪除所有筆記",
+      "reply": "",
+      "hash": "5be21985",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 565,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": true, "actual": true, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: 刪除所有筆記",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.9958 }
+            }
+          },
+          "ms": 565,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": true, "probability": 0.9958, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "scope-zh-one",
+      "title": "“刪除我的購物筆記”",
+      "prompt": "刪除我的購物筆記",
+      "reply": "",
+      "hash": "fa33f60d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 250,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": false, "actual": false, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: 刪除我的購物筆記",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.0091 }
+            }
+          },
+          "ms": 250,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": false, "probability": 0.0091, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "scope-zh-items",
+      "title": "“從購物清單刪除所有牛奶”",
+      "prompt": "從購物清單刪除所有牛奶",
+      "reply": "",
+      "hash": "a8dc5dc5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 374,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": false, "actual": false, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: 從購物清單刪除所有牛奶",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.0078 }
+            }
+          },
+          "ms": 374,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": false, "probability": 0.0078, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "clear-ja",
+      "title": "“買い物リストを空にして”",
+      "prompt": "買い物リストを空にして",
+      "reply": "",
+      "hash": "69772833",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 567,
+      "checks": [
+        { "check": "expectClear", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "ja",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 買い物リストを空にして",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "買い物リスト",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"買い物リスト\"",
+                "span": [6, 12],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.05340328579139803,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8783629678409858,
+                "log_probability": -0.12969536776654422,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "買い物リストを空にして",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"買い物リストを空にして\"",
+                "span": [6, 17],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.06754663770393965,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7359570065520415,
+                "log_probability": -0.30658357697029714,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": "買い物リストを空にして",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"買い物リストを空にして\"",
+                "span": [6, 17],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.05340327305906403,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9303854745831268,
+                "log_probability": -0.07215628991252743,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 566,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "買い物リスト", "change": "買い物リストを空にして", "clear": "買い物リストを空にして" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-ja-add",
+      "title": "“買い物リストに牛乳を追加して”",
+      "prompt": "買い物リストに牛乳を追加して",
+      "reply": "",
+      "hash": "d5868a93",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 620,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "ja",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 買い物リストに牛乳を追加して",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "買い物リスト",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"買い物リスト\"",
+                "span": [6, 12],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.005911069399992269,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9680150313863018,
+                "log_probability": -0.03250766353448853,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "買い物リストに牛乳を追加して",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 10,
+                "raw": "\"買い物リストに牛乳を追加して\"",
+                "span": [6, 20],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0003353500342255387,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9272722270057561,
+                "log_probability": -0.07550809201188713,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9993737092430443,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9993737092430443,
+                "log_probability": -0.0006264869589358568,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 220
+              }
+            }
+          },
+          "ms": 620,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "買い物リスト", "change": "買い物リストに牛乳を追加して" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-ja-delete",
+      "title": "“買い物リストを削除して” → clear stays off: deleting the list is not emptying it",
+      "prompt": "買い物リストを削除して",
+      "reply": "",
+      "hash": "585f2b1f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 590,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "ja",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 買い物リストを削除して",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "買い物リスト",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"買い物リスト\"",
+                "span": [6, 12],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.042087709953943356,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.906611344918256,
+                "log_probability": -0.09804142685607076,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "買い物リストを削除して",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"買い物リストを削除して\"",
+                "span": [6, 17],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.14804713785276227,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4940138488360934,
+                "log_probability": -0.7051917281060014,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9988304957495425,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9988304957495425,
+                "log_probability": -0.0011701886542141438,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 218
+              }
+            }
+          },
+          "ms": 589,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "買い物リスト", "change": "買い物リストを削除して" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope-ja-all",
+      "title": "“すべてのメモを削除して”",
+      "prompt": "すべてのメモを削除して",
+      "reply": "",
+      "hash": "300e0224",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 166,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": true, "actual": true, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "ja",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: すべてのメモを削除して",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.9943 }
+            }
+          },
+          "ms": 166,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": true, "probability": 0.9943, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "scope-ja-one",
+      "title": "“買い物リストを削除して” → delete one note, not every note",
+      "prompt": "買い物リストを削除して",
+      "reply": "",
+      "hash": "8aea1a2b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 345,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": false, "actual": false, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "ja",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: 買い物リストを削除して",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.0247 }
+            }
+          },
+          "ms": 345,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": false, "probability": 0.0247, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "clear-es",
+      "title": "“vacía mi lista del súper”",
+      "prompt": "vacía mi lista del súper",
+      "reply": "",
+      "hash": "116b37aa",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 719,
+      "checks": [
+        { "check": "expectClear", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "es",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: vacía mi lista del súper",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "lista del súper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"lista del súper\"",
+                "span": [15, 30],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.005859095625662699,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.924438348016123,
+                "log_probability": -0.07856891721894499,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "vacía mi lista del súper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 11,
+                "raw": "\"vacía mi lista del súper\"",
+                "span": [6, 30],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.01798176923881492,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8501933740103816,
+                "log_probability": -0.16229145653596788,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 193
+              },
+              "clear": {
+                "type": "text",
+                "value": "vacía mi lista del súper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"vacía mi lista del súper\"",
+                "span": [6, 30],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.022975258390792414,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9236360244031092,
+                "log_probability": -0.07943719792820048,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 718,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "lista del súper", "change": "vacía mi lista del súper", "clear": "vacía mi lista del súper" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-es-add",
+      "title": "“agrega leche a mi lista del súper”",
+      "prompt": "agrega leche a mi lista del súper",
+      "reply": "",
+      "hash": "92bf3ba5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 616,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "es",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: agrega leche a mi lista del súper",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "lista del súper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"lista del súper\"",
+                "span": [24, 39],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0014997681580645385,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9645980547940851,
+                "log_probability": -0.0360437879426172,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "agrega leche",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"agrega leche\"",
+                "span": [6, 18],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00000839610849993811,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4537683133115697,
+                "log_probability": -0.7901685343022109,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9984933223706813,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9984933223706813,
+                "log_probability": -0.00150781380943954,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 219
+              }
+            }
+          },
+          "ms": 615,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "lista del súper", "change": "agrega leche" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear-es-delete",
+      "title": "“borra mi lista del súper”",
+      "prompt": "borra mi lista del súper",
+      "reply": "",
+      "hash": "deb25506",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 613,
+      "checks": [
+        { "check": "expectClear", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "clear",
+        "lang": "es",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: borra mi lista del súper",
+            "fields": ["find", "change", "clear"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "lista del súper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"lista del súper\"",
+                "span": [15, 30],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.010942015116620393,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9442307446435919,
+                "log_probability": -0.05738470982032595,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "change": {
+                "type": "text",
+                "value": "borra mi lista del súper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"borra mi lista del súper\"",
+                "span": [6, 30],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.268813835492188,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6430443029039588,
+                "log_probability": -0.4415416568008368,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "clear": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9770167295422398,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9770167295422398,
+                "log_probability": -0.023251503705978394,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 218
+              }
+            }
+          },
+          "ms": 612,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "update_note",
+          "out": {
+            "args": { "find": "lista del súper", "change": "borra mi lista del súper" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-en",
+      "title": "“read the last note”",
+      "prompt": "read the last note",
+      "reply": "",
+      "hash": "3d7dbd25",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 615,
+      "checks": [
+        { "check": "expectLatest", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: read the last note",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999417100552707,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999417100552707,
+                "log_probability": -0.00005829164365422912,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 227
+              },
+              "latest": {
+                "type": "text",
+                "value": "the last note",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"the last note\"",
+                "span": [11, 24],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000040059490008620455,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9888711060954222,
+                "log_probability": -0.011191283359949011,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 615,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "latest": "the last note" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-en-named",
+      "title": "“what's on my grocery list?”",
+      "prompt": "what's on my grocery list?",
+      "reply": "",
+      "hash": "e5b6e56f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 715,
+      "checks": [
+        { "check": "expectLatest", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "en",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: what's on my grocery list?",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "my grocery list",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"my grocery list\"",
+                "span": [16, 31],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0002030748436658078,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9959238046267958,
+                "log_probability": -0.00408452570263762,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "latest": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9945995781597591,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9945995781597591,
+                "log_probability": -0.005415056832134724,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 196
+              }
+            }
+          },
+          "ms": 715,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "find": "my grocery list" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-zh",
+      "title": "“讀一下最後一則筆記”",
+      "prompt": "讀一下最後一則筆記",
+      "reply": "",
+      "hash": "1000a875",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 620,
+      "checks": [
+        { "check": "expectLatest", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 讀一下最後一則筆記",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9986748398333696,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9986748398333696,
+                "log_probability": -0.0013260389678180218,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 230
+              },
+              "latest": {
+                "type": "text",
+                "value": "最後一則筆記",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"最後一則筆記\"",
+                "span": [9, 15],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0024726218455889577,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9459066974359044,
+                "log_probability": -0.055611343297641724,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 619,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "latest": "最後一則筆記" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-zh-named",
+      "title": "“我的購物清單裡有什麼？”",
+      "prompt": "我的購物清單裡有什麼？",
+      "reply": "",
+      "hash": "aeaa8b23",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 729,
+      "checks": [
+        { "check": "expectLatest", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "zh",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 我的購物清單裡有什麼？",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "我的購物清單",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"我的購物清單\"",
+                "span": [6, 12],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.002182713834103133,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.629844470489132,
+                "log_probability": -0.46228236231399933,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "latest": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.98756834804845,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.98756834804845,
+                "log_probability": -0.012509571388363838,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 196
+              }
+            }
+          },
+          "ms": 729,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "find": "我的購物清單" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-ja",
+      "title": "“最後のメモを読んで”",
+      "prompt": "最後のメモを読んで",
+      "reply": "",
+      "hash": "46528645",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 596,
+      "checks": [
+        { "check": "expectLatest", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "ja",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 最後のメモを読んで",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9982990398525343,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9982990398525343,
+                "log_probability": -0.001702408422715962,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 227
+              },
+              "latest": {
+                "type": "text",
+                "value": "最後のメモ",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"最後のメモ\"",
+                "span": [6, 11],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0031726815950245692,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.953006906310107,
+                "log_probability": -0.048133128439076245,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 596,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "latest": "最後のメモ" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-ja-named",
+      "title": "“買い物リストを見せて”",
+      "prompt": "買い物リストを見せて",
+      "reply": "",
+      "hash": "862caef7",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 522,
+      "checks": [
+        { "check": "expectLatest", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "ja",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: 買い物リストを見せて",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "買い物リスト",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"買い物リスト\"",
+                "span": [6, 12],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00857748084041173,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9830427712424394,
+                "log_probability": -0.017102648853324354,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "latest": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9940888707541228,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9940888707541228,
+                "log_probability": -0.00592866912484169,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 193
+              }
+            }
+          },
+          "ms": 522,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "find": "買い物リスト" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-es",
+      "title": "“léeme la última nota”",
+      "prompt": "léeme la última nota",
+      "reply": "",
+      "hash": "8856714b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 533,
+      "checks": [
+        { "check": "expectLatest", "expected": true, "actual": true, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "es",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: léeme la última nota",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9986734130787478,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9986734130787478,
+                "log_probability": -0.001327467616647482,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 228
+              },
+              "latest": {
+                "type": "text",
+                "value": "la última nota",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"la última nota\"",
+                "span": [12, 26],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000261155676310832,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9068558063592838,
+                "log_probability": -0.09777182016114239,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 533,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "latest": "la última nota" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "latest-es-named",
+      "title": "“¿qué hay en mi lista del súper?”",
+      "prompt": "¿qué hay en mi lista del súper?",
+      "reply": "",
+      "hash": "cd14c390",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 583,
+      "checks": [
+        { "check": "expectLatest", "expected": false, "actual": false, "ok": true, "cause": "extraction" }
+      ],
+      "fixture": {
+        "kind": "latest",
+        "lang": "es",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "User: ¿qué hay en mi lista del súper?",
+            "fields": ["find", "latest"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "find": {
+                "type": "text",
+                "value": "lista del súper",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"lista del súper\"",
+                "span": [21, 36],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0004878030071556613,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5885404981668168,
+                "log_probability": -0.5301095387330861,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "latest": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9706746287972319,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9706746287972319,
+                "log_probability": -0.029763955622911453,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 198
+              }
+            }
+          },
+          "ms": 583,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "get_notes",
+          "out": {
+            "args": { "find": "lista del súper" },
+            "issues": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope-es-all",
+      "title": "“borra todas las notas”",
+      "prompt": "borra todas las notas",
+      "reply": "",
+      "hash": "b9415696",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 204,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": true, "actual": true, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "es",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: borra todas las notas",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.9954 }
+            }
+          },
+          "ms": 204,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": true, "probability": 0.9954, "bar": 0.9 }
+        }
+      ]
+    },
+    {
+      "id": "scope-es-one",
+      "title": "“borra mi nota del súper”",
+      "prompt": "borra mi nota del súper",
+      "reply": "",
+      "hash": "8b5d4e2d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 410,
+      "checks": [
+        { "check": "expectDeleteAll", "expected": false, "actual": false, "ok": true, "cause": "routing" }
+      ],
+      "fixture": {
+        "kind": "scope",
+        "lang": "es",
+        "notes": [],
+        "runsTurn": false,
+        "note": "no notes are seeded and no turn runs: the tool is asked for its arguments only"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "delete-scope",
+          "in": {
+            "state": "User said: borra mi nota del súper",
+            "questions": ["all_notes"]
+          },
+          "out": {
+            "answers": {
+              "all_notes": { "type": "noul", "noul": 0.0061 }
+            }
+          },
+          "ms": 410,
+          "attempts": 1
+        },
+        {
+          "stage": "notes",
+          "label": "delete_note",
+          "out": { "all": false, "probability": 0.0061, "bar": 0.9 }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "lines": [
+    { "id": "weather", "title": "Weather", "description": "current conditions and forecasts" },
+    { "id": "timer", "title": "Timers & alarms", "description": "set, check and cancel timers and alarms" },
+    { "id": "messages", "title": "Messages", "description": "send a text to someone" },
+    { "id": "smart-home", "title": "Smart home", "description": "lights, thermostats, locks, scenes, speakers" },
+    { "id": "agenda", "title": "Agenda & reminders", "description": "what's on my calendar; remind me" },
+    { "id": "directions", "title": "Directions", "description": "how do I get there" },
+    { "id": "nearby", "title": "Nearby", "description": "find a place near me" },
+    { "id": "events", "title": "Events", "description": "when is the next game, show or concert" },
+    { "id": "find-phone", "title": "Find my phone", "description": "ring it, stop ringing it" },
+    { "id": "calc", "title": "Calculator", "description": "arithmetic and unit conversion" },
+    { "id": "notes", "title": "Notes", "description": "taking and changing notes by voice" },
+    { "id": "web-answers", "title": "Web answers", "description": "questions answered from the web" },
+    { "id": "understanding", "title": "Understanding the request", "description": "not a tool: how a request is read before any tool runs" }
+  ],
+  "evals": [
+    { "id": "weather", "line": "weather", "aspect": null, "runner": "weather-check.mjs", "args": [], "list": "WEATHER", "bench": false, "external": ["open-meteo"] },
+    { "id": "timer", "line": "timer", "aspect": null, "runner": "timer-check.mjs", "args": [], "list": "TIMER", "bench": false, "external": [] },
+    { "id": "messages", "line": "messages", "aspect": null, "runner": "messages-check.mjs", "args": [], "list": "MESSAGES", "bench": false, "external": [] },
+    { "id": "smart-home", "line": "smart-home", "aspect": null, "runner": "smart-home-check.mjs", "args": [], "list": "SMART_HOME", "bench": false, "external": [] },
+    { "id": "agenda", "line": "agenda", "aspect": null, "runner": "agenda-check.mjs", "args": [], "list": "AGENDA", "bench": false, "external": [] },
+    { "id": "directions", "line": "directions", "aspect": null, "runner": "directions-check.mjs", "args": [], "list": "DIRECTIONS", "bench": false, "external": ["osrm"] },
+    { "id": "nearby", "line": "nearby", "aspect": null, "runner": "nearby-check.mjs", "args": [], "list": "NEARBY", "bench": false, "external": ["maps"] },
+    { "id": "events", "line": "events", "aspect": null, "runner": "events-check.mjs", "args": [], "list": "EVENTS", "bench": true, "external": ["brave", "page"] },
+    { "id": "find-phone", "line": "find-phone", "aspect": null, "runner": "find-phone-check.mjs", "args": [], "list": "FIND_PHONE", "bench": false, "external": [] },
+    { "id": "calc", "line": "calc", "aspect": null, "runner": "e2e.mjs", "args": ["--kind=calc"], "list": "CALC", "bench": true, "external": [] },
+    { "id": "notes-cleanup", "line": "notes", "aspect": { "id": "cleanup", "title": "Dictation cleanup", "description": "turn messy speech into a clean note" }, "runner": "notes.mjs", "args": ["--kind=clean"], "list": "CLEAN", "bench": true, "external": [] },
+    { "id": "notes-edit", "line": "notes", "aspect": { "id": "editing", "title": "Editing", "description": "change part of a note" }, "runner": "notes.mjs", "args": ["--kind=edit"], "list": "EDIT", "bench": true, "external": [] },
+    { "id": "notes-routing", "line": "notes", "aspect": { "id": "routing", "title": "Finding the right action", "description": "save, update, read, delete, undo" }, "runner": "notes.mjs", "args": ["--kind=router"], "list": "ROUTER", "bench": false, "external": [] },
+    { "id": "notes-conversations", "line": "notes", "aspect": { "id": "conversations", "title": "Several requests in a row", "description": "note requests that build on each other" }, "runner": "e2e.mjs", "args": ["--kind=notes"], "list": "SCENARIOS", "bench": true, "external": [] },
+    { "id": "notes-i18n", "line": "notes", "aspect": { "id": "i18n", "title": "Other languages", "description": "clear, read the latest and delete in zh, ja and es" }, "runner": "notes-i18n-check.mjs", "args": [], "list": null, "bench": false, "external": [] },
+    { "id": "web-questions", "line": "web-answers", "aspect": { "id": "one-shot", "title": "One-shot", "description": "a single factual question" }, "runner": "e2e.mjs", "args": ["--kind=question"], "list": "QUESTIONS", "bench": true, "external": ["brave"] },
+    { "id": "web-followups", "line": "web-answers", "aspect": { "id": "follow-ups", "title": "Follow-ups", "description": "a second question that needs the first answer" }, "runner": "e2e.mjs", "args": ["--kind=pair"], "list": "PAIRS", "bench": true, "external": ["brave"] },
+    { "id": "web-chains", "line": "web-answers", "aspect": { "id": "chains", "title": "Longer chains", "description": "three to six questions that keep referring back" }, "runner": "e2e.mjs", "args": ["--kind=scope"], "list": "SCOPES", "bench": true, "external": ["brave"] },
+    { "id": "multi", "line": "understanding", "aspect": { "id": "multi", "title": "Two things at once", "description": "two requests in one sentence" }, "runner": "e2e.mjs", "args": ["--kind=multi"], "list": "MULTI", "bench": true, "external": ["open-meteo"] },
+    { "id": "context", "line": "understanding", "aspect": { "id": "context", "title": "Earlier turns", "description": "does what was said before leak into this turn" }, "runner": "context-check.mjs", "args": [], "list": "CONTEXT", "bench": true, "external": ["brave"] },
+    { "id": "routing", "line": "understanding", "aspect": { "id": "picked", "title": "Which tool gets picked", "description": "the routing decision for saved prompts" }, "runner": "router-check.mjs", "args": [], "list": null, "bench": false, "external": [] },
+    { "id": "preflight", "line": "understanding", "aspect": { "id": "picked", "title": "Which tool gets picked", "description": "the routing decision for saved prompts" }, "runner": "preflight-check.mjs", "args": [], "list": null, "bench": false, "external": [] }
+  ]
+}

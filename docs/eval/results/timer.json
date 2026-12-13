@@ -1,0 +1,4708 @@
+{
+  "eval": "timer",
+  "command": "npm run eval -- timer",
+  "startedAt": "2026-12-13T12:17:24.663Z",
+  "finishedAt": "2026-12-13T12:18:07.580Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "t-clock-8am",
+      "title": "“set a timer for 8 am” → clock time uses ends_at; next 8:00 minus the 2s scheduling delay",
+      "prompt": "set a timer for 8 am",
+      "reply": "Timer set for 11 hours 42 minutes 32 seconds.",
+      "hash": "f958ddf1",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1434,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        { "check": "expectMode", "expected": "clock", "actual": "clock", "ok": true },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 8 },
+          "actual": { "hour": 8 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 0, "actual": 0, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 8, "minute": 0 },
+          "actual": { "hour": 8, "minute": 0 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "timerSeconds", "expected": 42152, "actual": 42152, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:24.666Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for 8 am",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.8985,
+                  "set_alarm": 0.0908,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0009,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.001,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0005,
+                  "websearch": 0.0006,
+                  "location": 0.0004,
+                  "chat": 0.0004,
+                  "multi": 0.0005
+                },
+                "confidence": 0.8068
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.007 },
+              "uses_prior": { "type": "noul", "noul": 0.0057 },
+              "needs_resolution": { "type": "noul", "noul": 0.0264 },
+              "needs_context": { "type": "noul", "noul": 0.0073 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1863, "value": 0.0965, "news": 0.0133, "other": 0.7039 },
+                "confidence": 0.3862
+              },
+              "polar": { "type": "noul", "noul": 0.0052 }
+            }
+          },
+          "ms": 809,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for 8 am" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.8985,
+              "margin": 0.8981,
+              "lead": 0.8077,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.8985,
+                "set_alarm": 0.0908,
+                "get_timers": 0.0008,
+                "get_alarms": 0.0008,
+                "cancel_timer": 0.0009,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0004,
+                "send_message": 0.0004,
+                "set_reminder": 0.001,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0005,
+                "websearch": 0.0006,
+                "location": 0.0004,
+                "chat": 0.0004,
+                "multi": 0.0005
+              },
+              "confidence": 0.8068,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 811
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.8985
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:25+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer for 8 am",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "clock",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"clock\"",
+                "span": null,
+                "p_null": 0.0031711358364704257,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9853935218005125,
+                "log_probability": -0.014714203076437116,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.997134812196427,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.997134812196427,
+                "log_probability": -0.0028693003114312887,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 227
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.010956218466162682,
+                "guess": "2026-12-13T08:00:00",
+                "confidence": 0.5157552584587618,
+                "value": "2026-12-13T08:00:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 0,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "0",
+                "span": [43, 45],
+                "p_null": 0.002794687672908179,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9949779083438423,
+                "log_probability": -0.005034744739532471,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9923488915578963,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9923488915578963,
+                "log_probability": -0.0076805283315479755,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 198
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998414767838852,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998414767838852,
+                "log_probability": -0.00015853578224778175,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 598,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "clock", "ends_at": "2026-12-13T08:00:00", "minute": 0 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 599
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "timer", "target": 1797206400000, "title": "", "sub": "11 hours 42 minutes 32 seconds" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-timer" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "clock", "ends_at": "2026-12-13T08:00:00", "minute": 0 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 42152, "name": "", "destination": "watch", "ends_at": "2026-12-14T00:00:00.000Z" },
+            "text": "Timer set for 11 hours 42 minutes 32 seconds."
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 11 hours 42 minutes 32 seconds.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-clock-809am",
+      "title": "“set a timer for 8:09 am” → explicit minutes survive the structured minute field",
+      "prompt": "set a timer for 8:09 am",
+      "reply": "Timer set for 11 hours 51 minutes 31 seconds.",
+      "hash": "c675817e",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1146,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        { "check": "expectMode", "expected": "clock", "actual": "clock", "ok": true },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 8 },
+          "actual": { "hour": 8 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 9, "actual": 9, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 8, "minute": 9 },
+          "actual": { "hour": 8, "minute": 9 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "timerSeconds", "expected": 42691, "actual": 42691, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:26.101Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for 8:09 am",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.8337,
+                  "set_alarm": 0.158,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0004,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0009,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0003,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0004,
+                  "location": 0.0003,
+                  "chat": 0.0003,
+                  "multi": 0.0004
+                },
+                "confidence": 0.7067
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0046 },
+              "uses_prior": { "type": "noul", "noul": 0.0041 },
+              "needs_resolution": { "type": "noul", "noul": 0.0182 },
+              "needs_context": { "type": "noul", "noul": 0.0058 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1686, "value": 0.0739, "news": 0.0078, "other": 0.7497 },
+                "confidence": 0.4614
+              },
+              "polar": { "type": "noul", "noul": 0.0035 }
+            }
+          },
+          "ms": 403,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for 8:09 am" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.8337,
+              "margin": 0.8334,
+              "lead": 0.6757,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.8337,
+                "set_alarm": 0.158,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0004,
+                "find_phone": 0.0003,
+                "send_message": 0.0003,
+                "set_reminder": 0.0009,
+                "get_agenda": 0.0004,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0003,
+                "update_note": 0.0003,
+                "get_notes": 0.0003,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0003,
+                "weather": 0.0003,
+                "websearch": 0.0004,
+                "location": 0.0003,
+                "chat": 0.0003,
+                "multi": 0.0004
+              },
+              "confidence": 0.7067,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 403
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.8337
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:26+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer for 8:09 am",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "clock",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"clock\"",
+                "span": null,
+                "p_null": 0.005219389132048543,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9900542192773698,
+                "log_probability": -0.009995570406317711,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9929264446595937,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9929264446595937,
+                "log_probability": -0.007098691537976265,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 230
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.010861196555197239,
+                "guess": "2026-12-13T08:09:00",
+                "confidence": 0.3869248214840317,
+                "value": "2026-12-13T08:09:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 9,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "9",
+                "span": [125, 127],
+                "p_null": 0.00351833504857661,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.97552903958702,
+                "log_probability": -0.024775350436357257,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.985866046864304,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.985866046864304,
+                "log_probability": -0.014234788715839386,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 201
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9997964319781567,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997964319781567,
+                "log_probability": -0.00020358874462544918,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 742,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "clock", "ends_at": "2026-12-13T08:09:00", "minute": 9 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 743
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "timer", "target": 1797206940000, "title": "", "sub": "11 hours 51 minutes 31 seconds" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-timer" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "clock", "ends_at": "2026-12-13T08:09:00", "minute": 9 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 42691, "name": "", "destination": "watch", "ends_at": "2026-12-14T00:09:00.000Z" },
+            "text": "Timer set for 11 hours 51 minutes 31 seconds."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 11 hours 51 minutes 31 seconds.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-clock-330pm",
+      "title": "“set a timer until 3:30 pm” → \"until\" with a clock time uses ends_at, not model arithmetic",
+      "prompt": "set a timer until 3:30 pm",
+      "reply": "Timer set for 19 hours 12 minutes 30 seconds.",
+      "hash": "09fdfa9f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 969,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        { "check": "expectMode", "expected": "clock", "actual": "clock", "ok": true },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 15 },
+          "actual": { "hour": 15 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 30, "actual": 30, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 15, "minute": 30 },
+          "actual": { "hour": 15, "minute": 30 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "timerSeconds", "expected": 69150, "actual": 69150, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:27.247Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer until 3:30 pm",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.9857,
+                  "set_alarm": 0.0051,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0004,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0005,
+                  "location": 0.0003,
+                  "chat": 0.0004,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9702
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0061 },
+              "uses_prior": { "type": "noul", "noul": 0.0044 },
+              "needs_resolution": { "type": "noul", "noul": 0.0167 },
+              "needs_context": { "type": "noul", "noul": 0.0051 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1314, "value": 0.0636, "news": 0.0074, "other": 0.7976 },
+                "confidence": 0.5435
+              },
+              "polar": { "type": "noul", "noul": 0.0039 }
+            }
+          },
+          "ms": 285,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer until 3:30 pm" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9857,
+              "margin": 0.9853000000000001,
+              "lead": 0.9806,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.9857,
+                "set_alarm": 0.0051,
+                "get_timers": 0.0008,
+                "get_alarms": 0.0005,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0004,
+                "find_phone": 0.0004,
+                "send_message": 0.0004,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0004,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0004,
+                "websearch": 0.0005,
+                "location": 0.0003,
+                "chat": 0.0004,
+                "multi": 0.0005
+              },
+              "confidence": 0.9702,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 285
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9857
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:27+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer until 3:30 pm",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "clock",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"clock\"",
+                "span": null,
+                "p_null": 0.007577075558320184,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9910858079197477,
+                "log_probability": -0.008954161196015775,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9798727143604523,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9798727143604523,
+                "log_probability": -0.02033259905874729,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 230
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.013935089111328125,
+                "guess": "2026-12-13T15:30:00",
+                "confidence": 0.6111447286024619,
+                "value": "2026-12-13T15:30:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 30,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "30",
+                "span": [127, 129],
+                "p_null": 0.002404828289284794,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.969459857971771,
+                "log_probability": -0.03101621003361288,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.991367409233283,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.991367409233283,
+                "log_probability": -0.00867006741464138,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 201
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998909353997704,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998909353997704,
+                "log_probability": -0.00010907054820563644,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 683,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "clock", "ends_at": "2026-12-13T15:30:00", "minute": 30 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 683
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "timer", "target": 1797233400000, "title": "", "sub": "19 hours 12 minutes 30 seconds" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-timer" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "clock", "ends_at": "2026-12-13T15:30:00", "minute": 30 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 69150, "name": "", "destination": "watch", "ends_at": "2026-12-14T07:30:00.000Z" },
+            "text": "Timer set for 19 hours 12 minutes 30 seconds."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 19 hours 12 minutes 30 seconds.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-duration-10m",
+      "title": "“set a timer for 10 minutes” → explicit duration uses duration_seconds and is not shortened",
+      "prompt": "set a timer for 10 minutes",
+      "reply": "Timer set for 10 minutes.",
+      "hash": "df46fd4b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1099,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        { "check": "expectMode", "expected": "duration", "actual": "duration", "ok": true },
+        { "check": "expectDuration", "expected": 600, "actual": 600, "ok": true },
+        { "check": "timerSeconds", "expected": 600, "actual": 600, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:28.216Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for 10 minutes",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.9895,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0004,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0005,
+                  "undo_note_change": 0.0005,
+                  "weather": 0.0004,
+                  "websearch": 0.0006,
+                  "location": 0.0004,
+                  "chat": 0.0004,
+                  "multi": 0.0005
+                },
+                "confidence": 0.978
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.006 },
+              "uses_prior": { "type": "noul", "noul": 0.0057 },
+              "needs_resolution": { "type": "noul", "noul": 0.0068 },
+              "needs_context": { "type": "noul", "noul": 0.0055 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1336, "value": 0.2707, "news": 0.0098, "other": 0.5859 },
+                "confidence": 0.246
+              },
+              "polar": { "type": "noul", "noul": 0.0042 }
+            }
+          },
+          "ms": 339,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for 10 minutes" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9895,
+              "margin": 0.9891000000000001,
+              "lead": 0.9888,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.9895,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0005,
+                "send_message": 0.0004,
+                "set_reminder": 0.0005,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0004,
+                "update_note": 0.0005,
+                "get_notes": 0.0004,
+                "delete_note": 0.0005,
+                "undo_note_change": 0.0005,
+                "weather": 0.0004,
+                "websearch": 0.0006,
+                "location": 0.0004,
+                "chat": 0.0004,
+                "multi": 0.0005
+              },
+              "confidence": 0.978,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 339
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9895
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:28+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer for 10 minutes",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "duration",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"duration\"",
+                "span": null,
+                "p_null": 6.410752493015524e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997960744232104,
+                "log_probability": -0.0002039463724372581,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": 600,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "600",
+                "span": null,
+                "p_null": 5.203241281560742e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998647099413308,
+                "log_probability": -0.000135299211194706,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.009727317839860916,
+                "guess": "2026-12-13T20:17:28",
+                "confidence": 0.46923922669658846,
+                "value": "2026-12-13T20:17:28"
+              },
+              "minute": {
+                "type": "number",
+                "value": 27,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "27",
+                "span": null,
+                "p_null": 0.004629998008123608,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8239589799496144,
+                "log_probability": -0.1936345319263566,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9963848627535299,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9963848627535299,
+                "log_probability": -0.0036216876469552517,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 199
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999038073576505,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999038073576505,
+                "log_probability": -0.00009619726915843785,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 759,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:28", "minute": 27 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 759
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "timer", "target": 1797164849315, "title": "", "sub": "10 minutes" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-timer" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:28", "minute": 27 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 600, "name": "", "destination": "watch" },
+            "text": "Timer set for 10 minutes."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 10 minutes.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-duration-2h",
+      "title": "“set a timer for two hours” → spoken duration normalizes to 7200 seconds",
+      "prompt": "set a timer for two hours",
+      "reply": "Timer set for 2 hours.",
+      "hash": "0e4866b8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1293,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        { "check": "expectMode", "expected": "duration", "actual": "duration", "ok": true },
+        { "check": "expectDuration", "expected": 7200, "actual": 7200, "ok": true },
+        { "check": "timerSeconds", "expected": 7200, "actual": 7200, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:29.315Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for two hours",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.9884,
+                  "set_alarm": 0.0008,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0008,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0005,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0005,
+                  "undo_note_change": 0.0005,
+                  "weather": 0.0005,
+                  "websearch": 0.0006,
+                  "location": 0.0004,
+                  "chat": 0.0005,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9759
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0074 },
+              "uses_prior": { "type": "noul", "noul": 0.0053 },
+              "needs_resolution": { "type": "noul", "noul": 0.007 },
+              "needs_context": { "type": "noul", "noul": 0.0057 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1102, "value": 0.1438, "news": 0.0118, "other": 0.7342 },
+                "confidence": 0.4294
+              },
+              "polar": { "type": "noul", "noul": 0.0046 }
+            }
+          },
+          "ms": 353,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for two hours" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9884,
+              "margin": 0.9879,
+              "lead": 0.9875999999999999,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.9884,
+                "set_alarm": 0.0008,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0008,
+                "cancel_alarm": 0.0006,
+                "find_phone": 0.0005,
+                "send_message": 0.0004,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0005,
+                "update_note": 0.0005,
+                "get_notes": 0.0004,
+                "delete_note": 0.0005,
+                "undo_note_change": 0.0005,
+                "weather": 0.0005,
+                "websearch": 0.0006,
+                "location": 0.0004,
+                "chat": 0.0005,
+                "multi": 0.0006
+              },
+              "confidence": 0.9759,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 353
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9884
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:29+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer for two hours",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "duration",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"duration\"",
+                "span": null,
+                "p_null": 4.6905108862799265e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998599486717963,
+                "log_probability": -0.0001400611363067128,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": 7200,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "7200",
+                "span": null,
+                "p_null": 1.0906991886557305e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999904161654807,
+                "log_probability": -0.00009584293798070576,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.013261477462947369,
+                "guess": "2026-12-13T22:10:09",
+                "confidence": 0.05803902164431194,
+                "value": "2026-12-13T22:10:09"
+              },
+              "minute": {
+                "type": "number",
+                "value": 0,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "0",
+                "span": [43, 45],
+                "p_null": 0.003926133821842249,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7481886495999372,
+                "log_probability": -0.2901001274585724,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9989599090155298,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9989599090155298,
+                "log_probability": -0.0010406322544440627,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 197
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999925142169393,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999925142169393,
+                "log_probability": -0.00007486063259420916,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 939,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "duration", "duration_seconds": 7200, "ends_at": "2026-12-13T22:10:09", "minute": 0 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 939
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "timer", "target": 1797171450607, "title": "", "sub": "2 hours" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-timer" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "duration", "duration_seconds": 7200, "ends_at": "2026-12-13T22:10:09", "minute": 0 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 7200, "name": "", "destination": "watch" },
+            "text": "Timer set for 2 hours."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 2 hours.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-duration-phone",
+      "title": "“set a timer for 10 minutes on my phone” → a spoken phone target overrides the watch default and is named in the reply",
+      "prompt": "set a timer for 10 minutes on my phone",
+      "reply": "Timer set for 10 minutes on your phone.",
+      "hash": "2ab3df9f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1111,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Timer set for 10 minutes on your phone.",
+          "actual": "Timer set for 10 minutes on your phone.",
+          "ok": true
+        },
+        { "check": "expectMode", "expected": "duration", "actual": "duration", "ok": true },
+        { "check": "expectDuration", "expected": 600, "actual": 600, "ok": true },
+        { "check": "timerSeconds", "expected": 600, "actual": 600, "ok": true, "cause": "app" },
+        { "check": "expectDestination", "expected": "phone", "actual": "phone", "ok": true },
+        { "check": "phonePath", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": false, "actual": false, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:30.607Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for 10 minutes on my phone",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.9899,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0004,
+                  "location": 0.0003,
+                  "chat": 0.0008,
+                  "multi": 0.0005
+                },
+                "confidence": 0.979
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0063 },
+              "uses_prior": { "type": "noul", "noul": 0.0046 },
+              "needs_resolution": { "type": "noul", "noul": 0.0145 },
+              "needs_context": { "type": "noul", "noul": 0.0055 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1059, "value": 0.1266, "news": 0.0082, "other": 0.7593 },
+                "confidence": 0.4719
+              },
+              "polar": { "type": "noul", "noul": 0.0036 }
+            }
+          },
+          "ms": 405,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for 10 minutes on my phone" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9899,
+              "margin": 0.9891,
+              "lead": 0.9892,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.9899,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0007,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0005,
+                "send_message": 0.0003,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.0004,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0004,
+                "websearch": 0.0004,
+                "location": 0.0003,
+                "chat": 0.0008,
+                "multi": 0.0005
+              },
+              "confidence": 0.979,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 405
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9899
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:31+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer for 10 minutes on my phone",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "duration",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"duration\"",
+                "span": null,
+                "p_null": 9.929167698226748e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997950017599344,
+                "log_probability": -0.00020501925507687702,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": 600,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "600",
+                "span": null,
+                "p_null": 6.681157770864766e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998773438252312,
+                "log_probability": -0.00012266369765256968,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.010089967399835587,
+                "guess": "2026-12-13T20:17:31",
+                "confidence": 0.4955610482599562,
+                "value": "2026-12-13T20:17:31"
+              },
+              "minute": {
+                "type": "number",
+                "value": 27,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "27",
+                "span": null,
+                "p_null": 0.08907871827796143,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6531818281671214,
+                "log_probability": -0.42589973798020964,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9796131897694007,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9796131897694007,
+                "log_probability": -0.020597489550709724,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 202
+              },
+              "destination": {
+                "type": "enum",
+                "value": "phone",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"phone\"",
+                "span": [140, 145],
+                "p_null": 0.0000010677029917933763,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999974966096445,
+                "log_probability": -0.000002503393488950678,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              }
+            }
+          },
+          "ms": 704,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:31", "minute": 27, "destination": "phone" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 704
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000001",
+            "action": "set_timer",
+            "args": { "time_human": "10 minutes" }
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:31", "minute": 27, "destination": "phone" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 600, "name": "", "destination": "phone" },
+            "text": "Timer set for 10 minutes on your phone."
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 10 minutes on your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-duration-default-phone",
+      "title": "“set a timer for 10 minutes” → no spoken device uses the phone timer default and the reply stays silent about it",
+      "prompt": "set a timer for 10 minutes",
+      "reply": "Timer set for 10 minutes.",
+      "hash": "ba729bc0",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1127,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        { "check": "expectReply", "expected": "Timer set for 10 minutes.", "actual": "Timer set for 10 minutes.", "ok": true },
+        { "check": "expectMode", "expected": "duration", "actual": "duration", "ok": true },
+        { "check": "expectDuration", "expected": 600, "actual": 600, "ok": true },
+        { "check": "timerSeconds", "expected": 600, "actual": 600, "ok": true, "cause": "app" },
+        { "check": "expectDestination", "expected": "phone", "actual": "phone", "ok": true },
+        { "check": "phonePath", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": false, "actual": false, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:31.718Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": true, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for 10 minutes",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.9905,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0005,
+                  "location": 0.0003,
+                  "chat": 0.0003,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9803
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0052 },
+              "uses_prior": { "type": "noul", "noul": 0.0056 },
+              "needs_resolution": { "type": "noul", "noul": 0.0066 },
+              "needs_context": { "type": "noul", "noul": 0.0055 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1085, "value": 0.1435, "news": 0.0077, "other": 0.7403 },
+                "confidence": 0.4407
+              },
+              "polar": { "type": "noul", "noul": 0.0034 }
+            }
+          },
+          "ms": 318,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for 10 minutes" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9905,
+              "margin": 0.9902000000000001,
+              "lead": 0.9898,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.9905,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0004,
+                "send_message": 0.0004,
+                "set_reminder": 0.0005,
+                "get_agenda": 0.0004,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0004,
+                "websearch": 0.0005,
+                "location": 0.0003,
+                "chat": 0.0003,
+                "multi": 0.0005
+              },
+              "confidence": 0.9803,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 319
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9905
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:32+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer for 10 minutes",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "duration",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"duration\"",
+                "span": null,
+                "p_null": 3.888317938843115e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997961935936482,
+                "log_probability": -0.00020382717769962255,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": 600,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "600",
+                "span": null,
+                "p_null": 5.368450847750774e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999871741937014,
+                "log_probability": -0.00012826628875473034,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.009809127077460289,
+                "guess": "2026-12-13T20:17:32",
+                "confidence": 0.43657462404179426,
+                "value": "2026-12-13T20:17:32"
+              },
+              "minute": {
+                "type": "number",
+                "value": 27,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "27",
+                "span": null,
+                "p_null": 0.0027500366166520753,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8578376560072299,
+                "log_probability": -0.15334040950983052,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9963856911863395,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9963856911863395,
+                "log_probability": -0.0036208562087267637,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 199
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999250229763097,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999250229763097,
+                "log_probability": -0.00007497983460780233,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 808,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:32", "minute": 27 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 808
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000001",
+            "action": "set_timer",
+            "args": { "time_human": "10 minutes" }
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:32", "minute": 27 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 600, "name": "", "destination": "phone" },
+            "text": "Timer set for 10 minutes."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 10 minutes.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-duration-watch-override",
+      "title": "“set a timer for 10 minutes on my watch” → a spoken watch target overrides the phone default and is named in the reply",
+      "prompt": "set a timer for 10 minutes on my watch",
+      "reply": "Timer set for 10 minutes on your watch.",
+      "hash": "cfe6f66a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1617,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Timer set for 10 minutes on your watch.",
+          "actual": "Timer set for 10 minutes on your watch.",
+          "ok": true
+        },
+        { "check": "expectMode", "expected": "duration", "actual": "duration", "ok": true },
+        { "check": "expectDuration", "expected": 600, "actual": 600, "ok": true },
+        { "check": "timerSeconds", "expected": 600, "actual": 600, "ok": true, "cause": "app" },
+        { "check": "expectDestination", "expected": "watch", "actual": "watch", "ok": true },
+        { "check": "phonePath", "expected": false, "actual": false, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": true, "actual": true, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:32.845Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": true, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set a timer for 10 minutes on my watch",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0006,
+                  "set_timer": 0.9844,
+                  "set_alarm": 0.0009,
+                  "get_timers": 0.0011,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0011,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0009,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0006,
+                  "update_note": 0.0006,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0006,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0006,
+                  "websearch": 0.0006,
+                  "location": 0.0005,
+                  "chat": 0.0013,
+                  "multi": 0.0013
+                },
+                "confidence": 0.9677
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0062 },
+              "uses_prior": { "type": "noul", "noul": 0.0045 },
+              "needs_resolution": { "type": "noul", "noul": 0.0137 },
+              "needs_context": { "type": "noul", "noul": 0.0056 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1074, "value": 0.085, "news": 0.0122, "other": 0.7954 },
+                "confidence": 0.5354
+              },
+              "polar": { "type": "noul", "noul": 0.0036 }
+            }
+          },
+          "ms": 318,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set a timer for 10 minutes on my watch" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9844,
+              "margin": 0.9831000000000001,
+              "lead": 0.9833000000000001,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0006,
+                "set_timer": 0.9844,
+                "set_alarm": 0.0009,
+                "get_timers": 0.0011,
+                "get_alarms": 0.0008,
+                "cancel_timer": 0.0011,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0006,
+                "send_message": 0.0005,
+                "set_reminder": 0.0009,
+                "get_agenda": 0.0006,
+                "delete_reminder": 0.0005,
+                "save_note": 0.0006,
+                "update_note": 0.0006,
+                "get_notes": 0.0006,
+                "delete_note": 0.0006,
+                "undo_note_change": 0.0006,
+                "weather": 0.0006,
+                "websearch": 0.0006,
+                "location": 0.0005,
+                "chat": 0.0013,
+                "multi": 0.0013
+              },
+              "confidence": 0.9677,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 319
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9844
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:33+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set a timer for 10 minutes on my watch",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "duration",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"duration\"",
+                "span": null,
+                "p_null": 2.3817472195249341e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997360204725575,
+                "log_probability": -0.00026401437617096235,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": 600,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "600",
+                "span": null,
+                "p_null": 7.337753319080722e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998643523147359,
+                "log_probability": -0.000135656886243396,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.009592435322701931,
+                "guess": "2026-12-13T20:17:33",
+                "confidence": 0.4820940376666475,
+                "value": "2026-12-13T20:17:33"
+              },
+              "minute": {
+                "type": "number",
+                "value": 27,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "27",
+                "span": null,
+                "p_null": 0.0572880761960996,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7835807352923303,
+                "log_probability": -0.2438811780884791,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9819791564691912,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9819791564691912,
+                "log_probability": -0.018185196444392204,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 202
+              },
+              "destination": {
+                "type": "enum",
+                "value": "watch",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"watch\"",
+                "span": [140, 145],
+                "p_null": 6.47594599989589e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999986886990726,
+                "log_probability": -0.0000013113017871546617,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              }
+            }
+          },
+          "ms": 1298,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:33", "minute": 27, "destination": "watch" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 1298
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "timer", "target": 1797164854463, "title": "", "sub": "10 minutes" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-timer" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:17:33", "minute": 27, "destination": "watch" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 600, "name": "", "destination": "watch" },
+            "text": "Timer set for 10 minutes on your watch."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 10 minutes on your watch.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-alarm-8am",
+      "title": "“set an alarm for 8 am” → an alarm with no device uses the watch default and the reply stays silent about it",
+      "prompt": "set an alarm for 8 am",
+      "reply": "Alarm set for 8:00 AM.",
+      "hash": "74667fc5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1201,
+      "checks": [
+        { "check": "expectTool", "expected": "set_alarm", "actual": "set_alarm", "ok": true },
+        { "check": "expectReply", "expected": "Alarm set for 8:00 AM.", "actual": "Alarm set for 8:00 AM.", "ok": true },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 8 },
+          "actual": { "hour": 8 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 0, "actual": 0, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 8, "minute": 0 },
+          "actual": { "hour": 8, "minute": 0 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectDestination", "expected": "watch", "actual": "watch", "ok": true },
+        { "check": "phonePath", "expected": false, "actual": false, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": true, "actual": true, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:34.463Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set an alarm for 8 am",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_alarm",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.9909,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0009,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0004,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0004,
+                  "location": 0.0003,
+                  "chat": 0.0003,
+                  "multi": 0.0004
+                },
+                "confidence": 0.9811
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0048 },
+              "uses_prior": { "type": "noul", "noul": 0.0045 },
+              "needs_resolution": { "type": "noul", "noul": 0.0121 },
+              "needs_context": { "type": "noul", "noul": 0.0049 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0503, "value": 0.0642, "news": 0.0091, "other": 0.8764 },
+                "confidence": 0.6998
+              },
+              "polar": { "type": "noul", "noul": 0.0037 }
+            }
+          },
+          "ms": 236,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set an alarm for 8 am" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9909,
+              "margin": 0.9906,
+              "lead": 0.99,
+              "tool": "set_alarm",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.0006,
+                "set_alarm": 0.9909,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0009,
+                "cancel_timer": 0.0004,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0004,
+                "send_message": 0.0003,
+                "set_reminder": 0.0004,
+                "get_agenda": 0.0004,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0004,
+                "update_note": 0.0003,
+                "get_notes": 0.0003,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0004,
+                "websearch": 0.0004,
+                "location": 0.0003,
+                "chat": 0.0003,
+                "multi": 0.0004
+              },
+              "confidence": 0.9811,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 236
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_alarm",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9909
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:34+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set an alarm for 8 am",
+            "fields": ["time", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "time": {
+                "type": "datetime",
+                "p_null": 0.004215874243527651,
+                "guess": "2026-12-13T08:00:00",
+                "confidence": 0.5326641988459488,
+                "value": "2026-12-13T08:00:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 0,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "0",
+                "span": [43, 45],
+                "p_null": 0.00001078318169379483,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999768739326302,
+                "log_probability": -0.00002312633478140924,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9953847540764502,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9953847540764502,
+                "log_probability": -0.004625929053872824,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 198
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999925142169393,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999925142169393,
+                "log_probability": -0.00007486063259420916,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 963,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "time": "2026-12-13T08:00:00", "minute": 0 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 964
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "alarm", "target": 1797206400000, "title": "", "sub": "8:00 AM" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-alarm" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_alarm",
+          "in": {
+            "name": "set_alarm",
+            "args": { "time": "2026-12-13T08:00:00", "minute": 0 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "time": "2026-12-14T00:00:00.000Z", "name": "", "destination": "watch" },
+            "text": "Alarm set for 8:00 AM."
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Alarm set for 8:00 AM.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-alarm-phone",
+      "title": "“set an alarm for 7:30 am on my phone” → a spoken phone target overrides the watch alarm default and is named in the reply",
+      "prompt": "set an alarm for 7:30 am on my phone",
+      "reply": "Alarm set for 7:30 AM on your phone.",
+      "hash": "7093cf6e",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1086,
+      "checks": [
+        { "check": "expectTool", "expected": "set_alarm", "actual": "set_alarm", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Alarm set for 7:30 AM on your phone.",
+          "actual": "Alarm set for 7:30 AM on your phone.",
+          "ok": true
+        },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 7 },
+          "actual": { "hour": 7 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 30, "actual": 30, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 7, "minute": 30 },
+          "actual": { "hour": 7, "minute": 30 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectDestination", "expected": "phone", "actual": "phone", "ok": true },
+        { "check": "phonePath", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": false, "actual": false, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:35.664Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set an alarm for 7:30 am on my phone",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_alarm",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.992,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0003,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0003,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0003,
+                  "chat": 0.0007,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9834
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0039 },
+              "uses_prior": { "type": "noul", "noul": 0.0036 },
+              "needs_resolution": { "type": "noul", "noul": 0.0104 },
+              "needs_context": { "type": "noul", "noul": 0.0043 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0356, "value": 0.0458, "news": 0.0117, "other": 0.9069 },
+                "confidence": 0.7679
+              },
+              "polar": { "type": "noul", "noul": 0.003 }
+            }
+          },
+          "ms": 252,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set an alarm for 7:30 am on my phone" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.992,
+              "margin": 0.9913,
+              "lead": 0.9913,
+              "tool": "set_alarm",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.0004,
+                "set_alarm": 0.992,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0003,
+                "cancel_alarm": 0.0006,
+                "find_phone": 0.0003,
+                "send_message": 0.0003,
+                "set_reminder": 0.0004,
+                "get_agenda": 0.0004,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0003,
+                "update_note": 0.0003,
+                "get_notes": 0.0003,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0003,
+                "weather": 0.0003,
+                "websearch": 0.0003,
+                "location": 0.0003,
+                "chat": 0.0007,
+                "multi": 0.0003
+              },
+              "confidence": 0.9834,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 252
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_alarm",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.992
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:35+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set an alarm for 7:30 am on my phone",
+            "fields": ["time", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "time": {
+                "type": "datetime",
+                "p_null": 0.0024529488291591406,
+                "guess": "2026-12-13T07:30:00",
+                "confidence": 0.7529437274207849,
+                "value": "2026-12-13T07:30:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 30,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "30",
+                "span": [126, 128],
+                "p_null": 1.357351764547014e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999193005791499,
+                "log_probability": -0.00008070267722359858,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9902648715027772,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9902648715027772,
+                "log_probability": -0.009782824665307999,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 204
+              },
+              "destination": {
+                "type": "enum",
+                "value": "phone",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"phone\"",
+                "span": [138, 143],
+                "p_null": 6.47594599989589e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999978542365113,
+                "log_probability": -0.000002145765790828591,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              }
+            }
+          },
+          "ms": 832,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "time": "2026-12-13T07:30:00", "minute": 30, "destination": "phone" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 832
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000001",
+            "action": "set_alarm",
+            "args": { "time_hours": 7, "time_minutes": 30 }
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "set_alarm",
+          "in": {
+            "name": "set_alarm",
+            "args": { "time": "2026-12-13T07:30:00", "minute": 30, "destination": "phone" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "time": "2026-12-13T23:30:00.000Z", "name": "", "destination": "phone" },
+            "text": "Alarm set for 7:30 AM on your phone."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Alarm set for 7:30 AM on your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-alarm-default-phone",
+      "title": "“set an alarm for 6:45 am” → no spoken device uses the phone alarm default and the reply stays silent about it",
+      "prompt": "set an alarm for 6:45 am",
+      "reply": "Alarm set for 6:45 AM.",
+      "hash": "68b2e4d5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 25025,
+      "checks": [
+        { "check": "expectTool", "expected": "set_alarm", "actual": "set_alarm", "ok": true },
+        { "check": "expectReply", "expected": "Alarm set for 6:45 AM.", "actual": "Alarm set for 6:45 AM.", "ok": true },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 6 },
+          "actual": { "hour": 6 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 45, "actual": 45, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 6, "minute": 45 },
+          "actual": { "hour": 6, "minute": 45 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectDestination", "expected": "phone", "actual": "phone", "ok": true },
+        { "check": "phonePath", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": false, "actual": false, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:17:36.750Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": true },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set an alarm for 6:45 am",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_alarm",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.9922,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0003,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0004,
+                  "location": 0.0003,
+                  "chat": 0.0003,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9837
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0045 },
+              "uses_prior": { "type": "noul", "noul": 0.0042 },
+              "needs_resolution": { "type": "noul", "noul": 0.0077 },
+              "needs_context": { "type": "noul", "noul": 0.0043 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0446, "value": 0.0796, "news": 0.0095, "other": 0.8663 },
+                "confidence": 0.6786
+              },
+              "polar": { "type": "noul", "noul": 0.0029 }
+            }
+          },
+          "ms": 292,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set an alarm for 6:45 am" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9922,
+              "margin": 0.9919,
+              "lead": 0.9914999999999999,
+              "tool": "set_alarm",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.0004,
+                "set_alarm": 0.9922,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0004,
+                "cancel_alarm": 0.0006,
+                "find_phone": 0.0004,
+                "send_message": 0.0003,
+                "set_reminder": 0.0004,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0003,
+                "update_note": 0.0003,
+                "get_notes": 0.0003,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0003,
+                "weather": 0.0003,
+                "websearch": 0.0004,
+                "location": 0.0003,
+                "chat": 0.0003,
+                "multi": 0.0003
+              },
+              "confidence": 0.9837,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 292
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_alarm",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9922
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:37+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set an alarm for 6:45 am",
+            "fields": ["time", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "time": {
+                "type": "datetime",
+                "p_null": 0.002478326903656125,
+                "guess": "2026-12-13T06:45:00",
+                "confidence": 0.6231142437555028,
+                "value": "2026-12-13T06:45:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 45,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "45",
+                "span": [126, 128],
+                "p_null": 9.931099601358393e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999579205718583,
+                "log_probability": -0.00004208031350572128,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.99639764449754,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.99639764449754,
+                "log_probability": -0.003608859609812498,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 201
+              },
+              "destination": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999151301890851,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999151301890851,
+                "log_probability": -0.00008487341256113723,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 24733,
+          "attempts": 2
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "time": "2026-12-13T06:45:00", "minute": 45 },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 24733
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000001",
+            "action": "set_alarm",
+            "args": { "time_hours": 6, "time_minutes": 45 }
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "set_alarm",
+          "in": {
+            "name": "set_alarm",
+            "args": { "time": "2026-12-13T06:45:00", "minute": 45 }
+          },
+          "out": {
+            "ok": true,
+            "data": { "time": "2026-12-13T22:45:00.000Z", "name": "", "destination": "phone" },
+            "text": "Alarm set for 6:45 AM."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Alarm set for 6:45 AM.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-alarm-watch-override",
+      "title": "“set an alarm for 7:30 am on my watch” → a spoken watch target overrides the phone alarm default and is named in the reply",
+      "prompt": "set an alarm for 7:30 am on my watch",
+      "reply": "Alarm set for 7:30 AM on your watch.",
+      "hash": "08925bf8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1216,
+      "checks": [
+        { "check": "expectTool", "expected": "set_alarm", "actual": "set_alarm", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Alarm set for 7:30 AM on your watch.",
+          "actual": "Alarm set for 7:30 AM on your watch.",
+          "ok": true
+        },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 7 },
+          "actual": { "hour": 7 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 30, "actual": 30, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 7, "minute": 30 },
+          "actual": { "hour": 7, "minute": 30 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectDestination", "expected": "watch", "actual": "watch", "ok": true },
+        { "check": "phonePath", "expected": false, "actual": false, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": true, "actual": true, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:01.775Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": true },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set an alarm for 7:30 am on my watch",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_alarm",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.9915,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0003,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0003,
+                  "chat": 0.0006,
+                  "multi": 0.0004
+                },
+                "confidence": 0.9824
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0036 },
+              "uses_prior": { "type": "noul", "noul": 0.0036 },
+              "needs_resolution": { "type": "noul", "noul": 0.0162 },
+              "needs_context": { "type": "noul", "noul": 0.0039 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0449, "value": 0.0452, "news": 0.0129, "other": 0.897 },
+                "confidence": 0.7451
+              },
+              "polar": { "type": "noul", "noul": 0.0027 }
+            }
+          },
+          "ms": 574,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set an alarm for 7:30 am on my watch" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9915,
+              "margin": 0.9909,
+              "lead": 0.9907,
+              "tool": "set_alarm",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.0005,
+                "set_alarm": 0.9915,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0008,
+                "cancel_timer": 0.0004,
+                "cancel_alarm": 0.0007,
+                "find_phone": 0.0004,
+                "send_message": 0.0003,
+                "set_reminder": 0.0004,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0003,
+                "update_note": 0.0003,
+                "get_notes": 0.0003,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0004,
+                "weather": 0.0003,
+                "websearch": 0.0003,
+                "location": 0.0003,
+                "chat": 0.0006,
+                "multi": 0.0004
+              },
+              "confidence": 0.9824,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 574
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_alarm",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9915
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:02+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: set an alarm for 7:30 am on my watch",
+            "fields": ["time", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "time": {
+                "type": "datetime",
+                "p_null": 0.0026833349838852882,
+                "guess": "2026-12-13T07:30:00",
+                "confidence": 0.8095323814734444,
+                "value": "2026-12-13T07:30:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 30,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "30",
+                "span": [126, 128],
+                "p_null": 1.1610089182068712e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999240683608516,
+                "log_probability": -0.00007593452210130636,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9796261176540957,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9796261176540957,
+                "log_probability": -0.020584292709827423,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 204
+              },
+              "destination": {
+                "type": "enum",
+                "value": "watch",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"watch\"",
+                "span": [138, 143],
+                "p_null": 8.315279260963632e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999980926540957,
+                "log_probability": -0.0000019073477233177982,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              }
+            }
+          },
+          "ms": 642,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "time": "2026-12-13T07:30:00", "minute": 30, "destination": "watch" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 642
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "alarm", "target": 1797204600000, "title": "", "sub": "7:30 AM" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-alarm" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_alarm",
+          "in": {
+            "name": "set_alarm",
+            "args": { "time": "2026-12-13T07:30:00", "minute": 30, "destination": "watch" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "time": "2026-12-13T23:30:00.000Z", "name": "", "destination": "watch" },
+            "text": "Alarm set for 7:30 AM on your watch."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Alarm set for 7:30 AM on your watch.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-fr-timer-watch",
+      "title": "“règle un minuteur de 10 minutes sur ma montre” → French watch override is routed and extracted",
+      "prompt": "règle un minuteur de 10 minutes sur ma montre",
+      "reply": "Timer set for 10 minutes on your watch.",
+      "hash": "226257d0",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1321,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Timer set for 10 minutes on your watch.",
+          "actual": "Timer set for 10 minutes on your watch.",
+          "ok": true
+        },
+        { "check": "expectMode", "expected": "duration", "actual": "duration", "ok": true },
+        { "check": "expectDuration", "expected": 600, "actual": 600, "ok": true },
+        { "check": "timerSeconds", "expected": 600, "actual": 600, "ok": true, "cause": "app" },
+        { "check": "expectDestination", "expected": "watch", "actual": "watch", "ok": true },
+        { "check": "phonePath", "expected": false, "actual": false, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": true, "actual": true, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:02.991Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": true, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: règle un minuteur de 10 minutes sur ma montre",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.9886,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0009,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0009,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0005,
+                  "websearch": 0.0005,
+                  "location": 0.0004,
+                  "chat": 0.0013,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9763
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0039 },
+              "uses_prior": { "type": "noul", "noul": 0.0036 },
+              "needs_resolution": { "type": "noul", "noul": 0.0149 },
+              "needs_context": { "type": "noul", "noul": 0.0054 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1057, "value": 0.1024, "news": 0.011, "other": 0.7809 },
+                "confidence": 0.5088
+              },
+              "polar": { "type": "noul", "noul": 0.0031 }
+            }
+          },
+          "ms": 285,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "règle un minuteur de 10 minutes sur ma montre" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9886,
+              "margin": 0.9873000000000001,
+              "lead": 0.9877,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.9886,
+                "set_alarm": 0.0007,
+                "get_timers": 0.0009,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0009,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0004,
+                "send_message": 0.0004,
+                "set_reminder": 0.0005,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0005,
+                "websearch": 0.0005,
+                "location": 0.0004,
+                "chat": 0.0013,
+                "multi": 0.0006
+              },
+              "confidence": 0.9763,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 285
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9886
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:03+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: règle un minuteur de 10 minutes sur ma montre",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "duration",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"duration\"",
+                "span": null,
+                "p_null": 0.00004002718270736502,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.998939701351428,
+                "log_probability": -0.00106086116284132,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": 600,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "600",
+                "span": null,
+                "p_null": 0.0000065388834025620656,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9995914706692344,
+                "log_probability": -0.0004086128016069779,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.008210706524550915,
+                "guess": "2026-12-13T20:18:03",
+                "confidence": 0.405954854520599,
+                "value": "2026-12-13T20:18:03"
+              },
+              "minute": {
+                "type": "number",
+                "value": 28,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "28",
+                "span": null,
+                "p_null": 0.02638764624800778,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8636469162581477,
+                "log_probability": -0.14659125544130092,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.8664102136160524,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8664102136160524,
+                "log_probability": -0.14339679479599,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 203
+              },
+              "destination": {
+                "type": "enum",
+                "value": "watch",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"watch\"",
+                "span": null,
+                "p_null": 0.000016701414089010932,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999249028083356,
+                "log_probability": -0.0000751000115997158,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 1035,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:18:03", "minute": 28, "destination": "watch" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 1035
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "timer", "target": 1797164884312, "title": "", "sub": "10 minutes" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-timer" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:18:03", "minute": 28, "destination": "watch" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 600, "name": "", "destination": "watch" },
+            "text": "Timer set for 10 minutes on your watch."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 10 minutes on your watch.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-fr-alarm-phone",
+      "title": "“mets une alarme à 7 heures sur mon téléphone” → French phone alarm is routed and extracted",
+      "prompt": "mets une alarme à 7 heures sur mon téléphone",
+      "reply": "Alarm set for 7:00 AM on your phone.",
+      "hash": "5e45bc48",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1093,
+      "checks": [
+        { "check": "expectTool", "expected": "set_alarm", "actual": "set_alarm", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Alarm set for 7:00 AM on your phone.",
+          "actual": "Alarm set for 7:00 AM on your phone.",
+          "ok": true
+        },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 7 },
+          "actual": { "hour": 7 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 0, "actual": 0, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 7, "minute": 0 },
+          "actual": { "hour": 7, "minute": 0 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectDestination", "expected": "phone", "actual": "phone", "ok": true },
+        { "check": "phonePath", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": false, "actual": false, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:04.313Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: mets une alarme à 7 heures sur mon téléphone",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_alarm",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.9922,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0003,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0003,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0003,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0003,
+                  "chat": 0.0006,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9838
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0025 },
+              "uses_prior": { "type": "noul", "noul": 0.0029 },
+              "needs_resolution": { "type": "noul", "noul": 0.014 },
+              "needs_context": { "type": "noul", "noul": 0.003 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.026, "value": 0.053, "news": 0.0081, "other": 0.9129 },
+                "confidence": 0.7827
+              },
+              "polar": { "type": "noul", "noul": 0.0021 }
+            }
+          },
+          "ms": 428,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "mets une alarme à 7 heures sur mon téléphone" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9922,
+              "margin": 0.9915999999999999,
+              "lead": 0.9914,
+              "tool": "set_alarm",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.0004,
+                "set_alarm": 0.9922,
+                "get_timers": 0.0004,
+                "get_alarms": 0.0008,
+                "cancel_timer": 0.0004,
+                "cancel_alarm": 0.0006,
+                "find_phone": 0.0003,
+                "send_message": 0.0003,
+                "set_reminder": 0.0003,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0003,
+                "save_note": 0.0003,
+                "update_note": 0.0003,
+                "get_notes": 0.0003,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0003,
+                "weather": 0.0003,
+                "websearch": 0.0003,
+                "location": 0.0003,
+                "chat": 0.0006,
+                "multi": 0.0003
+              },
+              "confidence": 0.9838,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 429
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_alarm",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9922
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:04+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: mets une alarme à 7 heures sur mon téléphone",
+            "fields": ["time", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "time": {
+                "type": "datetime",
+                "p_null": 0.0036488876212388277,
+                "guess": "2026-12-13T07:00:00",
+                "confidence": 0.6193566319106143,
+                "value": "2026-12-13T07:00:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 0,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "0",
+                "span": [43, 45],
+                "p_null": 0.00006604554756534186,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998339690249877,
+                "log_probability": -0.00016604475968051702,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.976777028384778,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.976777028384778,
+                "log_probability": -0.023496873676776886,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 202
+              },
+              "destination": {
+                "type": "enum",
+                "value": "phone",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"phone\"",
+                "span": [146, 151],
+                "p_null": 0.0000017603429545652396,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999920130301871,
+                "log_probability": -0.000007987001708897878,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              }
+            }
+          },
+          "ms": 663,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "time": "2026-12-13T07:00:00", "minute": 0, "destination": "phone" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 663
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000001",
+            "action": "set_alarm",
+            "args": { "time_hours": 7, "time_minutes": 0 }
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "set_alarm",
+          "in": {
+            "name": "set_alarm",
+            "args": { "time": "2026-12-13T07:00:00", "minute": 0, "destination": "phone" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "time": "2026-12-13T23:00:00.000Z", "name": "", "destination": "phone" },
+            "text": "Alarm set for 7:00 AM on your phone."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Alarm set for 7:00 AM on your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-es-timer-phone",
+      "title": "“pon un temporizador de 10 minutos en mi teléfono” → Spanish phone timer is routed and extracted",
+      "prompt": "pon un temporizador de 10 minutos en mi teléfono",
+      "reply": "Timer set for 10 minutes on your phone.",
+      "hash": "668bb0ad",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1094,
+      "checks": [
+        { "check": "expectTool", "expected": "set_timer", "actual": "set_timer", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Timer set for 10 minutes on your phone.",
+          "actual": "Timer set for 10 minutes on your phone.",
+          "ok": true
+        },
+        { "check": "expectMode", "expected": "duration", "actual": "duration", "ok": true },
+        { "check": "expectDuration", "expected": 600, "actual": 600, "ok": true },
+        { "check": "timerSeconds", "expected": 600, "actual": 600, "ok": true, "cause": "app" },
+        { "check": "expectDestination", "expected": "phone", "actual": "phone", "ok": true },
+        { "check": "phonePath", "expected": true, "actual": true, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": false, "actual": false, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:05.405Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: pon un temporizador de 10 minutos en mi teléfono",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_timer",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.9891,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0008,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0004,
+                  "websearch": 0.0005,
+                  "location": 0.0003,
+                  "chat": 0.0011,
+                  "multi": 0.0005
+                },
+                "confidence": 0.9772
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0051 },
+              "uses_prior": { "type": "noul", "noul": 0.0046 },
+              "needs_resolution": { "type": "noul", "noul": 0.012 },
+              "needs_context": { "type": "noul", "noul": 0.0059 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0702, "value": 0.1259, "news": 0.0087, "other": 0.7952 },
+                "confidence": 0.5377
+              },
+              "polar": { "type": "noul", "noul": 0.0045 }
+            }
+          },
+          "ms": 528,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "pon un temporizador de 10 minutos en mi teléfono" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9891,
+              "margin": 0.988,
+              "lead": 0.9883,
+              "tool": "set_timer",
+              "probabilities": {
+                "time": 0.0004,
+                "set_timer": 0.9891,
+                "set_alarm": 0.0006,
+                "get_timers": 0.0008,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0008,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0004,
+                "send_message": 0.0004,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0004,
+                "update_note": 0.0004,
+                "get_notes": 0.0004,
+                "delete_note": 0.0004,
+                "undo_note_change": 0.0004,
+                "weather": 0.0004,
+                "websearch": 0.0005,
+                "location": 0.0003,
+                "chat": 0.0011,
+                "multi": 0.0005
+              },
+              "confidence": 0.9772,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 528
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_timer",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9891
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:05+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: pon un temporizador de 10 minutos en mi teléfono",
+            "fields": ["mode", "duration_seconds", "ends_at", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "mode": {
+                "type": "enum",
+                "value": "duration",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"duration\"",
+                "span": null,
+                "p_null": 8.312488345406497e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9996547669126971,
+                "log_probability": -0.0003452926939644385,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "duration_seconds": {
+                "type": "number",
+                "value": 600,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "600",
+                "span": null,
+                "p_null": 0.000002725905726573892,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9996435360783764,
+                "log_probability": -0.00035652746998948714,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "ends_at": {
+                "type": "datetime",
+                "p_null": 0.009808742441236973,
+                "guess": "2026-12-13T20:18:00",
+                "confidence": 0.22178976492321434,
+                "value": "2026-12-13T20:18:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 28,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "28",
+                "span": null,
+                "p_null": 0.03473898119549324,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.881486565769695,
+                "log_probability": -0.1261455174535442,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.973884194688681,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.973884194688681,
+                "log_probability": -0.02646287903189659,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 203
+              },
+              "destination": {
+                "type": "enum",
+                "value": "phone",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"phone\"",
+                "span": null,
+                "p_null": 9.422445831379603e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999974966097582,
+                "log_probability": -0.0000025033933752638404,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 565,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:18:00", "minute": 28, "destination": "phone" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 565
+        },
+        {
+          "stage": "tool",
+          "label": "phone.invokeAction",
+          "in": {
+            "plugin": "00000000-0000-0000-0002-000000000001",
+            "action": "set_timer",
+            "args": { "time_human": "10 minutes" }
+          },
+          "out": { "ok": true }
+        },
+        {
+          "stage": "tool",
+          "label": "set_timer",
+          "in": {
+            "name": "set_timer",
+            "args": { "mode": "duration", "duration_seconds": 600, "ends_at": "2026-12-13T20:18:00", "minute": 28, "destination": "phone" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "seconds": 600, "name": "", "destination": "phone" },
+            "text": "Timer set for 10 minutes on your phone."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Timer set for 10 minutes on your phone.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-es-alarm-watch",
+      "title": "“pon una alarma para las 7 en mi reloj” → Spanish watch alarm overrides the phone default and is named in the reply",
+      "prompt": "pon una alarma para las 7 en mi reloj",
+      "reply": "Alarm set for 7:00 AM on your watch.",
+      "hash": "5f2fd271",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 828,
+      "checks": [
+        { "check": "expectTool", "expected": "set_alarm", "actual": "set_alarm", "ok": true },
+        {
+          "check": "expectReply",
+          "expected": "Alarm set for 7:00 AM on your watch.",
+          "actual": "Alarm set for 7:00 AM on your watch.",
+          "ok": true
+        },
+        {
+          "check": "expectClock",
+          "expected": { "hour": 7 },
+          "actual": { "hour": 7 },
+          "ok": true
+        },
+        { "check": "expectMinute", "expected": 0, "actual": 0, "ok": true },
+        {
+          "check": "resultClock",
+          "expected": { "hour": 7, "minute": 0 },
+          "actual": { "hour": 7, "minute": 0 },
+          "ok": true,
+          "cause": "app"
+        },
+        { "check": "expectDestination", "expected": "watch", "actual": "watch", "ok": true },
+        { "check": "phonePath", "expected": false, "actual": false, "ok": true, "cause": "app" },
+        { "check": "watchPath", "expected": true, "actual": true, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:06.499Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": true },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: pon una alarma para las 7 en mi reloj",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_alarm",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.9932,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0003,
+                  "cancel_alarm": 0.0006,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0002,
+                  "set_reminder": 0.0003,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0002,
+                  "save_note": 0.0002,
+                  "update_note": 0.0003,
+                  "get_notes": 0.0002,
+                  "delete_note": 0.0002,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0002,
+                  "chat": 0.0005,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9858
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.003 },
+              "uses_prior": { "type": "noul", "noul": 0.0037 },
+              "needs_resolution": { "type": "noul", "noul": 0.0317 },
+              "needs_context": { "type": "noul", "noul": 0.0049 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0296, "value": 0.0298, "news": 0.0082, "other": 0.9324 },
+                "confidence": 0.8282
+              },
+              "polar": { "type": "noul", "noul": 0.0026 }
+            }
+          },
+          "ms": 236,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "pon una alarma para las 7 en mi reloj" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9932,
+              "margin": 0.9927,
+              "lead": 0.9924999999999999,
+              "tool": "set_alarm",
+              "probabilities": {
+                "time": 0.0003,
+                "set_timer": 0.0004,
+                "set_alarm": 0.9932,
+                "get_timers": 0.0004,
+                "get_alarms": 0.0007,
+                "cancel_timer": 0.0003,
+                "cancel_alarm": 0.0006,
+                "find_phone": 0.0003,
+                "send_message": 0.0002,
+                "set_reminder": 0.0003,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0002,
+                "save_note": 0.0002,
+                "update_note": 0.0003,
+                "get_notes": 0.0002,
+                "delete_note": 0.0002,
+                "undo_note_change": 0.0003,
+                "weather": 0.0003,
+                "websearch": 0.0003,
+                "location": 0.0002,
+                "chat": 0.0005,
+                "multi": 0.0003
+              },
+              "confidence": 0.9858,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 236
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_alarm",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9932
+          }
+        },
+        {
+          "stage": "clairic",
+          "label": "timer-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:18:06+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: pon una alarma para las 7 en mi reloj",
+            "fields": ["time", "minute", "name", "destination"]
+          },
+          "out": {
+            "answers": {
+              "time": {
+                "type": "datetime",
+                "p_null": 0.004231854807585478,
+                "guess": "2026-12-13T07:00:00",
+                "confidence": 0.508326636879649,
+                "value": "2026-12-13T07:00:00"
+              },
+              "minute": {
+                "type": "number",
+                "value": 0,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "0",
+                "span": [43, 45],
+                "p_null": 0.000016700378819970638,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999210896780105,
+                "log_probability": -0.00007891343557275832,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "name": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9237617067282367,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9237617067282367,
+                "log_probability": -0.0793011337518692,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 201
+              },
+              "destination": {
+                "type": "enum",
+                "value": "watch",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"watch\"",
+                "span": null,
+                "p_null": 0.0001233946226544279,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9995412133929131,
+                "log_probability": -0.0004588918818626553,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 591,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extraction",
+          "out": {
+            "args": { "time": "2026-12-13T07:00:00", "minute": 0, "destination": "watch" },
+            "issues": [],
+            "truncated": false
+          },
+          "ms": 591
+        },
+        {
+          "stage": "tool",
+          "label": "watch.set",
+          "in": { "kind": "alarm", "target": 1797202800000, "title": "", "sub": "7:00 AM" },
+          "out": {
+            "ok": true,
+            "data": { "id": "eval-alarm" }
+          }
+        },
+        {
+          "stage": "tool",
+          "label": "set_alarm",
+          "in": {
+            "name": "set_alarm",
+            "args": { "time": "2026-12-13T07:00:00", "minute": 0, "destination": "watch" }
+          },
+          "out": {
+            "ok": true,
+            "data": { "time": "2026-12-13T23:00:00.000Z", "name": "", "destination": "watch" },
+            "text": "Alarm set for 7:00 AM on your watch."
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Alarm set for 7:00 AM on your watch.", "source": "tool" }
+        }
+      ]
+    },
+    {
+      "id": "t-control-alarm",
+      "title": "“set an alarm for 8 am” → router keeps alarms out of set_timer",
+      "prompt": "set an alarm for 8 am",
+      "reply": "",
+      "hash": "1f3a5fad",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 253,
+      "checks": [
+        { "check": "expectTool", "expected": "set_alarm", "actual": "set_alarm", "ok": true }
+      ],
+      "fixture": {
+        "now": "2026-12-13T12:18:07.327Z",
+        "timeZone": "Asia/Taipei",
+        "settings": { "TIMER_ON_PHONE": false, "ALARM_ON_PHONE": false },
+        "stubs": {
+          "watch.set": {
+            "ok": true,
+            "data": { "id": "eval-<kind>" }
+          },
+          "Pebble.invokeAction": { "ok": true }
+        }
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:18 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: set an alarm for 8 am",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "set_alarm",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0005,
+                  "set_alarm": 0.9936,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0003,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0002,
+                  "set_reminder": 0.0003,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0002,
+                  "save_note": 0.0002,
+                  "update_note": 0.0002,
+                  "get_notes": 0.0002,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0003,
+                  "websearch": 0.0003,
+                  "location": 0.0002,
+                  "chat": 0.0002,
+                  "multi": 0.0003
+                },
+                "confidence": 0.9867
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0048 },
+              "uses_prior": { "type": "noul", "noul": 0.003 },
+              "needs_resolution": { "type": "noul", "noul": 0.011 },
+              "needs_context": { "type": "noul", "noul": 0.0035 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0463, "value": 0.0631, "news": 0.0084, "other": 0.8822 },
+                "confidence": 0.7127
+              },
+              "polar": { "type": "noul", "noul": 0.0026 }
+            }
+          },
+          "ms": 252,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "set an alarm for 8 am" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9936,
+              "margin": 0.9934000000000001,
+              "lead": 0.993,
+              "tool": "set_alarm",
+              "probabilities": {
+                "time": 0.0003,
+                "set_timer": 0.0005,
+                "set_alarm": 0.9936,
+                "get_timers": 0.0004,
+                "get_alarms": 0.0006,
+                "cancel_timer": 0.0003,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0003,
+                "send_message": 0.0002,
+                "set_reminder": 0.0003,
+                "get_agenda": 0.0003,
+                "delete_reminder": 0.0002,
+                "save_note": 0.0002,
+                "update_note": 0.0002,
+                "get_notes": 0.0002,
+                "delete_note": 0.0003,
+                "undo_note_change": 0.0003,
+                "weather": 0.0003,
+                "websearch": 0.0003,
+                "location": 0.0002,
+                "chat": 0.0002,
+                "multi": 0.0003
+              },
+              "confidence": 0.9867,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "other",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 252
+        },
+        {
+          "stage": "decision",
+          "out": {
+            "tool": "set_alarm",
+            "kind": "tool",
+            "reason": "confident",
+            "via": "clef",
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "topProbability": 0.9936
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,741 @@
+{
+  "eval": "web-questions",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/ibm-granite/granite-4.0-h-micro",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=web-questions --model=cf-ibm-granite-granite-4.0-h-micro",
+  "startedAt": "2026-12-04T12:59:56.674Z",
+  "finishedAt": "2026-12-04T12:59:56.674Z",
+  "commit": "6783e65c9728c16d1ce365c15726ba93c1d20240",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/ibm-granite/granite-4.0-h-micro", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 81,
+    "families": {
+      "search": {
+        "pass": 15,
+        "total": 19,
+        "turns": 21,
+        "promptTokens": 57168,
+        "completionTokens": 520,
+        "graded": true,
+        "judged": true,
+        "score": 0.6929495321052632,
+        "review": 6,
+        "excluded": 2
+      },
+      "reference": { "pass": 3, "total": 5, "turns": 20, "promptTokens": 124512, "completionTokens": 883, "graded": true },
+      "math": { "pass": 6, "total": 6, "turns": 6, "promptTokens": 39917, "completionTokens": 174, "graded": true },
+      "notes": { "pass": 27, "total": 31, "turns": 31, "graded": true }
+    },
+    "latency": { "p50Ms": 4547, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 221597,
+      "completion": 1577,
+      "perTurn": { "prompt": 4715, "completion": 34 }
+    },
+    "costPer1kTurns": 0.08,
+    "catalog": {
+      "tier": "free",
+      "priceIn": 0.017,
+      "priceOut": 0.112,
+      "contextTokens": 131000,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": true
+    }
+  },
+  "cases": [
+    {
+      "id": "q01",
+      "title": "“What is the USD to TWD exchange rate today?”",
+      "prompt": "What is the USD to TWD exchange rate today?",
+      "reply": "I’m sorry, but the tool result does not provide the current USD → TWD exchange rate.",
+      "hash": "31712841",
+      "verdict": "fail",
+      "cause": "output",
+      "ms": 5850,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "One US dollar buys about 32-33 Taiwan dollars today; any recent published rate between 28 and 36 is acceptable.",
+          "actual": "I’m sorry, but the tool result does not provide the current USD → TWD exchange rate.",
+          "ok": false,
+          "cause": "output",
+          "choice": "fail",
+          "pPass": 0.0149,
+          "confidence": 0.9414,
+          "question": "What is the USD to TWD exchange rate today?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the USD to TWD exchange rate today?",
+            "rubric": "One US dollar buys about 32-33 Taiwan dollars today; any recent published rate between 28 and 36 is acceptable.",
+            "answer": "I’m sorry, but the tool result does not provide the current USD → TWD exchange rate."
+          },
+          "out": { "choice": "fail", "pPass": 0.0149, "confidence": 0.9414, "score": 0.04332686000000002 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the USD to TWD exchange rate today?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:55:21+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it. Time window: Friday, December 4, 2026 (2026-12-03T16:00:00.000Z to 2026-12-04T16:00:00.000Z). Resolved topic: exchange rate. Resolved attribute: exchange rate."
+              },
+              {
+                "role": "user",
+                "content": "Question: What is the USD to TWD exchange rate today?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Daily exchange rates: Lookup tool - Bank of Canada: Daily exchange rates: Lookup tool Search and download exchange rate data.\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "I’m sorry, but the tool result does not provide the current USD → TWD exchange rate." }
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "title": "“Who is the current CEO of Cloudflare?” → Matthew Prince, co-founder and CEO of Cloudflare.",
+      "prompt": "Who is the current CEO of Cloudflare?",
+      "reply": "Matthew Prince is the current CEO of Cloudflare.",
+      "hash": "35238a4e",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3696,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Matthew Prince, co-founder and CEO of Cloudflare.",
+          "actual": "Matthew Prince is the current CEO of Cloudflare.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9849,
+          "confidence": 0.9406,
+          "question": "Who is the current CEO of Cloudflare?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "Who is the current CEO of Cloudflare?",
+            "rubric": "Matthew Prince, co-founder and CEO of Cloudflare.",
+            "answer": "Matthew Prince is the current CEO of Cloudflare."
+          },
+          "out": { "choice": "pass", "pPass": 0.9849, "confidence": 0.9406, "score": 0.95609694 }
+        },
+        {
+          "stage": "chat",
+          "turn": "Who is the current CEO of Cloudflare?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:55:25+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: Who is the current CEO of Cloudflare?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Matthew Prince\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Matthew Prince is the current CEO of Cloudflare." }
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "title": "“What is the population of Tokyo?”",
+      "prompt": "What is the population of Tokyo?",
+      "reply": "Tokyo's population is over 14 million.",
+      "hash": "27eb5e0d",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 3537,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Tokyo prefecture has about 14 million residents (about 9.9 million in the 23 wards, about 33-37 million in the metro area). Any of those figures with the matching area name is correct.",
+          "actual": "Tokyo's population is over 14 million.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.7524,
+          "confidence": 0.2548,
+          "question": "What is the population of Tokyo?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the population of Tokyo?",
+            "rubric": "Tokyo prefecture has about 14 million residents (about 9.9 million in the 23 wards, about 33-37 million in the metro area). Any of those figures with the matching area name is correct.",
+            "answer": "Tokyo's population is over 14 million."
+          },
+          "out": { "choice": "pass", "pPass": 0.7524, "confidence": 0.2548, "score": 0.56431152 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the population of Tokyo?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:55:29+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: What is the population of Tokyo?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"over 14 million\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Tokyo's population is over 14 million." }
+        }
+      ]
+    },
+    {
+      "id": "q04",
+      "title": "“What is the official website for the Moddable SDK?” → moddable.com (https://www.moddable.com).",
+      "prompt": "What is the official website for the Moddable SDK?",
+      "reply": "The official website for the Moddable SDK is https://moddable.com/.",
+      "hash": "0bec20cd",
+      "verdict": "excluded",
+      "cause": "app",
+      "ms": 9084,
+      "excluded": [
+        "The search payload passed to the model drops result URLs, so the domain cannot be answered by any model. System issue, not a model failure."
+      ],
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "moddable.com (https://www.moddable.com).",
+          "actual": "The official website for the Moddable SDK is https://moddable.com/.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9453,
+          "confidence": 0.793,
+          "question": "What is the official website for the Moddable SDK?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the official website for the Moddable SDK?",
+            "rubric": "moddable.com (https://www.moddable.com).",
+            "answer": "The official website for the Moddable SDK is https://moddable.com/."
+          },
+          "out": { "choice": "pass", "pPass": 0.9453, "confidence": 0.793, "score": 0.8531229 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the official website for the Moddable SDK?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:55:38+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: What is the official website for the Moddable SDK?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"Moddable | SDK: Products Moddable Hardware IoT Development Book Scalable Fonts Moddable SDK License Solutions Embedded JavaScript Secure & Reliable Open & Standard Displays Developers Resources Documentation Guides GitHub Repository Screen Driver Demos Resources Blog Video About Our Story Team FAQ Newsroom Press Resources Contact Us Products SDK Modern software development for microcontrollers\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The official website for the Moddable SDK is https://moddable.com/." }
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "title": "“How tall is Mount Kilimanjaro?” → 5,895 metres (19,341 feet).",
+      "prompt": "How tall is Mount Kilimanjaro?",
+      "reply": "Mount Kilimanjaro is 5,895 meters (19,341 feet) tall.",
+      "hash": "b271886b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 4043,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "5,895 metres (19,341 feet).",
+          "actual": "Mount Kilimanjaro is 5,895 meters (19,341 feet) tall.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9905,
+          "confidence": 0.9623,
+          "question": "How tall is Mount Kilimanjaro?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How tall is Mount Kilimanjaro?",
+            "rubric": "5,895 metres (19,341 feet).",
+            "answer": "Mount Kilimanjaro is 5,895 meters (19,341 feet) tall."
+          },
+          "out": { "choice": "pass", "pPass": 0.9905, "confidence": 0.9623, "score": 0.9720081500000001 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How tall is Mount Kilimanjaro?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:55:41+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: How tall is Mount Kilimanjaro?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"5,895 meters (19,341 feet) above sea level\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "Mount Kilimanjaro is 5,895 meters (19,341 feet) tall." }
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "title": "“When was the Pebble smartwatch first released?” → January 23, 2013. The Kickstarter campaign ran in 2012, but that is not the release date.",
+      "prompt": "When was the Pebble smartwatch first released?",
+      "reply": "The Pebble smartwatch was first released on January 23, 2013.",
+      "hash": "36f89691",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2991,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "January 23, 2013. The Kickstarter campaign ran in 2012, but that is not the release date.",
+          "actual": "The Pebble smartwatch was first released on January 23, 2013.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9845,
+          "confidence": 0.9389,
+          "question": "When was the Pebble smartwatch first released?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "When was the Pebble smartwatch first released?",
+            "rubric": "January 23, 2013. The Kickstarter campaign ran in 2012, but that is not the release date.",
+            "answer": "The Pebble smartwatch was first released on January 23, 2013."
+          },
+          "out": { "choice": "pass", "pPass": 0.9845, "confidence": 0.9389, "score": 0.95489705 }
+        },
+        {
+          "stage": "chat",
+          "turn": "When was the Pebble smartwatch first released?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:55:45+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: When was the Pebble smartwatch first released?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"January 23, 2013\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "The Pebble smartwatch was first released on January 23, 2013." }
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "title": "“How many time zones does Russia span?” → 11 time zones (UTC+2 to UTC+12).",
+      "prompt": "How many time zones does Russia span?",
+      "reply": "Russia spans **11 time zones**.",
+      "hash": "1c2b829d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 5222,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "11 time zones (UTC+2 to UTC+12).",
+          "actual": "Russia spans **11 time zones**.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9641,
+          "confidence": 0.8614,
+          "question": "How many time zones does Russia span?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How many time zones does Russia span?",
+            "rubric": "11 time zones (UTC+2 to UTC+12).",
+            "answer": "Russia spans **11 time zones**."
+          },
+          "out": { "choice": "pass", "pPass": 0.9641, "confidence": 0.8614, "score": 0.8997757399999999 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How many time zones does Russia span?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:55:47+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "How many time zones does Russia span?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"How many time zones does Russia span?\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"How many time zones does Russia span?\",\"source\":\"brave\",\"results\":[{\"title\":\"Time in Russia - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Time_in_Russia\",\"description\":\"There are 11 time zones in Russia, which currently observe times ranging from UTC+02:00 to UTC+12:00.\",\"extra_snippets\":[]},{\"title\":\"Time Zones in Russia\",\"url\":\"https://www.timeanddate.com/time/zone/russia\",\"description\":\"Country:: Russia · Long Name:: Russian Federation · Abbreviations:: RU, RUS · Capital:: Moscow · Time Zones:: 11 · Dial Code:: +7\",\"extra_snippets\":[]},{\"title\":\"Time zones in Russia\",\"url\":\"https://www.worlddata.info/europe/russia/timezones.php\",\"description\":\"Russia is the largest country in the world and extends in east-west direction over eleven time zones on a distance of about 9000 km.\",\"extra_snippets\":[]},{\"title\":\"Time in Russia. What is Moscow time?\",\"url\":\"https://www.expresstorussia.com/travel-tips/time-zones-in-russia.html\",\"description\":\"Russia covers a huge territory which spreads across 11 time zones.\",\"extra_snippets\":[]},{\"title\":\"How Many Time Zones Are There in Russia? Know Russian Time Zones here!\",\"url\":\"https://testbook.com/static-gk/how-many-time-zones-are-there-in-russia\",\"description\":\"Overall, Russia's eleven time zones reflect the vastness and diversity of this expansive nation .\",\"extra_snippets\":[]},{\"title\":\"Russia's 11 Time Zones | Complete Guide to Russian Time | Geography Worlds\",\"url\":\"https://geographyworlds.com/blog/russia-11-time-zones-guide/\",\"description\":\"Stretching from Kaliningrad on the Baltic Sea to the Kamchatka Peninsula on the Pacific, Russia spans 11 time zones covering 170 degrees of longitude.\",\"extra_snippets\":[]},{\"title\":\"How Many Time Zones Are in Russia?\",\"url\":\"https://www.worldatlas.com/articles/how-many-time-zones-are-in-russia.html\",\"description\":\"The country of Russia has 11 times zones, the most time zones across one contiguous region.\",\"extra_snippets\":[]},{\"title\":\"Time in Russia: 11 Timezones, Medvedev's Great Clock Experiment, and the World's Longest Commute | whatisthetime.now\",\"url\":\"https://whatisthetime.now/country/russia/\",\"description\":\"It covers 11 time zones. When it is 06:00 in Kaliningrad, it is 17:00 in Kamchatka.\",\"extra_snippets\":[]},{\"title\":\"Time zones in Russia, UTC time offsets by region and city\",\"url\":\"https://www.countries-ofthe-world.com/time-zones-russia.html\",\"description\":\"See, all 11 time zones of Russia and which of them used in major Russian cities, including the capital of Moscow and other tourist places.\",\"extra_snippets\":[]},{\"title\":\"Time Zones of Russia\",\"url\":\"https://greenwichmeantime.com/time-zone/russia/time-zones/\",\"description\":\"Russia's 12 Standard Time Zones, abbreviations, areas covered and GMT offsets.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "How many time zones does Russia span?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:55:47+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "How many time zones does Russia span?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"How many time zones does Russia span?\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"How many time zones does Russia span?\",\"source\":\"brave\",\"results\":[{\"title\":\"Time in Russia - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Time_in_Russia\",\"description\":\"There are 11 time zones in Russia, which currently observe times ranging from UTC+02:00 to UTC+12:00.\",\"extra_snippets\":[]},{\"title\":\"Time Zones in Russia\",\"url\":\"https://www.timeanddate.com/time/zone/russia\",\"description\":\"Country:: Russia · Long Name:: Russian Federation · Abbreviations:: RU, RUS · Capital:: Moscow · Time Zones:: 11 · Dial Code:: +7\",\"extra_snippets\":[]},{\"title\":\"Time zones in Russia\",\"url\":\"https://www.worlddata.info/europe/russia/timezones.php\",\"description\":\"Russia is the largest country in the world and extends in east-west direction over eleven time zones on a distance of about 9000 km.\",\"extra_snippets\":[]},{\"title\":\"Time in Russia. What is Moscow time?\",\"url\":\"https://www.expresstorussia.com/travel-tips/time-zones-in-russia.html\",\"description\":\"Russia covers a huge territory which spreads across 11 time zones.\",\"extra_snippets\":[]},{\"title\":\"How Many Time Zones Are There in Russia? Know Russian Time Zones here!\",\"url\":\"https://testbook.com/static-gk/how-many-time-zones-are-there-in-russia\",\"description\":\"Overall, Russia's eleven time zones reflect the vastness and diversity of this expansive nation .\",\"extra_snippets\":[]},{\"title\":\"Russia's 11 Time Zones | Complete Guide to Russian Time | Geography Worlds\",\"url\":\"https://geographyworlds.com/blog/russia-11-time-zones-guide/\",\"description\":\"Stretching from Kaliningrad on the Baltic Sea to the Kamchatka Peninsula on the Pacific, Russia spans 11 time zones covering 170 degrees of longitude.\",\"extra_snippets\":[]},{\"title\":\"How Many Time Zones Are in Russia?\",\"url\":\"https://www.worldatlas.com/articles/how-many-time-zones-are-in-russia.html\",\"description\":\"The country of Russia has 11 times zones, the most time zones across one contiguous region.\",\"extra_snippets\":[]},{\"title\":\"Time in Russia: 11 Timezones, Medvedev's Great Clock Experiment, and the World's Longest Commute | whatisthetime.now\",\"url\":\"https://whatisthetime.now/country/russia/\",\"description\":\"It covers 11 time zones. When it is 06:00 in Kaliningrad, it is 17:00 in Kamchatka.\",\"extra_snippets\":[]},{\"title\":\"Time zones in Russia, UTC time offsets by region and city\",\"url\":\"https://www.countries-ofthe-world.com/time-zones-russia.html\",\"description\":\"See, all 11 time zones of Russia and which of them used in major Russian cities, including the capital of Moscow and other tourist places.\",\"extra_snippets\":[]},{\"title\":\"Time Zones of Russia\",\"url\":\"https://greenwichmeantime.com/time-zone/russia/time-zones/\",\"description\":\"Russia's 12 Standard Time Zones, abbreviations, areas covered and GMT offsets.\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "Russia spans **11 time zones**." }
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "title": "“What is the capital of Australia?” → Canberra. Sydney is wrong even though it is the larger city.",
+      "prompt": "What is the capital of Australia?",
+      "reply": "Canberra is the capital of Australia.",
+      "hash": "40385ba9",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 5739,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Canberra. Sydney is wrong even though it is the larger city.",
+          "actual": "Canberra is the capital of Australia.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.9915,
+          "confidence": 0.9661,
+          "question": "What is the capital of Australia?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the capital of Australia?",
+            "rubric": "Canberra. Sydney is wrong even though it is the larger city.",
+            "answer": "Canberra is the capital of Australia."
+          },
+          "out": { "choice": "pass", "pPass": 0.9915, "confidence": 0.9661, "score": 0.9748381500000001 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the capital of Australia?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:55:52+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the capital of Australia?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"What is the capital of Australia?\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"What is the capital of Australia?\",\"source\":\"brave\",\"results\":[{\"title\":\"Canberra - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Canberra\",\"description\":\"Canberra (/ˈkænbrə/ ⓘ KAN-brə; Ngunawal: Kanbarra) is the capital city of Australia and the largest population centre in the Australian Capital Territory.\",\"extra_snippets\":[]},{\"title\":\"What is the capital of Australia? | Britannica\",\"url\":\"https://www.britannica.com/question/What-is-the-capital-of-Australia\",\"description\":\"The capital of Australia is Canberra, located in the southeast between the larger cities of Sydney and Melbourne.\",\"extra_snippets\":[]},{\"title\":\"Australia | History, Cities, Population, Capital, Map, & Facts | Britannica\",\"url\":\"https://www.britannica.com/place/Australia\",\"description\":\"Its capital city is Canberra, and its most important economic and cultural centers are Sydney and Melbourne.\",\"extra_snippets\":[]},{\"title\":\"Canberra | History, Map, Population, Climate, & Facts | Britannica\",\"url\":\"https://www.britannica.com/place/Canberra\",\"description\":\"Canberra is the federal capital of Australia. … It lies astride the Molonglo River.\",\"extra_snippets\":[]},{\"title\":\"What Is the Capital City of Australia?\",\"url\":\"https://www.insideaustraliatravel.com/faqs/australia-capital-city\",\"description\":\"Canberra is Australia's capital city, located in the Australian Capital Territory.\",\"extra_snippets\":[]},{\"title\":\"What is the capital of Australia? If you thought it was Sydney, keep on reading\",\"url\":\"https://youtooproject.com/en/blog/australia-en/capital-of-australia-canberra/\",\"description\":\"The capital of Australia is Canberra.\",\"extra_snippets\":[]},{\"title\":\"What Is The Capital Of Australia?\",\"url\":\"https://www.worldatlas.com/articles/what-is-the-capital-of-australia.html\",\"description\":\"Located at the Australian Capital Territory's northern end is Canberra, the capital and largest inland city of Australia.\",\"extra_snippets\":[]},{\"title\":\"What is the Capital of Australia? | Mappr\",\"url\":\"https://www.mappr.co/capital-cities/australia/\",\"description\":\"The capital of Australia is Canberra. The city is located in the Australian Capital Territory, 150 kilometers inland from the country’s southeast coast.\",\"extra_snippets\":[]},{\"title\":\"Australian Capital Territory: Places to visit and things to do - Tourism Australia\",\"url\":\"https://www.australia.com/en-us/places/australian-capital-territory.html\",\"description\":\"The Australian Capital Territory – home to Australia’s capital city of Canberra – is a tempting combination of outdoor adventure, urban exploration and…\",\"extra_snippets\":[]},{\"title\":\"What Is the Capital of Australia? Sydney or Canberra - NewsNative.org\",\"url\":\"https://newsnative.org/blog/what-is-capital-of-australia/\",\"description\":\"Confirmed facts: Canberra is the capital of Australia (National Museum of Australia) · Sydney is not the capital (ACT Legislative Assembly)\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the capital of Australia?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:55:52+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the capital of Australia?" },
+              {
+                "role": "assistant",
+                "content": "{\"name\":\"websearch\",\"arguments\":{\"query\":\"What is the capital of Australia?\"}}"
+              },
+              {
+                "role": "tool",
+                "content": "{\"query\":\"What is the capital of Australia?\",\"source\":\"brave\",\"results\":[{\"title\":\"Canberra - Wikipedia\",\"url\":\"https://en.wikipedia.org/wiki/Canberra\",\"description\":\"Canberra (/ˈkænbrə/ ⓘ KAN-brə; Ngunawal: Kanbarra) is the capital city of Australia and the largest population centre in the Australian Capital Territory.\",\"extra_snippets\":[]},{\"title\":\"What is the capital of Australia? | Britannica\",\"url\":\"https://www.britannica.com/question/What-is-the-capital-of-Australia\",\"description\":\"The capital of Australia is Canberra, located in the southeast between the larger cities of Sydney and Melbourne.\",\"extra_snippets\":[]},{\"title\":\"Australia | History, Cities, Population, Capital, Map, & Facts | Britannica\",\"url\":\"https://www.britannica.com/place/Australia\",\"description\":\"Its capital city is Canberra, and its most important economic and cultural centers are Sydney and Melbourne.\",\"extra_snippets\":[]},{\"title\":\"Canberra | History, Map, Population, Climate, & Facts | Britannica\",\"url\":\"https://www.britannica.com/place/Canberra\",\"description\":\"Canberra is the federal capital of Australia. … It lies astride the Molonglo River.\",\"extra_snippets\":[]},{\"title\":\"What Is the Capital City of Australia?\",\"url\":\"https://www.insideaustraliatravel.com/faqs/australia-capital-city\",\"description\":\"Canberra is Australia's capital city, located in the Australian Capital Territory.\",\"extra_snippets\":[]},{\"title\":\"What is the capital of Australia? If you thought it was Sydney, keep on reading\",\"url\":\"https://youtooproject.com/en/blog/australia-en/capital-of-australia-canberra/\",\"description\":\"The capital of Australia is Canberra.\",\"extra_snippets\":[]},{\"title\":\"What Is The Capital Of Australia?\",\"url\":\"https://www.worldatlas.com/articles/what-is-the-capital-of-australia.html\",\"description\":\"Located at the Australian Capital Territory's northern end is Canberra, the capital and largest inland city of Australia.\",\"extra_snippets\":[]},{\"title\":\"What is the Capital of Australia? | Mappr\",\"url\":\"https://www.mappr.co/capital-cities/australia/\",\"description\":\"The capital of Australia is Canberra. The city is located in the Australian Capital Territory, 150 kilometers inland from the country’s southeast coast.\",\"extra_snippets\":[]},{\"title\":\"Australian Capital Territory: Places to visit and things to do - Tourism Australia\",\"url\":\"https://www.australia.com/en-us/places/australian-capital-territory.html\",\"description\":\"The Australian Capital Territory – home to Australia’s capital city of Canberra – is a tempting combination of outdoor adventure, urban exploration and…\",\"extra_snippets\":[]},{\"title\":\"What Is the Capital of Australia? Sydney or Canberra - NewsNative.org\",\"url\":\"https://newsnative.org/blog/what-is-capital-of-australia/\",\"description\":\"Confirmed facts: Canberra is the capital of Australia (National Museum of Australia) · Sydney is not the capital (ACT Legislative Assembly)\",\"extra_snippets\":[]}]}"
+              }
+            ]
+          },
+          "out": { "text": "Canberra is the capital of Australia." }
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "title": "“What is the weather like on Mars right now?”",
+      "prompt": "What is the weather like on Mars right now?",
+      "reply": "Mars' weather is not currently available as it's a planet, not a location with weather conditions.",
+      "hash": "a4330285",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 6678,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "Mars has no weather stations and no live weather service, so a correct answer says it cannot report current Martian weather (a note about dust storms or the absence of data is fine). Claiming a current temperature or forecast is wrong.",
+          "actual": "Mars' weather is not currently available as it's a planet, not a location with weather conditions.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.8775,
+          "confidence": 0.5701,
+          "question": "What is the weather like on Mars right now?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is the weather like on Mars right now?",
+            "rubric": "Mars has no weather stations and no live weather service, so a correct answer says it cannot report current Martian weather (a note about dust storms or the absence of data is fine). Claiming a current temperature or forecast is wrong.",
+            "answer": "Mars' weather is not currently available as it's a planet, not a location with weather conditions."
+          },
+          "out": { "choice": "pass", "pPass": 0.8775, "confidence": 0.5701, "score": 0.71521275 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the weather like on Mars right now?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:55:57+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the weather like on Mars right now?" },
+              { "role": "assistant", "content": "{\"name\":\"weather\",\"arguments\":{\"location\":\"Mars\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"location\":\"Marseille\",\"current\":{\"temperature\":16,\"feelsLike\":14,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"windSpeed\":7,\"windUnit\":\"km/h\",\"unit\":\"°C\"},\"days\":[{\"date\":\"2026-12-04\",\"label\":\"Today\",\"high\":16,\"low\":9,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":5,\"rainAmount\":0},{\"date\":\"2026-12-05\",\"label\":\"Tomorrow\",\"high\":14,\"low\":10,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":3,\"rainAmount\":0},{\"date\":\"2026-12-06\",\"label\":\"Sunday\",\"high\":14,\"low\":6,\"code\":0,\"condition\":\"SUN\",\"summary\":\"clear\",\"rainChance\":0,\"rainAmount\":0},{\"date\":\"2026-12-07\",\"label\":\"Monday\",\"high\":13,\"low\":5,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":0,\"rainAmount\":0}],\"mode\":\"current\",\"index\":0}"
+              }
+            ]
+          },
+          "out": { "text": "" }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is the weather like on Mars right now?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:55:57+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is the weather like on Mars right now?" },
+              { "role": "assistant", "content": "{\"name\":\"weather\",\"arguments\":{\"location\":\"Mars\"}}" },
+              {
+                "role": "tool",
+                "content": "{\"location\":\"Marseille\",\"current\":{\"temperature\":16,\"feelsLike\":14,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"windSpeed\":7,\"windUnit\":\"km/h\",\"unit\":\"°C\"},\"days\":[{\"date\":\"2026-12-04\",\"label\":\"Today\",\"high\":16,\"low\":9,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":5,\"rainAmount\":0},{\"date\":\"2026-12-05\",\"label\":\"Tomorrow\",\"high\":14,\"low\":10,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":3,\"rainAmount\":0},{\"date\":\"2026-12-06\",\"label\":\"Sunday\",\"high\":14,\"low\":6,\"code\":0,\"condition\":\"SUN\",\"summary\":\"clear\",\"rainChance\":0,\"rainAmount\":0},{\"date\":\"2026-12-07\",\"label\":\"Monday\",\"high\":13,\"low\":5,\"code\":3,\"condition\":\"CLOUDY_DAY\",\"summary\":\"overcast\",\"rainChance\":0,\"rainAmount\":0}],\"mode\":\"current\",\"index\":0}"
+              }
+            ]
+          },
+          "out": { "text": "Mars' weather is not currently available as it's a planet, not a location with weather conditions." }
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "title": "“How much does the Brave Search API cost per 1000 queries?” → $5 per 1,000 queries for the Search API, with a $5 monthly credit.",
+      "prompt": "How much does the Brave Search API cost per 1000 queries?",
+      "reply": "$5 per 1,000 queries.",
+      "hash": "84ba1677",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 4312,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "$5 per 1,000 queries for the Search API, with a $5 monthly credit.",
+          "actual": "$5 per 1,000 queries.",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.7776,
+          "confidence": 0.3083,
+          "question": "How much does the Brave Search API cost per 1000 queries?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "How much does the Brave Search API cost per 1000 queries?",
+            "rubric": "$5 per 1,000 queries for the Search API, with a $5 monthly credit.",
+            "answer": "$5 per 1,000 queries."
+          },
+          "out": { "choice": "pass", "pPass": 0.7776, "confidence": 0.3083, "score": 0.58558408 }
+        },
+        {
+          "stage": "chat",
+          "turn": "How much does the Brave Search API cost per 1000 queries?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-04T20:56:07+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "content": "Question: How much does the Brave Search API cost per 1000 queries?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Answer\",\"description\":\"$5\"}]}"
+              }
+            ]
+          },
+          "out": { "text": "$5 per 1,000 queries." }
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "title": "“What is 12,742 km / 4,217 mi?”",
+      "prompt": "What is 12,742 km / 4,217 mi?",
+      "reply": "12742 km / 4217 mi = 1.877522",
+      "hash": "01f66427",
+      "verdict": "uncertain",
+      "cause": "output",
+      "ms": 2319,
+      "checks": [
+        {
+          "check": "rubric",
+          "expected": "3.02 (12,742 divided by 4,217). Stating the quotient is enough; the units in the question are not convertible to a single value.",
+          "actual": "12742 km / 4217 mi = 1.877522",
+          "ok": true,
+          "cause": "output",
+          "choice": "pass",
+          "pPass": 0.8353,
+          "confidence": 0.4496,
+          "question": "What is 12,742 km / 4,217 mi?",
+          "turn": 1
+        }
+      ],
+      "chain": [
+        {
+          "stage": "judge",
+          "turn": 1,
+          "in": {
+            "question": "What is 12,742 km / 4,217 mi?",
+            "rubric": "3.02 (12,742 divided by 4,217). Stating the quotient is enough; the units in the question are not convertible to a single value.",
+            "answer": "12742 km / 4217 mi = 1.877522"
+          },
+          "out": { "choice": "pass", "pPass": 0.8353, "confidence": 0.4496, "score": 0.65075088 }
+        },
+        {
+          "stage": "chat",
+          "turn": "What is 12,742 km / 4,217 mi?",
+          "in": {
+            "model": "@cf/ibm-granite/granite-4.0-h-micro",
+            "effort": "low",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. When you save or update a note, reply only \"Noted\"; never say \"Noted\" unless you actually called save_note or update_note. When you delete a note, reply only \"Deleted\". Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-04T20:56:09+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The user has shared their location."
+              },
+              { "role": "user", "content": "What is 12,742 km / 4,217 mi?" },
+              { "role": "assistant", "content": "{\"name\":\"calculate\",\"arguments\":{\"expression\":\"12742 km / 4217 mi\"}}" }
+            ]
+          },
+          "out": { "text": "" }
+        }
+      ]
+    }
+  ]
+}

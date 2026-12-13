@@ -1,0 +1,1045 @@
+{
+  "eval": "routing",
+  "command": "npm run eval -- routing",
+  "startedAt": "2026-12-13T12:28:36.767Z",
+  "finishedAt": "2026-12-13T12:28:39.893Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2" },
+  "cases": [
+    {
+      "id": "p1",
+      "title": "“Is that taller than Denali?” after “How tall is Mount Kilimanjaro?”",
+      "prompt": "Is that taller than Denali?",
+      "reply": "",
+      "hash": "3fcb3ad5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 545,
+      "checks": [],
+      "fixture": {
+        "promptSource": "tools/eval/cases/pairs.mjs",
+        "prior": "User: How tall is Mount Kilimanjaro?\nAssistant: Kilimanjaro is 5,895 metres (19,341 feet) tall.",
+        "priorAnswer": "Kilimanjaro is 5,895 metres (19,341 feet) tall.",
+        "note": "the prior exchange is the curated turn-1 answer (expect1), not a live turn-1 run"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: How tall is Mount Kilimanjaro?\nAssistant: Kilimanjaro is 5,895 metres (19,341 feet) tall.\n\nCurrent local time: 2026-12-13T20:28:36+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: Is that taller than Denali?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0028,
+                  "set_timer": 0.0025,
+                  "set_alarm": 0.0022,
+                  "get_timers": 0.0025,
+                  "get_alarms": 0.0023,
+                  "cancel_timer": 0.0031,
+                  "cancel_alarm": 0.0025,
+                  "find_phone": 0.0038,
+                  "send_message": 0.0029,
+                  "set_reminder": 0.0023,
+                  "get_agenda": 0.0033,
+                  "delete_reminder": 0.0027,
+                  "save_note": 0.0028,
+                  "update_note": 0.0029,
+                  "get_notes": 0.0029,
+                  "delete_note": 0.0039,
+                  "undo_note_change": 0.0027,
+                  "weather": 0.003,
+                  "websearch": 0.8144,
+                  "location": 0.0026,
+                  "chat": 0.1286,
+                  "multi": 0.0033
+                },
+                "confidence": 0.6647
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.2911 },
+              "uses_prior": { "type": "noul", "noul": 0.9881 },
+              "needs_resolution": { "type": "noul", "noul": 0.8786 },
+              "needs_context": { "type": "noul", "noul": 0.9576 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.003, "value": 0.7389, "news": 0.0048, "other": 0.2533 },
+                "confidence": 0.4802
+              },
+              "polar": { "type": "noul", "noul": 0.8662 }
+            }
+          },
+          "ms": 543,
+          "attempts": 1
+        },
+        {
+          "stage": "router",
+          "label": "decide",
+          "in": {
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          },
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.8144,
+            "margin": 0.6858,
+            "lead": 0.8105,
+            "tool": "websearch",
+            "probabilities": {
+              "time": 0.0028,
+              "set_timer": 0.0025,
+              "set_alarm": 0.0022,
+              "get_timers": 0.0025,
+              "get_alarms": 0.0023,
+              "cancel_timer": 0.0031,
+              "cancel_alarm": 0.0025,
+              "find_phone": 0.0038,
+              "send_message": 0.0029,
+              "set_reminder": 0.0023,
+              "get_agenda": 0.0033,
+              "delete_reminder": 0.0027,
+              "save_note": 0.0028,
+              "update_note": 0.0029,
+              "get_notes": 0.0029,
+              "delete_note": 0.0039,
+              "undo_note_change": 0.0027,
+              "weather": 0.003,
+              "websearch": 0.8144,
+              "location": 0.0026,
+              "chat": 0.1286,
+              "multi": 0.0033
+            },
+            "confidence": 0.6647,
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "needed": true,
+            "needsResolution": true,
+            "needsContext": true,
+            "targetKind": "value",
+            "polar": true,
+            "via": "clef"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "“How much smaller is Osaka?” after “What is the population of Tokyo?”",
+      "prompt": "How much smaller is Osaka?",
+      "reply": "",
+      "hash": "d75a2186",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 540,
+      "checks": [],
+      "fixture": {
+        "promptSource": "tools/eval/cases/pairs.mjs",
+        "prior": "User: What is the population of Tokyo?\nAssistant: Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.",
+        "priorAnswer": "Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.",
+        "note": "the prior exchange is the curated turn-1 answer (expect1), not a live turn-1 run"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: What is the population of Tokyo?\nAssistant: Tokyo has about 14 million residents in the city proper (about 37 million in the metro area); a figure in the 9-15 million or 33-37 million range with the matching area is correct.\n\nCurrent local time: 2026-12-13T20:28:37+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: How much smaller is Osaka?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0021,
+                  "set_timer": 0.0015,
+                  "set_alarm": 0.0015,
+                  "get_timers": 0.002,
+                  "get_alarms": 0.002,
+                  "cancel_timer": 0.0015,
+                  "cancel_alarm": 0.0017,
+                  "find_phone": 0.002,
+                  "send_message": 0.0019,
+                  "set_reminder": 0.0018,
+                  "get_agenda": 0.002,
+                  "delete_reminder": 0.0015,
+                  "save_note": 0.0019,
+                  "update_note": 0.0018,
+                  "get_notes": 0.0021,
+                  "delete_note": 0.0022,
+                  "undo_note_change": 0.0018,
+                  "weather": 0.0021,
+                  "websearch": 0.8518,
+                  "location": 0.0018,
+                  "chat": 0.1106,
+                  "multi": 0.0024
+                },
+                "confidence": 0.7253
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0483 },
+              "uses_prior": { "type": "noul", "noul": 0.9525 },
+              "needs_resolution": { "type": "noul", "noul": 0.3027 },
+              "needs_context": { "type": "noul", "noul": 0.8185 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0018, "value": 0.9198, "news": 0.0036, "other": 0.0748 },
+                "confidence": 0.8021
+              },
+              "polar": { "type": "noul", "noul": 0.0108 }
+            }
+          },
+          "ms": 539,
+          "attempts": 1
+        },
+        {
+          "stage": "router",
+          "label": "decide",
+          "in": {
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          },
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.8518,
+            "margin": 0.7412,
+            "lead": 0.8496,
+            "tool": "websearch",
+            "probabilities": {
+              "time": 0.0021,
+              "set_timer": 0.0015,
+              "set_alarm": 0.0015,
+              "get_timers": 0.002,
+              "get_alarms": 0.002,
+              "cancel_timer": 0.0015,
+              "cancel_alarm": 0.0017,
+              "find_phone": 0.002,
+              "send_message": 0.0019,
+              "set_reminder": 0.0018,
+              "get_agenda": 0.002,
+              "delete_reminder": 0.0015,
+              "save_note": 0.0019,
+              "update_note": 0.0018,
+              "get_notes": 0.0021,
+              "delete_note": 0.0022,
+              "undo_note_change": 0.0018,
+              "weather": 0.0021,
+              "websearch": 0.8518,
+              "location": 0.0018,
+              "chat": 0.1106,
+              "multi": 0.0024
+            },
+            "confidence": 0.7253,
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "needed": true,
+            "needsResolution": false,
+            "needsContext": true,
+            "targetKind": "value",
+            "polar": false,
+            "via": "clef"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "“When did he co-found it?” after “Who is the current CEO of Cloudflare?”",
+      "prompt": "When did he co-found it?",
+      "reply": "",
+      "hash": "d9fd7e1a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 399,
+      "checks": [],
+      "fixture": {
+        "promptSource": "tools/eval/cases/pairs.mjs",
+        "prior": "User: Who is the current CEO of Cloudflare?\nAssistant: Matthew Prince.",
+        "priorAnswer": "Matthew Prince.",
+        "note": "the prior exchange is the curated turn-1 answer (expect1), not a live turn-1 run"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: Who is the current CEO of Cloudflare?\nAssistant: Matthew Prince.\n\nCurrent local time: 2026-12-13T20:28:37+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: When did he co-found it?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0027,
+                  "set_timer": 0.0013,
+                  "set_alarm": 0.0014,
+                  "get_timers": 0.0019,
+                  "get_alarms": 0.0014,
+                  "cancel_timer": 0.0015,
+                  "cancel_alarm": 0.0013,
+                  "find_phone": 0.0018,
+                  "send_message": 0.0015,
+                  "set_reminder": 0.0016,
+                  "get_agenda": 0.0024,
+                  "delete_reminder": 0.0013,
+                  "save_note": 0.0015,
+                  "update_note": 0.0017,
+                  "get_notes": 0.0016,
+                  "delete_note": 0.0018,
+                  "undo_note_change": 0.0015,
+                  "weather": 0.002,
+                  "websearch": 0.9488,
+                  "location": 0.0015,
+                  "chat": 0.0177,
+                  "multi": 0.0018
+                },
+                "confidence": 0.8958
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0119 },
+              "uses_prior": { "type": "noul", "noul": 0.9831 },
+              "needs_resolution": { "type": "noul", "noul": 0.6755 },
+              "needs_context": { "type": "noul", "noul": 0.9183 },
+              "target": {
+                "type": "choice",
+                "choice": "time",
+                "probabilities": { "time": 0.7508, "value": 0.2109, "news": 0.0063, "other": 0.032 },
+                "confidence": 0.4789
+              },
+              "polar": { "type": "noul", "noul": 0.0097 }
+            }
+          },
+          "ms": 399,
+          "attempts": 1
+        },
+        {
+          "stage": "router",
+          "label": "decide",
+          "in": {
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          },
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9488,
+            "margin": 0.9310999999999999,
+            "lead": 0.9460999999999999,
+            "tool": "websearch",
+            "probabilities": {
+              "time": 0.0027,
+              "set_timer": 0.0013,
+              "set_alarm": 0.0014,
+              "get_timers": 0.0019,
+              "get_alarms": 0.0014,
+              "cancel_timer": 0.0015,
+              "cancel_alarm": 0.0013,
+              "find_phone": 0.0018,
+              "send_message": 0.0015,
+              "set_reminder": 0.0016,
+              "get_agenda": 0.0024,
+              "delete_reminder": 0.0013,
+              "save_note": 0.0015,
+              "update_note": 0.0017,
+              "get_notes": 0.0016,
+              "delete_note": 0.0018,
+              "undo_note_change": 0.0015,
+              "weather": 0.002,
+              "websearch": 0.9488,
+              "location": 0.0015,
+              "chat": 0.0177,
+              "multi": 0.0018
+            },
+            "confidence": 0.8958,
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "needed": true,
+            "needsResolution": true,
+            "needsContext": true,
+            "targetKind": "time",
+            "polar": false,
+            "via": "clef"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "“What eventually happened to the company?” after “When was the Pebble smartwatch first released?”",
+      "prompt": "What eventually happened to the company?",
+      "reply": "",
+      "hash": "405043ff",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 512,
+      "checks": [],
+      "fixture": {
+        "promptSource": "tools/eval/cases/pairs.mjs",
+        "prior": "User: When was the Pebble smartwatch first released?\nAssistant: January 23, 2013.",
+        "priorAnswer": "January 23, 2013.",
+        "note": "the prior exchange is the curated turn-1 answer (expect1), not a live turn-1 run"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: When was the Pebble smartwatch first released?\nAssistant: January 23, 2013.\n\nCurrent local time: 2026-12-13T20:28:38+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: What eventually happened to the company?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0011,
+                  "set_timer": 0.0008,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.001,
+                  "get_alarms": 0.0011,
+                  "cancel_timer": 0.0009,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0011,
+                  "send_message": 0.0011,
+                  "set_reminder": 0.0009,
+                  "get_agenda": 0.0016,
+                  "delete_reminder": 0.0008,
+                  "save_note": 0.0009,
+                  "update_note": 0.0012,
+                  "get_notes": 0.001,
+                  "delete_note": 0.001,
+                  "undo_note_change": 0.0009,
+                  "weather": 0.0013,
+                  "websearch": 0.9079,
+                  "location": 0.001,
+                  "chat": 0.0717,
+                  "multi": 0.0011
+                },
+                "confidence": 0.8213
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.2642 },
+              "uses_prior": { "type": "noul", "noul": 0.9793 },
+              "needs_resolution": { "type": "noul", "noul": 0.8102 },
+              "needs_context": { "type": "noul", "noul": 0.9504 },
+              "target": {
+                "type": "choice",
+                "choice": "news",
+                "probabilities": { "time": 0.0471, "value": 0.1962, "news": 0.3799, "other": 0.3768 },
+                "confidence": 0.1027
+              },
+              "polar": { "type": "noul", "noul": 0.0137 }
+            }
+          },
+          "ms": 512,
+          "attempts": 1
+        },
+        {
+          "stage": "router",
+          "label": "decide",
+          "in": {
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          },
+          "out": {
+            "kind": "tool",
+            "reason": "confident",
+            "topProbability": 0.9079,
+            "margin": 0.8362,
+            "lead": 0.9063,
+            "tool": "websearch",
+            "probabilities": {
+              "time": 0.0011,
+              "set_timer": 0.0008,
+              "set_alarm": 0.0007,
+              "get_timers": 0.001,
+              "get_alarms": 0.0011,
+              "cancel_timer": 0.0009,
+              "cancel_alarm": 0.0009,
+              "find_phone": 0.0011,
+              "send_message": 0.0011,
+              "set_reminder": 0.0009,
+              "get_agenda": 0.0016,
+              "delete_reminder": 0.0008,
+              "save_note": 0.0009,
+              "update_note": 0.0012,
+              "get_notes": 0.001,
+              "delete_note": 0.001,
+              "undo_note_change": 0.0009,
+              "weather": 0.0013,
+              "websearch": 0.9079,
+              "location": 0.001,
+              "chat": 0.0717,
+              "multi": 0.0011
+            },
+            "confidence": 0.8213,
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "needed": true,
+            "needsResolution": true,
+            "needsContext": true,
+            "targetKind": "news",
+            "polar": false,
+            "via": "clef"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "“How long had it stood?” after “When did the Berlin Wall fall?”",
+      "prompt": "How long had it stood?",
+      "reply": "",
+      "hash": "0e5aa33f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 309,
+      "checks": [],
+      "fixture": {
+        "promptSource": "tools/eval/cases/pairs.mjs",
+        "prior": "User: When did the Berlin Wall fall?\nAssistant: 9 November 1989.",
+        "priorAnswer": "9 November 1989.",
+        "note": "the prior exchange is the curated turn-1 answer (expect1), not a live turn-1 run"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Previous conversation:\nUser: When did the Berlin Wall fall?\nAssistant: 9 November 1989.\n\nCurrent local time: 2026-12-13T20:28:38+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: How long had it stood?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.003,
+                  "set_timer": 0.0024,
+                  "set_alarm": 0.0023,
+                  "get_timers": 0.002,
+                  "get_alarms": 0.0017,
+                  "cancel_timer": 0.0027,
+                  "cancel_alarm": 0.0016,
+                  "find_phone": 0.0041,
+                  "send_message": 0.0036,
+                  "set_reminder": 0.0018,
+                  "get_agenda": 0.003,
+                  "delete_reminder": 0.0022,
+                  "save_note": 0.0027,
+                  "update_note": 0.0037,
+                  "get_notes": 0.0027,
+                  "delete_note": 0.0045,
+                  "undo_note_change": 0.002,
+                  "weather": 0.0032,
+                  "websearch": 0.1064,
+                  "location": 0.003,
+                  "chat": 0.8393,
+                  "multi": 0.0021
+                },
+                "confidence": 0.7023
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0377 },
+              "uses_prior": { "type": "noul", "noul": 0.9868 },
+              "needs_resolution": { "type": "noul", "noul": 0.7843 },
+              "needs_context": { "type": "noul", "noul": 0.9429 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0227, "value": 0.88, "news": 0.0026, "other": 0.0947 },
+                "confidence": 0.7118
+              },
+              "polar": { "type": "noul", "noul": 0.0129 }
+            }
+          },
+          "ms": 309,
+          "attempts": 1
+        },
+        {
+          "stage": "router",
+          "label": "decide",
+          "in": {
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          },
+          "out": {
+            "kind": "chat",
+            "reason": "model-choice",
+            "tool": "chat",
+            "probabilities": {
+              "time": 0.003,
+              "set_timer": 0.0024,
+              "set_alarm": 0.0023,
+              "get_timers": 0.002,
+              "get_alarms": 0.0017,
+              "cancel_timer": 0.0027,
+              "cancel_alarm": 0.0016,
+              "find_phone": 0.0041,
+              "send_message": 0.0036,
+              "set_reminder": 0.0018,
+              "get_agenda": 0.003,
+              "delete_reminder": 0.0022,
+              "save_note": 0.0027,
+              "update_note": 0.0037,
+              "get_notes": 0.0027,
+              "delete_note": 0.0045,
+              "undo_note_change": 0.002,
+              "weather": 0.0032,
+              "websearch": 0.1064,
+              "location": 0.003,
+              "chat": 0.8393,
+              "multi": 0.0021
+            },
+            "confidence": 0.7023,
+            "needsSynthesis": false,
+            "usesPrior": true,
+            "needed": true,
+            "needsResolution": true,
+            "needsContext": true,
+            "targetKind": "value",
+            "polar": false,
+            "via": "clef"
+          }
+        }
+      ]
+    },
+    {
+      "id": "multi-timer-weather",
+      "title": "“Set a timer for 10 minutes and tell me the weather in Paris.” → multi: set_timer + weather",
+      "prompt": "Set a timer for 10 minutes and tell me the weather in Paris.",
+      "reply": "",
+      "hash": "c938d9e8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 477,
+      "checks": [
+        { "check": "expectKind", "expected": "multi", "actual": "multi", "ok": true }
+      ],
+      "fixture": { "promptSource": "tools/eval/cases/multi.mjs", "prior": null, "priorAnswer": null, "note": "no prior exchange" },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:28:39+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: Set a timer for 10 minutes and tell me the weather in Paris.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "multi",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0032,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0004,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0004,
+                  "update_note": 0.0004,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0075,
+                  "websearch": 0.0006,
+                  "location": 0.0005,
+                  "chat": 0.0011,
+                  "multi": 0.9803
+                },
+                "confidence": 0.9592
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0066 },
+              "uses_prior": { "type": "noul", "noul": 0.0033 },
+              "needs_resolution": { "type": "noul", "noul": 0.0081 },
+              "needs_context": { "type": "noul", "noul": 0.0046 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0269, "value": 0.5536, "news": 0.0375, "other": 0.382 },
+                "confidence": 0.2727
+              },
+              "polar": { "type": "noul", "noul": 0.006 }
+            }
+          },
+          "ms": 476,
+          "attempts": 1
+        },
+        {
+          "stage": "router",
+          "label": "decide",
+          "in": {
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          },
+          "out": {
+            "kind": "multi",
+            "reason": "model-choice",
+            "tool": "multi",
+            "probabilities": {
+              "time": 0.0005,
+              "set_timer": 0.0032,
+              "set_alarm": 0.0004,
+              "get_timers": 0.0005,
+              "get_alarms": 0.0005,
+              "cancel_timer": 0.0005,
+              "cancel_alarm": 0.0004,
+              "find_phone": 0.0004,
+              "send_message": 0.0004,
+              "set_reminder": 0.0004,
+              "get_agenda": 0.0005,
+              "delete_reminder": 0.0003,
+              "save_note": 0.0004,
+              "update_note": 0.0004,
+              "get_notes": 0.0004,
+              "delete_note": 0.0004,
+              "undo_note_change": 0.0004,
+              "weather": 0.0075,
+              "websearch": 0.0006,
+              "location": 0.0005,
+              "chat": 0.0011,
+              "multi": 0.9803
+            },
+            "confidence": 0.9592,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "value",
+            "polar": false,
+            "via": "clef"
+          }
+        }
+      ]
+    },
+    {
+      "id": "multi-note-timer",
+      "title": "“Add milk to my grocery list and set a timer for 10 minutes.” → multi: update_note + set_timer",
+      "prompt": "Add milk to my grocery list and set a timer for 10 minutes.",
+      "reply": "",
+      "hash": "8a8c5681",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 339,
+      "checks": [
+        { "check": "expectKind", "expected": "multi", "actual": "multi", "ok": true }
+      ],
+      "fixture": { "promptSource": "tools/eval/cases/multi.mjs", "prior": null, "priorAnswer": null, "note": "no prior exchange" },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "router",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:28:39+08:00\nPreferred units: not specified\nLocation available: no\n\nUser: Add milk to my grocery list and set a timer for 10 minutes.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "multi",
+                "probabilities": {
+                  "time": 0.0003,
+                  "set_timer": 0.0017,
+                  "set_alarm": 0.0002,
+                  "get_timers": 0.0003,
+                  "get_alarms": 0.0003,
+                  "cancel_timer": 0.0003,
+                  "cancel_alarm": 0.0003,
+                  "find_phone": 0.0003,
+                  "send_message": 0.0003,
+                  "set_reminder": 0.0003,
+                  "get_agenda": 0.0003,
+                  "delete_reminder": 0.0002,
+                  "save_note": 0.0053,
+                  "update_note": 0.3545,
+                  "get_notes": 0.0005,
+                  "delete_note": 0.0003,
+                  "undo_note_change": 0.0002,
+                  "weather": 0.0004,
+                  "websearch": 0.0003,
+                  "location": 0.0003,
+                  "chat": 0.0004,
+                  "multi": 0.633
+                },
+                "confidence": 0.5039
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0084 },
+              "uses_prior": { "type": "noul", "noul": 0.0076 },
+              "needs_resolution": { "type": "noul", "noul": 0.0224 },
+              "needs_context": { "type": "noul", "noul": 0.0078 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0566, "value": 0.0501, "news": 0.0105, "other": 0.8828 },
+                "confidence": 0.7136
+              },
+              "polar": { "type": "noul", "noul": 0.0042 }
+            }
+          },
+          "ms": 338,
+          "attempts": 1
+        },
+        {
+          "stage": "router",
+          "label": "decide",
+          "in": {
+            "criteria": [
+              "time",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "chat",
+              "multi"
+            ]
+          },
+          "out": {
+            "kind": "multi",
+            "reason": "model-choice",
+            "tool": "multi",
+            "probabilities": {
+              "time": 0.0003,
+              "set_timer": 0.0017,
+              "set_alarm": 0.0002,
+              "get_timers": 0.0003,
+              "get_alarms": 0.0003,
+              "cancel_timer": 0.0003,
+              "cancel_alarm": 0.0003,
+              "find_phone": 0.0003,
+              "send_message": 0.0003,
+              "set_reminder": 0.0003,
+              "get_agenda": 0.0003,
+              "delete_reminder": 0.0002,
+              "save_note": 0.0053,
+              "update_note": 0.3545,
+              "get_notes": 0.0005,
+              "delete_note": 0.0003,
+              "undo_note_change": 0.0002,
+              "weather": 0.0004,
+              "websearch": 0.0003,
+              "location": 0.0003,
+              "chat": 0.0004,
+              "multi": 0.633
+            },
+            "confidence": 0.5039,
+            "needsSynthesis": false,
+            "usesPrior": false,
+            "needed": false,
+            "needsResolution": false,
+            "needsContext": false,
+            "targetKind": "other",
+            "polar": false,
+            "via": "clef"
+          }
+        }
+      ]
+    }
+  ]
+}

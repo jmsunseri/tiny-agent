@@ -7,29 +7,31 @@
  * schedule page must yield a future event, and a snippet fallback must never
  * answer "next" with a date that has already passed.
  *
+ * Writes docs/eval/results/events.json.
+ *
  * Usage:
- *   npm run eval:events
- *   npm run eval:events -- --only=ev-saints-next,ev-pearl-jam
- *   npm run eval:events -- --dry
- *   npm run eval:events -- --strict
- *   npm run eval:events -- --config=<path>
+ *   npm run eval -- events
+ *   npm run eval -- events --only=ev-saints-next,ev-pearl-jam   # check only, writes nothing
+ *   npm run eval -- events --dry
+ *   npm run eval -- events --config=<path>
+ *   npm run eval -- events --eval=<id>                          # write results/<id>.json
  */
 
-import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
-import { argValue, clayFromCreds, installEvalRuntime, makeSelected } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
+import { loadCredentials, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
 import { EVENTS } from './cases.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-
-
+const EVAL_ID = argValue('eval', 'events');
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
 const { creds, source } = loadCredentials(argValue('config', null));
 
 const EVAL_LAT = 25.0330;
@@ -57,22 +59,75 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTH_PATTERN = MONTHS.join('|');
 
-let activeStats = null;
-let activeTrace = null;
+// The case being recorded right now, and which turn of it is running. The
+// wrappers below run inside the awaited flow, so exactly one turn is active.
+let active = null;
+let activeTurn = 0;
 
 const baseClef = cloudflare.clef;
 const baseClairic = cloudflare.clairic;
 const baseChat = cloudflare.chat;
 const baseExecute = tools.execute;
 
-function errorInfo(error) {
-    if (!error) {
+// A chain step is evidence, not a transcript of the whole payload: a page read
+// or a ten-result search would otherwise make one step the size of the file.
+const MAX_STEP_TEXT = 6000;
+const MAX_STEP_ITEMS = 12;
+const MAX_MESSAGE_CHARS = 12000;
+
+function clip(value, max) {
+    const text = String(value == null ? '' : value);
+    return text.length > max ? text.slice(0, max) + '… [' + text.length + ' chars]' : text;
+}
+
+function trimValue(value, depth) {
+    if (typeof value === 'string') {
+        return clip(value, MAX_STEP_TEXT);
+    }
+    if (Array.isArray(value)) {
+        return value.slice(0, MAX_STEP_ITEMS).map(item => trimValue(item, depth + 1));
+    }
+    if (value && typeof value === 'object' && depth < 8) {
+        const out = {};
+        for (const key of Object.keys(value)) {
+            out[key] = trimValue(value[key], depth + 1);
+        }
+        return out;
+    }
+    return value;
+}
+
+function schemaName(schema) {
+    if (!schema) {
         return null;
     }
+    if (schema.function && schema.function.name) {
+        return schema.function.name;
+    }
+    return schema.name || null;
+}
+
+function chatIn(model, messages, schemas) {
     return {
-        message: error.message || String(error),
-        code: error.code,
-        status: error.status,
+        model: model || null,
+        messages: (messages || []).map(message => ({
+            role: message && message.role ? message.role : null,
+            chars: message && message.content ? String(message.content).length : 0,
+            content: clip(message && message.content, MAX_MESSAGE_CHARS),
+        })),
+        tools: (schemas || []).map(schemaName),
+    };
+}
+
+function toolOut(result) {
+    if (!result) {
+        return { ok: false, error: 'the tool returned nothing', text: null, data: null };
+    }
+    return {
+        ok: !!result.ok,
+        error: result.error ? String(result.error) : null,
+        text: clip(result.text, MAX_STEP_TEXT),
+        data: trimValue(result.data === undefined ? null : result.data, 0),
     };
 }
 
@@ -90,33 +145,38 @@ function clefStage(questions) {
 }
 
 cloudflare.clef = function(state, questions, callback) {
-    if (activeStats) activeStats.clef++;
-    const stage = clefStage(questions);
-    return baseClef(state, questions, function(err, result) {
-        if (activeTrace) {
-            activeTrace.push({
-                step: 'clef',
-                stage: stage,
-                answers: result ? result.answers : null,
-                error: errorInfo(err),
+    const started = performance.now();
+    const label = clefStage(questions);
+    callWithRetry(() => run(cb => baseClef(state, questions, cb))).then(outcome => {
+        if (active) {
+            active.step('clef', {
+                label,
+                turn: activeTurn,
+                in: { state, questions: Object.keys(questions || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
             });
         }
-        callback(err, result);
+        callback(outcome.err, outcome.value);
     });
 };
 
 cloudflare.clairic = function(state, fields, referenceDate, callback) {
-    if (activeStats) activeStats.clairic++;
-    return baseClairic(state, fields, referenceDate, function(err, result) {
-        if (activeTrace) {
-            activeTrace.push({
-                step: 'clairic',
-                fields: fields ? Object.keys(fields) : [],
-                answers: result ? result.answers : null,
-                error: errorInfo(err),
+    const started = performance.now();
+    callWithRetry(() => run(cb => baseClairic(state, fields, referenceDate, cb))).then(outcome => {
+        if (active) {
+            active.step('clairic', {
+                turn: activeTurn,
+                in: { state, fields: Object.keys(fields || {}), referenceDate: referenceDate || null },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
             });
         }
-        callback(err, result);
+        callback(outcome.err, outcome.value);
     });
 };
 
@@ -125,34 +185,40 @@ cloudflare.chat = function(model, messages, schemas, options, callback) {
         callback = options;
         options = {};
     }
-    if (activeStats) activeStats.chat++;
-    return baseChat(model, messages, schemas, options, function(err, response) {
-        if (activeTrace) {
-            activeTrace.push({
-                step: 'chat',
-                text: response ? String(response.text || '').slice(0, 800) : '',
-                tools: response && response.toolCalls ? response.toolCalls.map(item => item.name) : [],
-                error: errorInfo(err),
+    const started = performance.now();
+    callWithRetry(() => run(cb => baseChat(model, messages, schemas, options, cb))).then(outcome => {
+        const response = outcome.value;
+        if (active) {
+            active.step('chat', {
+                turn: activeTurn,
+                in: chatIn(model, messages, schemas),
+                out: response ? {
+                    text: clip(response.text, MAX_STEP_TEXT),
+                    toolCalls: (response.toolCalls || []).map(item => item.name),
+                    finishReason: response.finishReason || null,
+                    truncated: !!response.truncated,
+                } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
             });
         }
-        callback(err, response);
+        callback(outcome.err, response);
     });
 };
 
 tools.execute = function(name, args, ctx, callback) {
-    if (activeStats) activeStats.tools.push(name);
-    const record = {
-        step: 'tool',
-        name: name,
-        args: args,
-    };
+    const started = performance.now();
     return baseExecute(name, args, ctx, function(result) {
-        record.ok = !!(result && result.ok);
-        record.error = result && result.error ? String(result.error) : null;
-        record.source = result && result.data ? result.data.source : '';
-        record.text = result ? String(result.text || '').slice(0, 1200) : '';
-        record.data = result ? result.data : null;
-        if (activeTrace) activeTrace.push(record);
+        if (active) {
+            active.step('tool', {
+                label: name,
+                turn: activeTurn,
+                in: { name, args },
+                out: toolOut(result),
+                ms: Math.round(performance.now() - started),
+            });
+        }
         callback(result);
     });
 };
@@ -160,21 +226,15 @@ tools.execute = function(name, args, ctx, callback) {
 const selected = makeSelected(ONLY);
 
 function runTurn(prompt, threadId) {
-    const stats = { clef: 0, clairic: 0, chat: 0, tools: [] };
-    const trace = [];
-    activeStats = stats;
-    activeTrace = trace;
     const started = performance.now();
     return new Promise(resolve => engine.runTurn({
         prompt: prompt,
         threadId: threadId,
         done: (error, text) => resolve({
             prompt: prompt,
-            error: error ? (error.message || String(error)) : null,
+            error: error || null,
             reply: text || '',
             ms: Math.round(performance.now() - started),
-            calls: stats,
-            trace: trace,
         }),
     }));
 }
@@ -237,68 +297,92 @@ function replyDateIsFuture(date) {
     return timestamp >= today;
 }
 
-function eventFromTrace(trace) {
-    for (const step of trace || []) {
-        if (step.step === 'tool' && step.data && step.data.event) {
-            return step.data.event;
+function isoOrNull(value) {
+    const time = Number(value);
+    return isFinite(time) ? new Date(time).toISOString() : null;
+}
+
+function eventTime(event) {
+    return { when: event.when, at: isoOrNull(event.when) };
+}
+
+// The structured event a turn's tool result carried, read back off the chain.
+function eventFromChain(rec, turn) {
+    for (const step of rec.chain) {
+        if (step.stage === 'tool' && step.turn === turn && step.out && step.out.data && step.out.data.event) {
+            return step.out.data.event;
         }
     }
     return null;
 }
 
-function check(item, turns) {
-    const failures = [];
+function toolsFromChain(rec, turn) {
+    return rec.chain
+        .filter(step => step.stage === 'tool' && step.turn === turn)
+        .map(step => step.label);
+}
+
+// The two phrasings the app uses when it cannot tell what the user means.
+const CLARIFICATION_PHRASES = ['could you clarify', 'not sure which'];
+
+function runChecks(rec, item, turns) {
     const first = turns[0] || {};
-    const tools = (first.calls && first.calls.tools) || [];
-    if (item.expectTool && tools.indexOf(item.expectTool) === -1) {
-        failures.push('tool=' + (tools.join(',') || '-'));
+    const called = toolsFromChain(rec, 1);
+    const event = eventFromChain(rec, 1);
+
+    if (item.expectTool) {
+        rec.check('expectTool', item.expectTool, called, called.indexOf(item.expectTool) !== -1, 'routing', 1);
     }
-    if (item.expectReplyAny && !containsAny(first.reply, item.expectReplyAny)) {
-        failures.push('reply missing any of ' + item.expectReplyAny.join(', '));
+    if (item.expectReplyAny) {
+        rec.check('expectReplyAny', item.expectReplyAny, first.reply,
+            containsAny(first.reply, item.expectReplyAny), 'output', 1);
     }
-    if (item.expectReplyAbsent && containsAny(first.reply, item.expectReplyAbsent)) {
-        failures.push('reply contains a later event: ' + item.expectReplyAbsent.join(', '));
+    if (item.expectReplyAbsent) {
+        rec.check('expectReplyAbsent', item.expectReplyAbsent, first.reply,
+            !containsAny(first.reply, item.expectReplyAbsent), 'output', 1);
     }
-    if (item.expectReplyAny && /could you clarify|not sure which/i.test(first.reply || '')) {
-        failures.push('reply asked for clarification');
+    if (item.expectReplyAny) {
+        rec.check('replyNotClarification', 'no clarification request', first.reply,
+            !containsAny(first.reply, CLARIFICATION_PHRASES), 'output', 1);
     }
-    const event = eventFromTrace(first.trace);
     if (item.expectEvent) {
-        if (!event) {
-            failures.push('no structured event');
-        } else if (!(event.when > startOfToday())) {
-            failures.push('structured event is not in the future');
+        rec.check('expectEvent', 'a structured event', event, !!event, 'app', 1);
+        if (event) {
+            rec.check('eventInFuture', 'an event after today', eventTime(event),
+                event.when > startOfToday(), 'app', 1);
         }
     }
     if (item.expectFutureReplyDate) {
         const dates = replyDates(first.reply);
-        if (!dates.length) {
-            failures.push('reply has no date');
-        } else if (!dates.some(replyDateIsFuture)) {
-            failures.push('reply has no future date: ' + dates.map(date => date.text).join(', '));
+        rec.check('replyHasDate', 'a date in the reply', dates.map(date => date.text),
+            dates.length > 0, 'output', 1);
+        if (dates.length) {
+            rec.check('replyHasFutureDate', 'a date after today', dates.map(date => ({
+                text: date.text,
+                at: isoOrNull(date.timestamp),
+                future: replyDateIsFuture(date),
+            })), dates.some(replyDateIsFuture), 'output', 1);
         }
     }
     if (item.expectNoPastDate) {
         const past = replyDates(first.reply)
             .filter(date => date.dated && date.timestamp < startOfToday());
-        if (past.length) {
-            failures.push('reply used a past date: ' + past.map(date => date.text).join(', '));
-        }
-        if (event && event.when < startOfToday()) {
-            failures.push('event data is in the past');
+        rec.check('replyNoPastDate', 'no past date', past.map(date => date.text),
+            past.length === 0, 'output', 1);
+        if (event) {
+            rec.check('eventNotInPast', 'an event after today', eventTime(event),
+                !(event.when < startOfToday()), 'app', 1);
         }
     }
     if (item.followUp) {
         const second = turns[1] || {};
-        if (item.expectFollowupAny &&
-            !containsAny(second.reply, item.expectFollowupAny)) {
-            failures.push('follow-up missing any of ' + item.expectFollowupAny.join(', '));
+        if (item.expectFollowupAny) {
+            rec.check('expectFollowupAny', item.expectFollowupAny, second.reply,
+                containsAny(second.reply, item.expectFollowupAny), 'output', 2);
         }
-        if (/could you clarify|not sure which/i.test(second.reply || '')) {
-            failures.push('follow-up asked for clarification');
-        }
+        rec.check('followupNotClarification', 'no clarification request', second.reply,
+            !containsAny(second.reply, CLARIFICATION_PHRASES), 'output', 2);
     }
-    return failures;
 }
 
 const probes = selected(EVENTS);
@@ -306,10 +390,9 @@ if (!probes.length) {
     die('no matching event cases: ' + ONLY);
 }
 
-console.log('credentials: ' + source);
-console.log('chat model (used by synthesis): ' + creds.model);
-console.log('cases: ' + probes.map(item => item.id).join(', '));
-console.log('');
+console.error('credentials: ' + source);
+console.error('chat model (used by synthesis): ' + creds.model);
+console.error('cases: ' + probes.map(item => item.id).join(', '));
 
 if (DRY) {
     for (const item of probes) {
@@ -324,63 +407,62 @@ if (DRY) {
     process.exit(0);
 }
 
-const rows = [];
-let failures = 0;
+const startedAt = new Date().toISOString();
+const cases = [];
 
 for (const item of probes) {
     // The page cache is an optimization for the phone. The eval should see the
     // live page, not a result from the previous case or run.
     localStorage.removeItem('ta.pagecache');
-    let threadId = history.clear();
+    const threadId = history.clear();
+    const started = performance.now();
+    const rec = beginCase(item, {
+        prompt: item.followUp ? [item.prompt, item.followUp] : item.prompt,
+        fixture: {
+            location: { lat: EVAL_LAT, lon: EVAL_LON },
+            thread: threadId,
+            pageCacheCleared: true,
+            now: new Date().toISOString(),
+        },
+    });
+    active = rec;
+
     const turns = [];
+    activeTurn = 1;
     turns.push(await runTurn(item.prompt, threadId));
+    rec.step('reply', {
+        turn: 1,
+        out: { text: turns[0].reply, ms: turns[0].ms },
+        error: errorInfo(turns[0].error),
+    });
     if (item.followUp) {
+        activeTurn = 2;
         turns.push(await runTurn(item.followUp, threadId));
+        rec.step('reply', {
+            turn: 2,
+            out: { text: turns[1].reply, ms: turns[1].ms },
+            error: errorInfo(turns[1].error),
+        });
     }
-    const row = {
-        id: item.id,
-        prompt: item.prompt,
-        followUp: item.followUp || '',
-        expect: item.expect || '',
-        turns: turns,
-        failures: check(item, turns),
-    };
-    if (row.failures.length) {
-        failures++;
+
+    const failed = turns.findIndex(turn => turn.error);
+    if (failed !== -1) {
+        const error = turns[failed].error;
+        rec.error('turn ' + (failed + 1) + ': ' + errorInfo(error).message, errorCause(error));
     }
-    rows.push(row);
-    const first = turns[0];
-    const flag = row.failures.length ? 'FAIL' : 'ok  ';
-    console.log(flag + ' ' + row.id);
-    console.log('     prompt: ' + item.prompt);
-    console.log('     tools=' + (first.calls.tools.join(',') || '-') +
-        ' calls=' + first.calls.clef + 'c/' + first.calls.clairic + 'r/' +
-        first.calls.chat + 'm ' + first.ms + 'ms');
-    console.log('     reply: ' + first.reply.replace(/\s+/g, ' ').slice(0, 160));
-    if (item.followUp) {
-        const second = turns[1];
-        console.log('     follow-up: ' + second.reply.replace(/\s+/g, ' ').slice(0, 160));
-    }
-    if (row.failures.length) {
-        console.log('     FAIL: ' + row.failures.join(', '));
-    }
+
+    runChecks(rec, item, turns);
+    rec.end({ ms: performance.now() - started, reply: turns[0].reply });
+    console.error(rec.verdict + ' ' + item.id + ' ' + rec.ms + 'ms');
+    active = null;
+    cases.push(rec);
 }
 
-console.log('');
-console.log(failures + '/' + rows.length + ' case(s) failed.');
-
-ensureOutDir();
-const outputPath = path.join(OUT_DIR, 'events-report.json');
-writeJsonReport(outputPath, {
-    generatedAt: new Date().toISOString(),
-    family: 'events',
-    credentials: source,
-    chatModel: creds.model,
-    cases: rows,
-    failures: failures,
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL, chat: creds.model },
+    only: ONLY,
+    secrets: secretsFrom(creds),
 });
-console.log('report: ' + outputPath);
-
-if (STRICT && failures) {
-    process.exit(1);
-}
+process.exit(exitCode);

@@ -128,51 +128,31 @@ compare models, reasoning levels and follow-up behaviour against the live APIs.
 Credentials stay outside the repo; see `tools/eval/README.md`.
 
 ```sh
-npm run eval:pairs     # follow-up pairs: fast control vs history
-npm run eval:router    # where Clef sends each follow-up
-npm run eval:multi     # mixed-action routing
-npm run eval:weather   # weather day selection against live Clef/Clairic
-npm run eval:nearby    # alpha nearby routing, extraction, live availability and attribution
-npm run eval:directions # alpha walking/driving route summaries and follow-up travel modes
-npm run eval:timer     # timer/alarm destinations, clock times, extraction and deterministic seconds
-npm run eval:events    # event lookup: routing, future-only, local time, follow-ups
-npm run eval:find-phone # Find My Phone routing, action extraction and phone bridge calls
-npm run eval:smart-home # smart-home device catalog, Clef device/action, Clairic values and plugin calls
-npm run eval:context   # context disclosure and payload budgets
-npm run eval:e2e       # full agent turns with start-to-final-reply timing
-npm run eval:dashboard # current eval reports and Cloudflare models
-npm run eval:archive   # move old report versions into tools/eval/out/archive
-npm run eval:notes     # note cleanup, edits and routing
-npm run eval:notes:e2e # multi-turn note conversations through the agent loop
-npm run eval:analyze   # table of the saved follow-up pair runs
-npm run eval:preflight # old two-call vs combined preflight cost/decision compare
-npm run eval:messages  # send-message routing and stubbed Beeper bridge calls
-npm run eval:agenda    # fused agenda (reminders + calendar) against a seeded list
-npm run eval:facts     # shadow fact-coverage report over a recorded e2e report (no model calls)
-npm run eval:scopes    # e2e scope/anchoring subset
-npm run eval:calc      # e2e calculation subset
-npm run eval:score     # score one model on the chat-dependent slice (writes model-scores/)
-npm run eval:judge     # Clef-judge rubric scores for free-form answers
-npm run eval:notes:i18n # note edit/clear decisions across languages
-npm run eval:clean     # preview (or --apply) pruning of archived reports and stale caches
-npm run catalog        # Cloudflare model catalog (maintenance, not an eval)
+npm run eval -- <eval-id>     # run one eval (weather, timer, messages, …); writes its result file
+npm run eval -- <eval-id> --only=<ids>  # check only: prints the summary, writes nothing
+npm run eval:all              # every eval, then stamps the release run
+npm run eval:status           # every eval's commit, age and counts
+npm run eval:show -- <eval> <case>  # one case as a markdown brief for an agent
+npm run eval:serve            # the dashboards locally, with live reload
+npm run eval:freeze -- <eval-id>    # freeze an eval's external inputs for the bench
+npm run eval:bench -- --eval=<id> --model=<slug-or-id>[,…]  # score models, one cell per eval
+npm run eval:bench -- --dirty       # re-run only dirty or missing bench cells
+npm run eval:catalog          # refresh the Cloudflare model catalog snapshot
 ```
 
-`npm run eval:dashboard` writes `docs/eval-dashboard.html`, a self-contained
-page for browsing the current eval prompts, responses and context traces. It
-includes no archived runs or local paths. Open it directly or link it from
-GitHub Pages. Evals use stable report names and move the previous report to
-`tools/eval/out/archive/<name>-<creation-time>.<ext>` before writing a new one
-(only the newest five archives per report are kept). Any runner can also be
-invoked by name through the dispatcher, e.g. `npm run eval -- weather --dry`.
+The eval ids are the 22 in `docs/eval/registry.json`. A full run replaces that
+eval's file under `docs/eval/results/` whole; a `--only` run writes nothing.
 
-[Open the eval dashboard](https://jmsunseri.github.io/tiny-agent/eval-dashboard.html)
+The dashboard is `docs/eval-dashboard.html`: a triage queue grouped by tool,
+with each case's full chain — what was passed to Clef, Clairic, chat and the
+tools, what came back, and which checks failed. It reads the committed result
+files directly (no build step); `npm run eval:serve` serves them locally with
+live reload, and GitHub Pages serves the same page. The per-model bench is
+`docs/llm-bench.html`, fed by the cells under `docs/eval/bench/` and the
+frozen fixtures under `docs/eval/fixtures/`. See `tools/eval/README.md`.
 
-`npm run eval:e2e` runs the agent-facing prompts through the complete
-`engine.runTurn` loop with real tools and chat. Each result reports wall-clock
-time from prompt start to final reply, plus Clef, Clairic, chat and tool call
-counts. Agent logs print by default, and the saved report includes a full step
-trace for the dashboard drill-down.
+[Open the eval dashboard](https://jmsunseri.github.io/tiny-agent/eval-dashboard.html) ·
+[Open the bench](https://jmsunseri.github.io/tiny-agent/llm-bench.html)
 
 ## How it works
 

@@ -1,0 +1,2725 @@
+{
+  "eval": "events",
+  "command": "npm run eval -- events",
+  "startedAt": "2026-12-13T12:20:14.283Z",
+  "finishedAt": "2026-12-13T12:20:49.099Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic", "chat": "@cf/google/gemma-4-26b-a4b-it" },
+  "cases": [
+    {
+      "id": "ev-saints-next",
+      "title": "“who do the Saints play next?” → “where is that game?” → a structured schedule produces a future-dated event and venue follow-up",
+      "prompt": ["who do the Saints play next?", "where is that game?"],
+      "reply": "Next: Carolina Panthers, Monday, December 14 at 2:00 AM at Bank of America Stadium, Charlotte.",
+      "hash": "6a729835",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 6438,
+      "checks": [
+        {
+          "check": "expectTool",
+          "expected": "websearch",
+          "actual": ["websearch"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        },
+        {
+          "check": "expectEvent",
+          "expected": "a structured event",
+          "actual": {
+            "name": "New Orleans Saints vs Carolina Panthers",
+            "when": 1797184800000,
+            "startDate": "2026-12-13T18:00:00",
+            "endDate": "",
+            "venue": "Bank of America Stadium, Charlotte",
+            "teams": ["Carolina Panthers", "New Orleans Saints"],
+            "performers": [],
+            "url": "https://www.neworleanssaints.com/schedule/#saints-at-panthers-2026-reg-14",
+            "description": "",
+            "other": "Carolina Panthers",
+            "sourceKind": "jsonld"
+          },
+          "ok": true,
+          "cause": "app",
+          "turn": 1
+        },
+        {
+          "check": "eventInFuture",
+          "expected": "an event after today",
+          "actual": { "when": 1797184800000, "at": "2026-12-13T18:00:00.000Z" },
+          "ok": true,
+          "cause": "app",
+          "turn": 1
+        },
+        {
+          "check": "replyHasDate",
+          "expected": "a date in the reply",
+          "actual": ["December 14"],
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "replyHasFutureDate",
+          "expected": "a date after today",
+          "actual": [
+            { "text": "December 14", "at": "2026-12-14T12:00:00.000Z", "future": true }
+          ],
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "expectFollowupAny",
+          "expected": ["Stadium", "Arena", "at"],
+          "actual": "The game is at Bank of America Stadium in Charlotte, NC.",
+          "ok": true,
+          "cause": "output",
+          "turn": 2
+        },
+        {
+          "check": "followupNotClarification",
+          "expected": "no clarification request",
+          "actual": "The game is at Bank of America Stadium in Charlotte, NC.",
+          "ok": true,
+          "cause": "output",
+          "turn": 2
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "thread": "ta-1a26f58b54b-c7bb1c",
+        "pageCacheCleared": true,
+        "now": "2026-12-13T12:20:14.286Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: who do the Saints play next?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0009,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0009,
+                  "send_message": 0.0008,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.001,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0008,
+                  "update_note": 0.0009,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0009,
+                  "websearch": 0.9798,
+                  "location": 0.0008,
+                  "chat": 0.0043,
+                  "multi": 0.0008
+                },
+                "confidence": 0.9581
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0062 },
+              "uses_prior": { "type": "noul", "noul": 0.0052 },
+              "needs_resolution": { "type": "noul", "noul": 0.079 },
+              "needs_context": { "type": "noul", "noul": 0.0067 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0107, "value": 0.8849, "news": 0.0492, "other": 0.0552 },
+                "confidence": 0.7182
+              },
+              "polar": { "type": "noul", "noul": 0.0066 }
+            }
+          },
+          "ms": 488,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:14+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: who do the Saints play next?",
+            "fields": ["query", "subject", "property", "against"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "Saints play next",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"Saints play next\"",
+                "span": [119, 135],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 3.6815066766322485e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.3894852296404212,
+                "log_probability": -0.9429293357243296,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "Saints",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"Saints\"",
+                "span": [119, 125],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000006137296087871161,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7252227691479367,
+                "log_probability": -0.3212764035342843,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "play",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"play\"",
+                "span": [126, 130],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.22183765990358356,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4249390974910476,
+                "log_probability": -0.8558094203472137,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9974443827623142,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9974443827623142,
+                "log_probability": -0.002558888401836157,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 235
+              }
+            }
+          },
+          "ms": 533,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "Saints play next", "subject": "Saints", "property": "play" }
+          },
+          "out": {
+            "ok": true,
+            "error": null,
+            "text": "Next: Carolina Panthers, Monday, December 14 at 2:00 AM at Bank of America Stadium, Charlotte.",
+            "data": {
+              "query": "Saints play next",
+              "source": "event",
+              "sourceUrl": "https://www.neworleanssaints.com/schedule/",
+              "event": {
+                "name": "New Orleans Saints vs Carolina Panthers",
+                "when": 1797184800000,
+                "startDate": "2026-12-13T18:00:00",
+                "endDate": "",
+                "venue": "Bank of America Stadium, Charlotte",
+                "teams": ["Carolina Panthers", "New Orleans Saints"],
+                "performers": [],
+                "url": "https://www.neworleanssaints.com/schedule/#saints-at-panthers-2026-reg-14",
+                "description": "",
+                "other": "Carolina Panthers",
+                "sourceKind": "jsonld"
+              },
+              "results": [
+                {
+                  "title": "New Orleans Saints vs Carolina Panthers",
+                  "description": "Next: Carolina Panthers, Monday, December 14 at 2:00 AM at Bank of America Stadium, Charlotte.",
+                  "url": "https://www.neworleanssaints.com/schedule/"
+                }
+              ]
+            }
+          },
+          "ms": 2009
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "Next: Carolina Panthers, Monday, December 14 at 2:00 AM at Bank of America Stadium, Charlotte.", "ms": 3036 }
+        },
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 2,
+          "in": {
+            "state": "Previous conversation:\nUser: who do the Saints play next?\nAssistant: Next: Carolina Panthers, Monday, December 14 at 2:00 AM at Bank of America Stadium, Charlotte.\n\nCurrent local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: where is that game?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0032,
+                  "set_timer": 0.002,
+                  "set_alarm": 0.0016,
+                  "get_timers": 0.0015,
+                  "get_alarms": 0.0014,
+                  "cancel_timer": 0.0022,
+                  "cancel_alarm": 0.0019,
+                  "find_phone": 0.0023,
+                  "send_message": 0.0026,
+                  "set_reminder": 0.0016,
+                  "get_agenda": 0.013,
+                  "delete_reminder": 0.0017,
+                  "save_note": 0.0026,
+                  "update_note": 0.0032,
+                  "get_notes": 0.0036,
+                  "delete_note": 0.0027,
+                  "undo_note_change": 0.0024,
+                  "weather": 0.0026,
+                  "websearch": 0.9383,
+                  "location": 0.0024,
+                  "chat": 0.0053,
+                  "multi": 0.0019
+                },
+                "confidence": 0.8751
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0074 },
+              "uses_prior": { "type": "noul", "noul": 0.9775 },
+              "needs_resolution": { "type": "noul", "noul": 0.7721 },
+              "needs_context": { "type": "noul", "noul": 0.9185 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0076, "value": 0.7609, "news": 0.0305, "other": 0.201 },
+                "confidence": 0.4937
+              },
+              "polar": { "type": "noul", "noul": 0.0059 }
+            }
+          },
+          "ms": 296,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 2,
+          "in": {
+            "state": "Previous conversation:\nUser: who do the Saints play next?\nAssistant: Next: Carolina Panthers, Monday, December 14 at 2:00 AM at Bank of America Stadium, Charlotte.\n\nCurrent local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: where is that game?",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "next",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"next\"",
+                "span": [52, 56],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.004069676057456795,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9938470965585603,
+                "log_probability": -0.006171910557895899,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9398162351620071,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9398162351620071,
+                "log_probability": -0.06207091733813286,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9730630255301695,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9730630255301695,
+                "log_probability": -0.02730642445385456,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": "Bank of America Stadium, Charlotte",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"Bank of America Stadium, Charlotte\"",
+                "span": [128, 162],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0019255687262699505,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.58002289258928,
+                "log_probability": -0.544687706239074,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "reference": {
+                "type": "text",
+                "value": "Bank of America Stadium",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"Bank of America Stadium\"",
+                "span": [128, 151],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00003530712605672281,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4232254126227345,
+                "log_probability": -0.8598503515104312,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "Bank of America Stadium",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"Bank of America Stadium\"",
+                "span": [128, 151],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.006691929013111839,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.553380171704693,
+                "log_probability": -0.5917100422229851,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": "Bank of America Stadium",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"Bank of America Stadium\"",
+                "span": [128, 151],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.10662831521842815,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4417297790670049,
+                "log_probability": -0.8170569434378194,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 302
+              },
+              "prior_value": {
+                "type": "text",
+                "value": "Bank of America Stadium, Charlotte",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"Bank of America Stadium, Charlotte\"",
+                "span": [128, 162],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.02031948689777691,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5704191019627465,
+                "log_probability": -0.561383921728293,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "Bank of America Stadium",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"Bank of America Stadium\"",
+                "span": [128, 151],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000015678458071851028,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6057729789497047,
+                "log_probability": -0.5012499852964538,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "relation": {
+                "type": "enum",
+                "value": "follow_up",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"follow_up\"",
+                "span": null,
+                "p_null": 0.000611867134522498,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9046793846316393,
+                "log_probability": -0.10017466917631168,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "Bank of America Stadium",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"Bank of America Stadium\"",
+                "span": [128, 151],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 3.221199393053712e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5722708275607515,
+                "log_probability": -0.5581429248995846,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 947,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 2,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "Bank of America Stadium December 13 2026" }
+          },
+          "out": {
+            "ok": true,
+            "error": null,
+            "text": "Top result: Carolina Panthers v New Orleans Saints — Bank of America Stadium, Charlotte. Carolina Panthers v New Orleans Saints live at Bank of America Stadium in Charlotte, NC — Sunday, December 13, 2026, 1:00 PM EST. Bank of America Stadium was designed for fans of all ages. Please note that every child over the age of 12 months is required to have a game ticket to… Bank of America Stadium · Charlotte, NC · Date · Sunday, December 13, 2026 · Time · 1:00 PM EST · Sports Get tickets → · Sign in to save · Calendar · Add to Google Calendar Add to Outlook Add to Apple Calendar (.ics) Share · Share on X Share on Facebook Share by email · Please note that every child over the age of...",
+            "data": {
+              "query": "Bank of America Stadium December 13 2026",
+              "searchQuery": "Bank of America Stadium December 13 2026",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "Carolina Panthers v New Orleans Saints — Bank of America Stadium, Charlotte",
+                  "url": "https://venunite.com/events/carolina-panthers-v-new-orleans-saints-2",
+                  "description": "Carolina Panthers v New Orleans Saints live at Bank of America Stadium in Charlotte, NC — Sunday, December 13, 2026, 1:00 PM EST.",
+                  "extra_snippets": [
+                    "Bank of America Stadium was designed for fans of all ages. Please note that every child over the age of 12 months is required to have a game ticket to…",
+                    "Bank of America Stadium · Charlotte, NC · Date · Sunday, December 13, 2026 · Time · 1:00 PM EST · Sports Get tickets → · Sign in to save · Calendar · Add to Google Calendar Add to Outlook Add to Apple Calendar (.ics) Share · Share on X Share on Facebook Share by email ·",
+                    "Please note that every child over the age of 12 months is required to have a game ticket to enter the stadium. Any child under the age of 12 months admitted without a ticket must share a seat with an accompanying adult. Flex Schedule: Please be aware that there are certain games that are subject to flexible scheduling and the date and time of those games may be changed from what is currently reflected on the schedule and what may appear on the ticket. For more detailed information about NFL flexible scheduling procedures for the 2026 NFL Season, please visit: https://www.nfl.com/ways-to-watch/flexible-scheduling-procedures"
+                  ]
+                },
+                {
+                  "title": "New Orleans Saints at Carolina Panthers in Week 14 on December 13, 2026 | Saints Tickets",
+                  "url": "https://www.neworleanssaints.com/tickets/2026/saints-at-panthers-tickets-information-history-week-14-december-13-2026",
+                  "description": "The New Orleans Saints visit the Carolina Panthers at Bank of America Stadium for Week 14 of the 2026 NFL season on Sunday, Dec. 13 at 12…",
+                  "extra_snippets": [
+                    "The New Orleans Saints visit the Carolina Panthers at Bank of America Stadium for Week 14 of the 2026 NFL season on Sunday, Dec. 13 at 12 p.m.",
+                    "Tickets, News, History and Information for Carolina Panthers vs. New Orleans Saints in Week 14 on December 13, 2026.",
+                    "New Orleans Saints Defensive Coordinator Brandon Staley speaks with the media on Thursday, Dec. 10, 2026 following practice at the Ochsner Sports Performance Center ahead of Week 14 against the Carolina Panthers."
+                  ]
+                },
+                {
+                  "title": "Bank Of America Stadium Schedule & Tickets 2026-2027",
+                  "url": "https://charlotte.events/venue/bank-of-america-stadium/",
+                  "description": "Dec 13, 2026, 1:00 PM Sun — NFL, Weekend Event: Carolina Panthers vs. New Orleans Saints at Bank Of America Stadium • 75,419 seats, 800 South Mint St…",
+                  "extra_snippets": [
+                    "Dec 11, 2026, Time TBA — Professional (MLS), Pay Later Available: MLS Cup Conference Final: Charlotte FC vs. TBD (Date: TBD - If Necessary) at Bank Of America Stadium • 75,419 seats, 800 South Mint St, Charlotte, NC 28202, US. From $99, Avg. price ~ $261, Tickets Available: 669. View Tickets · Dec 13, 2026, 1:00 PM Sun — NFL, Weekend Event: Carolina Panthers vs.",
+                    "Browse upcoming events, tickets, seating, parking, directions, and visitor information for Bank Of America Stadium in Charlotte.",
+                    "Mar 03, 2027, 7:00 PM Wed — Professional (MLS): Charlotte FC vs. FC Cincinnati at Bank Of America Stadium • 75,419 seats, 800 South Mint St, Charlotte, NC 28202, US. From $47, Avg. price ~ $137, Tickets Available: 60. View Tickets · Mar 13, 2027, 2:00 PM Sat — Professional (MLS), Weekend Event: Charlotte FC vs."
+                  ]
+                },
+                {
+                  "title": "Bank of America Stadium - Upcoming Concerts, 2026 show schedule & venue information - Live Nation",
+                  "url": "https://www.livenation.com/venue/KovZpa3hje/bank-of-america-stadium-events",
+                  "description": "Sun, Dec 13 ▪︎ 1 PM Registix Reserve Access (Not A Game Ticket) - Saints at Panthers · 800 South Mint Street · By continuing past this page, you agree to our Terms of Use",
+                  "extra_snippets": []
+                },
+                {
+                  "title": "Saints at Panthers tickets in Charlotte (Bank of America Stadium) - 13 déc. 2026 at 13h00 | SeatGeek",
+                  "url": "https://seatgeek.com/carolina-panthers-tickets/12-13-2026-charlotte-north-carolina-bank-of-america-stadium/nfl/18016619",
+                  "description": "Find official Saints at Panthers tickets at Bank of America Stadium in Charlotte, NC on 13 déc. 2026 at 13h00. Authenticated NFL Tickets.",
+                  "extra_snippets": [
+                    "Sun, Dec 13 at 1:00pm · Bank of America Stadium, Charlotte, NC · How many tickets? You'll be seated together · 123456+ Introducing Refundable Tickets ·"
+                  ]
+                },
+                {
+                  "title": "Bank of America Stadium - Charlotte, NC | Tickets, 2026-2027 Event Schedule, Seating Chart",
+                  "url": "https://www.ticketmaster.com/bank-of-america-stadium-tickets-charlotte/venue/368876",
+                  "description": "December 13, 2026 Dec 13 Sunday 01:00 PM Sun 1:00 PM Carolina Panthers v New Orleans Saints Find Tickets Carolina Panthers v New Orleans Saints…",
+                  "extra_snippets": [
+                    "No date yetOpen additional information for 2026 MLS Playoffs Conference Finals: Charlotte FC v TBD, 2026 MLS Playoffs Conference Finals: Charlotte FC v TBD · Find Tickets2026 MLS Playoffs Conference Finals: Charlotte FC v TBD, ... Sunday 01:00 PMSun1:00 PMOpen additional information for Carolina Panthers v New Orleans Saints, 12/13/26, 1:00 PMCarolina Panthers v New Orleans Saints",
+                    "Sunday 01:00 PMSun1:00 PMOpen additional information for Registix Reserve Access (Not A Game Ticket) - Saints at Panthers, 12/13/26, 1:00 PMRegistix Reserve Access (Not A Game Ticket) - Saints at Panthers",
+                    "Find TicketsRegistix Reserve Access (Not A Game Ticket) - Saints at Panthers, 12/13/26, 1:00 PM"
+                  ]
+                },
+                {
+                  "title": "Bank of America Stadium Weather: Saints-Panthers Forecast (Dec. 13)",
+                  "url": "https://sports.betmgm.com/en/blog/nfl/bank-of-america-stadium-weather-saints-panthers-forecast-dec-13-bm31/",
+                  "description": "Bank of America Stadium will host a Week 14 game between the New Orleans Saints and Carolina Panthers on Sunday, Dec. 13.",
+                  "extra_snippets": [
+                    "Bank of America Stadium will host a Week 14 game between the New Orleans Saints and Carolina Panthers on Sunday, Dec. 13. With kickoff set for 1:00 pm local time (ET), you can check out updated weather conditions in Charlotte, including temperature, precipitation, and wind. The forecasted temperature for kickoff at 1:00 pm ET is Loading…. ... The average historical high temperature for Charlotte on December 13 is 54°F.",
+                    "Hard Rock Stadium Weather: Bears-Dolphins Forecast (Dec. 13) Lincoln Financial Field Weather: Colts-Eagles Forecast (Dec. 13) M&T Bank Stadium Weather: Bucs-Ravens Forecast (Dec."
+                  ]
+                },
+                {
+                  "title": "Bank Of America Stadium Events & Schedule 2026",
+                  "url": "https://americanarenas.com/venue/bank-of-america-stadium/",
+                  "description": "Dec 13, 2026, 1:00 PM Sun — NFL, Weekend Event: Carolina Panthers vs. New Orleans Saints at Bank Of America Stadium • 75419 seats, 800 South Mint St…",
+                  "extra_snippets": [
+                    "Dec 05, 2026, 12:00 PM Sat — College (Div I-A and Div I-AA) FOOTBALL, High Demand, Weekend Event: ACC Football Championship at Bank Of America Stadium • 75419 seats, 800 South Mint St, Charlotte, NC 28202, US. From $206, Avg. price ~ $694, Tickets Available: 313. Select Seats · Dec 13, 2026, 1:00 PM Sun — NFL, Weekend Event: Carolina Panthers vs.",
+                    "Browse events at Bank Of America Stadium in Charlotte, NC. Compare dates, ticket prices, seating options, and schedules for 2026.",
+                    "Oct 31, 2026, 1:00 PM Sat — Professional (MLS), Best Value, Weekend Event: Charlotte FC vs. Orlando City SC at Bank Of America Stadium • 75419 seats, 800 South Mint St, Charlotte, NC 28202, US. From $26, Avg. price ~ $121, Tickets Available: 3162, VIP Packages."
+                  ]
+                },
+                {
+                  "title": "NFL Games 12/13/26: Sunday, Dec 13 Schedule, Times & TV",
+                  "url": "https://footballschedule.info/nfl/schedule/2026-12-13/",
+                  "description": "Saints at Panthers: New Orleans Saints (3-9) visit Carolina Panthers (6-6) at Bank of America Stadium in Charlotte, NC, on CBS.",
+                  "extra_snippets": [
+                    "There are 13 NFL games on Sunday, December 13, 2026 (12/13/26), part of Week 14 of the 2026 season.",
+                    "Saints at Panthers: New Orleans Saints (3-9) visit Carolina Panthers (6-6) at Bank of America Stadium in Charlotte, NC, on CBS. Saints' last game: lost to Green Bay Packers 20-33 (Week 13).",
+                    "13 NFL games on Sunday, December 13. Kickoffs run from 1:00 PM to 8:20 PM ET; channels are CBS, FOX, NBC. Falcons at Browns: Atlanta Falcons (3-9) visit Cleveland Browns (7-5) at Huntington Bank Field in Cleveland, OH, on CBS. Falcons' last game: lost to Detroit Lions 12-20 (Week 13). Browns' last game: beat Cincinnati Bengals 27-10 (Week 13). Buccaneers at Ravens: Tampa Bay Buccaneers (4-8) visit Baltimore Ravens (4-8) at M&T Bank Stadium in Baltimore, MD, on FOX."
+                  ]
+                },
+                {
+                  "title": "Bank of America Stadium 2026 NFL Schedule & Stadium Guide",
+                  "url": "https://nflschedules.com/stadiums/bank-of-america-stadium/",
+                  "description": "Sun, Dec 13 · 1:00 PM ET Bank of America Stadium Charlotte, NC · NFL games at Bank of America Stadium in 2026, plus stadium location…",
+                  "extra_snippets": [
+                    "NFL games at Bank of America Stadium in 2026, plus stadium location, roof, surface, time zone and weather guidance. 272 regular-season gamesUpdated December 5, 2026Official NFL source",
+                    "Preparing for a game at Bank of America Stadium?Review portable-power options, then confirm this stadium’s latest policies.Stadium-day essentials · Browse all 272 regular-season games with kickoff times, TV networks and final scores. Schedule information is checked against the NFL schedule. Dates, times and networks may change, and games awaiting final scheduling are marked tentative. See the sources below for schedule and results data. NFL schedule source · nflverse schedule and results data · ESPN preseason scoreboard · Updated: December 5, 2026"
+                  ]
+                }
+              ]
+            }
+          },
+          "ms": 779
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 2,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00)\nQuestion: where is that game?\nResolved attribute: Bank of America Stadium.\nPrevious value: Bank of America Stadium, Charlotte.\nResolved place: Bank of America Stadium, Charlotte.\nTime window: the next 30 days (2026-12-13T12:20:18.568Z to 2027-01-12T12:20:18.568Z)\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r1",
+                "probabilities": {
+                  "r1": 0.3801,
+                  "r2": 0.0515,
+                  "r3": 0.0076,
+                  "r4": 0.0034,
+                  "r5": 0.1062,
+                  "r6": 0.0256,
+                  "r7": 0.0173,
+                  "r8": 0.0127,
+                  "r9": 0.3194,
+                  "r10": 0.0408,
+                  "none": 0.0354
+                },
+                "confidence": 0.191
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.988, "search_again": 0.0013, "chat": 0.0061, "clarify": 0.0046 },
+                "confidence": 0.9683
+              }
+            }
+          },
+          "ms": 267,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 2,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "chars": 1912,
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:20:19+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. Relevant previous conversation: User: who do the Saints play next?\nAssistant: Next: Carolina Panthers, Monday, December 14 at 2:00 AM at Bank of America Stadium, Charlotte. Time window: the next 30 days (2026-12-13T12:20:18.568Z to 2027-01-12T12:20:18.568Z). Resolved topic: Bank of America Stadium. Resolved attribute: Bank of America Stadium. Previous value: Bank of America Stadium, Charlotte."
+              },
+              {
+                "role": "user",
+                "chars": 1876,
+                "content": "Question: where is that game?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Carolina Panthers v New Orleans Saints — Bank of America Stadium, Charlotte\",\"description\":\"Carolina Panthers v New Orleans Saints live at Bank of America Stadium in Charlotte, NC — Sunday, December 13, 2026, 1:00 PM EST. Bank of America Stadium was designed for fans of all ages. Please note that every child over the age of 12 months is required to have a game ticket to… Bank of America Stadium · Charlotte, NC · Date · Sunday, December 13, 2026 · Time · 1:00 PM EST · Sports Get tickets → · Sign in to save · Calendar · Add to Google Calendar Add to Outlook Add to Apple Calendar (.ics) Share · Share on X Share on Facebook Share by email · Please note that every child over the age of...\"},{\"title\":\"NFL Games 12/13/26: Sunday, Dec 13 Schedule, Times & TV\",\"description\":\"Saints at Panthers: New Orleans Saints (3-9) visit Carolina Panthers (6-6) at Bank of America Stadium in Charlotte, NC, on CBS. There are 13 NFL games on Sunday, December 13, 2026 (12/13/26), part of Week 14 of the 2026 season. Saints at Panthers: New Orleans Saints (3-9) visit Carolina Panthers (6-6) at Bank of America Stadium in Charlotte, NC, on CBS. Saints' last game: lost to Green Bay Packers 20-33 (Week 13). 13 NFL games on Sunday, December 13. Kickoffs run from 1:00 PM to 8:20 PM ET; channels are CBS, FOX, NBC. Falcons at Browns: Atlanta Falcons (3-9) visit Cleveland Browns (7-5) at ...\"},{\"title\":\"Saints at Panthers tickets in Charlotte (Bank of America Stadium) - 13 déc. 2026 at 13h00 | SeatGeek\",\"description\":\"Find official Saints at Panthers tickets at Bank of America Stadium in Charlotte, NC on 13 déc. 2026 at 13h00. Authenticated NFL Tickets. Sun, Dec 13 at 1:00pm · Bank of America Stadium, Charlotte, NC · How many tickets? You'll be seated together · 123456+ Introducing Refundable Tickets ·\"}]}"
+              }
+            ],
+            "tools": ["convert_time"]
+          },
+          "out": {
+            "text": "The game is at Bank of America Stadium in Charlotte, NC.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1086,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 2,
+          "out": { "text": "The game is at Bank of America Stadium in Charlotte, NC.", "ms": 3399 }
+        }
+      ]
+    },
+    {
+      "id": "ev-pelicans-next",
+      "title": "“when is the next New Orleans Pelicans game?” → a schedule table must produce a future event even without JSON-LD",
+      "prompt": "when is the next New Orleans Pelicans game?",
+      "reply": "Next: Sacramento, Monday, December 14 at 10:00 AM.",
+      "hash": "66aa4bd7",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2907,
+      "checks": [
+        {
+          "check": "expectTool",
+          "expected": "websearch",
+          "actual": ["websearch"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        },
+        {
+          "check": "expectEvent",
+          "expected": "a structured event",
+          "actual": {
+            "name": "Sacramento",
+            "when": 1797213600000,
+            "startDate": "2026-12-13",
+            "endDate": "",
+            "venue": "",
+            "teams": [],
+            "performers": [],
+            "url": "https://www.espn.com/nba/team/schedule/_/name/no/new-orleans-pelicans",
+            "description": " @ Sacramento 9:00 PM Tickets as low as $24 ",
+            "other": "Sacramento",
+            "sourceKind": "text"
+          },
+          "ok": true,
+          "cause": "app",
+          "turn": 1
+        },
+        {
+          "check": "eventInFuture",
+          "expected": "an event after today",
+          "actual": { "when": 1797213600000, "at": "2026-12-14T02:00:00.000Z" },
+          "ok": true,
+          "cause": "app",
+          "turn": 1
+        },
+        {
+          "check": "replyNoPastDate",
+          "expected": "no past date",
+          "actual": [],
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "eventNotInPast",
+          "expected": "an event after today",
+          "actual": { "when": 1797213600000, "at": "2026-12-14T02:00:00.000Z" },
+          "ok": true,
+          "cause": "app",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "thread": "ta-1a26f58ce75-58be3",
+        "pageCacheCleared": true,
+        "now": "2026-12-13T12:20:20.725Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: when is the next New Orleans Pelicans game?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0013,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.001,
+                  "get_alarms": 0.0007,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0007,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.0013,
+                  "delete_reminder": 0.0005,
+                  "save_note": 0.0007,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0006,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0007,
+                  "websearch": 0.9801,
+                  "location": 0.0006,
+                  "chat": 0.0048,
+                  "multi": 0.0008
+                },
+                "confidence": 0.9587
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0049 },
+              "uses_prior": { "type": "noul", "noul": 0.0041 },
+              "needs_resolution": { "type": "noul", "noul": 0.0834 },
+              "needs_context": { "type": "noul", "noul": 0.0054 },
+              "target": {
+                "type": "choice",
+                "choice": "time",
+                "probabilities": { "time": 0.9344, "value": 0.0334, "news": 0.0106, "other": 0.0216 },
+                "confidence": 0.8331
+              },
+              "polar": { "type": "noul", "noul": 0.0051 }
+            }
+          },
+          "ms": 274,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:21+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: when is the next New Orleans Pelicans game?",
+            "fields": ["query", "subject", "property", "against"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "when is the next New Orleans Pelicans game",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 12,
+                "raw": "\"when is the next New Orleans Pelicans game\"",
+                "span": [108, 150],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 1.0561704740731645e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.2397703384112996,
+                "log_probability": -1.4280737370697807,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "New Orleans Pelicans",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"New Orleans Pelicans\"",
+                "span": [125, 145],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.001319493943087727,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4828556621247082,
+                "log_probability": -0.7280375061707218,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "game",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"game\"",
+                "span": [146, 150],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.009250101749807971,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5929316176064358,
+                "log_probability": -0.522676202643197,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9990769807381,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9990769807381,
+                "log_probability": -0.0009234455064870417,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 238
+              }
+            }
+          },
+          "ms": 723,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "when is the next New Orleans Pelicans game", "subject": "New Orleans Pelicans", "property": "game" }
+          },
+          "out": {
+            "ok": true,
+            "error": null,
+            "text": "Next: Sacramento, Monday, December 14 at 10:00 AM.",
+            "data": {
+              "query": "when is the next New Orleans Pelicans game",
+              "source": "event",
+              "sourceUrl": "https://www.espn.com/nba/team/schedule/_/name/no/new-orleans-pelicans",
+              "event": {
+                "name": "Sacramento",
+                "when": 1797213600000,
+                "startDate": "2026-12-13",
+                "endDate": "",
+                "venue": "",
+                "teams": [],
+                "performers": [],
+                "url": "https://www.espn.com/nba/team/schedule/_/name/no/new-orleans-pelicans",
+                "description": " @ Sacramento 9:00 PM Tickets as low as $24 ",
+                "other": "Sacramento",
+                "sourceKind": "text"
+              },
+              "results": [
+                {
+                  "title": "Sacramento",
+                  "description": "Next: Sacramento, Monday, December 14 at 10:00 AM.",
+                  "url": "https://www.espn.com/nba/team/schedule/_/name/no/new-orleans-pelicans"
+                }
+              ]
+            }
+          },
+          "ms": 1907
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "Next: Sacramento, Monday, December 14 at 10:00 AM.", "ms": 2906 }
+        }
+      ]
+    },
+    {
+      "id": "ev-lakers-next",
+      "title": "“when do the Lakers play next?” → “where is that game?” → a team without a readable schedule page still answers from snippets",
+      "prompt": ["when do the Lakers play next?", "where is that game?"],
+      "reply": "The Lakers play next against the Pelicans on Monday, December 14th.",
+      "hash": "015ab262",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 18720,
+      "checks": [
+        {
+          "check": "expectTool",
+          "expected": "websearch",
+          "actual": ["websearch"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        },
+        {
+          "check": "expectReplyAny",
+          "expected": ["Lakers", "December", "January"],
+          "actual": "The Lakers play next against the Pelicans on Monday, December 14th.",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "replyNotClarification",
+          "expected": "no clarification request",
+          "actual": "The Lakers play next against the Pelicans on Monday, December 14th.",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "expectFollowupAny",
+          "expected": ["Stadium", "Arena", "at", "Los Angeles"],
+          "actual": "The Lakers play against the Pelicans at the Golden 1 Center in Sacramento, CA.",
+          "ok": true,
+          "cause": "output",
+          "turn": 2
+        },
+        {
+          "check": "followupNotClarification",
+          "expected": "no clarification request",
+          "actual": "The Lakers play against the Pelicans at the Golden 1 Center in Sacramento, CA.",
+          "ok": true,
+          "cause": "output",
+          "turn": 2
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "thread": "ta-1a26f58d9d1-128a15",
+        "pageCacheCleared": true,
+        "now": "2026-12-13T12:20:23.633Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: when do the Lakers play next?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0014,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.001,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0009,
+                  "send_message": 0.0007,
+                  "set_reminder": 0.0009,
+                  "get_agenda": 0.0013,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0007,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0008,
+                  "websearch": 0.9792,
+                  "location": 0.0007,
+                  "chat": 0.0047,
+                  "multi": 0.0008
+                },
+                "confidence": 0.957
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0052 },
+              "uses_prior": { "type": "noul", "noul": 0.0041 },
+              "needs_resolution": { "type": "noul", "noul": 0.1292 },
+              "needs_context": { "type": "noul", "noul": 0.0063 },
+              "target": {
+                "type": "choice",
+                "choice": "time",
+                "probabilities": { "time": 0.9193, "value": 0.0369, "news": 0.0155, "other": 0.0283 },
+                "confidence": 0.7966
+              },
+              "polar": { "type": "noul", "noul": 0.007 }
+            }
+          },
+          "ms": 438,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:24+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: when do the Lakers play next?",
+            "fields": ["query", "subject", "property", "against"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "when do the Lakers play next",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"when do the Lakers play next\"",
+                "span": [108, 136],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 1.8329885963162635e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.39843223655622384,
+                "log_probability": -0.9202178414943774,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "Lakers",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Lakers\"",
+                "span": [120, 126],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00026066300783110134,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7713275503159212,
+                "log_probability": -0.2596421573543921,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "play",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"play\"",
+                "span": [127, 131],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.027374258974280512,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6047788171398761,
+                "log_probability": -0.502892479300499,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9992945406114271,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9992945406114271,
+                "log_probability": -0.0007057083421386778,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 235
+              }
+            }
+          },
+          "ms": 623,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "when do the Lakers play next", "subject": "Lakers", "property": "play" }
+          },
+          "out": {
+            "ok": true,
+            "error": null,
+            "text": "Top result: Schedule | Los Angeles Lakers. Date: Thu, Dec 10; Time (PDT): 7:00 PM; H / A: Home; Opponent: Jazz logo Jazz; Arena: Crypto.com Arena",
+            "data": {
+              "query": "when do the Lakers play next",
+              "searchQuery": "when do the Lakers play next schedule",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "Schedule | Los Angeles Lakers",
+                  "url": "https://www.nba.com/lakers/schedule",
+                  "description": "Date: Thu, Dec 10; Time (PDT): 7:00 PM; H / A: Home; Opponent: Jazz logo Jazz; Arena: Crypto.com Arena",
+                  "extra_snippets": []
+                },
+                {
+                  "title": "Lakers NBA Games Schedule | NBA.com",
+                  "url": "https://www.nba.com/schedule/lakers",
+                  "description": "8:30 PM CT · If you are having difficulty accessing any content on this website, please visit our Accessibility page",
+                  "extra_snippets": ["NBA Games schedule for the Lakers"]
+                },
+                {
+                  "title": "Los Angeles Lakers 2026-27 Regular Season NBA Schedule - ESPN",
+                  "url": "https://www.espn.com/nba/team/schedule/_/name/lal/los-angeles-lakers",
+                  "description": "ESPN has the full 2026-27 Los Angeles Lakers Regular Season NBA schedule. Includes game times, TV listings and ticket information for all Lakers games.",
+                  "extra_snippets": [
+                    "Magic forward Franz Wagner suffered a left ankle sprain in the third quarter of Saturday night's game against the Sixers and was ruled out.",
+                    "— Brandon Miller scored 25 points and the Charlotte Hornets erased an early 23-point deficit and a late 11-point margin en route to a 96-90 victory over the Washington Wizards on Saturday night."
+                  ]
+                },
+                {
+                  "title": "Lakers Schedule 2026–27: Game Times, TV & Results",
+                  "url": "https://losangeleslakersschedule.us/",
+                  "description": "Mon, Dec 14, 2026 Home · The listed regular-season meetings are October 21 and October 30, 2026, plus January 21 and March 14, 2027.",
+                  "extra_snippets": [
+                    "Scores show the Lakers first. ... Showing all 83 games. No games match these filters. Try another opponent or clear the filters. Scroll within the schedule for more dates. “Result pending” is not a final score. A missing TV listing does not confirm streaming availability. ... Use the month filter to plan ahead, or choose Upcoming to find the next scheduled tipoff. Home and away labels make it easy to see whether the team is playing in Los Angeles or on the road.",
+                    "See the Los Angeles Lakers’ 2026–27 schedule, next game, Pacific and Eastern tipoff times, TV listings, venues, and latest available results.",
+                    "Scheduled tipoff; no live score feed. ... The Lakers went 2–2 in NBA Cup group play. The Dec. 6 game at Oklahoma City and the Dec."
+                  ]
+                },
+                {
+                  "title": "Los Angeles Lakers Schedule 2026-27 - CBS Sports",
+                  "url": "https://www.cbssports.com/nba/teams/lal/los-angeles-lakers/schedule/",
+                  "description": "Dec 19, 2026 · @ team logo Denver · 9:00 pm NBAt · Ball Arena · Dec 21, 2026 · vs team logo Indiana · 10:00 pm NBAt · Crypto.com Arena",
+                  "extra_snippets": [
+                    "Lakers News · Schedule · Stats · Roster · Depth Chart · Transactions · Injuries · Regular Season · Preseason · Regular Season · Preseason · Regular Season · Preseason · Regular Season · Around the Web Promoted by Taboola",
+                    "site: media | arena: nba | pageType: schedules | section: | slug: | sport: basketball | route: team_page_schedule_by_season | 6-keys: media/spln/nba/reg/free/schedules_team Skip to Main Content"
+                  ]
+                },
+                {
+                  "title": "2026 Los Angeles Lakers Schedule & Scores - NBA | FOX Sports",
+                  "url": "https://www.foxsports.com/nba/los-angeles-lakers-team-schedule",
+                  "description": "18-6 · 3RD IN WESTERN CONFERENCE · Next Game vs Pelicans · Tue 3:00AM",
+                  "extra_snippets": [
+                    "PLAYERS · SHOWS · PERSONALITIES · TOPICS · LOS ANGELES LAKERS 18-6 · 3RD IN WESTERN CONFERENCE · 18-6 · 3RD IN WESTERN CONFERENCE · Next Game vs Pelicans · Tue 3:00AM · NBA > TEAMS > More · schedule · Preseason · October · November · December · January · February · March · April · novemberdecemberjanuary · Top Leagues NFL College Football INDYCAR MLB College Basketball NASCAR · Top Shows The Herd with Colin Cowherd First Things First The Joel Klatt Show Kevin Harvick's Happy Hour Bear Bets ·",
+                    "FOX SPORTS™, SPEED™, SPEED.COM™ & © 2026 Fox Media LLC and Fox Sports Interactive Media, LLC. All rights reserved. Use of this website (including any and all parts and components) constitutes your acceptance of these Terms of Use and Privacy Policy | Advertising Choices | Your Privacy Choices | Closed Captioning"
+                  ]
+                },
+                {
+                  "title": "Los Angeles Lakers Schedule 2026",
+                  "url": "https://www.lineups.com/nba/schedule/los-angeles-lakers/",
+                  "description": "Tue, Dec 15 2:56 AM · Full Los Angeles Lakers schedule with every upcoming and completed game, plus dates, opponents, start times, TV…",
+                  "extra_snippets": [
+                    "Call the Addiction Helpline at 1-866-332-2322 (24/7). Please gamble responsibly. For Ontario: 19+ only. Only play with operators authorised in your province. Gambling problem? Call ConnexOntario at 1-866-531-2600 (24/7). Please gamble responsibly. Affiliate disclosure: Some links may earn us compensation. This doesn’t influence our editorial content.",
+                    "Read our guide to find out what Coins are, how to earn them, and what you can redeem them for. Earn Coins Guidelines ... Loading notifications... ... lineups.com publishes promotions, independent reviews, expert guides, and news about legal sports betting and gambling to help readers make informed decisions. We support responsible gambling and, where available, focus coverage on licensed and regulated operators. For U.S. problem gambling help: call 1-800-GAMBLER or visit ncpgambling.org 21+ only. Please play responsibly.",
+                    "Don't break the chain."
+                  ]
+                },
+                {
+                  "title": "LA Lakers TV Schedule 2026-27: How to Watch - Sports Media Watch",
+                  "url": "https://www.sportsmediawatch.com/tv-schedules/nba-tv-schedule/los-angeles-lakers/",
+                  "description": "Wednesday, December 16 1 game · 9:30 pm · Los Angeles Lakers · Despite it all, the Lakers still have Luka Doncic, and thus remain a…",
+                  "extra_snippets": [
+                    "Despite it all, the Lakers still have Luka Doncic, and thus remain a featured player on the NBA stage. L.A. has 34 national games scheduled this season, with 13 on ESPN/ABC (including James’ return on Christmas night), 11 on NBCUniversal (including eight on the NBC broadcast network) and ten on Prime Video.",
+                    "Mark your calendars for the 2026-27 Los Angeles Lakers season with the following local and national TV schedule.",
+                    "Spectrum SportsNet+ (in-market only): Available for $20/month or $200/season in the Lakers territory of Southern California, Hawaii and Southern Nevada. NBA League Pass (out-of-market only): All out-of-market locally televised games, plus NBA TV. Also available as a standalone purchase through Amazon Prime Video. National games (ESPN/ABC, NBC/Peacock and Prime Video): Peacock: All NBC Sports-produced games on the NBC broadcast network and Peacock."
+                  ]
+                },
+                {
+                  "title": "Schedule | Los Angeles Lakers | Spectrum SportsNet",
+                  "url": "https://spectrumsportsnet.com/lakers/schedule",
+                  "description": "13 · Wed, Nov 11, 2026 · 5:00 PM · Away · Milwaukee Bucks · TV: Spectrum SportsNet <br>Streaming: Spectrum SportsNet",
+                  "extra_snippets": [
+                    "See if the Lakers are playing at Crypto.com Arena or on the road. Know where to watch every Lakers game live. Bookmark this page for quick access all season long. Watch Lakers games broadcast on Spectrum SportsNet at home or on the go. Download the Spectrum SportsNet iOS or Android app today! Looking for the full NBA schedule?"
+                  ]
+                },
+                {
+                  "title": "Los Angeles Lakers Schedule 2026-2027 | SeatGeek",
+                  "url": "https://seatgeek.com/los-angeles-lakers-tickets/schedule",
+                  "description": "The next Lakers game is Monday December 14th against the Pelicans.",
+                  "extra_snippets": [
+                    "You can see who the Lakers are playing, compare dates and find the perfect matchup to catch live at home or on the road. If you’re following Lakers all season long, this page is your starting point for getting into the game live. The Los Angeles Lakers schedule is released every year before the start of the season. For a detailed game schedule, including dates, opponents and times, check out the Lakers games above. The next Lakers game is Monday December 14th against the Pelicans.",
+                    "The next Lakers weekend game is Saturday December 19th against Nuggets. You can check out the Lakers playoff schedule here.",
+                    "Check out the 2026-2027 Los Angeles Lakers schedule and never miss an upcoming game or event. Find tickets on SeatGeek, backed by our Buyer Guarantee."
+                  ]
+                }
+              ],
+              "eventMode": true
+            }
+          },
+          "ms": 1781
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00)\nQuestion: when do the Lakers play next?\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r10",
+                "probabilities": {
+                  "r1": 0.034,
+                  "r2": 0.0375,
+                  "r3": 0.0269,
+                  "r4": 0.0205,
+                  "r5": 0.0271,
+                  "r6": 0.0216,
+                  "r7": 0.0472,
+                  "r8": 0.0214,
+                  "r9": 0.005,
+                  "r10": 0.6655,
+                  "none": 0.0933
+                },
+                "confidence": 0.4051
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.9205, "search_again": 0.0494, "chat": 0.0044, "clarify": 0.0257 },
+                "confidence": 0.8006
+              }
+            }
+          },
+          "ms": 255,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Question: when do the Lakers play next?\nLos Angeles Lakers Schedule 2026-2027 | SeatGeek: The next Lakers game is Monday December 14th against the Pelicans. You can see who the Lakers are playing, compare dates and find the perfect matchup to catch live at home or on the road. If you’re following Lakers all season long, this page is your starting point for getting into the game live. The Los Angeles Lakers schedule is released every year before the start of the season. For a detailed game schedule, including dates, opponents and times, check out the Lakers games above. The next Lakers game is Monday December 14th against the Pelicans. The next Lakers weekend game is Saturday Dec...",
+            "fields": ["answer", "time", "zone", "date"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "answer": {
+                "type": "text",
+                "value": "Monday December 14th",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"Monday December 14th\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.0000013972737394351224,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.3610237058582371,
+                "log_probability": -1.0188116556079194,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "time": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9952426861553163,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9952426861553163,
+                "log_probability": -0.0047686658799648285,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 335
+              },
+              "zone": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999500538028578,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999500538028578,
+                "log_probability": -0.00004994744449504651,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 309
+              },
+              "date": {
+                "type": "date",
+                "p_null": 0.009997120127081871,
+                "guess": "2026-12-14",
+                "confidence": 0.9349607923354988,
+                "value": "2026-12-14"
+              }
+            }
+          },
+          "ms": 1639,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "chars": 1561,
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:20:28+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. This is an upcoming event. Answer with the event or opponent and the time in the user's local time. Do not give the source timezone instead of the local time, and do not use an event that has already happened. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "chars": 810,
+                "content": "Question: when do the Lakers play next?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Los Angeles Lakers Schedule 2026-2027 | SeatGeek\",\"description\":\"The next Lakers game is Monday December 14th against the Pelicans. You can see who the Lakers are playing, compare dates and find the perfect matchup to catch live at home or on the road. If you’re following Lakers all season long, this page is your starting point for getting into the game live. The Los Angeles Lakers schedule is released every year before the start of the season. For a detailed game schedule, including dates, opponents and times, check out the Lakers games above. The next Lakers game is Monday December 14th against the Pelicans. The next Lakers weekend game is Saturday Dec...\"},{\"title\":\"Event\",\"description\":\"Monday December 14th\"}]}"
+              }
+            ],
+            "tools": ["convert_time"]
+          },
+          "out": {
+            "text": "The Lakers play next against the Pelicans on Monday, December 14th.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1016,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "The Lakers play next against the Pelicans on Monday, December 14th.", "ms": 5762 }
+        },
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 2,
+          "in": {
+            "state": "Previous conversation:\nUser: when do the Lakers play next?\nAssistant: The Lakers play next against the Pelicans on Monday, December 14th.\n\nCurrent local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: where is that game?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0009,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0007,
+                  "get_alarms": 0.0006,
+                  "cancel_timer": 0.0011,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0009,
+                  "send_message": 0.0009,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.0088,
+                  "delete_reminder": 0.0008,
+                  "save_note": 0.0009,
+                  "update_note": 0.001,
+                  "get_notes": 0.0011,
+                  "delete_note": 0.0011,
+                  "undo_note_change": 0.001,
+                  "weather": 0.0009,
+                  "websearch": 0.9713,
+                  "location": 0.0008,
+                  "chat": 0.0034,
+                  "multi": 0.001
+                },
+                "confidence": 0.9408
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0053 },
+              "uses_prior": { "type": "noul", "noul": 0.9933 },
+              "needs_resolution": { "type": "noul", "noul": 0.9286 },
+              "needs_context": { "type": "noul", "noul": 0.9747 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.009, "value": 0.7034, "news": 0.1243, "other": 0.1633 },
+                "confidence": 0.3826
+              },
+              "polar": { "type": "noul", "noul": 0.0064 }
+            }
+          },
+          "ms": 414,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 2,
+          "in": {
+            "state": "Previous conversation:\nUser: when do the Lakers play next?\nAssistant: The Lakers play next against the Pelicans on Monday, December 14th.\n\nCurrent local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: where is that game?",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "next",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"next\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.07583929205488067,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9167587814265974,
+                "log_probability": -0.08691089320927858,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9913914268809375,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9913914268809375,
+                "log_probability": -0.008645840920507908,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9984713354828962,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9984713354828962,
+                "log_probability": -0.0015298341168090701,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": "the Lakers",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"the Lakers\"",
+                "span": [37, 47],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.3285593770220442,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.12641770100758923,
+                "log_probability": -2.0681637674570084,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 258
+              },
+              "reference": {
+                "type": "text",
+                "value": "the Pelicans",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"the Pelicans\"",
+                "span": [99, 111],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000009236908778533698,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.20543108454690354,
+                "log_probability": -1.582644656292814,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "game",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"game\"",
+                "span": [332, 336],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.05339382650396584,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5568298700345715,
+                "log_probability": -0.5854955255053937,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.949443533982573,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.949443533982573,
+                "log_probability": -0.051879219710826874,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 293
+              },
+              "prior_value": {
+                "type": "text",
+                "value": "Monday, December 14th",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 12,
+                "raw": "\"Monday, December 14th\"",
+                "span": [115, 136],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.09963248399006716,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6403766364890104,
+                "log_probability": -0.44569878120933026,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 294
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "the Pelicans",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"the Pelicans\"",
+                "span": [99, 111],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000004430535381651633,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.2020117194044805,
+                "log_probability": -1.599429566409981,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "relation": {
+                "type": "enum",
+                "value": "follow_up",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"follow_up\"",
+                "span": null,
+                "p_null": 0.0005887044355205937,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9303817099939196,
+                "log_probability": -0.07216033618896489,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "game",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"game\"",
+                "span": [332, 336],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 9.537005947979405e-9,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.752908360159786,
+                "log_probability": -0.283811758243246,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 1023,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 2,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "the Pelicans game December 13 2026" }
+          },
+          "out": {
+            "ok": true,
+            "error": null,
+            "text": "Top result: New Orleans Pelicans vs Sacramento Kings Dec 13, 2026 Game Details. Date & Start Time: Sunday, December 13, 2026 8:00 PM CST Arena: Golden 1 Center Sacramento, CA Pelicans · @Golden 1 Center · December 13, 2026 · 8:00 PM CST · Kings · Watch Game · Pelicans+ League Pass · SiriusXM · Event Details · Game Charts · Date & Start Time: Sunday, December 13, 2026 · 8:00 PM CST · Arena: Golden 1 Center · Sacramento, CA ·",
+            "data": {
+              "query": "the Pelicans game December 13 2026",
+              "searchQuery": "the Pelicans game December 13 2026",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "New Orleans Pelicans vs Sacramento Kings Dec 13, 2026 Game Details",
+                  "url": "https://www.nba.com/pelicans/game/0022600354-pelicans-vs-kings-sacramento-ca-12-13-2026",
+                  "description": "Date & Start Time: Sunday, December 13, 2026 8:00 PM CST Arena: Golden 1 Center Sacramento, CA",
+                  "extra_snippets": [
+                    "Pelicans · @Golden 1 Center · December 13, 2026 · 8:00 PM CST · Kings · Watch Game · Pelicans+ League Pass · SiriusXM · Event Details · Game Charts · Date & Start Time: Sunday, December 13, 2026 · 8:00 PM CST · Arena: Golden 1 Center · Sacramento, CA ·"
+                  ]
+                },
+                {
+                  "title": "Pelicans visit Kings Sunday as two 2-8 teams try to stop the slide",
+                  "url": "https://hoopsnightly.com/games/2026-12-13-nop-at-sac",
+                  "description": "New Orleans Pelicans at Sacramento Kings: tip-off Sun, Dec 13, 9:00 PM ET (6:00 PM PT) at Golden 1 Center.",
+                  "extra_snippets": [
+                    "How to watch · Pelicans at Kings9:00 PM ET6:00 PM PT · Sunday, December 13 ... No national TV: watch on the teams' local broadcasters in-market, or on NBA League Pass out of market (local blackouts apply). Kings marketNBCSCA/PCK-SAC (regional sports network — cable, or the network's own app) ... The softest spot in this game: Kings centers. The Pelicans allow the role 57.5 fantasy points a game, +19% against the league average, over 25 games. ... OutKarlo MatkovicLeft achilles · est. return 2026-12-13",
+                    "New Orleans (7-18) plays at Sacramento (3-20) on Sunday night, and both teams are 2-8 over their last 10 games. The Pelicans have won both meetings this…",
+                    "OutBennedict MathurinLeft foot · est. return 2026-12-13 · Day-To-DayJulian ReeseRight knee · est. return 2026-12-11 ... OutZach LaVineRight knee · est. return 2026-12-16 · OutBen SimmonsRight achilles · est. return 2027-10-01 ... Tomorrow morning: what this game changed for the Kings — standings, injuries, the next game."
+                  ]
+                },
+                {
+                  "title": "Pelicans vs. Kings Time, TV & Stream – Dec. 13 | FOX Sports AM 1280",
+                  "url": "https://foxsportsam1280.iheart.com/content/2026-12-13-pelicans-vs-kings-time-tv-stream-dec-13/",
+                  "description": "Sacramento Kings NBA game on December 13, 2026. Game day: Sunday, December 13, 2026 · Game time: 9 p.m. ET",
+                  "extra_snippets": [
+                    "Zion Williamson and Darius Acuff Jr. are two of the players to watch on Sunday at 9 p.m. ET, when the New Orleans Pelicans (7-18) square off against the Sacramento Kings (3-20) at Golden 1 Center. Watch the NBA, other live sports and more on Fubo. What is Fubo? Fubo is a streaming service that gives you access to your favorite live sports and shows on demand. Use our link to sign up. Game day: Sunday, December 13, 2026 ·",
+                    "Zion Williamson and Darius Acuff Jr. are two of the players to watch on Sunday at 9 p.m. ET, when the New Orleans Pelicans (7-18) square off against the Sacramento Kings (3-20) at Golden 1 Center. Watch the NBA, other live sports and more on Fubo. What is Fubo? Fubo is a streaming service that gives you access to your favorite live sports and shows on demand. Use our link to sign up. ... Game time: 9 p.m.",
+                    "Williamson has put up 23.1 points, 5.9 rebounds and 3.1 assists for the Pelicans. Derik Queen adds 12.1 points, 2.0 assists and 7.0 rebounds per contest, while Jeremiah Fears contributes with 15.5 points, 5.5 assists and 4.6 rebounds per game."
+                  ]
+                },
+                {
+                  "title": "New Orleans Pelicans at Sacramento Kings - NBA News - Dec 13, 2026 | USA TODAY",
+                  "url": "https://sportsdata.usatoday.com/basketball/nba/news/3019104",
+                  "description": "Get all the latest news and notes for the New Orleans Pelicans at Sacramento Kings NBA basketball game on December 13, 2026 from Golden 1 Center, Sacramento, CA.",
+                  "extra_snippets": [
+                    "Here is the betting preview of the Brooklyn Nets' matchup against the New Orleans Pelicans on Thursday. Dec. 10, 2026 · Here is the game preview of the Brooklyn Nets' matchup against the New Orleans Pelicans on Thursday.",
+                    "Dec. 10, 2026 · The Philadelphia 76ers will play the Detroit Pistons tonight in Philly. See potential lineups, gametime and channel."
+                  ]
+                },
+                {
+                  "title": "Pelicans vs. Kings (Dec 13, 2026) Live Score - ESPN",
+                  "url": "https://www.espn.com/nba/game/_/gameId/401910103/pelicans-kings",
+                  "description": "Live coverage of the New Orleans Pelicans vs. Sacramento Kings NBA game on ESPN, including live score, highlights and updated stats.",
+                  "extra_snippets": ["Copyright: © 2026 ESPN Enterprises, LLC.", "NOAvg. Per Game"]
+                },
+                {
+                  "title": "New Orleans Pelicans TV Schedule 2026-27: How to Watch - Sports Media Watch",
+                  "url": "https://www.sportsmediawatch.com/tv-schedules/nba-tv-schedule/new-orleans-pelicans/",
+                  "description": "A tbd NBA League Pass H tbd Sunday, December 13 1 game · 9:00 pm · New Orleans Pelicans",
+                  "extra_snippets": [
+                    "See the Pelicans in person at Smoothie King Center, or catch them on the road, by purchasing tickets from Vivid Seats, SeatGeek or Gametime. Remembering Tom Jackson, plus: the Buck-Aikman latest, World Cup rights, a conversation with Kordell Stewart and more ... 1 Remembering Tom Jackson, plus: the Buck-Aikman latest, World Cup rights, a conversation with Kordell Stewart and more 11/23/2026 53:42 The death of longtime ESPN NFL analyst Tom Jackson is the lead topic on the new episode of the Sports Media Watch Podcasts, with thoughts on his…",
+                    "ESPN; Nantz talks Romo; Al Michaels' future; and more 10/18/2026 47:41 Troy Aikman's uncertain status at ESPN is the main topic on the new episode of the Sports Media Watch Podcast. Is it a lock that Aikman finishes… · 7 ESPN's Steve Levy joins the pod, plus: the Jim Nantz chemistry question and Joe Davis backlash 10/13/2026 1:05:56 Longtime ESPN broadcaster Steve Levy is the guest on the new episode of the Sports Media Watch Podcast, discussing his career journey, ESPN's relationship with the NHL,…",
+                    "No more games to show. (Illustration) | Gulf Coast Sports & Entertainment Network, Fox 8 Logo – Courtesy: Gray Media; WWL Logo – Courtesy: Audacy; Pelicans+ Logo – Courtesy: National Basketball Association, New Orleans Pelicans · Is this the year Zion Williamson stays healthy and takes his place as one of the premier NBA stars? That remains to be seen. In the meantime, expectations are low for the Pelicans, who have just four national TV games this season."
+                  ]
+                },
+                {
+                  "title": "Pelicans NBA Games Schedule | NBA.com",
+                  "url": "https://www.nba.com/schedule/pelicans",
+                  "description": "1 Game: New Orleans Pelicans · Sacramento Kings · Golden 1 Center · Sacramento, CA",
+                  "extra_snippets": ["NBA Games schedule for the Pelicans"]
+                },
+                {
+                  "title": "Pelicans vs Kings Odds & Live Scores - December 13, 2026 | The Action Network",
+                  "url": "https://www.actionnetwork.com/nba-game/new-orleans-pelicans-sacramento-kings/295555",
+                  "description": "See betting odds, player props, and live scores for the New Orleans Pelicans vs Sacramento Kings NBA game on December 13, 2026",
+                  "extra_snippets": [
+                    "Kings are 1-4 in their last 5 games.",
+                    "Kings are 2-3 in their last 5 games against the spread",
+                    "Kings are 3-6 in their road games against the spread"
+                  ]
+                },
+                {
+                  "title": "Pelicans at Kings Prediction and Odds for December 13, 2026 - OG.com",
+                  "url": "https://og.com/learn/pelicans-at-kings-prediction-december-13-2026",
+                  "description": "The Pelicans at Kings rematch on Sunday, December 13, 2026, tips off at 9:00 p.m. ET, with the Pelicans at 7-18 and the Kings at 3-20.",
+                  "extra_snippets": [
+                    "Sunday's NBA schedule has six games, with Pelicans at Kings the last tip-off at 9:00 p.m. ET, and all will be listed in the daily sports prediction markets on the day. The Pelicans are favorites at 69%, with the Kings at 43%, according to market data as of 11 Dec 2026.",
+                    "Pelicans at Kings preview for December 13: Zion Williamson's scoring, the Kings' second chances and the injury news that shapes the matchup.... Read the full article at OG.com.",
+                    "The Pelicans still hold the stronger supported case. Their scoring margin is minus 6.3 points per game against minus 12.3 for the Kings, and they won both meetings by 12 and eight points. Williamson supplies the route. He scored 29 points against the Warriors on December 7 and 31 at the Nets on Thursday, after his 34-point night in November."
+                  ]
+                },
+                {
+                  "title": "Pelicans vs. Kings Predictions, Odds & Stats – Dec. 13 | FOX Sports AM 1280",
+                  "url": "https://foxsportsam1280.iheart.com/content/2026-12-13-pelicans-vs-kings-predictions-odds-stats-dec-13/",
+                  "description": "Game day: Sunday, December 13, 2026 · Game time: 9 p.m. ET · Explore our predictions, odds, and stats for the December 13, 2026 New Orleans Pelicans…",
+                  "extra_snippets": [
+                    "The New Orleans Pelicans (7-18) are 3.5-point favorites as they look to break a three-game losing streak when they visit the Sacramento Kings (3-20) on Sunday, December 13, 2026 at Golden 1 Center. The contest airs at 9 p.m.",
+                    "The Pelicans are a perfect 2-0 against the spread when favored by 3.5 points or more this season. In New Orleans' 23 games with a set total, 14 have hit the over (60.9%).",
+                    "The Pelicans have won three of the six games they've played as favorites this season."
+                  ]
+                }
+              ]
+            }
+          },
+          "ms": 913
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 2,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00)\nQuestion: where is that game?\nResolved attribute: game.\nPrevious value: Monday, December 14th.\nTime window: the next 30 days (2026-12-13T12:20:30.833Z to 2027-01-12T12:20:30.833Z)\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r7",
+                "probabilities": {
+                  "r1": 0.1227,
+                  "r2": 0.2586,
+                  "r3": 0.0134,
+                  "r4": 0.016,
+                  "r5": 0.0101,
+                  "r6": 0.0039,
+                  "r7": 0.3627,
+                  "r8": 0.0044,
+                  "r9": 0.0082,
+                  "r10": 0.0107,
+                  "none": 0.1893
+                },
+                "confidence": 0.1751
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.9559, "search_again": 0.0145, "chat": 0.0075, "clarify": 0.0221 },
+                "confidence": 0.8861
+              }
+            }
+          },
+          "ms": 192,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 2,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "chars": 1835,
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:20:31+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. Relevant previous conversation: User: when do the Lakers play next?\nAssistant: The Lakers play next against the Pelicans on Monday, December 14th. Time window: the next 30 days (2026-12-13T12:20:30.833Z to 2027-01-12T12:20:30.833Z). Resolved topic: game. Resolved attribute: game. Previous value: Monday, December 14th."
+              },
+              {
+                "role": "user",
+                "chars": 1391,
+                "content": "Question: where is that game?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Pelicans NBA Games Schedule | NBA.com\",\"description\":\"1 Game: New Orleans Pelicans · Sacramento Kings · Golden 1 Center · Sacramento, CA NBA Games schedule for the Pelicans\"},{\"title\":\"Pelicans visit Kings Sunday as two 2-8 teams try to stop the slide\",\"description\":\"New Orleans Pelicans at Sacramento Kings: tip-off Sun, Dec 13, 9:00 PM ET (6:00 PM PT) at Golden 1 Center. How to watch · Pelicans at Kings9:00 PM ET6:00 PM PT · Sunday, December 13 ... No national TV: watch on the teams' local broadcasters in-market, or on NBA League Pass out of market (local blackouts apply). Kings marketNBCSCA/PCK-SAC (regional sports network — cable, or the network's own app) ... The softest spot in this game: Kings centers. The Pelicans allow the role 57.5 fantasy points a game, +19% against the league average, over 25 games. ... OutKarlo MatkovicLeft achilles · est. r...\"},{\"title\":\"New Orleans Pelicans vs Sacramento Kings Dec 13, 2026 Game Details\",\"description\":\"Date & Start Time: Sunday, December 13, 2026 8:00 PM CST Arena: Golden 1 Center Sacramento, CA Pelicans · @Golden 1 Center · December 13, 2026 · 8:00 PM CST · Kings · Watch Game · Pelicans+ League Pass · SiriusXM · Event Details · Game Charts · Date & Start Time: Sunday, December 13, 2026 · 8:00 PM CST · Arena: Golden 1 Center · Sacramento, CA ·\"}]}"
+              }
+            ],
+            "tools": ["convert_time"]
+          },
+          "out": {
+            "text": "The Lakers play against the Pelicans at the Golden 1 Center in Sacramento, CA.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 10412,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 2,
+          "out": { "text": "The Lakers play against the Pelicans at the Golden 1 Center in Sacramento, CA.", "ms": 12958 }
+        }
+      ]
+    },
+    {
+      "id": "ev-pearl-jam",
+      "title": "“when is the next Pearl Jam concert?” → a next-event answer must not use a date that has already passed",
+      "prompt": "when is the next Pearl Jam concert?",
+      "reply": "There are currently no upcoming Pearl Jam concerts scheduled.",
+      "hash": "417060c8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 5168,
+      "checks": [
+        {
+          "check": "expectTool",
+          "expected": "websearch",
+          "actual": ["websearch"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        },
+        {
+          "check": "expectReplyAny",
+          "expected": ["Pearl Jam", "concert"],
+          "actual": "There are currently no upcoming Pearl Jam concerts scheduled.",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "replyNotClarification",
+          "expected": "no clarification request",
+          "actual": "There are currently no upcoming Pearl Jam concerts scheduled.",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "replyNoPastDate",
+          "expected": "no past date",
+          "actual": [],
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "thread": "ta-1a26f5922f0-61b8e0",
+        "pageCacheCleared": true,
+        "now": "2026-12-13T12:20:42.352Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: when is the next Pearl Jam concert?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0018,
+                  "set_timer": 0.0009,
+                  "set_alarm": 0.0009,
+                  "get_timers": 0.0013,
+                  "get_alarms": 0.0009,
+                  "cancel_timer": 0.0009,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0009,
+                  "send_message": 0.0008,
+                  "set_reminder": 0.001,
+                  "get_agenda": 0.0017,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0008,
+                  "update_note": 0.0009,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0009,
+                  "websearch": 0.9699,
+                  "location": 0.0008,
+                  "chat": 0.0107,
+                  "multi": 0.001
+                },
+                "confidence": 0.9381
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0049 },
+              "uses_prior": { "type": "noul", "noul": 0.0049 },
+              "needs_resolution": { "type": "noul", "noul": 0.0624 },
+              "needs_context": { "type": "noul", "noul": 0.0062 },
+              "target": {
+                "type": "choice",
+                "choice": "time",
+                "probabilities": { "time": 0.9188, "value": 0.0481, "news": 0.0104, "other": 0.0227 },
+                "confidence": 0.7961
+              },
+              "polar": { "type": "noul", "noul": 0.0049 }
+            }
+          },
+          "ms": 320,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:42+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: when is the next Pearl Jam concert?",
+            "fields": ["query", "subject", "property", "against"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "when is the next Pearl Jam concert",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 10,
+                "raw": "\"when is the next Pearl Jam concert\"",
+                "span": [108, 142],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000010619998369928605,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.37742500706832305,
+                "log_probability": -0.9743833868005822,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "Pearl Jam",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"Pearl Jam\"",
+                "span": [125, 134],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.006126486969816282,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.617355408033395,
+                "log_probability": -0.48231039492998207,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "next",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"next\"",
+                "span": [120, 124],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.006574638680428268,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.31836724526169813,
+                "log_probability": -1.1445497032254934,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9995641224941466,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9995641224941466,
+                "log_probability": -0.0004359725280664861,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 236
+              }
+            }
+          },
+          "ms": 666,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "when is the next Pearl Jam concert", "subject": "Pearl Jam", "property": "next" }
+          },
+          "out": {
+            "ok": true,
+            "error": null,
+            "text": "Top result: Pearl Jam - Upcoming Shows. No upcoming Pearl Jams scheduled · No Pearl Jam Shows Scheduled Check back regularly for updates. No upcoming Pearl Jams scheduled",
+            "data": {
+              "query": "when is the next Pearl Jam concert",
+              "searchQuery": "Pearl Jam schedule",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "Pearl Jam - Upcoming Shows",
+                  "url": "https://pearljam.com/tour",
+                  "description": "No upcoming Pearl Jams scheduled · No Pearl Jam Shows Scheduled Check back regularly for updates.",
+                  "extra_snippets": ["No upcoming Pearl Jams scheduled"]
+                },
+                {
+                  "title": "Pearl Jam - 2026 Tour Dates & Concert Schedule - Live Nation",
+                  "url": "https://www.livenation.com/artist/K8vZ9171FdV/pearl-jam-events",
+                  "description": "By continuing past this page, you agree to our Terms of Use · ©2026 Live Nation Worldwide, Inc.Privacy PolicyCookie PolicyAd ChoicesManage Preferences",
+                  "extra_snippets": []
+                },
+                {
+                  "title": "Pearl Jam Tickets, 2026-2027 Concert Tour Dates | Ticketmaster",
+                  "url": "https://www.ticketmaster.com/pearl-jam-tickets/artist/735836",
+                  "description": "We're sorry, but we couldn't find any upcoming concerts for Pearl Jam. Please check back soon.",
+                  "extra_snippets": [
+                    "Pearl Jam is an alternative rock band formed in Seattle, Washington in 1990. The band's lineup consists of bassist Jeff Ament, rhythm guitarist Stone Gossard, lead guitarist Mike McCready, lead singer/guitarist Eddie Vedder and drummer Matt Cameron. Thirty plus years of live performances, twelve studio albums and hundreds of official live concert bootleg releases later, Pearl Jam continues to be critically acclaimed and commercially successful.",
+                    "The band has sold over 85 million albums worldwide and was inducted into the Rock and Roll Hall of Fame in 2017. Pearl Jam's new album, Dark Matter, was released on April 19, 2024. Since the earliest days, Pearl Jam has used its platform to elevate people and causes that often go unnoticed or underserved.",
+                    "Compounding the impact of Vitalogy Foundation, the band has supported Jeff Ament’s Montana Pool Service building skate parks in Montana and South Dakota. Pearl Jam also lends its voice to notable causes like the West Memphis 3, voting rights and fair ticketing practices."
+                  ]
+                },
+                {
+                  "title": "Pearl Jam Full Tour Schedule 2026 & 2027, Tour Dates & Concerts – Songkick",
+                  "url": "https://www.songkick.com/artists/312553-pearl-jam/calendar",
+                  "description": "Unfortunately there are no concert dates for Pearl Jam scheduled in 2026. Pearl Jam Concert Tickets - 2026 Tour Dates Sun 18 May 2025 Pittsburgh, PA, US PPG Paints Arena 21 RSVPs",
+                  "extra_snippets": [
+                    "Unfortunately there are no concert dates for Pearl Jam scheduled in 2026.",
+                    "Songkick is the first to know of new tour announcements and concert information, so if your favorite artists are not currently on tour, join Songkick to track Pearl Jam and get concert alerts when they play near you, like 1,479,877 other Pearl Jam fans.",
+                    "I had never seen Pearl Jam live before, being only a very casual fan of the band, but I made the trek to the 2024 Manchester show largely to pay my respects to one of the last major forces from that beautiful era of music that does mean a lot personally."
+                  ]
+                },
+                {
+                  "title": "Pearl Jam Tour Announcements 2026 & 2027, Notifications, Dates, Concerts & Tickets – Songkick",
+                  "url": "https://www.songkick.com/artists/312553-pearl-jam",
+                  "description": "Ohana Festival - Sunday - with Pearl Jam, Fontaines D.C., Pixies, and more 2026 27-28 Sep Outdoor Dana Point, CA, US Ohana Festival - Sunday - with…",
+                  "extra_snippets": [
+                    "The band has remained successful even without the ’90’s grunge backdrop to support them, and since early comparisons to Nirvana, Pearl Jam can now be likened to the Foo Fighters, Radiohead, and Red Hot Chili Peppers.",
+                    "Thanks to its unconventional approach to fame and its dedication to lengthy and sprawling tours, Pearl Jam has cultivated an enormous fan following, with some of the more ardent fans being compared to the notoriously dedicated fanbase of the Grateful Dead.",
+                    "Pearl Jam exploded onto the music scene in 1991 with its first album, Ten. The debut album was a huge success and spent an impressive five years on the Billboard Top 200 chart, becoming one of the highest-grossing rock albums of all time."
+                  ]
+                },
+                {
+                  "title": "Pearl Jam Tour Dates 2026 & Concert Tickets",
+                  "url": "https://concertfix.com/tours/pearl-jam",
+                  "description": "Sep 25, 2026 - Sep 27, 2026 · ALTERNATIVE · Pearl Jam tour dates Pearl Jam extend 'Dark Matter' world tour",
+                  "extra_snippets": [
+                    "Tour dates for Pearl Jam is available for viewing on this page. Concert schedules for all Pearl Jam concerts are updated constantly.",
+                    "Pearl Jam may come to a city near you. Check out the Pearl Jam schedule just above and click the ticket icon to see our big selection of tickets. Look through our selection of Pearl Jam front row tickets, luxury boxes and VIP tickets. After you locate the Pearl Jam tickets you want, you can purchase your tickets from our safe and secure checkout.",
+                    "Iconic group Pearl Jam will continue touring across North America into 2025 to support their latest album 'Dark Matter'. The new 10-date trek takes place in April/May featuring back-to-back shows in Hollywood, Atlanta, Nashville, Raleigh and Pittsburgh."
+                  ]
+                },
+                {
+                  "title": "Dark Matter World Tour - Wikipedia",
+                  "url": "https://en.wikipedia.org/wiki/Dark_Matter_World_Tour",
+                  "description": "…Dark Matter (2024). The tour began on May 4, 2024, at the Rogers Arena in Vancouver, Canada, and concluded on May 18, 2025, at the…",
+                  "extra_snippets": [
+                    "The Dark Matter World Tour was a concert tour by the American rock band Pearl Jam in support of their twelfth studio album Dark Matter (2024). The tour began on May 4, 2024, at the Rogers Arena in Vancouver, Canada, and concluded on May 18, 2025, at the PPG Paints Arena in Pittsburgh, United States. The first leg of the tour consisted of eleven shows on the West Coast. The second leg of the tour, focused in Europe, originally had 9 scheduled shows, however, their June 29 London show as well as their July 2 and July 3 shows in Berlin were cancelled due to illness in the band.",
+                    "↑ \"Pearl Jam - Ohana Festival 2024 Lineup and SMS Pre-Sale\". pearljam.com.",
+                    "↑ Martoccio, Angie (December 5, 2024). \"Pearl Jam Plots 2025 North American Tour\". Rolling Stone."
+                  ]
+                },
+                {
+                  "title": "Pearl Jam Concert Setlists | setlist.fm",
+                  "url": "https://www.setlist.fm/setlists/pearl-jam-23d6b80b.html",
+                  "description": "Artist: Pearl Jam, Tour: Dark Matter World Tour, Venue: PPG Paints Arena, Pittsburgh, PA, USA Set Times: Doors: 6:30 PM · Show: 8:50 PM – 11:15 PM",
+                  "extra_snippets": [
+                    "10 Year Gap 3 Mile Island 3 Yardas 3JS 4Bitten 75% 90's Rockshow 9sundays A-Meezing Coverband Abdul Absence of Us Ace and the Venturas Adamo Airi's Tim Akkerman Alarmists Alive Alive ALIVE - The Premier Pearl Jam Tribute Alive – A Tribute to Pearl Jam The Alive All Systems Go Allen, Mack, Myers & Moore Aloha Tour Band Jeff Ament American Vanity Tori Amos Amy Project And the Elephants Jason Anderson Andrew Nothing Angry Hair Anhima Anxiety Society Aqueous Bronson Arroyo Jealous Of Youth Test Artist Joe Atman AWOLNATION Azzarok BabaJaga BackAlive Backyard Tire Fire Bad Books Bad Radio Troy Baker Newfront Band of Horses Barrel Aged Tunes",
+                    "Artist: Pearl Jam, Tour: Dark Matter World Tour, Venue: Fair Grounds Race Course, New Orleans, LA, USA"
+                  ]
+                },
+                {
+                  "title": "Pearl Jam Tickets - 2026 Concert Tour Dates | Spotify",
+                  "url": "https://open.spotify.com/artist/1w5Kfo2jwwIPruYS2UWh56/concerts",
+                  "description": "Buy Pearl Jam tickets with Spotify. Find Pearl Jam tour schedule, concert details, and tickets.",
+                  "extra_snippets": []
+                },
+                {
+                  "title": "Pearl Jam Concert Chronology",
+                  "url": "https://www.pearljamconcertchronology.com/",
+                  "description": "…at Cascais Pavilion. ● Added a photo to November 18, 1997 at Oakland Stadium. ● Upgraded a ticket from October 30, 1999 at Shoreline Amphitheatre.",
+                  "extra_snippets": [
+                    "Introducing the DGR Series - including 60+ unofficial recordings! F. Evans: \"After decades of collecting and editing live Pearl Jam recordings, this is my attempt to create definitive versions of the best-sounding shows (with consistent volume and bass/treble/etc) that would appeal to casual as well as hardcore fans.",
+                    "We are up and rockin'! Starting out with the first five years (1990-1994) of Pearl Jam's live appearances (excluding radio appearances). We want to thank fivehorizons.com and twofeetthick.com for their earlier versions of the concert chronology, and all contributers.",
+                    "Our wish is that people will keep sending us info, corrections, photos, scans etc. to make the Pearl Jam Concert Chronology as complete as possible. We'll add year for year and things continuously, when it's gone through meticulously."
+                  ]
+                }
+              ],
+              "eventMode": true
+            }
+          },
+          "ms": 2237
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00)\nQuestion: when is the next Pearl Jam concert?\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r1",
+                "probabilities": {
+                  "r1": 0.4763,
+                  "r2": 0.023,
+                  "r3": 0.227,
+                  "r4": 0.0372,
+                  "r5": 0.0247,
+                  "r6": 0.013,
+                  "r7": 0.0068,
+                  "r8": 0.0053,
+                  "r9": 0.0152,
+                  "r10": 0.0039,
+                  "none": 0.1676
+                },
+                "confidence": 0.2404
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.6916, "search_again": 0.2272, "chat": 0.0276, "clarify": 0.0536 },
+                "confidence": 0.378
+              }
+            }
+          },
+          "ms": 212,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Question: when is the next Pearl Jam concert?\nPearl Jam - Upcoming Shows: No upcoming Pearl Jams scheduled · No Pearl Jam Shows Scheduled Check back regularly for updates. No upcoming Pearl Jams scheduled",
+            "fields": ["answer", "time", "zone", "date"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "answer": {
+                "type": "text",
+                "value": "No upcoming Pearl Jams scheduled",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"No upcoming Pearl Jams scheduled\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.0055700114915717336,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8430410606434243,
+                "log_probability": -0.1707396144043969,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "time": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9989728759073687,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9989728759073687,
+                "log_probability": -0.0010276519460603595,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 224
+              },
+              "zone": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999634040871428,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999634040871428,
+                "log_probability": -0.00003659658250398934,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 198
+              },
+              "date": {
+                "type": "date",
+                "p_null": 0.8659206628799438,
+                "guess": "2016-03-31",
+                "confidence": 0.005173101113183448,
+                "value": null
+              }
+            }
+          },
+          "ms": 910,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "chars": 1561,
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:20:46+08:00. User timezone offset: +08:00. User location (latitude, longitude): 25.0330, 121.5654. This is an upcoming event. Answer with the event or opponent and the time in the user's local time. Do not give the source timezone instead of the local time, and do not use an event that has already happened. The tool result is the authoritative current answer. Ignore any earlier answer that contradicts it."
+              },
+              {
+                "role": "user",
+                "chars": 336,
+                "content": "Question: when is the next Pearl Jam concert?\nTool: websearch\nResult: {\"results\":[{\"title\":\"Pearl Jam - Upcoming Shows\",\"description\":\"No upcoming Pearl Jams scheduled · No Pearl Jam Shows Scheduled Check back regularly for updates. No upcoming Pearl Jams scheduled\"},{\"title\":\"Event\",\"description\":\"No upcoming Pearl Jams scheduled\"}]}"
+              }
+            ],
+            "tools": ["convert_time"]
+          },
+          "out": {
+            "text": "There are currently no upcoming Pearl Jam concerts scheduled.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 819,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "There are currently no upcoming Pearl Jam concerts scheduled.", "ms": 5167 }
+        }
+      ]
+    },
+    {
+      "id": "ev-calendar-control",
+      "title": "“any events tomorrow?” → the user's own calendar stays in get_agenda, not websearch",
+      "prompt": "any events tomorrow?",
+      "reply": "This phone cannot share its calendar with the watch.",
+      "hash": "62fa2723",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1578,
+      "checks": [
+        {
+          "check": "expectTool",
+          "expected": "get_agenda",
+          "actual": ["get_agenda"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "thread": "ta-1a26f593720-312234",
+        "pageCacheCleared": true,
+        "now": "2026-12-13T12:20:47.520Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: any events tomorrow?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "get_agenda",
+                "probabilities": {
+                  "time": 0.0008,
+                  "set_timer": 0.0006,
+                  "set_alarm": 0.0006,
+                  "get_timers": 0.0011,
+                  "get_alarms": 0.001,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0007,
+                  "send_message": 0.0007,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.9809,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0007,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0008,
+                  "websearch": 0.0027,
+                  "location": 0.0006,
+                  "chat": 0.0024,
+                  "multi": 0.0007
+                },
+                "confidence": 0.9603
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0271 },
+              "uses_prior": { "type": "noul", "noul": 0.0887 },
+              "needs_resolution": { "type": "noul", "noul": 0.876 },
+              "needs_context": { "type": "noul", "noul": 0.0444 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.1775, "value": 0.2986, "news": 0.0997, "other": 0.4242 },
+                "confidence": 0.0807
+              },
+              "polar": { "type": "noul", "noul": 0.5049 }
+            }
+          },
+          "ms": 245,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: any events tomorrow?",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "tomorrow",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"tomorrow\"",
+                "span": [190, 198],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 3.2241867372567335e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999657878350913,
+                "log_probability": -0.00003421275015824676,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9991945560688408,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9991945560688408,
+                "log_probability": -0.0008057684754021466,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998523214951752,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998523214951752,
+                "log_probability": -0.00014768941036891192,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9464789602452313,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9464789602452313,
+                "log_probability": -0.05500653758645058,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 223
+              },
+              "reference": {
+                "type": "text",
+                "value": "events",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"events\"",
+                "span": [183, 189],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.3730094974879726,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.2647775564335269,
+                "log_probability": -1.3288652151823044,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "events",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"events\"",
+                "span": [183, 189],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.13261941712772424,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8125812813737422,
+                "log_probability": -0.20753933116793633,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9887962230814538,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9887962230814538,
+                "log_probability": -0.011267011985182762,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 258
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.8796262840778547,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8796262840778547,
+                "log_probability": -0.1282581388950348,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "December 13",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"December 13\"",
+                "span": [28, 39],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.43432149436120715,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.17053175604606846,
+                "log_probability": -1.7688337471317936,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 264
+              },
+              "relation": {
+                "type": "enum",
+                "value": "news",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"news\"",
+                "span": null,
+                "p_null": 0.00025654080842414906,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6240999911099002,
+                "log_probability": -0.47144468128681183,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "events",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"events\"",
+                "span": [183, 189],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0015011082233265544,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9904789156143308,
+                "log_probability": -0.009566699678543955,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 757,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-13T20:20:48+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: any events tomorrow?\nTime window: Monday, December 14, 2026 (2026-12-13T16:00:00.000Z to 2026-12-14T16:00:00.000Z).\nResolved topic: events.\nResolved attribute: events.",
+            "fields": ["type", "focus"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "type": {
+                "type": "enum",
+                "value": "all",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"all\"",
+                "span": null,
+                "p_null": 0.00010889682620790966,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9992632840792683,
+                "log_probability": -0.0007369874292635359,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "focus": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999977350285647,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999977350285647,
+                "log_probability": -0.000002264974000354414,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 336
+              }
+            }
+          },
+          "ms": 573,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "get_agenda",
+          "turn": 1,
+          "in": {
+            "name": "get_agenda",
+            "args": { "type": "all" }
+          },
+          "out": { "ok": false, "error": "This phone cannot share its calendar with the watch.", "text": "", "data": null },
+          "ms": 2
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "This phone cannot share its calendar with the watch.", "ms": 1578 }
+        }
+      ]
+    }
+  ]
+}

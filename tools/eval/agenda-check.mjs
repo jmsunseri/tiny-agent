@@ -10,36 +10,37 @@
  * fallback, and the controls that keep public schedules and reminder creation
  * out of get_agenda (public schedules belong to web search).
  *
+ * Writes docs/eval/results/agenda.json.
+ *
  * Usage:
- *   npm run eval:agenda
- *   npm run eval:agenda -- --only=ag-calendar-tomorrow,ag-reminders-only
- *   npm run eval:agenda -- --dry
- *   npm run eval:agenda -- --strict
- *   npm run eval:agenda -- --retries=0
- *   npm run eval:agenda -- --config=<path>
+ *   npm run eval -- agenda
+ *   npm run eval -- agenda --only=ag-calendar-tomorrow,ag-reminders-only   # check only
+ *   npm run eval -- agenda --dry
+ *   npm run eval -- agenda --retries=0
+ *   npm run eval -- agenda --config=<path>
  *
  * Exit codes:
- *   0  all cases matched (or --strict was not set)
- *   1  --strict and a case failed
+ *   0  every case passed
+ *   1  a case failed, errored or was uncertain
  */
 
-import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
+import { loadCredentials, die } from './config.mjs';
 import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
 import { AGENDA } from './cases.mjs';
+import {
+    beginCase, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-
-
+const EVAL_ID = argValue('eval', 'agenda');
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
 const RETRIES = Math.max(0, Number(argValue('retries', '1')) || 0);
-const { creds, source } = loadCredentials(argValue('config', null));
+const { creds } = loadCredentials(argValue('config', null));
 
 const clay = clayFromCreds(creds);
 const store = installEvalRuntime({
@@ -52,20 +53,40 @@ const store = installEvalRuntime({
     },
 });
 
+// The case being recorded right now. The stub and the model wrappers run
+// inside the awaited flow, so exactly one case is active at a time.
+let active = null;
+
 let calendarCalls = [];
 let calendarMode = 'ok';
 let calendarItems = [];
 
 function calendarSubscribe(options) {
     calendarCalls.push({ kind: 'subscribe', category: options.category, item: options.item });
+    let out;
     if (calendarMode === 'denied') {
         if (options.onError) {
             options.onError({ code: 'PERMISSION_DENIED' });
         }
-        return { unsubscribe() {} };
+        out = { ok: false, error: { code: 'PERMISSION_DENIED' } };
+    } else {
+        if (options.onData) {
+            options.onData({ pluginUuid: 'eval-calendar', instances: calendarItems });
+        }
+        out = { ok: true, mode: calendarMode, instances: calendarItems.length };
     }
-    if (options.onData) {
-        options.onData({ pluginUuid: 'eval-calendar', instances: calendarItems });
+    // What the tool asked the stubbed plugin for, and what it answered.
+    if (active) {
+        active.step('tool', {
+            label: 'calendar',
+            in: {
+                category: options.category,
+                item: options.item,
+                properties: options.properties,
+                limit: options.limit,
+            },
+            out: out,
+        });
     }
     return {
         unsubscribe() {
@@ -86,54 +107,22 @@ const settings = require('../../src/pkjs/agent/settings.js');
 
 const selected = makeSelected(ONLY);
 
-
+// tools.execute uses the single-argument (result) callback shape, unlike the
+// Cloudflare calls that use (err, value).
 function runTool(fn) {
     return new Promise(resolve => fn(result => resolve(result)));
 }
 
-function compactAnswer(answer) {
-    if (!answer) {
-        return null;
-    }
-    const out = {};
-    for (const key of ['value', 'choice', 'noul', 'probabilities', 'confidence', 'p_null', 'span', 'grounding_method']) {
-        if (Object.prototype.hasOwnProperty.call(answer, key)) {
-            out[key] = answer[key];
-        }
-    }
-    return out;
-}
-
-function compactAnswers(answers) {
-    const out = {};
-    for (const key of Object.keys(answers || {})) {
-        out[key] = compactAnswer(answers[key]);
-    }
-    return out;
-}
-
-const stats = { clef: 0, clairic: 0, ms: 0, preflightSeen: false, traces: [] };
 const baseClef = cloudflare.clef;
 const baseClairic = cloudflare.clairic;
-
-function resetStats() {
-    stats.clef = 0;
-    stats.clairic = 0;
-    stats.ms = 0;
-    stats.preflightSeen = false;
-    stats.traces = [];
-}
 
 function clefStage(questions) {
     if (questions && questions.answer_source) {
         return 'controller';
     }
     if (questions && questions.needs_resolution) {
-        if (stats.preflightSeen) {
-            return 'router';
-        }
-        stats.preflightSeen = true;
-        return 'preflight';
+        return active && active.chain.some(step => step.stage === 'clef' && step.label === 'preflight') ?
+            'router' : 'preflight';
     }
     if (questions && questions.tool) {
         return 'router';
@@ -151,41 +140,38 @@ function clairicStage(fields) {
     return 'extract';
 }
 
+// This runner keeps its own backoff (--retries, below), so the model calls are
+// not wrapped in callWithRetry as well.
 cloudflare.clef = function(state, questions, callback) {
     const started = performance.now();
-    const stage = clefStage(questions);
-    stats.clef++;
+    const label = clefStage(questions);
     baseClef(state, questions, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clef',
-            stage: stage,
-            ms: Math.round(ms),
-            state: state,
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
+        if (active) {
+            active.step('clef', {
+                label,
+                in: { state, questions: Object.keys(questions || {}) },
+                out: result ? { answers: result.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(err),
+            });
+        }
         callback(err, result);
     });
 };
 
 cloudflare.clairic = function(state, fields, referenceDate, callback) {
     const started = performance.now();
-    const stage = clairicStage(fields);
-    stats.clairic++;
+    const label = clairicStage(fields);
     baseClairic(state, fields, referenceDate, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clairic',
-            stage: stage,
-            ms: Math.round(ms),
-            state: state,
-            fields: fields ? Object.keys(fields) : [],
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
+        if (active) {
+            active.step('clairic', {
+                label,
+                in: { state, fields: Object.keys(fields || {}) },
+                out: result ? { answers: result.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(err),
+            });
+        }
         callback(err, result);
     });
 };
@@ -204,29 +190,41 @@ function contextFor(prompt, resolution) {
 }
 
 async function route(prompt) {
+    const resolverStarted = performance.now();
     const resolved = await run(callback => resolver.resolve(prompt, [], callback));
     if (resolved.err) {
-        return {
-            error: resolved.err.message || String(resolved.err),
-            errorCode: resolved.err.code || resolved.err.status || null,
-        };
+        active.step('resolver', {
+            in: { prompt },
+            ms: Math.round(performance.now() - resolverStarted),
+            error: errorInfo(resolved.err),
+        });
+        return { error: resolved.err };
     }
     const resolution = resolved.value || {};
+    active.step('resolver', {
+        in: { prompt },
+        out: resolution,
+        ms: Math.round(performance.now() - resolverStarted),
+    });
     const ctx = contextFor(prompt, resolution);
     let decision = resolution.decision;
     if (!decision && resolution.needed) {
         const state = engine.buildTurnState(ctx.resolvedPrompt, ctx.relevantContext, ctx);
         const routed = await run(callback => router.decide(state, tools.criteria(), callback));
         if (routed.err) {
-            return {
-                error: routed.err.message || String(routed.err),
-                errorCode: routed.err.code || routed.err.status || null,
-                resolution,
-                ctx,
-            };
+            return { error: routed.err, resolution, ctx };
         }
         decision = routed.value;
     }
+    active.step('decision', {
+        out: decision ? {
+            tool: decision.tool || null,
+            kind: decision.kind || null,
+            reason: decision.reason || null,
+            needsSynthesis: typeof decision.needsSynthesis === 'boolean' ? decision.needsSynthesis : null,
+            usesPrior: !!decision.usesPrior,
+        } : null,
+    });
     return { resolution, ctx, decision };
 }
 
@@ -294,6 +292,18 @@ function calendarFixture(item, index) {
     };
 }
 
+// The same event the stub hands the plugin, in the shape a reader needs.
+function calendarSummary(item) {
+    const start = startOf(item);
+    return {
+        title: item.title,
+        start: new Date(start).toISOString(),
+        end: new Date(start + (item.minutes || 60) * 60000).toISOString(),
+        allDay: !!item.allDay,
+        location: item.location || '',
+    };
+}
+
 function prepareCase(item) {
     calendarCalls = [];
     calendarMode = item.calendarMode || 'ok';
@@ -304,103 +314,87 @@ function prepareCase(item) {
         globalThis.Pebble.subscribeToSource = calendarSubscribe;
     }
     store.set('clay-settings', JSON.stringify(clay));
-    store.set('ta.reminders', JSON.stringify((item.remind || []).map(reminderFixture)));
+    const reminders = (item.remind || []).map(reminderFixture);
+    store.set('ta.reminders', JSON.stringify(reminders));
+    return {
+        calendarMode: calendarMode,
+        reminders: reminders,
+        calendar: (item.calendar || []).map(calendarSummary),
+    };
 }
 
 function restoreCalendar() {
     globalThis.Pebble.subscribeToSource = calendarSubscribe;
 }
 
-function check(item, row) {
-    const failures = [];
-    if (item.expectTool && row.tool !== item.expectTool) {
-        failures.push('tool=' + (row.tool || '-'));
+// The tokens must appear in the reply, each after the previous one.
+function inOrder(reply, tokens) {
+    let at = -1;
+    for (const token of tokens) {
+        const index = reply.indexOf(token, at + 1);
+        if (index === -1) {
+            return false;
+        }
+        at = index;
+    }
+    return true;
+}
+
+function runChecks(rec, item, row) {
+    if (item.expectTool) {
+        rec.check('expectTool', item.expectTool, row.tool, row.tool === item.expectTool);
     }
     if (item.control) {
-        return failures;
-    }
-    if (row.error && !item.expectErrorCode) {
-        failures.push('error=' + row.error);
-        return failures;
+        return;
     }
     if (item.expectErrorCode) {
-        if (row.code !== item.expectErrorCode) {
-            failures.push('code=' + (row.code || '-'));
-        }
-        return failures;
+        rec.check('expectErrorCode', item.expectErrorCode, row.code, row.code === item.expectErrorCode);
+        return;
     }
-    if (item.expectType && row.type !== item.expectType) {
-        failures.push('type=' + (row.type || '-'));
+    if (row.error) {
+        // The turn stopped before the tool answered. That is recorded with
+        // rec.error (or by the routing check above); the rest has no answer.
+        return;
     }
-    if (item.expectFocus &&
-        !(row.extracted && row.extracted.args && row.extracted.args.focus)) {
-        failures.push('focus missing');
+    if (item.expectType) {
+        rec.check('expectType', item.expectType, row.type, row.type === item.expectType);
     }
-    if (Object.prototype.hasOwnProperty.call(item, 'expectWindow') &&
-        row.windowKind !== item.expectWindow) {
-        failures.push('window=' + (row.windowKind || '-'));
+    if (item.expectFocus) {
+        const focus = (row.extracted && row.extracted.args && row.extracted.args.focus) || null;
+        rec.check('expectFocus', 'a focus', focus, !!focus, 'extraction');
     }
-    if (typeof item.expectItems === 'number' && row.items.length !== item.expectItems) {
-        failures.push('items=' + row.items.length);
+    if (Object.prototype.hasOwnProperty.call(item, 'expectWindow')) {
+        rec.check('expectWindow', item.expectWindow, row.windowKind, row.windowKind === item.expectWindow);
     }
-    if (item.expectCalendarCalls === 0 && row.calendarSubscribed) {
-        failures.push('read the calendar');
+    if (typeof item.expectItems === 'number') {
+        rec.check('expectItems', item.expectItems, row.items.length, row.items.length === item.expectItems);
     }
-    if (item.expectCalendarCalls === 1 && !row.calendarSubscribed) {
-        failures.push('did not read the calendar');
+    if (item.expectCalendarCalls === 0 || item.expectCalendarCalls === 1) {
+        const read = row.calendarSubscribed;
+        rec.check('expectCalendarCalls', item.expectCalendarCalls, read ? 1 : 0,
+            read === (item.expectCalendarCalls === 1));
     }
     const reply = String(row.reply || '');
     for (const needle of item.expectContains || []) {
-        if (reply.indexOf(needle) === -1) {
-            failures.push('reply lacks "' + needle + '"');
-        }
+        rec.check('expectContains', needle, reply, reply.indexOf(needle) !== -1);
     }
     for (const needle of item.expectAbsent || []) {
-        if (reply.indexOf(needle) !== -1) {
-            failures.push('reply has "' + needle + '"');
-        }
+        rec.check('expectAbsent', 'no ' + needle, reply, reply.indexOf(needle) === -1);
     }
     if (item.expectOrder && item.expectOrder.length) {
-        let at = -1;
-        for (const token of item.expectOrder) {
-            const index = reply.indexOf(token, at + 1);
-            if (index === -1) {
-                failures.push('order missing "' + token + '"');
-                break;
-            }
-            at = index;
-        }
+        rec.check('expectOrder', item.expectOrder, reply, inOrder(reply, item.expectOrder));
     }
     if (item.expectReplyKind) {
         const family = replies.lists[item.expectReplyKind];
-        if (!family || family.indexOf(reply) === -1) {
-            failures.push('reply is not a ' + item.expectReplyKind + ' acknowledgement');
-        }
+        rec.check('expectReplyKind', item.expectReplyKind, reply,
+            !!family && family.indexOf(reply) !== -1);
     }
-    return failures;
-}
-
-function itemLine(item) {
-    return [
-        item.kind,
-        item.allDay ? 'all-day' : '',
-        item.title,
-        new Date(item.start).toISOString(),
-        item.location || '',
-    ].filter(Boolean).join(' | ');
 }
 
 const probes = selected(AGENDA);
 if (!probes.length) {
     die('no matching agenda cases: ' + ONLY);
 }
-
-console.log('credentials: ' + source);
-console.log('chat model (not called by this probe): ' + creds.model);
-console.log('clef: production routing and window resolution');
-console.log('clairic: fills type/focus for calendar questions; reminder-only queries use the prompt');
-console.log('cases: ' + probes.map(item => item.id).join(', '));
-console.log('');
 
 if (DRY) {
     for (const item of probes) {
@@ -412,20 +406,24 @@ if (DRY) {
     process.exit(0);
 }
 
-async function runCase(item) {
-    prepareCase(item);
-    resetStats();
+async function runCase(item, attempt) {
+    const seeded = prepareCase(item);
     const started = performance.now();
-    const routed = await route(item.prompt);
-    const row = {
-        id: item.id,
+    const rec = beginCase(item, {
         prompt: item.prompt,
-        expect: item.expect || '',
+        fixture: {
+            attempt: attempt,
+            now: new Date().toISOString(),
+            calendarMode: seeded.calendarMode,
+            reminders: seeded.reminders,
+            calendar: seeded.calendar,
+        },
+    });
+    active = rec;
+    const row = {
         tool: null,
         kind: null,
-        resolvedPrompt: item.prompt,
         windowKind: null,
-        reference: null,
         type: null,
         items: [],
         reply: '',
@@ -433,35 +431,38 @@ async function runCase(item) {
         error: null,
         errorCode: null,
         extracted: null,
-        calendarCalls: [],
         calendarSubscribed: false,
-        clef: 0,
-        clairicCalls: 0,
-        ms: 0,
-        traces: [],
-        failures: [],
     };
+    // What the retry backoff reads; the record itself carries the detail.
+    const state = { error: null, errorCode: null, code: null };
 
+    const routed = await route(item.prompt);
     if (routed.error) {
-        row.error = routed.error;
-        row.errorCode = routed.errorCode || null;
+        row.error = errorInfo(routed.error).message;
+        row.errorCode = routed.error.code || routed.error.status || null;
+        state.error = row.error;
+        state.errorCode = row.errorCode;
+        rec.error(row.error, errorCause(routed.error));
     } else {
         const decision = routed.decision || {};
         const ctx = routed.ctx;
         row.tool = decision.tool || null;
         row.kind = decision.kind || null;
-        row.resolvedPrompt = ctx.resolvedPrompt;
         row.windowKind = ctx.timeWindow ? ctx.timeWindow.kind : null;
-        row.reference = ctx.resolvedFacts ? (ctx.resolvedFacts.reference || null) : null;
 
         if (item.control) {
             // Route-only control; no tool execution.
         } else if (!row.tool) {
+            // The turn did not pick a tool, so none ran. The routing check
+            // carries that; it is not a broken turn.
             row.error = 'no tool chosen';
+            state.error = row.error;
         } else {
             const tool = tools.get(row.tool);
             if (!tool) {
                 row.error = 'tool unavailable: ' + row.tool;
+                state.error = row.error;
+                rec.error(row.error, 'app');
             } else {
                 let args = {};
                 let issues = [];
@@ -472,27 +473,51 @@ async function runCase(item) {
                     }
                 }
                 if (!Object.keys(args).length && tool.fields && Object.keys(tool.fields).length) {
-                    const extracted = await run(callback =>
+                    const extraction = await run(callback =>
                         extract.run(tool, extractStateFor(decision, ctx), callback));
-                    if (extracted.err) {
-                        row.error = extracted.err.message || String(extracted.err);
-                        row.errorCode = extracted.err.code || extracted.err.status || null;
+                    if (extraction.err) {
+                        row.error = errorInfo(extraction.err).message;
+                        row.errorCode = extraction.err.code || extraction.err.status || null;
+                        state.error = row.error;
+                        state.errorCode = row.errorCode;
+                        rec.error(row.error, errorCause(extraction.err));
                     } else {
-                        const extraction = extracted.value || {};
-                        args = extraction.args || {};
-                        issues = extraction.issues || [];
+                        const value = extraction.value || {};
+                        args = value.args || {};
+                        issues = value.issues || [];
                     }
                 }
                 row.extracted = { args: args, issues: issues };
                 row.type = args.type || null;
                 if (!row.error) {
+                    const toolStarted = performance.now();
                     const result = await runTool(callback =>
                         tools.execute(row.tool, args, ctx, callback));
+                    rec.step('tool', {
+                        label: row.tool,
+                        in: { name: row.tool, args },
+                        out: {
+                            ok: !!(result && result.ok),
+                            text: result ? result.text : null,
+                            data: result ? result.data : null,
+                            error: result ? result.error : null,
+                            code: result ? result.code : null,
+                        },
+                        ms: Math.round(performance.now() - toolStarted),
+                    });
                     if (!result || !result.ok) {
                         row.error = (result && result.error) || 'agenda tool failed';
                         row.code = (result && result.code) || null;
                         row.errorCode = row.code;
+                        state.error = row.error;
+                        state.code = row.code;
+                        state.errorCode = row.errorCode;
                         row.reply = templates.errorText(result || {});
+                        // A failure the case asked for (the calendar bridge is
+                        // missing) is an expectation, not a broken turn.
+                        if (!item.expectErrorCode) {
+                            rec.error(row.error, 'app');
+                        }
                     } else {
                         const data = result.data || {};
                         row.type = data.type || args.type || null;
@@ -500,20 +525,24 @@ async function runCase(item) {
                         row.reply = result.text ||
                             templates.forTool(row.tool, args, result, ctx).text;
                     }
+                    rec.step('reply', {
+                        out: {
+                            text: row.reply,
+                            production: !result || !result.ok ? 'error-text' :
+                                (result.text ? 'tool-text' : 'template'),
+                        },
+                    });
                 }
             }
         }
+        row.calendarSubscribed = calendarCalls.some(call => call.kind === 'subscribe');
+        runChecks(rec, item, row);
     }
 
-    row.calendarCalls = calendarCalls.slice();
-    row.calendarSubscribed = calendarCalls.some(call => call.kind === 'subscribe');
-    row.clef = stats.clef;
-    row.clairicCalls = stats.clairic;
-    row.ms = Math.round(performance.now() - started);
-    row.traces = stats.traces;
-    row.failures = check(item, row);
+    rec.end({ ms: performance.now() - started, reply: row.reply });
+    active = null;
     restoreCalendar();
-    return row;
+    return { rec: rec, state: state };
 }
 
 // A live Clef call can miss its deadline or hit a rate limit. A monitor should
@@ -533,65 +562,32 @@ function isTransient(row) {
         text.indexOf('network') !== -1;
 }
 
-const rows = [];
-let failures = 0;
+// The case did not come out as a pass: a check failed, or the turn could not
+// be completed at all.
+function notPassed(rec) {
+    return rec.verdict === 'error' || rec.checks.some(check => !check.ok);
+}
+
+const startedAt = new Date().toISOString();
+const cases = [];
 
 for (const item of probes) {
-    let row = await runCase(item);
     let attempt = 1;
-    while (row.failures.length && isTransient(row) && attempt <= RETRIES) {
-        console.log('     ' + item.id + ': transient failure (' + row.error +
+    let outcome = await runCase(item, attempt);
+    while (notPassed(outcome.rec) && isTransient(outcome.state) && attempt <= RETRIES) {
+        console.error('     ' + item.id + ': transient failure (' + outcome.state.error +
             '); retry ' + attempt + '/' + RETRIES);
-        row = await runCase(item);
         attempt++;
+        outcome = await runCase(item, attempt);
     }
-    row.attempts = attempt;
-    if (row.failures.length) {
-        failures++;
-    }
-    rows.push(row);
-
-    const flag = row.failures.length ? 'FAIL' : 'ok  ';
-    const reply = (row.reply || row.error || '').replace(/\s+/g, ' ').slice(0, 90);
-    console.log(flag + ' ' + row.id + (attempt > 1 ? ' (attempt ' + attempt + ')' : ''));
-    console.log('     prompt: ' + row.prompt);
-    console.log('     tool=' + (row.tool || '-') +
-        ' type=' + (row.type || '-') +
-        ' window=' + (row.windowKind || '-') +
-        ' ref=' + (row.reference || '-') +
-        ' items=' + row.items.length +
-        ' calendar=' + (row.calendarSubscribed ? 'read' : 'skipped') +
-        ' calls=' + row.clef + 'c/' + row.clairicCalls + 'r' +
-        ' ' + row.ms + 'ms');
-    console.log('     reply: ' + reply);
-    if (row.extracted && row.extracted.args) {
-        console.log('     args: ' + JSON.stringify(row.extracted.args) +
-            (row.extracted.issues.length ?
-                ' issues=' + row.extracted.issues.map(issue => issue.field).join(',') : ''));
-    }
-    if (row.items.length) {
-        console.log('     items: ' + row.items.map(itemLine).join(' || '));
-    }
-    if (row.failures.length) {
-        console.log('     FAIL: ' + row.failures.join(', '));
-    }
+    cases.push(outcome.rec);
 }
 
-console.log('');
-console.log(failures + '/' + rows.length + ' case(s) failed.');
-const reportPath = path.join(OUT_DIR, 'agenda-report.json');
-ensureOutDir();
-writeJsonReport(reportPath, {
-    generatedAt: new Date().toISOString(),
-    family: 'agenda',
-    credentials: source,
-    chatModel: creds.model,
-    extractor: 'deterministic type from the prompt; Clairic fallback',
-    cases: rows,
-    failures: failures,
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL },
+    only: ONLY,
+    secrets: secretsFrom(creds),
 });
-console.log('report: ' + reportPath);
-
-if (STRICT && failures) {
-    process.exit(1);
-}
+process.exit(exitCode);

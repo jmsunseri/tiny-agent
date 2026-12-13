@@ -1,0 +1,2455 @@
+{
+  "eval": "calc",
+  "command": "npm run eval -- calc",
+  "startedAt": "2026-12-13T12:20:53.659Z",
+  "finishedAt": "2026-12-13T12:21:51.023Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "chat": "@cf/google/gemma-4-26b-a4b-it", "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "calc-multiply",
+      "title": "“What is 4 times 2?”",
+      "prompt": "What is 4 times 2?",
+      "reply": "4 * 2 = 8",
+      "hash": "15bb0372",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 23975,
+      "checks": [
+        { "check": "replyContains", "expected": "8", "actual": "4 * 2 = 8", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:20 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 4 times 2?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0015,
+                  "set_timer": 0.0015,
+                  "set_alarm": 0.0014,
+                  "get_timers": 0.0014,
+                  "get_alarms": 0.0014,
+                  "cancel_timer": 0.0017,
+                  "cancel_alarm": 0.0015,
+                  "find_phone": 0.0018,
+                  "send_message": 0.0019,
+                  "set_reminder": 0.0013,
+                  "get_agenda": 0.0017,
+                  "delete_reminder": 0.0014,
+                  "save_note": 0.0017,
+                  "update_note": 0.002,
+                  "get_notes": 0.0019,
+                  "delete_note": 0.0022,
+                  "undo_note_change": 0.0014,
+                  "weather": 0.0018,
+                  "websearch": 0.0213,
+                  "location": 0.0017,
+                  "chat": 0.946,
+                  "multi": 0.0015
+                },
+                "confidence": 0.8904
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0026 },
+              "uses_prior": { "type": "noul", "noul": 0.0023 },
+              "needs_resolution": { "type": "noul", "noul": 0.0046 },
+              "needs_context": { "type": "noul", "noul": 0.0035 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0003, "value": 0.9807, "news": 0.0003, "other": 0.0187 },
+                "confidence": 0.9496
+              },
+              "polar": { "type": "noul", "noul": 0.0034 }
+            }
+          },
+          "ms": 428,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:20:54+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 4 times 2?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "4 * 2" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3811,
+              "completion_tokens": 16,
+              "total_tokens": 3827,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.081817626953125
+            }
+          },
+          "ms": 23532,
+          "attempts": 2
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "4 * 2" }
+          },
+          "out": {
+            "ok": true,
+            "text": "4 * 2 = 8",
+            "data": {
+              "expression": "4 * 2",
+              "result": 8,
+              "unit": null,
+              "formatted": "8",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 3
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "4 * 2 = 8", "attribution": "" },
+          "ms": 23973
+        }
+      ]
+    },
+    {
+      "id": "calc-add",
+      "title": "“What is 7 plus 5?”",
+      "prompt": "What is 7 plus 5?",
+      "reply": "7 + 5 = 12",
+      "hash": "9a93ccc8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1404,
+      "checks": [
+        { "check": "replyContains", "expected": "12", "actual": "7 + 5 = 12", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 7 plus 5?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0025,
+                  "set_timer": 0.0025,
+                  "set_alarm": 0.0025,
+                  "get_timers": 0.0022,
+                  "get_alarms": 0.0022,
+                  "cancel_timer": 0.0023,
+                  "cancel_alarm": 0.0023,
+                  "find_phone": 0.0027,
+                  "send_message": 0.0031,
+                  "set_reminder": 0.0023,
+                  "get_agenda": 0.0027,
+                  "delete_reminder": 0.002,
+                  "save_note": 0.0027,
+                  "update_note": 0.0031,
+                  "get_notes": 0.0028,
+                  "delete_note": 0.0031,
+                  "undo_note_change": 0.0023,
+                  "weather": 0.0028,
+                  "websearch": 0.0204,
+                  "location": 0.0025,
+                  "chat": 0.9285,
+                  "multi": 0.0025
+                },
+                "confidence": 0.8562
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0032 },
+              "uses_prior": { "type": "noul", "noul": 0.0024 },
+              "needs_resolution": { "type": "noul", "noul": 0.0049 },
+              "needs_context": { "type": "noul", "noul": 0.004 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0002, "value": 0.9811, "news": 0.0003, "other": 0.0184 },
+                "confidence": 0.9504
+              },
+              "polar": { "type": "noul", "noul": 0.0037 }
+            }
+          },
+          "ms": 297,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:17+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 7 plus 5?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "7 + 5" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3811,
+              "completion_tokens": 16,
+              "total_tokens": 3827,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.081817626953125
+            }
+          },
+          "ms": 1103,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "7 + 5" }
+          },
+          "out": {
+            "ok": true,
+            "text": "7 + 5 = 12",
+            "data": {
+              "expression": "7 + 5",
+              "result": 12,
+              "unit": null,
+              "formatted": "12",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "7 + 5 = 12", "attribution": "" },
+          "ms": 1404
+        }
+      ]
+    },
+    {
+      "id": "calc-subtract",
+      "title": "“What is 20 minus 13?”",
+      "prompt": "What is 20 minus 13?",
+      "reply": "20 - 13 = 7",
+      "hash": "3e3eb801",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1680,
+      "checks": [
+        { "check": "replyContains", "expected": "7", "actual": "20 - 13 = 7", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 20 minus 13?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0042,
+                  "set_timer": 0.0041,
+                  "set_alarm": 0.004,
+                  "get_timers": 0.0039,
+                  "get_alarms": 0.0039,
+                  "cancel_timer": 0.0046,
+                  "cancel_alarm": 0.0043,
+                  "find_phone": 0.0051,
+                  "send_message": 0.0055,
+                  "set_reminder": 0.0036,
+                  "get_agenda": 0.0048,
+                  "delete_reminder": 0.0039,
+                  "save_note": 0.0048,
+                  "update_note": 0.0048,
+                  "get_notes": 0.005,
+                  "delete_note": 0.0061,
+                  "undo_note_change": 0.0042,
+                  "weather": 0.0051,
+                  "websearch": 0.0186,
+                  "location": 0.0045,
+                  "chat": 0.8911,
+                  "multi": 0.0039
+                },
+                "confidence": 0.785
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.003 },
+              "uses_prior": { "type": "noul", "noul": 0.0019 },
+              "needs_resolution": { "type": "noul", "noul": 0.0038 },
+              "needs_context": { "type": "noul", "noul": 0.0029 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0002, "value": 0.9848, "news": 0.0002, "other": 0.0148 },
+                "confidence": 0.9601
+              },
+              "polar": { "type": "noul", "noul": 0.0027 }
+            }
+          },
+          "ms": 393,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:19+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 20 minus 13?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "20 - 13" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3814,
+              "completion_tokens": 18,
+              "total_tokens": 3832,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.16363525390625
+            }
+          },
+          "ms": 1285,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "20 - 13" }
+          },
+          "out": {
+            "ok": true,
+            "text": "20 - 13 = 7",
+            "data": {
+              "expression": "20 - 13",
+              "result": 7,
+              "unit": null,
+              "formatted": "7",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "20 - 13 = 7", "attribution": "" },
+          "ms": 1680
+        }
+      ]
+    },
+    {
+      "id": "calc-divide",
+      "title": "“What is 144 divided by 12?”",
+      "prompt": "What is 144 divided by 12?",
+      "reply": "144 / 12 = 12",
+      "hash": "43af7f5b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1731,
+      "checks": [
+        { "check": "replyContains", "expected": "12", "actual": "144 / 12 = 12", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 144 divided by 12?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0018,
+                  "set_timer": 0.0018,
+                  "set_alarm": 0.0018,
+                  "get_timers": 0.0017,
+                  "get_alarms": 0.0017,
+                  "cancel_timer": 0.0021,
+                  "cancel_alarm": 0.0018,
+                  "find_phone": 0.0024,
+                  "send_message": 0.0027,
+                  "set_reminder": 0.0016,
+                  "get_agenda": 0.0021,
+                  "delete_reminder": 0.0017,
+                  "save_note": 0.0024,
+                  "update_note": 0.0026,
+                  "get_notes": 0.0023,
+                  "delete_note": 0.0032,
+                  "undo_note_change": 0.0018,
+                  "weather": 0.0024,
+                  "websearch": 0.0432,
+                  "location": 0.0019,
+                  "chat": 0.9152,
+                  "multi": 0.0018
+                },
+                "confidence": 0.8319
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0044 },
+              "uses_prior": { "type": "noul", "noul": 0.0028 },
+              "needs_resolution": { "type": "noul", "noul": 0.005 },
+              "needs_context": { "type": "noul", "noul": 0.0048 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0002, "value": 0.9819, "news": 0.0003, "other": 0.0176 },
+                "confidence": 0.9525
+              },
+              "polar": { "type": "noul", "noul": 0.0038 }
+            }
+          },
+          "ms": 280,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:21+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 144 divided by 12?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "144 / 12" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3816,
+              "completion_tokens": 19,
+              "total_tokens": 3835,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.20908737182617
+            }
+          },
+          "ms": 1449,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "144 / 12" }
+          },
+          "out": {
+            "ok": true,
+            "text": "144 / 12 = 12",
+            "data": {
+              "expression": "144 / 12",
+              "result": 12,
+              "unit": null,
+              "formatted": "12",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "144 / 12 = 12", "attribution": "" },
+          "ms": 1731
+        }
+      ]
+    },
+    {
+      "id": "calc-units",
+      "title": "“What is 5 km plus 3000 m?”",
+      "prompt": "What is 5 km plus 3000 m?",
+      "reply": "5 km + 3000 m = 8 km",
+      "hash": "19a066c0",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 11578,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "8",
+          "actual": "5 km + 3000 m = 8 km",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 5 km plus 3000 m?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0011,
+                  "set_timer": 0.0016,
+                  "set_alarm": 0.0013,
+                  "get_timers": 0.0012,
+                  "get_alarms": 0.0013,
+                  "cancel_timer": 0.0015,
+                  "cancel_alarm": 0.0014,
+                  "find_phone": 0.0022,
+                  "send_message": 0.0025,
+                  "set_reminder": 0.001,
+                  "get_agenda": 0.002,
+                  "delete_reminder": 0.0011,
+                  "save_note": 0.0021,
+                  "update_note": 0.0026,
+                  "get_notes": 0.0019,
+                  "delete_note": 0.0034,
+                  "undo_note_change": 0.0014,
+                  "weather": 0.0018,
+                  "websearch": 0.0149,
+                  "location": 0.0016,
+                  "chat": 0.9507,
+                  "multi": 0.0014
+                },
+                "confidence": 0.8995
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0059 },
+              "uses_prior": { "type": "noul", "noul": 0.0032 },
+              "needs_resolution": { "type": "noul", "noul": 0.0056 },
+              "needs_context": { "type": "noul", "noul": 0.0054 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0003, "value": 0.9568, "news": 0.0004, "other": 0.0425 },
+                "confidence": 0.8897
+              },
+              "polar": { "type": "noul", "noul": 0.0053 }
+            }
+          },
+          "ms": 296,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:22+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 5 km plus 3000 m?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "5 km + 3000 m" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3816,
+              "completion_tokens": 21,
+              "total_tokens": 3837,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.263633728027344
+            }
+          },
+          "ms": 11268,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "5 km + 3000 m" }
+          },
+          "out": {
+            "ok": true,
+            "text": "5 km + 3000 m = 8 km",
+            "data": {
+              "expression": "5 km + 3000 m",
+              "result": 8,
+              "unit": "km",
+              "formatted": "8 km",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 13
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "5 km + 3000 m = 8 km", "attribution": "" },
+          "ms": 11578
+        }
+      ]
+    },
+    {
+      "id": "calc-large-product",
+      "title": "“What is 137 times 29?”",
+      "prompt": "What is 137 times 29?",
+      "reply": "137 * 29 = 3973",
+      "hash": "3639defd",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 4376,
+      "checks": [
+        { "check": "replyContains", "expected": "3973", "actual": "137 * 29 = 3973", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 137 times 29?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0024,
+                  "set_timer": 0.0027,
+                  "set_alarm": 0.0023,
+                  "get_timers": 0.0024,
+                  "get_alarms": 0.0023,
+                  "cancel_timer": 0.0032,
+                  "cancel_alarm": 0.0025,
+                  "find_phone": 0.0031,
+                  "send_message": 0.0035,
+                  "set_reminder": 0.0022,
+                  "get_agenda": 0.0031,
+                  "delete_reminder": 0.0023,
+                  "save_note": 0.0032,
+                  "update_note": 0.0037,
+                  "get_notes": 0.0033,
+                  "delete_note": 0.0042,
+                  "undo_note_change": 0.0025,
+                  "weather": 0.0033,
+                  "websearch": 0.1123,
+                  "location": 0.0027,
+                  "chat": 0.8302,
+                  "multi": 0.0026
+                },
+                "confidence": 0.6879
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0058 },
+              "uses_prior": { "type": "noul", "noul": 0.0028 },
+              "needs_resolution": { "type": "noul", "noul": 0.005 },
+              "needs_context": { "type": "noul", "noul": 0.005 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0003, "value": 0.9784, "news": 0.0003, "other": 0.021 },
+                "confidence": 0.9436
+              },
+              "polar": { "type": "noul", "noul": 0.004 }
+            }
+          },
+          "ms": 491,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:34+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 137 times 29?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "137 * 29" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3814,
+              "completion_tokens": 19,
+              "total_tokens": 3833,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.1909065246582
+            }
+          },
+          "ms": 3883,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "137 * 29" }
+          },
+          "out": {
+            "ok": true,
+            "text": "137 * 29 = 3973",
+            "data": {
+              "expression": "137 * 29",
+              "result": 3973,
+              "unit": null,
+              "formatted": "3973",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "137 * 29 = 3973", "attribution": "" },
+          "ms": 4375
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-spoken-decimal",
+      "title": "“how many meters is one point seven miles”",
+      "prompt": "how many meters is one point seven miles",
+      "reply": "1.7 miles is approximately 2,735.885 meters.",
+      "hash": "2b1f9cc5",
+      "verdict": "fail",
+      "cause": "routing",
+      "ms": 3402,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "2,735.9",
+          "actual": "1.7 miles is approximately 2,735.885 meters.",
+          "ok": false,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["websearch"],
+          "ok": false,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many meters is one point seven miles",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0042,
+                  "set_timer": 0.0039,
+                  "set_alarm": 0.0036,
+                  "get_timers": 0.0042,
+                  "get_alarms": 0.0047,
+                  "cancel_timer": 0.0049,
+                  "cancel_alarm": 0.0043,
+                  "find_phone": 0.0053,
+                  "send_message": 0.0057,
+                  "set_reminder": 0.0036,
+                  "get_agenda": 0.005,
+                  "delete_reminder": 0.0044,
+                  "save_note": 0.0049,
+                  "update_note": 0.0056,
+                  "get_notes": 0.0049,
+                  "delete_note": 0.0064,
+                  "undo_note_change": 0.0039,
+                  "weather": 0.0047,
+                  "websearch": 0.784,
+                  "location": 0.0039,
+                  "chat": 0.1232,
+                  "multi": 0.0047
+                },
+                "confidence": 0.6127
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0074 },
+              "uses_prior": { "type": "noul", "noul": 0.0053 },
+              "needs_resolution": { "type": "noul", "noul": 0.0077 },
+              "needs_context": { "type": "noul", "noul": 0.0075 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0005, "value": 0.9827, "news": 0.0006, "other": 0.0162 },
+                "confidence": 0.9545
+              },
+              "polar": { "type": "noul", "noul": 0.0066 }
+            }
+          },
+          "ms": 605,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-13T20:21:39+08:00\nPreferred units: not specified\nThe phone could not provide a position: Location isn't available on this phone.\n\nUser: how many meters is one point seven miles",
+            "fields": ["query", "subject", "property", "against"]
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "how many meters is one point seven miles",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 11,
+                "raw": "\"how many meters is one point seven miles\"",
+                "span": [164, 204],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000378554002157176,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8402671537248901,
+                "log_probability": -0.17403539756014652,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "one point seven miles",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"one point seven miles\"",
+                "span": [183, 204],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.059902972885230985,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.39864994180405655,
+                "log_probability": -0.919671586016193,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "meters",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"meters\"",
+                "span": [173, 179],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.01090310408086306,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.4455659288687708,
+                "log_probability": -0.808410054538399,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9875113825444596,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9875113825444596,
+                "log_probability": -0.012567255645990372,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 248
+              }
+            }
+          },
+          "ms": 640,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "how many meters is one point seven miles", "subject": "one point seven miles", "property": "meters" }
+          },
+          "out": {
+            "ok": true,
+            "source": "brave",
+            "text": "Top result: 1.7 miles in meters (1.7 mi to m). 1.7 mi ≅ 2735.885 m An alternative is also that one meter is approximately zero times one point seven miles. Another way is saying that 1.7 miles is equal to 1 ÷ 0.00036551246602196 meters. For practical purposes we can round our final result to an approximate numerical value. We can say that one point seven miles is approximately two thousand seven hundred thirty-five point eight eight five meters: An alternative is also that one meter is approximately zero times one point seven miles. A mile is a most popular measurement unit of length, equal to most commonly 5,280 feet (1,760 yards, or a...",
+            "data": {
+              "query": "how many meters is one point seven miles",
+              "searchQuery": "how many meters is one point seven miles",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "1.7 miles in meters (1.7 mi to m)",
+                  "url": "https://convertoctopus.com/1-7-miles-to-meters",
+                  "description": "1.7 mi ≅ 2735.885 m An alternative is also that one meter is approximately zero times one point seven miles.",
+                  "extra_snippets": [
+                    "Another way is saying that 1.7 miles is equal to 1 ÷ 0.00036551246602196 meters. For practical purposes we can round our final result to an approximate numerical value. We can say that one point seven miles is approximately two thousand seven hundred thirty-five point eight eight five meters:",
+                    "An alternative is also that one meter is approximately zero times one point seven miles.",
+                    "A mile is a most popular measurement unit of length, equal to most commonly 5,280 feet (1,760 yards, or about 1,609 meters). The mile of 5,280 feet is called land mile or the statute mile to distinguish it from the nautical mile (1,852 meters, about 6,076.1 feet)."
+                  ]
+                },
+                {
+                  "title": "Convert 7 Miles to Meters",
+                  "url": "https://www.calculateme.com/length/miles/to-meters/7",
+                  "description": "How long is 7 miles? How far is 7 miles in meters? 7 mi to m conversion. 7 miles is equal to about 11.3 thousand meters.",
+                  "extra_snippets": [
+                    "Miles A mile is a unit of distance equal to 5,280 feet or exactly 1.609344 kilometers. It is commonly used to measure the distance between places in the United States and United Kingdom. ... Meters A meter, or metre, is the fundamental unit of length in the metric system, from which all other length units are based."
+                  ]
+                },
+                {
+                  "title": "7 Miles to Meters Conversion - Convert 7 Miles to Meters (mi to m) - Distance and Length Conversion",
+                  "url": "https://www.theunitconverter.com/miles-to-meters-conversion/7-miles-to-meters.html",
+                  "description": "7 Miles to Meters - Miles to Meters - Distance and Length - Conversion · 11265.408 Meters (m) · Miles : A mile is a most popular measurement unit of length, equal to most commonly 5,280…",
+                  "extra_snippets": [
+                    "Miles : A mile is a most popular measurement unit of length, equal to most commonly 5,280 feet (1,760 yards, or about 1,609 meters). The mile of 5,280 feet is called land mile or the statute mile to distinguish it from the nautical mile (1,852 meters, about 6,076.1 feet).",
+                    "Use of the mile as a unit of measurement is now largely confined to the United Kingdom, the United States, and Canada. Meters : The meter (symbol m) is the fundamental unit of length in the International System of Units (SI).",
+                    "The distance d in meters (m) is equal to the distance d in miles (mi) times 1609.344, that conversion formula:"
+                  ]
+                },
+                {
+                  "title": "Length Conversions -- Convert 7 MILE to METER",
+                  "url": "https://www.convert.net/LENGTH/from/7/MILE/to/METER",
+                  "description": "How much are 7 MILE in METER? -- Length conversions for many different unit measurements from Convert.net",
+                  "extra_snippets": ["Use this page to learn how to convert between meters and miles."]
+                },
+                {
+                  "title": "7 Miles to Meters | 7 mi ≈ 11265 m",
+                  "url": "https://coolconversion.com/length/7-mile-to-meter",
+                  "description": "Calculation: m = 7 mi × 1609.34 ≈ 11265 m · 7 miles equals 11265 meters. Learn how to convert miles to meters using the conversion…",
+                  "extra_snippets": [
+                    "Mile: Imperial/US customary unit equal to 5,280 feet, standard for road distances in US/UK. Meter: SI fundamental unit of length defined by the speed of light in vacuum (299,792,458 m/s).",
+                    "Multiply 7 by the conversion factor 1609.34. The calculation is 7 × 1609.34 = 11265 meters. This factor is defined by international measurement standards. ... For general conversions between miles and meters, see the miles to meters converter.",
+                    "Remember, 1 meter equals 0.000621371 miles."
+                  ]
+                },
+                {
+                  "title": "Convert miles to meters",
+                  "url": "https://www.unitconverters.net/length/miles-to-meters.htm",
+                  "description": "…A mile (symbol: mi or m) is a unit of length in the imperial and US customary systems of measurement. It is currently defined as 5,280 feet, 1,760 yards, or exactly 1,609.344 meters.",
+                  "extra_snippets": [
+                    "History/origin: Originally, in 1793, the meter was defined as one ten-millionth of the distance from the equator to the North Pole. This changed in 1889, when the International prototype metre was established as the length of a prototype meter bar (made of an alloy of 90% platinum and 10% iridium) measured at the melting point of ice.",
+                    "Current use: Being the SI unit of length, the meter is used worldwide in many applications such as measuring distance, height, length, width, etc. The United States is one notable exception in that it largely uses US customary units such as yards, inches, feet, and miles instead of meters in everyday use.",
+                    "Current use: Although most countries have adopted the metric system and use kilometers, rather than miles, to express land distance, the mile is still prevalently used in countries such as the United States (US), United Kingdom (UK), Myanmar, and Liberia, as well as some other countries which are either US or UK territories, or have historical ties with either country. Definition: A meter, or metre (symbol: m), is the base unit of length and distance in the International System of Units (SI)."
+                  ]
+                },
+                {
+                  "title": "How many meters in 7 mi?",
+                  "url": "https://www.howmany.wiki/u/How-many--meter--in--7--mi",
+                  "description": "7 miles equals 11265.4 meters because 7 times 1609.34 (the conversion factor) = 11265.4",
+                  "extra_snippets": [
+                    "The distance from Earth to the nearest star outside our solar system, Alpha Centauri, is about 25,700,000,000,000 miles. The meter is the length of the path travelled by light in vacuum during a time interval of 1/299 792 458 of a second. One metre is about 3 3⁄8 inches longer than a yard, i.e.",
+                    "Therefore, the capacitance of the capacitor is 11265.408 meters. Note that the resulting value may have to be rounded to a practical or standard value, depending on the application. By using this converter, you can get answers to questions such as: ... What is the formula to convert from miles to meters, among others.",
+                    "It is most commonly equal to 5,280 feet (1,760 yards, or about 1,609 meters). ... The Moon is an average of 238,855 miles from Earth or about 30 Earth."
+                  ]
+                },
+                {
+                  "title": "Miles to Meters Converter - Convert miles to m",
+                  "url": "https://www.gigacalculator.com/converters/convert-miles-to-meters.php",
+                  "description": "Convert miles to meters quickly and easily using this mi to m converter online.",
+                  "extra_snippets": [
+                    "Use this converter to easily convert between Miles and Meters (miles to m). ... Exactly 1609.344 meters equal one mile, according to the international standards for units. With a treaty signed in 1959 it was established that a mile is equal to 5280 feet and that a foot is 0.3044 meters.",
+                    "Conversion of measurements in miles to measurements in meters is usually done with a calculator, and is even easier with our online miles to meters converter, which also has a one-click copy/paste button for your convenience.",
+                    "With simple mathematical conversions one can arrive at the number of feet in a mile. The symbol for mile is \"mi\", while the symbol for meter is \"m\"."
+                  ]
+                },
+                {
+                  "title": "Miles to Meters (m) Converter",
+                  "url": "https://www.rapidtables.com/convert/length/mile-to-meter.html",
+                  "description": "One mile is equal to 1609.344 meters: 1mi = 1mi × 1609.344 = 1609.344m",
+                  "extra_snippets": [
+                    "The distance d in meters (m) is equal to the distance d in miles (mi) times 1609.344: d(m) = d(mi) × 1609.344 · Convert 20 mi to meters: d(m) = 20mi × 1609.344 = 32186.88m · One mile is equal to 1609.344 meters: 1mi = 1mi × 1609.344 = 1609.344m · One meter is equal to 1/1609.344 miles: 1m = 1m/1609.344 = 6.213712e-4mi ·"
+                  ]
+                },
+                {
+                  "title": "Convert miles to meters - Length / Distance Conversions",
+                  "url": "https://www.checkyourmath.com/convert/length/miles_m.php",
+                  "description": "Online calculator to convert miles to meters (mi to m) with formulas, examples, and tables. Our conversions provide a quick and easy way to convert between Length or Distance units.",
+                  "extra_snippets": [
+                    "Your answer will appear in the meters field. The following is a list of definitions relating to conversions between miles and meters.",
+                    "How to convert miles to meters: Enter a value in the miles field and click on the \"Calculate meters\" button.",
+                    "A mile is a unit of Length or Distance in both US Customary Units as well as the Imperial System. The symbol for mile is mi. There are 0.00062137 miles in a meter."
+                  ]
+                }
+              ]
+            }
+          },
+          "ms": 933
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00)\nQuestion: how many meters is one point seven miles\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r1",
+                "probabilities": {
+                  "r1": 0.6879,
+                  "r2": 0.0045,
+                  "r3": 0.0143,
+                  "r4": 0.0065,
+                  "r5": 0.0148,
+                  "r6": 0.0029,
+                  "r7": 0.0098,
+                  "r8": 0.0136,
+                  "r9": 0.0582,
+                  "r10": 0.0511,
+                  "none": 0.1364
+                },
+                "confidence": 0.4484
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.9805, "search_again": 0.0135, "chat": 0.0036, "clarify": 0.0024 },
+                "confidence": 0.9487
+              }
+            }
+          },
+          "ms": 280,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:21:40+08:00. User timezone offset: +08:00. User location: unavailable. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: how many meters is one point seven miles\nTool: websearch\nResult: {\"results\":[{\"title\":\"1.7 miles in meters (1.7 mi to m)\",\"description\":\"1.7 mi ≅ 2735.885 m An alternative is also that one meter is approximately zero times one point seven miles. Another way is saying that 1.7 miles is equal to 1 ÷ 0.00036551246602196 meters. For practical purposes we can round our final result to an approximate numerical value. We can say that one point seven miles is approximately two thousand seven hundred thirty-five point eight eight five meters: An alternative is also that one meter is approximately zero times one point seven miles. A mile is a most popular measurement unit of length, equal to most commonly 5,280 feet (1,760 yards, or a...\"},{\"title\":\"Miles to Meters (m) Converter\",\"description\":\"One mile is equal to 1609.344 meters: 1mi = 1mi × 1609.344 = 1609.344m The distance d in meters (m) is equal to the distance d in miles (mi) times 1609.344: d(m) = d(mi) × 1609.344 · Convert 20 mi to meters: d(m) = 20mi × 1609.344 = 32186.88m · One mile is equal to 1609.344 meters: 1mi = 1mi × 1609.344 = 1609.344m · One meter is equal to 1/1609.344 miles: 1m = 1m/1609.344 = 6.213712e-4mi ·\"},{\"title\":\"Convert miles to meters - Length / Distance Conversions\",\"description\":\"Online calculator to convert miles to meters (mi to m) with formulas, examples, and tables. Our conversions provide a quick and easy way to convert between Length or Distance units. Your answer will appear in the meters field. The following is a list of definitions relating to conversions between miles and meters. How to convert miles to meters: Enter a value in the miles field and click on the \\\"Calculate meters\\\" button. A mile is a unit of Length or Distance in both US Customary Units as well as the Imperial System. The symbol for mile is mi. There are 0.00062137 miles in a meter.\"}]}"
+              }
+            ],
+            "tools": ["convert_time"],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "1.7 miles is approximately 2,735.885 meters.",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 1119,
+              "completion_tokens": 19,
+              "total_tokens": 1138,
+              "prompt_tokens_details": { "cached_tokens": 256 },
+              "neurons": 9.527271270751953
+            }
+          },
+          "ms": 932,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "1.7 miles is approximately 2,735.885 meters.", "attribution": "" },
+          "ms": 3402
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-spoken-hundred",
+      "title": "“how many miles is a hundred kilometers”",
+      "prompt": "how many miles is a hundred kilometers",
+      "reply": "100 km = 62.14 mi",
+      "hash": "b4a2b19e",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1354,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "62.14",
+          "actual": "100 km = 62.14 mi",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many miles is a hundred kilometers",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0019,
+                  "set_timer": 0.0019,
+                  "set_alarm": 0.0018,
+                  "get_timers": 0.0021,
+                  "get_alarms": 0.0021,
+                  "cancel_timer": 0.0022,
+                  "cancel_alarm": 0.0019,
+                  "find_phone": 0.0026,
+                  "send_message": 0.0029,
+                  "set_reminder": 0.0017,
+                  "get_agenda": 0.0022,
+                  "delete_reminder": 0.0018,
+                  "save_note": 0.0024,
+                  "update_note": 0.0025,
+                  "get_notes": 0.0023,
+                  "delete_note": 0.003,
+                  "undo_note_change": 0.0019,
+                  "weather": 0.0022,
+                  "websearch": 0.5303,
+                  "location": 0.0019,
+                  "chat": 0.4264,
+                  "multi": 0.002
+                },
+                "confidence": 0.4376
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.009 },
+              "uses_prior": { "type": "noul", "noul": 0.0044 },
+              "needs_resolution": { "type": "noul", "noul": 0.0082 },
+              "needs_context": { "type": "noul", "noul": 0.0069 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0006, "value": 0.9817, "news": 0.0006, "other": 0.0171 },
+                "confidence": 0.9522
+              },
+              "polar": { "type": "noul", "noul": 0.0057 }
+            }
+          },
+          "ms": 287,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:42+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many miles is a hundred kilometers" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "100 km to mi" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3810,
+              "completion_tokens": 18,
+              "total_tokens": 3828,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.12727355957031
+            }
+          },
+          "ms": 1063,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "100 km to mi" }
+          },
+          "out": {
+            "ok": true,
+            "text": "100 km = 62.14 mi",
+            "data": {
+              "expression": "100 km to mi",
+              "result": 62.13711922373339,
+              "unit": "mi",
+              "formatted": "62.14 mi",
+              "fromUnit": "km",
+              "fromValue": 100,
+              "conversion": true
+            }
+          },
+          "ms": 2
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "100 km = 62.14 mi", "attribution": "" },
+          "ms": 1353
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-mass",
+      "title": "“how many pounds is two point five kilograms”",
+      "prompt": "how many pounds is two point five kilograms",
+      "reply": "2.5 kg = 5.512 lb",
+      "hash": "f413809a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1541,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "5.512",
+          "actual": "2.5 kg = 5.512 lb",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many pounds is two point five kilograms",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0019,
+                  "set_timer": 0.0019,
+                  "set_alarm": 0.0018,
+                  "get_timers": 0.0019,
+                  "get_alarms": 0.0019,
+                  "cancel_timer": 0.0032,
+                  "cancel_alarm": 0.0023,
+                  "find_phone": 0.0033,
+                  "send_message": 0.0033,
+                  "set_reminder": 0.0019,
+                  "get_agenda": 0.0028,
+                  "delete_reminder": 0.0024,
+                  "save_note": 0.0029,
+                  "update_note": 0.0031,
+                  "get_notes": 0.0028,
+                  "delete_note": 0.0039,
+                  "undo_note_change": 0.0023,
+                  "weather": 0.0024,
+                  "websearch": 0.2916,
+                  "location": 0.002,
+                  "chat": 0.6581,
+                  "multi": 0.0023
+                },
+                "confidence": 0.4953
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0062 },
+              "uses_prior": { "type": "noul", "noul": 0.0051 },
+              "needs_resolution": { "type": "noul", "noul": 0.0075 },
+              "needs_context": { "type": "noul", "noul": 0.0081 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9748, "news": 0.0005, "other": 0.0243 },
+                "confidence": 0.9344
+              },
+              "polar": { "type": "noul", "noul": 0.0059 }
+            }
+          },
+          "ms": 574,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:43+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many pounds is two point five kilograms" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "2.5 kg to lb" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3811,
+              "completion_tokens": 18,
+              "total_tokens": 3829,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.1363639831543
+            }
+          },
+          "ms": 963,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "2.5 kg to lb" }
+          },
+          "out": {
+            "ok": true,
+            "text": "2.5 kg = 5.512 lb",
+            "data": {
+              "expression": "2.5 kg to lb",
+              "result": 5.511556554621939,
+              "unit": "lb",
+              "formatted": "5.512 lb",
+              "fromUnit": "kg",
+              "fromValue": 2.5,
+              "conversion": true
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "2.5 kg = 5.512 lb", "attribution": "" },
+          "ms": 1540
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-temperature",
+      "title": "“what is 72 fahrenheit in celsius”",
+      "prompt": "what is 72 fahrenheit in celsius",
+      "reply": "72°F = 22.22°C",
+      "hash": "f1cc515d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1163,
+      "checks": [
+        { "check": "replyContains", "expected": "22.22", "actual": "72°F = 22.22°C", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: what is 72 fahrenheit in celsius",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0013,
+                  "set_timer": 0.0014,
+                  "set_alarm": 0.0013,
+                  "get_timers": 0.0013,
+                  "get_alarms": 0.0013,
+                  "cancel_timer": 0.0022,
+                  "cancel_alarm": 0.0014,
+                  "find_phone": 0.0022,
+                  "send_message": 0.0021,
+                  "set_reminder": 0.0013,
+                  "get_agenda": 0.0018,
+                  "delete_reminder": 0.0014,
+                  "save_note": 0.0019,
+                  "update_note": 0.0018,
+                  "get_notes": 0.0018,
+                  "delete_note": 0.0028,
+                  "undo_note_change": 0.0017,
+                  "weather": 0.0021,
+                  "websearch": 0.1986,
+                  "location": 0.0014,
+                  "chat": 0.7675,
+                  "multi": 0.0014
+                },
+                "confidence": 0.6109
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.008 },
+              "uses_prior": { "type": "noul", "noul": 0.0054 },
+              "needs_resolution": { "type": "noul", "noul": 0.0068 },
+              "needs_context": { "type": "noul", "noul": 0.0072 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9651, "news": 0.0005, "other": 0.034 },
+                "confidence": 0.9102
+              },
+              "polar": { "type": "noul", "noul": 0.0058 }
+            }
+          },
+          "ms": 258,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:44+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "what is 72 fahrenheit in celsius" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "72 F to C" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3812,
+              "completion_tokens": 17,
+              "total_tokens": 3829,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.11817932128906
+            }
+          },
+          "ms": 902,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "72 F to C" }
+          },
+          "out": {
+            "ok": true,
+            "text": "72°F = 22.22°C",
+            "data": {
+              "expression": "72 F to C",
+              "result": 22.22222222222222,
+              "unit": "c",
+              "formatted": "22.22°C",
+              "fromUnit": "f",
+              "fromValue": 72,
+              "conversion": true
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "72°F = 22.22°C", "attribution": "" },
+          "ms": 1163
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-volume",
+      "title": "“how many cups in a gallon”",
+      "prompt": "how many cups in a gallon",
+      "reply": "There are 16 cups in 1 gallon.",
+      "hash": "a0ba40c9",
+      "verdict": "fail",
+      "cause": "routing",
+      "ms": 3703,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "16 cups",
+          "actual": "There are 16 cups in 1 gallon.",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["websearch"],
+          "ok": false,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many cups in a gallon",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0014,
+                  "set_timer": 0.0013,
+                  "set_alarm": 0.0012,
+                  "get_timers": 0.0015,
+                  "get_alarms": 0.0016,
+                  "cancel_timer": 0.0015,
+                  "cancel_alarm": 0.0014,
+                  "find_phone": 0.0018,
+                  "send_message": 0.0015,
+                  "set_reminder": 0.0012,
+                  "get_agenda": 0.0016,
+                  "delete_reminder": 0.0013,
+                  "save_note": 0.0015,
+                  "update_note": 0.0014,
+                  "get_notes": 0.0015,
+                  "delete_note": 0.0016,
+                  "undo_note_change": 0.0013,
+                  "weather": 0.0015,
+                  "websearch": 0.7011,
+                  "location": 0.0013,
+                  "chat": 0.27,
+                  "multi": 0.0015
+                },
+                "confidence": 0.5438
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.006 },
+              "uses_prior": { "type": "noul", "noul": 0.0036 },
+              "needs_resolution": { "type": "noul", "noul": 0.0044 },
+              "needs_context": { "type": "noul", "noul": 0.0051 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9871, "news": 0.0004, "other": 0.0121 },
+                "confidence": 0.966
+              },
+              "polar": { "type": "noul", "noul": 0.0049 }
+            }
+          },
+          "ms": 403,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-13T20:21:46+08:00\nPreferred units: not specified\nThe phone could not provide a position: Location isn't available on this phone.\n\nUser: how many cups in a gallon",
+            "fields": ["query", "subject", "property", "against"]
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "how many cups in a gallon",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"how many cups in a gallon\"",
+                "span": [164, 189],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00006530778765767578,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9878175002417661,
+                "log_probability": -0.012257314650923945,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "cups",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"cups\"",
+                "span": [173, 177],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0019923792513196373,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5926244048738061,
+                "log_probability": -0.5231944619808928,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "how many cups",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"how many cups\"",
+                "span": [164, 177],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0057092940069121256,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.21133385713533798,
+                "log_probability": -1.5543161346577108,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9914697004005292,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9914697004005292,
+                "log_probability": -0.008566890843212605,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 246
+              }
+            }
+          },
+          "ms": 743,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "how many cups in a gallon", "subject": "cups", "property": "how many cups" }
+          },
+          "out": {
+            "ok": true,
+            "source": "brave",
+            "text": "Top result: Gallons & Cups | Gallons to Cups & Cups to Gallons | How Many Cups in a Gallon? - YouTube. Welcome to How Many Cups in a Gallon? (Converting Gallons to Cups & Cups to Gallons) with Mr. J! AboutPressCopyrightContact usCreatorsAdvertiseDevelopersTermsPrivacyPolicy & SafetyHow YouTube worksTest new features",
+            "data": {
+              "query": "how many cups in a gallon",
+              "searchQuery": "how many cups in a gallon",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "Gallons & Cups | Gallons to Cups & Cups to Gallons | How Many Cups in a Gallon? - YouTube",
+                  "url": "https://www.youtube.com/watch?v=rq-vrzBbiJ8",
+                  "description": "Welcome to How Many Cups in a Gallon? (Converting Gallons to Cups & Cups to Gallons) with Mr. J!",
+                  "extra_snippets": [
+                    "AboutPressCopyrightContact usCreatorsAdvertiseDevelopersTermsPrivacyPolicy & SafetyHow YouTube worksTest new features"
+                  ]
+                },
+                {
+                  "title": "How Many Cups in a Gallon? | Guide for 2026 | Cozymeal",
+                  "url": "https://www.cozymeal.com/magazine/how-many-cups-in-a-gallon",
+                  "description": "In liquid measurement, there are 16 cups in a gallon. In dry measurement, there are 4.65 cups in a quart.",
+                  "extra_snippets": [
+                    "Without Googling the answer, do you know how many cups are in a gallon? How about how many quarts are in a gallon? You may have learned these conversions somewhere along the line, but if you haven’t used them in a while, this helpful guide provides a quick refresher.",
+                    "In liquid measurement, there are 16 cups in a gallon. In dry measurement, there are 4.65 cups in a quart. In liquid measurement, there are four cups in a quart. In dry measurement, there are 2.325 cups in a pint. In liquid measurement, there are two cups in a pint. ... Even knowing how many cups are in a gallon, you’ll need utensils to measure it all out.",
+                    "These simple conversions can save you time in the kitchen when converting dry or liquid ingredients in your latest and greatest recipes. Once you determine how many cups are in a gallon and how many cups are in a pint, the rest is just a matter of seasoning."
+                  ]
+                },
+                {
+                  "title": "Flexi answers - How many cups are there in 1 gallon? | CK-12 Foundation",
+                  "url": "https://www.ck12.org/flexi/cbse-math/capacity-conversion/how-many-cups-are-there-in-1-gallon/",
+                  "description": "There are 16 cups in 1 gallon. A gallon (gal) and a cup (c) are both part of the US customary system of measurement. Convert gallons (gal) to cups (c) and vice versa!",
+                  "extra_snippets": ["How many liters are in 5 gallons?How many ounces are in 300 milliliters?How many fluid ounces is 1 1/2 cups?"]
+                },
+                {
+                  "title": "How Many Cups in a Gallon? (Conversion Guide) - Desert Island Dishes",
+                  "url": "https://desertislanddishes.co/cups-in-a-gallon/",
+                  "description": "It equals 4.4 liters or approximately 148.94 fluid ounces. So, if you’re measuring liquids, stick with the liquid gallon.",
+                  "extra_snippets": [
+                    "It equals 4.4 liters or approximately 148.94 fluid ounces. So, if you’re measuring liquids, stick with the liquid gallon. But if your recipe calls for dry ingredients, opt for measuring in cups or ounces instead. Understanding these distinctions will help ensure your recipes turn out just right! Understanding how many cups are in a gallon is essential for accurate measurement in cooking and baking.",
+                    "Learn how many cups are in a gallon!",
+                    "Have you ever found yourself in the middle of a recipe, only to realize you’re unsure how many cups are in a gallon? Don’t worry; you’re not alone."
+                  ]
+                },
+                {
+                  "title": "[FREE] How many cups are in 1 gallon? Select one: A. 8 cups B. 12 cups C. 16 cups D. 20 cups - brainly.com",
+                  "url": "https://brainly.com/question/60400851",
+                  "description": "There are 16 cups in 1 gallon. This is because there are 4 quarts in a gallon, and each quart contains 4 cups.",
+                  "extra_snippets": [
+                    "There are 16 cups in 1 gallon. This is because there are 4 quarts in a gallon, and each quart contains 4 cups. Therefore, multiplying gives us 16 cups in total. To determine how many cups are in 1 gallon, we can use standard conversion factors that are commonly known.",
+                    "First, we know that there are 4 quarts in 1 gallon. Additionally, there are 4 cups in 1 quart. To find out how many cups are in 1 gallon, we can follow these steps:",
+                    "This makes it easier to use standard measuring cups instead of trying to deal with a gallon jug. This information is based on standardized measurement conversions that are widely accepted in cooking and science. It's useful for anyone needing to convert fluid measurements in practical scenarios. ... How many cups are in 5 gallons?"
+                  ]
+                },
+                {
+                  "title": "How many cups are in a gallon? - Quora",
+                  "url": "https://www.quora.com/How-many-cups-are-in-a-gallon",
+                  "description": "Answer (1 of 17): The gallon is a unit of measurement for liquid volume. A US liquid gallon measures 3.785 liters (rounded), where-as the imperial (UK) gallon measures 4.546 litres (rounded). That's a significant difference - the imperial gallon is 20% larger than the US gallon. It must therefore...",
+                  "extra_snippets": ["Something went wrong. Wait a moment and try again.Try again"]
+                },
+                {
+                  "title": "Wait, How Many Cups Are in a Gallon? Here's an Easy Way To Remember",
+                  "url": "https://parade.com/food/how-many-cups-in-a-gallon",
+                  "description": "There are 16 cups in one gallon for liquid measurement. A gallon is a unit of volume measurement for liquids.",
+                  "extra_snippets": [
+                    "Pretty soon, I didn’t need to peek at them anymore. With continued use, I had basic culinary measurements like how many ounces are in a cup memorized. But knowing basic culinary conversions isn’t just for chefs. That info is handy for simple culinary tasks as well. Say you want to make a gallon of iced tea.",
+                    "Our system of measurement is the U.S. Customary System, which includes units like ounces, fluid ounces and gallons. Since our system is partially based on British Imperial Measurement System units, it’s also common to see pounds and grams in recipes. Related: How Many Ounces Are in a Cup?",
+                    "To help make sure you’re prepared in the kitchen, we’ll start with some basic questions, like how many cups in a gallon, then build from there."
+                  ]
+                },
+                {
+                  "title": "Convert Gallons to Cups calculator",
+                  "url": "https://atozmath.com/Conversion.aspx?q=CONVERSION&ST=VOLUME&f=GALLON&t=CUP",
+                  "description": "Convert Gallons to Cups calculator. Convert 100 Gallons to Cups, step-by-step online",
+                  "extra_snippets": []
+                },
+                {
+                  "title": "How Many Cups in a Gallon? Cups to Pints, Quarts, and More in Complete Measurement Conversion Guide",
+                  "url": "https://www.masterclass.com/articles/complete-measurement-conversion-guide",
+                  "description": "1 US Gallon = 4 Quarts = 8 Pints = 128 ounces = 16 US cups 1 Quart = 2 Pints = 32 ounces = 4 US cups 1 Pint = 16 ounces = 2 US cups…",
+                  "extra_snippets": [
+                    "Say a recipe calls for cups of sliced strawberries, but the grocery store sells whole strawberries in plastic clamshells measured by weight. Here’s what to remember: 1 Pint = ¾ pound (12 oz.) = 12 large, 24 medium, or 36 small strawberries = 1 ½ to 2 cups sliced strawberries · 1 lb whole strawberries = 2 ¾ cups sliced strawberries ... 1 US Gallon = 4 Quarts = 8 Pints = 128 ounces = 16 US cups 1 Quart = 2 Pints = 32 ounces = 4 US cups 1 Pint = 16 ounces = 2 US cups Three-fourths of a cup = 12 tablespoons Half of a cup = 8 tablespoons 4 ounces Third of a cup = 5 tablespoons and 1 teaspoon Fourth of a cup = 4 tablespoons 2 ounces Eighth of a cup = 2 tablespoons 1 tablespoon = .90 cubic inches",
+                    "Understanding how to convert cups to gallons, quarts, and pints allows freedom for culinary experimentation and expression. While some chefs cook with standard US measurements, others, like Chef Thomas Keller, prefer the more exacting standard of grams. In Chef Keller’s MasterClass, learn how to properly measure, weigh, and work with ingredients to achieve perfectly plated results.",
+                    "AllCommunity and GovernmentWellnessDesign & StyleArts & EntertainmentWritingSports & GamingScience & TechMusicFoodHome & LifestyleBusiness ... Volume conversions can be difficult to remember. Keep this handy cheat sheet nearby when you’re baking or cooking. ... Before Great Britain officially switched to the metric system in 1965, they had what was called the British Imperial System."
+                  ]
+                },
+                {
+                  "title": "How Many Cups in 1 Gal",
+                  "url": "https://www.pinterest.com/ideas/how-many-cups-in-1-gal/916497046355/",
+                  "description": "How Many Cups in 1 Gal · Skip to content · When autocomplete results are available use up and down arrows to review and enter to select.",
+                  "extra_snippets": []
+                }
+              ]
+            }
+          },
+          "ms": 642
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00)\nQuestion: how many cups in a gallon\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r3",
+                "probabilities": {
+                  "r1": 0.0095,
+                  "r2": 0.0177,
+                  "r3": 0.7919,
+                  "r4": 0.003,
+                  "r5": 0.0471,
+                  "r6": 0.0047,
+                  "r7": 0.0516,
+                  "r8": 0.0033,
+                  "r9": 0.0589,
+                  "r10": 0.005,
+                  "none": 0.0073
+                },
+                "confidence": 0.5996
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.9915, "search_again": 0.0011, "chat": 0.0024, "clarify": 0.005 },
+                "confidence": 0.9774
+              }
+            }
+          },
+          "ms": 276,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:21:47+08:00. User timezone offset: +08:00. User location: unavailable. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: how many cups in a gallon\nTool: websearch\nResult: {\"results\":[{\"title\":\"Flexi answers - How many cups are there in 1 gallon? | CK-12 Foundation\",\"description\":\"There are 16 cups in 1 gallon. A gallon (gal) and a cup (c) are both part of the US customary system of measurement. Convert gallons (gal) to cups (c) and vice versa! How many liters are in 5 gallons?How many ounces are in 300 milliliters?How many fluid ounces is 1 1/2 cups?\"},{\"title\":\"How Many Cups in a Gallon? Cups to Pints, Quarts, and More in Complete Measurement Conversion Guide\",\"description\":\"1 US Gallon = 4 Quarts = 8 Pints = 128 ounces = 16 US cups 1 Quart = 2 Pints = 32 ounces = 4 US cups 1 Pint = 16 ounces = 2 US cups… Say a recipe calls for cups of sliced strawberries, but the grocery store sells whole strawberries in plastic clamshells measured by weight. Here’s what to remember: 1 Pint = ¾ pound (12 oz.) = 12 large, 24 medium, or 36 small strawberries = 1 ½ to 2 cups sliced strawberries · 1 lb whole strawberries = 2 ¾ cups sliced strawberries ... 1 US Gallon = 4 Quarts = 8 Pints = 128 ounces = 16 US cups 1 Quart = 2 Pints = 32 ounces = 4 US cups 1 Pint = 16 ounces = 2 US ...\"},{\"title\":\"Wait, How Many Cups Are in a Gallon? Here's an Easy Way To Remember\",\"description\":\"There are 16 cups in one gallon for liquid measurement. A gallon is a unit of volume measurement for liquids. Pretty soon, I didn’t need to peek at them anymore. With continued use, I had basic culinary measurements like how many ounces are in a cup memorized. But knowing basic culinary conversions isn’t just for chefs. That info is handy for simple culinary tasks as well. Say you want to make a gallon of iced tea. Our system of measurement is the U.S. Customary System, which includes units like ounces, fluid ounces and gallons. Since our system is partially based on British Imperial Measur...\"}]}"
+              }
+            ],
+            "tools": ["convert_time"],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "There are 16 cups in 1 gallon.",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 1043,
+              "completion_tokens": 12,
+              "total_tokens": 1055,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 9.809090614318848
+            }
+          },
+          "ms": 1636,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "There are 16 cups in 1 gallon.", "attribution": "" },
+          "ms": 3703
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-hours",
+      "title": "“how many minutes are in two hours”",
+      "prompt": "how many minutes are in two hours",
+      "reply": "2 h = 120 min",
+      "hash": "6126b801",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1448,
+      "checks": [
+        { "check": "replyContains", "expected": "120 min", "actual": "2 h = 120 min", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:21 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many minutes are in two hours",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0039,
+                  "set_timer": 0.0038,
+                  "set_alarm": 0.0026,
+                  "get_timers": 0.0031,
+                  "get_alarms": 0.0029,
+                  "cancel_timer": 0.003,
+                  "cancel_alarm": 0.0029,
+                  "find_phone": 0.0036,
+                  "send_message": 0.004,
+                  "set_reminder": 0.0025,
+                  "get_agenda": 0.0033,
+                  "delete_reminder": 0.0024,
+                  "save_note": 0.0035,
+                  "update_note": 0.0032,
+                  "get_notes": 0.0031,
+                  "delete_note": 0.0038,
+                  "undo_note_change": 0.0028,
+                  "weather": 0.0033,
+                  "websearch": 0.0388,
+                  "location": 0.0027,
+                  "chat": 0.8976,
+                  "multi": 0.0032
+                },
+                "confidence": 0.7982
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0033 },
+              "uses_prior": { "type": "noul", "noul": 0.0027 },
+              "needs_resolution": { "type": "noul", "noul": 0.0036 },
+              "needs_context": { "type": "noul", "noul": 0.0035 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9797, "news": 0.0003, "other": 0.0196 },
+                "confidence": 0.9469
+              },
+              "polar": { "type": "noul", "noul": 0.0033 }
+            }
+          },
+          "ms": 491,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:21:50+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many minutes are in two hours" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "2 hr to min" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3810,
+              "completion_tokens": 16,
+              "total_tokens": 3826,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 35.07272720336914
+            }
+          },
+          "ms": 956,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "2 hr to min" }
+          },
+          "out": {
+            "ok": true,
+            "text": "2 h = 120 min",
+            "data": {
+              "expression": "2 hr to min",
+              "result": 120,
+              "unit": "min",
+              "formatted": "120 min",
+              "fromUnit": "h",
+              "fromValue": 2,
+              "conversion": true
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "2 h = 120 min", "attribution": "" },
+          "ms": 1448
+        }
+      ]
+    }
+  ]
+}

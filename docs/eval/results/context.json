@@ -1,0 +1,1697 @@
+{
+  "eval": "context",
+  "command": "npm run eval -- context",
+  "startedAt": "2026-12-13T12:28:00.437Z",
+  "finishedAt": "2026-12-13T12:28:36.414Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic", "chat": "@cf/google/gemma-4-26b-a4b-it" },
+  "checks": {
+    "controller": { "chars": 2915, "duplicates": 0, "budget": 3200, "ok": true },
+    "history": { "messages": 6, "chars": 2898, "budget": 3000, "ok": true }
+  },
+  "cases": [
+    {
+      "id": "ctx-clean",
+      "title": "“Search the web for the Brave Search API price.”",
+      "prompt": "Search the web for the Brave Search API price.",
+      "reply": "The Brave Search API costs $5 per 1,000 queries, which includes a $5 monthly credit covering the first 1,000 searches. AI Answers cost $4 per 1,000 plus token fees. There are no volume discounts.",
+      "hash": "c3825df3",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 4198,
+      "checks": [
+        { "check": "preflightMaySeeHistory", "expected": "allowed", "actual": 1, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.extract", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.controller", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.chat", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "preflightBudget", "expected": 3500, "actual": 308, "ok": true, "cause": "state" }
+      ],
+      "fixture": {
+        "sentinel": "TINY-CTX-CLEAN",
+        "expectContext": false,
+        "priorTurns": [
+          { "role": "user", "chars": 28, "text": "Set a timer for ten minutes." },
+          { "role": "assistant", "chars": 41, "text": "Timer set for 10 minutes. TINY-CTX-CLEAN." }
+        ],
+        "longTurns": 0
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Previous conversation:\nUser: Set a timer for ten minutes.\nAssistant: Timer set for 10 minutes. TINY-CTX-CLEAN.\n\nCurrent local time: Sunday, December 13 at 8:28 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Search the web for the Brave Search API price.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0015,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0007,
+                  "find_phone": 0.0008,
+                  "send_message": 0.0008,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.0008,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0008,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0009,
+                  "websearch": 0.9753,
+                  "location": 0.0008,
+                  "chat": 0.0024,
+                  "multi": 0.0072
+                },
+                "confidence": 0.949
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0162 },
+              "uses_prior": { "type": "noul", "noul": 0.0027 },
+              "needs_resolution": { "type": "noul", "noul": 0.0036 },
+              "needs_context": { "type": "noul", "noul": 0.0034 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9577, "news": 0.0061, "other": 0.0358 },
+                "confidence": 0.8913
+              },
+              "polar": { "type": "noul", "noul": 0.0038 }
+            }
+          },
+          "ms": 458,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:28:00+08:00\nPreferred units: not specified\nThe phone could not provide a position: Location isn't available on this phone.\n\nUser: Search the web for the Brave Search API price.",
+            "fields": ["query", "subject", "property", "against"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "Brave Search API price",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"Brave Search API price\"",
+                "span": [187, 209],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00001012454981113849,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.87059017397087,
+                "log_probability": -0.1385839364301944,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "Brave Search API",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"Brave Search API\"",
+                "span": [187, 203],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.002181108471803629,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5118093430380939,
+                "log_probability": -0.6698031001708387,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "price",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"price\"",
+                "span": [204, 209],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0009109797275274652,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9951961265636943,
+                "log_probability": -0.00481544912327081,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9990767427722299,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9990767427722299,
+                "log_probability": -0.0009236836922354996,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 250
+              }
+            }
+          },
+          "ms": 555,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "in": {
+            "name": "websearch",
+            "args": { "query": "Brave Search API price", "subject": "Brave Search API", "property": "price" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "query": "Brave Search API price",
+              "searchQuery": "Brave Search API price",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "Pricing - Brave Search API",
+                  "url": "https://api-dashboard.search.brave.com/documentation/pricing",
+                  "description": "Answers: $5.00 per 1,000,000 input tokens · Includes free $5 in credits every month. Credits are automatically applied to your account.",
+                  "extra_snippets": [
+                    "Complete search results (URLs, text, news, images, and more), with additional LLM context optimized for AI ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Answers grounded on a single search or multiple searches for better accuracy & reduced hallucinations. ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Contact us about bespoke plans for large-scale deployments. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Catch typos before they reach your search."
+                  ]
+                },
+                {
+                  "title": "Brave Search API | Brave",
+                  "url": "https://brave.com/search/api/",
+                  "description": "Up to $20 in free calls every month · Prepaid credits, no subscription",
+                  "extra_snippets": [
+                    "Enterprise-grade Web search API accessing an index of 40+ billion pages. Specialized endpoints to train models, power search, and more. Real-time indexing, low latencies, and flexible pricing.",
+                    "Grounding with Brave’s LLM Context API. Small open models on Brave beat the frontier Blind head-to-head, Bradley-Terry Elo ... Orange: open-weight models grounded by Brave. Gray: closed frontier products. Axis starts at 600. Agents make dozens of search calls per task, adding latency each time.",
+                    "Brave delivers better data on the first call, with no pass-through to Google. Agents work on the long tail. With other search APIs, these long-tail queries get passed to Google or Bing."
+                  ]
+                },
+                {
+                  "title": "Brave Search API pricing (2026): $5 per 1,000, $5 free a month · WebSearchAPIs",
+                  "url": "https://websearchapi.space/blog/brave-search-api-pricing",
+                  "description": "Brave Search API costs $5 per 1,000 requests with $5 of free credit each month; answers cost $4 per 1,000 plus tokens.",
+                  "extra_snippets": [
+                    "For the same job at a fraction of the price, Keirolabs lite is $0.03–0.10 per 1,000 from its own index. ... The Brave Search API costs $5 per 1,000 requests, with $5 of free credit every month (about 1,000 searches); its AI answers cost $4 per 1,000 plus $5 per million input and output tokens.",
+                    "That matches Perplexity, You.com and Linkup at $5, sits below Exa auto ($7) and well above Keirolabs lite ($0.10–0.03). Prices checked November 14, 2026 on each vendor’s pricing page. Brave runs one of the few large independent web indexes in the West, and its API is the closest thing left to the old Bing Search API.",
+                    "Pricing got simpler in 2026: a flat per-request price, prepaid credits, and a monthly free allowance. Here’s the whole picture. ... The Search plan covers both classic web search and the LLM Context endpoint, which returns pre-extracted page content for models. If an LLM reads your results, use that instead of fetching pages yourself. How to set it up: Brave Search API key guide."
+                  ]
+                },
+                {
+                  "title": "Brave Search API pricing and how to get a key | Serplify",
+                  "url": "https://serplify.io/blog/brave-search-api-pricing/",
+                  "description": "Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup…",
+                  "extra_snippets": [
+                    "Products SERP API Real-time Google SERP data as clean JSON. Website Traffic Real, targeted visitors from organic and social sources. SEO Traffic Real SERP clicks that lift your organic CTR. ... Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup and real monthly costs.",
+                    "The Brave Search API costs $5 per 1,000 requests on its Search plan, as of November 2026. The Answers plan, which writes cited answers for you, costs $4 per 1,000 searches plus token fees. There is no free plan anymore, but every plan comes with $5 of free credit each month. On the Search plan, that covers about 1,000 searches. You need a credit card to activate a plan, and you pay with prepaid credits. Below are the full prices, the steps to get a key, the errors you will hit first, and what an AI agent costs per month.",
+                    "Its API page now claims more than 1 million OpenClaw and Hermes sign-ups. Brave also ships an official MCP server for Claude, Cursor and other MCP apps. LangChain has a Brave Search tool too. Each of these needs a Brave key before it can search. Here are the self-serve plans from Brave’s pricing docs, checked on November 11, 2026. A few billing rules matter as much as the list price:"
+                  ]
+                },
+                {
+                  "title": "Brave Search API Pricing: Plans, Limits, Cost (2026)",
+                  "url": "https://www.activepieces.com/blog/brave-search-api-pricing-plans-limits-cost-2026",
+                  "description": "Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit…",
+                  "extra_snippets": [
+                    "Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit that can reject requests even with quota remaining. Query 1,001 starts billing after the $5 monthly credit covers 1,000 queries. At 1,000,000 queries, Search costs $5 per 1,000 and Answers $4 per 1,000. Web research agents make 33.8 search calls per task on average. Before you trust the headline price on any plan, know that it tells you the least about your bill.",
+                    "Brave sells its Search API as a few plans, and the limits printed beside the price decide what you pay, so read them first, whether you call it from code or from a workflow tool like Activepieces.",
+                    "Whether an entry-level plan exists today, and what it includes, is decided by the pricing page on Brave's API site, though Brave has offered one at times. Read it the day you sign up. If you build a prototype on a remembered free allowance and it has since changed, your first real bill arrives unplanned. Only if your plan's terms allow it, and plans differ on what you may do with results. Grounding means feeding search results to a language model so its answer rests on current sources."
+                  ]
+                },
+                {
+                  "title": "Brave API Pricing 2026: Brave Search AI Agent Costs per 1,000 Requests",
+                  "url": "https://katteb.com/blog/brave-search-ai-agent/",
+                  "description": "Brave API pricing read 12 Oct 2026: Search $5 per 1,000 requests, Answers $4 per 1,000 plus tokens, $5 free credit a month.",
+                  "extra_snippets": [
+                    "Chart shows the earlier Katteb Lite price ($19); it is $49 a month since 27 October 2026. TL;DR. On 12 October 2026 the Brave Search API page and the Brave API pricing page listed two self-serve plans, both prepaid: Search at $5.00 per 1,000 requests (50 requests per second) and Answers at $4.00 per 1,000 queries plus $5.00 per million input tokens and $5.00 per million output tokens (2 requests per second).",
+                    "The Search API Terms of Use (last updated 1 September 2026) forbid storing or building a database of results beyond transient storage, which matters more than the price for some builds. Below, four priced scenarios compare building on the API with running a ready-made agent such as Katteb, every figure in US dollars, per month, pre-tax. People who search “brave api pricing” usually fall into one of two groups.",
+                    "Section 2 of the Brave Search API Terms of Use, last updated 1 September 2026, says the customer shall not “store, cache, or create a database of Search Results, in whole or in part, other than transient storage required for operation of Customer Applications”. Storage rights and other custom terms are handled through an Order Form, which is the Enterprise route, and that route has no published price."
+                  ]
+                },
+                {
+                  "title": "Brave Search - API",
+                  "url": "https://api-dashboard.search.brave.com/app/plans",
+                  "description": "Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Summarized, completed answers to any question. per 1,000 queries",
+                  "extra_snippets": [
+                    "Complete search results (URLs, text, news, images, and more), with additional LLM context optimized for AI ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Answers grounded on a single search or multiple searches for better accuracy & reduced hallucinations. ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Contact us about bespoke plans for large-scale deployments. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Catch typos before they reach your search."
+                  ]
+                },
+                {
+                  "title": "Brave Search API Pricing 2026",
+                  "url": "https://www.trustradius.com/products/brave-search-api/pricing",
+                  "description": "Brave Search API has 7 pricing plans(s), starting at $5.00 per month 20 queries/second Up to 20M queries/month. Available deployment types include saas.",
+                  "extra_snippets": [
+                    "Brave Search API has 7 pricing plans(s), starting at $5.00 per month 20 queries/second Up to 20M queries/month. Available deployment types include saas. Review pricing options and learn more about the product to determine which plan is right for you.",
+                    "Comparing pricing options side-by-side gives you clearer context on total cost so you can confidently choose the product that best fits your needs and budget. Compare Brave Search API pricing to the most common alternatives, backed by TrustRadius buyer data.",
+                    "Support options are essential to consider when selecting a product because they directly affect issue resolution, team adoption, time-to-value, and lower downtime. Learn more about the support options that Brave Search API offers for its pricing tiers below."
+                  ]
+                },
+                {
+                  "title": "Brave Search API Pricing and 5 Alternatives Compared (2026)",
+                  "url": "https://cloro.dev/comparisons/brave-search-api-alternatives/",
+                  "description": "Brave Search API pricing is $5 per 1,000 requests, with a $5 monthly credit and no free plan.",
+                  "extra_snippets": [
+                    "Inside each group, price and response depth decide the rest. Brave sells two self-serve plans and an Enterprise plan. Every figure in this table is from Brave’s pricing page, read on 2026-10-22. There is no free plan. Each plan includes $5 of credit a month, which covers about 1,000 Search requests, and Brave asks you to attribute the API on your website to get it.",
+                    "Brave’s $5 credit is about 1,000 requests, Tavily’s is 1,000 basic searches, cloro’s credits (up to 3,000) are up to 1,000 Google searches. None of them carries a production agent. For the price view across the whole SERP API category, see the cheapest SERP API in 2026.",
+                    "It is a search API designed for LLM tool calls, and its response carries page content the model can read, which covers much of what Brave’s LLM Context endpoint does. In our 500-query study, Tavily returned the most Google-like sources of the independent APIs we measured, about 80% of Google’s top-10 domains, though in its own order. Read Tavily vs Google Search for that comparison in full. The catch is price."
+                  ]
+                },
+                {
+                  "title": "r/openclaw on Reddit: PSA: Brave Search API no longer free, other changes and features added",
+                  "url": "https://www.reddit.com/r/openclaw/comments/1r340jz/psa_brave_search_api_no_longer_free_other_changes/",
+                  "description": "Pricing: They have removed Free Api plan. $5 per 1,000 requests for Search (includes LLM Context, web, images, news).",
+                  "extra_snippets": [
+                    "EDIT: Existing users of the free plan should still be subscribed to that plan, based on the email they have sent out to current subscribers: \"Your current subscriptions are not affected—you can continue using the API with the same functionality and price.\" EDIT 2: You can set your plan to have a limit of the $5 credit that they provide you which essentially means you get to use the api for free without concern of having to pay for it. Thank you for the explanation u/dimeford · More details and graphs of their research can be found here: https://brave.com/blog/most-powerful-search-api-for-ai/ Share",
+                    "Free tier and hard spending cap on the Brave Search API — can I make it stop instead of billing me? ... There are 500,000 OpenClaw instances on the public internet. one just sold on BreachForums for $25K. ... Search API costs: per-call price vs.",
+                    "Unlike Twitter when they made the API change. Fuckers. ... I wonder when this will kick in, I asked my bot about it and they replied: Still working! Just searched successfully. The results still show a free tier of 2,000 queries/month. Maybe the news you saw is about Brave's regular search engine (the browser), not the API?"
+                  ]
+                }
+              ]
+            },
+            "text": "Top result: Pricing - Brave Search API. Answers: $5.00 per 1,000,000 input tokens · Includes free $5 in credits every month. Credits are automatically applied to your account. Complete search results (URLs, text, news, images, and more), with additional LLM context optimized for AI ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Answers grounded on a single search or multiple searches for better accuracy & reduced hallucinations. ... Includes free $5 in credits every month. Credits are automatically app..."
+          },
+          "ms": 954
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:28 PM (+08:00)\nQuestion: Search the web for the Brave Search API price.\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r5",
+                "probabilities": {
+                  "r1": 0.0706,
+                  "r2": 0.023,
+                  "r3": 0.1664,
+                  "r4": 0.1337,
+                  "r5": 0.1952,
+                  "r6": 0.0783,
+                  "r7": 0.0286,
+                  "r8": 0.0157,
+                  "r9": 0.1172,
+                  "r10": 0.0727,
+                  "none": 0.0986
+                },
+                "confidence": 0.0376
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.997, "search_again": 0.0009, "chat": 0.0009, "clarify": 0.0012 },
+                "confidence": 0.992
+              }
+            }
+          },
+          "ms": 311,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "label": "chat",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:28:02+08:00. User timezone offset: +08:00. User location: unavailable. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: Search the web for the Brave Search API price.\nTool: websearch\nResult: {\"results\":[{\"title\":\"Brave Search API Pricing: Plans, Limits, Cost (2026)\",\"description\":\"Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit… Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit that can reject requests even with quota remaining. Query 1,001 starts billing after the $5 monthly credit covers 1,000 queries. At 1,000,000 queries, Search costs $5 per 1,000 and Answers $4 per 1,000. Web research agents make 33.8 search calls per task on average. Before you trust the headline price on any plan, know that ...\"},{\"title\":\"Brave Search API pricing (2026): $5 per 1,000, $5 free a month · WebSearchAPIs\",\"description\":\"Brave Search API costs $5 per 1,000 requests with $5 of free credit each month; answers cost $4 per 1,000 plus tokens. For the same job at a fraction of the price, Keirolabs lite is $0.03–0.10 per 1,000 from its own index. ... The Brave Search API costs $5 per 1,000 requests, with $5 of free credit every month (about 1,000 searches); its AI answers cost $4 per 1,000 plus $5 per million input and output tokens. That matches Perplexity, You.com and Linkup at $5, sits below Exa auto ($7) and well above Keirolabs lite ($0.10–0.03). Prices checked November 14, 2026 on each vendor’s pricing page....\"},{\"title\":\"Brave Search API pricing and how to get a key | Serplify\",\"description\":\"Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup… Products SERP API Real-time Google SERP data as clean JSON. Website Traffic Real, targeted visitors from organic and social sources. SEO Traffic Real SERP clicks that lift your organic CTR. ... Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup and real monthly costs. The Brave Search API costs $5 per 1,000 requests on its Search plan, as of November 2026. The Answers plan...\"}]}"
+              }
+            ],
+            "tools": ["convert_time"],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "The Brave Search API costs $5 per 1,000 queries, which includes a $5 monthly credit covering the first 1,000 searches. AI Answers cost $4 per 1,000 plus token fees. There are no volume discounts.",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 1161,
+              "completion_tokens": 57,
+              "total_tokens": 1218,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 12.109090805053711
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1898,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "The Brave Search API costs $5 per 1,000 queries, which includes a $5 monthly credit covering the first 1,000 searches. AI Answers cost $4 per 1,000 plus token fees. There are no volume discounts."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ctx-relative",
+      "title": "“Search the web for the latest James Webb telescope news today.”",
+      "prompt": "Search the web for the latest James Webb telescope news today.",
+      "reply": "Recent news includes the discovery that some newborn planets might flare like stars. Additionally, astronomers used the telescope to find an extraordinarily primitive galaxy from 13 billion years ago and characterized the dust in the supernova remnant Cassiopeia A.",
+      "hash": "3e236416",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3722,
+      "checks": [
+        { "check": "preflightMaySeeHistory", "expected": "allowed", "actual": 1, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.resolver", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.controller", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.chat", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "preflightBudget", "expected": 3500, "actual": 318, "ok": true, "cause": "state" }
+      ],
+      "fixture": {
+        "sentinel": "TINY-CTX-RELATIVE",
+        "expectContext": false,
+        "priorTurns": [
+          { "role": "user", "chars": 29, "text": "Who is the CEO of Cloudflare?" },
+          { "role": "assistant", "chars": 34, "text": "Matthew Prince. TINY-CTX-RELATIVE." }
+        ],
+        "longTurns": 0
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Previous conversation:\nUser: Who is the CEO of Cloudflare?\nAssistant: Matthew Prince. TINY-CTX-RELATIVE.\n\nCurrent local time: Sunday, December 13 at 8:28 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Search the web for the latest James Webb telescope news today.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0014,
+                  "set_timer": 0.0012,
+                  "set_alarm": 0.0012,
+                  "get_timers": 0.0013,
+                  "get_alarms": 0.0012,
+                  "cancel_timer": 0.0012,
+                  "cancel_alarm": 0.0015,
+                  "find_phone": 0.0013,
+                  "send_message": 0.0014,
+                  "set_reminder": 0.0013,
+                  "get_agenda": 0.0014,
+                  "delete_reminder": 0.001,
+                  "save_note": 0.0012,
+                  "update_note": 0.0013,
+                  "get_notes": 0.0013,
+                  "delete_note": 0.0013,
+                  "undo_note_change": 0.0012,
+                  "weather": 0.0014,
+                  "websearch": 0.9728,
+                  "location": 0.0013,
+                  "chat": 0.0016,
+                  "multi": 0.0012
+                },
+                "confidence": 0.9438
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.2452 },
+              "uses_prior": { "type": "noul", "noul": 0.0045 },
+              "needs_resolution": { "type": "noul", "noul": 0.7771 },
+              "needs_context": { "type": "noul", "noul": 0.011 },
+              "target": {
+                "type": "choice",
+                "choice": "news",
+                "probabilities": { "time": 0.0006, "value": 0.0035, "news": 0.9944, "other": 0.0015 },
+                "confidence": 0.9852
+              },
+              "polar": { "type": "noul", "noul": 0.0058 }
+            }
+          },
+          "ms": 438,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:28 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Search the web for the latest James Webb telescope news today.",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "today",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"today\"",
+                "span": [206, 211],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000058290994634184564,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9974495617752087,
+                "log_probability": -0.0025536961329351016,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9964041539796629,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9964041539796629,
+                "log_probability": -0.003602326614782214,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9992649002252962,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9992649002252962,
+                "log_probability": -0.0007353700930252671,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999414716651684,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999414716651684,
+                "log_probability": -0.000058530047681415454,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 210
+              },
+              "reference": {
+                "type": "text",
+                "value": "James Webb telescope",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"James Webb telescope\"",
+                "span": [180, 200],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00048763277176430193,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8515161677100705,
+                "log_probability": -0.16073679173132405,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "news",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"news\"",
+                "span": [201, 205],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.18239523376608993,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6358701458474693,
+                "log_probability": -0.4527609096840024,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9940760302125339,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9940760302125339,
+                "log_probability": -0.0059415861032903194,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 245
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9959181950358624,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9959181950358624,
+                "log_probability": -0.0040901582688093185,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 246
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "James Webb telescope",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"James Webb telescope\"",
+                "span": [180, 200],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.20141303857958728,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.655406758674762,
+                "log_probability": -0.4224992304807529,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "relation": {
+                "type": "enum",
+                "value": "news",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"news\"",
+                "span": [201, 205],
+                "p_null": 0.000004784414673425049,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9979701415893124,
+                "log_probability": -0.002031921365414746,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "topic": {
+                "type": "text",
+                "value": "James Webb telescope",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"James Webb telescope\"",
+                "span": [180, 200],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 4.1751244182981054e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7821454486352075,
+                "log_probability": -0.24571456003468484,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 819,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "in": {
+            "name": "websearch",
+            "args": { "query": "James Webb telescope December 12 2026" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "query": "James Webb telescope December 12 2026",
+              "searchQuery": "James Webb telescope December 12 2026",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "Webb - Space Telescope Live",
+                  "url": "https://spacetelescopelive.org/webb",
+                  "description": "Start Time: Saturday, December 12, 2026 at 20:54:12 (UTC) · Explore official, up-to-date information on current, past, and upcoming…",
+                  "extra_snippets": [
+                    "Saturday, December 12, 2026 at 20:54:12 (UTC) Saturday, December 12, 2026 at 20:54:12 (UTC)Observation Details · 03 32 38.978 -27 47 07.06 · FoV: 30' × · × · Stack · Image layers · BaseAdd surveyOpen image ðŸ“‚ · Overlay layers · Add catalogue ·",
+                    "December 11, 2026 · December 12, 2026 · December 13, 2026 · December 14, 2026 · December 15, 2026 · December 16, 2026 · December 17, 2026 · 12am · 4am · 8am · 12pm · 4pm · 8pm · 12am · 5 · UTC ·"
+                  ]
+                },
+                {
+                  "title": "James Webb Space Telescope: Complete Information & Live Data | TheSkyLive",
+                  "url": "https://theskylive.com/jwst-info",
+                  "description": "Dec 12 2026 · 05h 25m 10s · +10° 49’ 17” · N.A. · Orion Dec 13 2026 · 05h 25m 23s · +10° 49’ 24” · N.A. · Orion",
+                  "extra_snippets": [
+                    "Star map showing the position of James Webb Space Telescope in the constellation of Orion on December 10, 2026. Field of view: 50x30 degrees.",
+                    "Star map showing the position of James Webb Space Telescope in the constellation of Orion on December 10, 2026. Field of view: 15x9 degrees.",
+                    "Trajectory Visualization: 3D interactive visualization showing the trajectory of James Webb Space Telescope with respect to the major Solar System objects. About | Contact | Privacy Policy Content Usage Policies | Sitemap ©2026 TheSkyLive.com"
+                  ]
+                },
+                {
+                  "title": "Inside the December 2026 Issue - Sky & Telescope",
+                  "url": "https://www.skyandtelescope.com/sky-and-telescope-magazine/inside-the-december-2026-issue/",
+                  "description": "Speaking of Earthly exports, the James Webb Space Telescope celebrates the fifth anniversary of its launch day this month!",
+                  "extra_snippets": [
+                    "In the December 2026 issue of Sky & Telescope, Contributing Editor Bob King shows us how to do just that, so you can determine if you’ve captured an elusive fiery visitor from space or a metallic expatriate. Speaking of Earthly exports, the James Webb Space Telescope celebrates the fifth anniversary of its launch day this month!",
+                    "Let’s take a jaunt through the now-iconic space telescope’s science results thus far.",
+                    "Learn how to perform a Ronchi Test on your telescope mirrors."
+                  ]
+                },
+                {
+                  "title": "James Webb Space Telescope discovers some planets might flare like stars: 'We're seeing a lot of things that we've never seen before' | Space",
+                  "url": "https://www.space.com/astronomy/exoplanets/james-webb-space-telescope-discovers-some-planets-might-flare-like-stars-were-seeing-a-lot-of-things-that-weve-never-seen-before",
+                  "description": "A newborn planet erupts with an unexpected flare · Using the James Webb Space Telescope, astronomers have made the surprise discovery of…",
+                  "extra_snippets": [
+                    "James Webb Space Telescope James Webb Space Telescope spots a 'cauldron of cosmic creation' | Space photo of the day for Oct. 7, 2026",
+                    "James Webb Space Telescope reveals how the universe's most hellish worlds are made · An illustration of a newborn planet with a powerful magnetic field (Image credit: Robert Lea) The researchers now intend to follow up on the discovery of planetary flares using the JWST and its NASA sibling, the · Nancy Grace Roman Space Telescope, which recently beamed its",
+                    "The James Webb Space Telescope has delivered astronomers another completely unexpected discovery."
+                  ]
+                },
+                {
+                  "title": "Announcement of the 2026 ESA Hubble and Webb Calendar | ESA/Hubble",
+                  "url": "https://esahubble.org/announcements/ann2503/",
+                  "description": "To celebrate another year of exciting images and discoveries from the NASA/ESA Hubble Space Telescope and the NASA/ESA/CSA James Webb…",
+                  "extra_snippets": [
+                    "March: To celebrate Webb’s third year of highly productive science in July 2025, astronomers used the telescope to scratch beyond the surface of the Cat’s Paw Nebula (NGC 6334), a massive, local star-forming region.",
+                    "Announcement of the 2026 ESA Hubble and Webb Calendar",
+                    "May: In these Webb images taken in December 2023, our Solar System’s largest planet shows off new details in its auroras (shown in the left image), which are hundreds of times brighter than those seen on Earth."
+                  ]
+                },
+                {
+                  "title": "James Webb Space Telescope - NASA Science",
+                  "url": "https://science.nasa.gov/mission/webb/",
+                  "description": "Webb studies every phase in the history of our Universe, ranging from the first luminous glows after the Big Bang, to the formation of…",
+                  "extra_snippets": [
+                    "NASA’s James Webb Space Telescope captured this Aug. 6, 2026, infrared image of part of the Carina Nebula, a star-forming…",
+                    "Webb studies every phase in the history of our Universe, ranging from the first luminous glows after the Big Bang, to the formation of solar systems capable of supporting life on planets like Earth, to the evolution of our own Solar System. Webb launched on Dec. 25th 2021. It does not orbit around the Earth like the Hubble Space Telescope, it orbits the Sun 1.5 million kilometers (1 million miles) away from the Earth at what is called the second Lagrange point or L2.",
+                    "The feed below is a mix of Webb Science Releases, Webb Science Blogs, Webb press releases and NASA articles tagged with \"James Webb Space Telescope\". To filter out everything except the Webb Science Releases, simply select that filter check box. Updated 10/16/26 - Image detail pages were removed from this feed to simplify it."
+                  ]
+                },
+                {
+                  "title": "Press Releases 2026 | ESA/Webb",
+                  "url": "https://esawebb.org/news/archive/year/2026/",
+                  "description": "The NASA/ESA/CSA James Webb Space Telescope captured the mid-infrared light of Cassiopeia A (Cas A), one of the most well-studied supernova remnants, to characterise its dust.",
+                  "extra_snippets": [
+                    "A new study that combined recent observations from the NASA/ESA/CSA James Webb Space Telescope and data taken over 12 years from the NASA/ESA Hubble Space Telescope has definitively shown that Terzan 5 experienced up to four distinct episodes of star formation, confirming that it’s not a true globular cluster.",
+                    "The NASA/ESA Hubble and the NASA/ESA/CSA James Webb Space Telescopes recently stared at an eerie star-forming scene within the Carina Nebula, a massive gas and dust cloud located approximately 7,500 light-years away from Earth. The two telescopes offer complementary views of the shadowy form, nicknamed the Cat’s Head Nebula, which reflects the “magical” process of star formation.",
+                    "First discovered in 2007, fast radio bursts are enigmatic, millisecond-long flashes of radio emission from the distant Universe. Their origin remains uncertain, particularly since most are seen once and never again. Astronomers using the NASA/ESA/CSA James Webb Space Telescope have pinpointed the host galaxy of the most distant fast radio burst (FRB) seen to date."
+                  ]
+                },
+                {
+                  "title": "James Webb Space Telescope (JWST) — Location & Facts | Orbital Radar",
+                  "url": "https://orbitalradar.com/satellites/james-webb",
+                  "description": "…(JWST) PY - 2026 DA - 2026/09/13 PB - Orbital Radar UR - https://orbitalradar.com/satellites/james-webb Y2 - 2026/12/12 LA - en ER -",
+                  "extra_snippets": [
+                    "Orbital Radar (2026) James Webb Space Telescope (JWST). Available at: https://orbitalradar.com/satellites/james-webb (Accessed: 12 December 2026).",
+                    "Where is JWST right now? The James Webb Space Telescope orbits the L2 Lagrange point, 1.5 million km from Earth.",
+                    "“James Webb Space Telescope (JWST).” Orbital Radar, 13 Sept. 2026, orbitalradar.com/satellites/james-webb. Accessed 12 Dec."
+                  ]
+                },
+                {
+                  "title": "James Webb discovers a nearly pristine galaxy from 13 billion years ago | ScienceDaily",
+                  "url": "https://www.sciencedaily.com/releases/2026/11/261126063322.htm",
+                  "description": "James Webb discovers a nearly pristine galaxy from 13 billion years ago. ScienceDaily. Retrieved December 12, 2026 from www.sciencedaily.com",
+                  "extra_snippets": [
+                    "Astronomers have discovered an extraordinarily primitive galaxy from 13 billion years ago that may carry the chemical fingerprints of the universe’s first stars. The discovery could solve a decades-old mystery surrounding ancient galaxies near the Milky Way and reveal how the building blocks of life first spread across the cosmos.",
+                    "Kanazawa University. (2026, November 27). James Webb discovers a nearly pristine galaxy from 13 billion years ago. ScienceDaily. Retrieved December 12, 2026 from www.sciencedaily.com",
+                    "Kimihiko Nakajima, Masami Ouchi, Yuichi Harikane, Eros Vanzella, Yoshiaki Ono, Yuki Isobe, Moka Nishigaki, Takuji Tsujimoto, Fumitaka Nakamura, Yi Xu, Hiroya Umeda, Yechi Zhang. An ultra-faint, chemically primitive galaxy forming in the reionization era. Nature, 2026; 653 (8114): 363 DOI: 10.1038/s41586-026-10374-1 ... Kanazawa University. \"James Webb discovers a nearly pristine galaxy from 13 billion years ago.\" ScienceDaily."
+                  ]
+                },
+                {
+                  "title": "James Webb Space Telescope - NASA Science",
+                  "url": "https://science.nasa.gov/svs/galleries/james-webb-space-telescope/",
+                  "description": "The James Webb Space Telescope (sometimes called JWST) is a large, infrared-optimized space telescope.",
+                  "extra_snippets": [
+                    "The James Webb Space Telescope (sometimes called JWST) is a large, infrared-optimized space telescope. The observatory launched into space on an Ariane 5 rocket from the Guiana Space Centre in Kourou, French Guiana on December 25, 2021. After launch, the observatory was successfully unfolded and is being readied for science.",
+                    "Elements of Webb explores why engineers chose to use different materials on the James Webb Space Telescope. While Webb towers three stories tall, and has a tennis court sized sunshield and is twice the size of the Hubble Space Telescope, Webb is half Hubble’s weight.",
+                    "The James Webb Space Telescope was named after the NASA Administrator who crafted the Apollo program, and who was a staunch supporter of space science."
+                  ]
+                }
+              ]
+            },
+            "text": "Top result: Webb - Space Telescope Live. Start Time: Saturday, December 12, 2026 at 20:54:12 (UTC) · Explore official, up-to-date information on current, past, and upcoming… Saturday, December 12, 2026 at 20:54:12 (UTC) Saturday, December 12, 2026 at 20:54:12 (UTC)Observation Details · 03 32 38.978 -27 47 07.06 · FoV: 30' × · × · Stack · Image layers · BaseAdd surveyOpen image ðŸ“‚ · Overlay layers · Add catalogue · December 11, 2026 · December 12, 2026 · December 13, 2026 · December 14, 2026 · December 15, 2026 · December 16, 2026 · December 17, 2026 · 12am · 4am · 8am · 12pm · 4pm · 8pm · 12am · 5 · UTC ·"
+          },
+          "ms": 626
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:28 PM (+08:00)\nQuestion: Search the web for the latest James Webb telescope news today.\nResolved reference: James Webb telescope.\nTime window: Sunday, December 13, 2026 (2026-12-12T16:00:00.000Z to 2026-12-13T16:00:00.000Z)\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r4",
+                "probabilities": {
+                  "r1": 0.0667,
+                  "r2": 0.0148,
+                  "r3": 0.0273,
+                  "r4": 0.3052,
+                  "r5": 0.0208,
+                  "r6": 0.018,
+                  "r7": 0.0684,
+                  "r8": 0.0061,
+                  "r9": 0.2679,
+                  "r10": 0.0308,
+                  "none": 0.174
+                },
+                "confidence": 0.1277
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.7232, "search_again": 0.2615, "chat": 0.0064, "clarify": 0.0089 },
+                "confidence": 0.4553
+              }
+            }
+          },
+          "ms": 212,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "label": "chat",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:28:06+08:00. User timezone offset: +08:00. User location: unavailable. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing. Time window: Sunday, December 13, 2026 (2026-12-12T16:00:00.000Z to 2026-12-13T16:00:00.000Z). Resolved reference: James Webb telescope. Resolved topic: James Webb telescope."
+              },
+              {
+                "role": "user",
+                "content": "Question: Search the web for the latest James Webb telescope news today.\nTool: websearch\nResult: {\"results\":[{\"title\":\"James Webb Space Telescope discovers some planets might flare like stars: 'We're seeing a lot of things that we've never seen before' | Space\",\"description\":\"A newborn planet erupts with an unexpected flare · Using the James Webb Space Telescope, astronomers have made the surprise discovery of… James Webb Space Telescope James Webb Space Telescope spots a 'cauldron of cosmic creation' | Space photo of the day for Oct. 7, 2026 James Webb Space Telescope reveals how the universe's most hellish worlds are made · An illustration of a newborn planet with a powerful magnetic field (Image credit: Robert Lea) The researchers now intend to follow up on the discovery of planetary flares using the JWST and its NASA sibling, the · Nancy Grace Roman Space Te...\"},{\"title\":\"James Webb discovers a nearly pristine galaxy from 13 billion years ago | ScienceDaily\",\"description\":\"James Webb discovers a nearly pristine galaxy from 13 billion years ago. ScienceDaily. Retrieved December 12, 2026 from www.sciencedaily.com Astronomers have discovered an extraordinarily primitive galaxy from 13 billion years ago that may carry the chemical fingerprints of the universe’s first stars. The discovery could solve a decades-old mystery surrounding ancient galaxies near the Milky Way and reveal how the building blocks of life first spread across the cosmos. Kanazawa University. (2026, November 27). James Webb discovers a nearly pristine galaxy from 13 billion years ago. ScienceD...\"},{\"title\":\"Press Releases 2026 | ESA/Webb\",\"description\":\"The NASA/ESA/CSA James Webb Space Telescope captured the mid-infrared light of Cassiopeia A (Cas A), one of the most well-studied supernova remnants, to characterise its dust. A new study that combined recent observations from the NASA/ESA/CSA James Webb Space Telescope and data taken over 12 years from the NASA/ESA Hubble Space Telescope has definitively shown that Terzan 5 experienced up to four distinct episodes of star formation, confirming that it’s not a true globular cluster. The NASA/ESA Hubble and the NASA/ESA/CSA James Webb Space Telescopes recently stared at an eerie star-forming...\"}]}"
+              }
+            ],
+            "tools": ["convert_time"],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "Recent news includes the discovery that some newborn planets might flare like stars. Additionally, astronomers used the telescope to find an extraordinarily primitive galaxy from 13 billion years ago and characterized the dust in the supernova remnant Cassiopeia A.",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 1101,
+              "completion_tokens": 47,
+              "total_tokens": 1148,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 11.290908813476562
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1619,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "Recent news includes the discovery that some newborn planets might flare like stars. Additionally, astronomers used the telescope to find an extraordinarily primitive galaxy from 13 billion years ago and characterized the dust in the supernova remnant Cassiopeia A."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ctx-followup",
+      "title": "“What time is that in Taipei?” → The selected exchange reaches chat exactly once.",
+      "prompt": "What time is that in Taipei?",
+      "reply": "That is Monday, December 14 at 9:00 AM.",
+      "hash": "3242c28a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 24983,
+      "checks": [
+        { "check": "preflightMaySeeHistory", "expected": "allowed", "actual": 1, "ok": true, "cause": "state" },
+        { "check": "priorTurnAtMostOnce.resolver", "expected": 1, "actual": 1, "ok": true, "cause": "state" },
+        { "check": "chatSeesPriorTurnOnce", "expected": 1, "actual": 1, "ok": true, "cause": "state" },
+        { "check": "preflightBudget", "expected": 3500, "actual": 306, "ok": true, "cause": "state" }
+      ],
+      "fixture": {
+        "sentinel": "TINY-CTX-FOLLOWUP",
+        "expectContext": true,
+        "priorTurns": [
+          { "role": "user", "chars": 38, "text": "When do the New Orleans Pelicans play?" },
+          { "role": "assistant", "chars": 47, "text": "They play Monday at 7:00 PM. TINY-CTX-FOLLOWUP." }
+        ],
+        "longTurns": 0
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Previous conversation:\nUser: When do the New Orleans Pelicans play?\nAssistant: They play Monday at 7:00 PM. TINY-CTX-FOLLOWUP.\n\nCurrent local time: Sunday, December 13 at 8:28 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What time is that in Taipei?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "time",
+                "probabilities": {
+                  "time": 0.9898,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0003,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0004,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0004,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0004,
+                  "delete_note": 0.0006,
+                  "undo_note_change": 0.0006,
+                  "weather": 0.0004,
+                  "websearch": 0.0009,
+                  "location": 0.0004,
+                  "chat": 0.0009,
+                  "multi": 0.0004
+                },
+                "confidence": 0.9788
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0046 },
+              "uses_prior": { "type": "noul", "noul": 0.9976 },
+              "needs_resolution": { "type": "noul", "noul": 0.9735 },
+              "needs_context": { "type": "noul", "noul": 0.9929 },
+              "target": {
+                "type": "choice",
+                "choice": "time",
+                "probabilities": { "time": 0.9734, "value": 0.024, "news": 0.0003, "other": 0.0023 },
+                "confidence": 0.9307
+              },
+              "polar": { "type": "noul", "noul": 0.0037 }
+            }
+          },
+          "ms": 404,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Previous conversation:\nUser: When do the New Orleans Pelicans play?\nAssistant: They play Monday at 7:00 PM. TINY-CTX-FOLLOWUP.\n\nCurrent local time: Sunday, December 13 at 8:28 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What time is that in Taipei?",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "y",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"y\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.01798264384640988,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9181039447123773,
+                "log_probability": -0.08544466523744632,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.8798476181568269,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8798476181568269,
+                "log_probability": -0.12800654768943787,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9884680020896998,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9884680020896998,
+                "log_probability": -0.011599007062613964,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": "Taipei",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"Taipei\"",
+                "span": [299, 305],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.4631490987318372,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5187163679675898,
+                "log_probability": -0.6563980423725297,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "reference": {
+                "type": "text",
+                "value": "7:00 PM",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"7:00 PM\"",
+                "span": [99, 106],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0830815649391497,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.2648950156021209,
+                "log_probability": -1.328421699030173,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "time",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "\"time\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.000406841281055595,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8334472714017812,
+                "log_probability": -0.18218484045792138,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": "7:00 PM",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"7:00 PM\"",
+                "span": [99, 106],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.2824883870714665,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.24863780235424085,
+                "log_probability": -1.391758050507292,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "prior_value": {
+                "type": "text",
+                "value": "7:00 PM",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"7:00 PM\"",
+                "span": [99, 106],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.04648040775195191,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5141516981458755,
+                "log_probability": -0.6652369244905003,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "Monday at 7:00 PM",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 11,
+                "raw": "\"Monday at 7:00 PM\"",
+                "span": [89, 106],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.09325145690596229,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.3524456171871111,
+                "log_probability": -1.0428589461151816,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "relation": {
+                "type": "enum",
+                "value": "time",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "\"time\"",
+                "span": null,
+                "p_null": 0.0012542892528843131,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.945363142965349,
+                "log_probability": -0.05618614703416824,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "Taipei",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"Taipei\"",
+                "span": [299, 305],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 4.9728928994687934e-8,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7840176096572036,
+                "log_probability": -0.24332379758652678,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 757,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "label": "chat",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-13T20:28:09+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.. Relevant previous conversation: User: When do the New Orleans Pelicans play?\nAssistant: They play Monday at 7:00 PM. TINY-CTX-FOLLOWUP. This is a follow-up about a time you already gave. If the previous answer names a source time and timezone, convert from that source time. If it only gives a local time, that time is already in the user's local timezone (+08:00); if the named place is in the same timezone, repeat it unchanged. Never answer with the current clock time."
+              },
+              { "role": "user", "content": "What time is that in Taipei?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "required" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "convert_time",
+                "arguments": { "from": "CT", "time": "7:00 PM", "to": "+08:00" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 3925,
+              "completion_tokens": 36,
+              "total_tokens": 3961,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 36.66363525390625
+            },
+            "finishReason": "tool_calls",
+            "truncated": false
+          },
+          "ms": 23814,
+          "attempts": 2
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "That is Monday, December 14 at 9:00 AM." }
+        }
+      ]
+    },
+    {
+      "id": "ctx-long",
+      "title": "“Search the web for the Brave Search API price.” → The preflight is capped; the newest turn is still present. Uses real Brave.",
+      "prompt": "Search the web for the Brave Search API price.",
+      "reply": "The Brave Search API costs $5 per 1,000 queries, which includes a $5 monthly credit covering the first 1,000 searches. AI answers cost $4 per 1,000 plus $5 per million input and output tokens.",
+      "hash": "5baf72ab",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3069,
+      "checks": [
+        { "check": "preflightMaySeeHistory", "expected": "allowed", "actual": 1, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.extract", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.controller", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noPriorTurn.chat", "expected": 0, "actual": 0, "ok": true, "cause": "state" },
+        { "check": "preflightBudget", "expected": 3500, "actual": 3057, "ok": true, "cause": "state" }
+      ],
+      "fixture": {
+        "sentinel": "TINY-CTX-LONG",
+        "expectContext": false,
+        "priorTurns": [
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 460,
+            "text": "Long prior answer 0 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          },
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 460,
+            "text": "Long prior answer 1 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          },
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 460,
+            "text": "Long prior answer 2 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          },
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 460,
+            "text": "Long prior answer 3 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          },
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 460,
+            "text": "Long prior answer 4 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          },
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 460,
+            "text": "Long prior answer 5 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          },
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 460,
+            "text": "Long prior answer 6 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          },
+          {
+            "role": "user",
+            "chars": 462,
+            "text": "Long prior question 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+          },
+          {
+            "role": "assistant",
+            "chars": 474,
+            "text": "TINY-CTX-LONG Long prior answer 7 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+          }
+        ],
+        "longTurns": 8
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Previous conversation:\nUser: Long prior question 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nAssistant: Long prior answer 5 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nUser: Long prior question 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nAssistant: Long prior answer 6 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nUser: Long prior question 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nAssistant: TINY-CTX-LONG Long prior answer 7 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n\nCurrent local time: Sunday, December 13 at 8:28 PM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Search the web for the Brave Search API price.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0008,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0008,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.001,
+                  "send_message": 0.0008,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.0009,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0008,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0009,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.0009,
+                  "websearch": 0.982,
+                  "location": 0.0008,
+                  "chat": 0.0019,
+                  "multi": 0.0009
+                },
+                "confidence": 0.9626
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0178 },
+              "uses_prior": { "type": "noul", "noul": 0.0028 },
+              "needs_resolution": { "type": "noul", "noul": 0.0064 },
+              "needs_context": { "type": "noul", "noul": 0.0039 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0005, "value": 0.9628, "news": 0.0054, "other": 0.0313 },
+                "confidence": 0.904
+              },
+              "polar": { "type": "noul", "noul": 0.0044 }
+            }
+          },
+          "ms": 257,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:28:33+08:00\nPreferred units: not specified\nThe phone could not provide a position: Location isn't available on this phone.\n\nUser: Search the web for the Brave Search API price.",
+            "fields": ["query", "subject", "property", "against"],
+            "referenceDate": "2026-12-13"
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "Brave Search API price",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 8,
+                "raw": "\"Brave Search API price\"",
+                "span": [187, 209],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000005419911555653266,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8595639414769557,
+                "log_probability": -0.15133006311950226,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "Brave Search API",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"Brave Search API\"",
+                "span": [187, 203],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.002470780873954341,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5011195616753362,
+                "log_probability": -0.690910560310158,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "price",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"price\"",
+                "span": [204, 209],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0011694099319294441,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9947261396085915,
+                "log_probability": -0.005287816282361746,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9988170567581828,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9988170567581828,
+                "log_probability": -0.0011836434714496136,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 250
+              }
+            }
+          },
+          "ms": 547,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "in": {
+            "name": "websearch",
+            "args": { "query": "Brave Search API price", "subject": "Brave Search API", "property": "price" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "query": "Brave Search API price",
+              "searchQuery": "Brave Search API price",
+              "source": "brave",
+              "results": [
+                {
+                  "title": "Pricing - Brave Search API",
+                  "url": "https://api-dashboard.search.brave.com/documentation/pricing",
+                  "description": "Answers: $5.00 per 1,000,000 input tokens · Includes free $5 in credits every month. Credits are automatically applied to your account.",
+                  "extra_snippets": [
+                    "Complete search results (URLs, text, news, images, and more), with additional LLM context optimized for AI ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Answers grounded on a single search or multiple searches for better accuracy & reduced hallucinations. ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Contact us about bespoke plans for large-scale deployments. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Catch typos before they reach your search."
+                  ]
+                },
+                {
+                  "title": "Brave Search API | Brave",
+                  "url": "https://brave.com/search/api/",
+                  "description": "Up to $20 in free calls every month · Prepaid credits, no subscription",
+                  "extra_snippets": [
+                    "Enterprise-grade Web search API accessing an index of 40+ billion pages. Specialized endpoints to train models, power search, and more. Real-time indexing, low latencies, and flexible pricing.",
+                    "Grounding with Brave’s LLM Context API. Small open models on Brave beat the frontier Blind head-to-head, Bradley-Terry Elo ... Orange: open-weight models grounded by Brave. Gray: closed frontier products. Axis starts at 600. Agents make dozens of search calls per task, adding latency each time.",
+                    "Brave delivers better data on the first call, with no pass-through to Google. Agents work on the long tail. With other search APIs, these long-tail queries get passed to Google or Bing."
+                  ]
+                },
+                {
+                  "title": "Brave Search API pricing (2026): $5 per 1,000, $5 free a month · WebSearchAPIs",
+                  "url": "https://websearchapi.space/blog/brave-search-api-pricing",
+                  "description": "Brave Search API costs $5 per 1,000 requests with $5 of free credit each month; answers cost $4 per 1,000 plus tokens.",
+                  "extra_snippets": [
+                    "For the same job at a fraction of the price, Keirolabs lite is $0.03–0.10 per 1,000 from its own index. ... The Brave Search API costs $5 per 1,000 requests, with $5 of free credit every month (about 1,000 searches); its AI answers cost $4 per 1,000 plus $5 per million input and output tokens.",
+                    "That matches Perplexity, You.com and Linkup at $5, sits below Exa auto ($7) and well above Keirolabs lite ($0.10–0.03). Prices checked November 14, 2026 on each vendor’s pricing page. Brave runs one of the few large independent web indexes in the West, and its API is the closest thing left to the old Bing Search API.",
+                    "Pricing got simpler in 2026: a flat per-request price, prepaid credits, and a monthly free allowance. Here’s the whole picture. ... The Search plan covers both classic web search and the LLM Context endpoint, which returns pre-extracted page content for models. If an LLM reads your results, use that instead of fetching pages yourself. How to set it up: Brave Search API key guide."
+                  ]
+                },
+                {
+                  "title": "Brave Search API pricing and how to get a key | Serplify",
+                  "url": "https://serplify.io/blog/brave-search-api-pricing/",
+                  "description": "Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup…",
+                  "extra_snippets": [
+                    "Products SERP API Real-time Google SERP data as clean JSON. Website Traffic Real, targeted visitors from organic and social sources. SEO Traffic Real SERP clicks that lift your organic CTR. ... Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup and real monthly costs.",
+                    "The Brave Search API costs $5 per 1,000 requests on its Search plan, as of November 2026. The Answers plan, which writes cited answers for you, costs $4 per 1,000 searches plus token fees. There is no free plan anymore, but every plan comes with $5 of free credit each month. On the Search plan, that covers about 1,000 searches. You need a credit card to activate a plan, and you pay with prepaid credits. Below are the full prices, the steps to get a key, the errors you will hit first, and what an AI agent costs per month.",
+                    "Its API page now claims more than 1 million OpenClaw and Hermes sign-ups. Brave also ships an official MCP server for Claude, Cursor and other MCP apps. LangChain has a Brave Search tool too. Each of these needs a Brave key before it can search. Here are the self-serve plans from Brave’s pricing docs, checked on November 11, 2026. A few billing rules matter as much as the list price:"
+                  ]
+                },
+                {
+                  "title": "Brave Search API Pricing: Plans, Limits, Cost (2026)",
+                  "url": "https://www.activepieces.com/blog/brave-search-api-pricing-plans-limits-cost-2026",
+                  "description": "Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit…",
+                  "extra_snippets": [
+                    "Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit that can reject requests even with quota remaining. Query 1,001 starts billing after the $5 monthly credit covers 1,000 queries. At 1,000,000 queries, Search costs $5 per 1,000 and Answers $4 per 1,000. Web research agents make 33.8 search calls per task on average. Before you trust the headline price on any plan, know that it tells you the least about your bill.",
+                    "Brave sells its Search API as a few plans, and the limits printed beside the price decide what you pay, so read them first, whether you call it from code or from a workflow tool like Activepieces.",
+                    "Whether an entry-level plan exists today, and what it includes, is decided by the pricing page on Brave's API site, though Brave has offered one at times. Read it the day you sign up. If you build a prototype on a remembered free allowance and it has since changed, your first real bill arrives unplanned. Only if your plan's terms allow it, and plans differ on what you may do with results. Grounding means feeding search results to a language model so its answer rests on current sources."
+                  ]
+                },
+                {
+                  "title": "Brave API Pricing 2026: Brave Search AI Agent Costs per 1,000 Requests",
+                  "url": "https://katteb.com/blog/brave-search-ai-agent/",
+                  "description": "Brave API pricing read 12 Oct 2026: Search $5 per 1,000 requests, Answers $4 per 1,000 plus tokens, $5 free credit a month.",
+                  "extra_snippets": [
+                    "Chart shows the earlier Katteb Lite price ($19); it is $49 a month since 27 October 2026. TL;DR. On 12 October 2026 the Brave Search API page and the Brave API pricing page listed two self-serve plans, both prepaid: Search at $5.00 per 1,000 requests (50 requests per second) and Answers at $4.00 per 1,000 queries plus $5.00 per million input tokens and $5.00 per million output tokens (2 requests per second).",
+                    "The Search API Terms of Use (last updated 1 September 2026) forbid storing or building a database of results beyond transient storage, which matters more than the price for some builds. Below, four priced scenarios compare building on the API with running a ready-made agent such as Katteb, every figure in US dollars, per month, pre-tax. People who search “brave api pricing” usually fall into one of two groups.",
+                    "Section 2 of the Brave Search API Terms of Use, last updated 1 September 2026, says the customer shall not “store, cache, or create a database of Search Results, in whole or in part, other than transient storage required for operation of Customer Applications”. Storage rights and other custom terms are handled through an Order Form, which is the Enterprise route, and that route has no published price."
+                  ]
+                },
+                {
+                  "title": "Brave Search - API",
+                  "url": "https://api-dashboard.search.brave.com/app/plans",
+                  "description": "Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Summarized, completed answers to any question. per 1,000 queries",
+                  "extra_snippets": [
+                    "Complete search results (URLs, text, news, images, and more), with additional LLM context optimized for AI ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Answers grounded on a single search or multiple searches for better accuracy & reduced hallucinations. ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Contact us about bespoke plans for large-scale deployments. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API.",
+                    "Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Catch typos before they reach your search."
+                  ]
+                },
+                {
+                  "title": "Brave Search API Pricing 2026",
+                  "url": "https://www.trustradius.com/products/brave-search-api/pricing",
+                  "description": "Brave Search API has 7 pricing plans(s), starting at $5.00 per month 20 queries/second Up to 20M queries/month. Available deployment types include saas.",
+                  "extra_snippets": [
+                    "Brave Search API has 7 pricing plans(s), starting at $5.00 per month 20 queries/second Up to 20M queries/month. Available deployment types include saas. Review pricing options and learn more about the product to determine which plan is right for you.",
+                    "Comparing pricing options side-by-side gives you clearer context on total cost so you can confidently choose the product that best fits your needs and budget. Compare Brave Search API pricing to the most common alternatives, backed by TrustRadius buyer data.",
+                    "Support options are essential to consider when selecting a product because they directly affect issue resolution, team adoption, time-to-value, and lower downtime. Learn more about the support options that Brave Search API offers for its pricing tiers below."
+                  ]
+                },
+                {
+                  "title": "Brave Search API Pricing and 5 Alternatives Compared (2026)",
+                  "url": "https://cloro.dev/comparisons/brave-search-api-alternatives/",
+                  "description": "Brave Search API pricing is $5 per 1,000 requests, with a $5 monthly credit and no free plan.",
+                  "extra_snippets": [
+                    "Inside each group, price and response depth decide the rest. Brave sells two self-serve plans and an Enterprise plan. Every figure in this table is from Brave’s pricing page, read on 2026-10-22. There is no free plan. Each plan includes $5 of credit a month, which covers about 1,000 Search requests, and Brave asks you to attribute the API on your website to get it.",
+                    "Brave’s $5 credit is about 1,000 requests, Tavily’s is 1,000 basic searches, cloro’s credits (up to 3,000) are up to 1,000 Google searches. None of them carries a production agent. For the price view across the whole SERP API category, see the cheapest SERP API in 2026.",
+                    "It is a search API designed for LLM tool calls, and its response carries page content the model can read, which covers much of what Brave’s LLM Context endpoint does. In our 500-query study, Tavily returned the most Google-like sources of the independent APIs we measured, about 80% of Google’s top-10 domains, though in its own order. Read Tavily vs Google Search for that comparison in full. The catch is price."
+                  ]
+                },
+                {
+                  "title": "r/openclaw on Reddit: PSA: Brave Search API no longer free, other changes and features added",
+                  "url": "https://www.reddit.com/r/openclaw/comments/1r340jz/psa_brave_search_api_no_longer_free_other_changes/",
+                  "description": "Pricing: They have removed Free Api plan. $5 per 1,000 requests for Search (includes LLM Context, web, images, news).",
+                  "extra_snippets": [
+                    "EDIT: Existing users of the free plan should still be subscribed to that plan, based on the email they have sent out to current subscribers: \"Your current subscriptions are not affected—you can continue using the API with the same functionality and price.\" EDIT 2: You can set your plan to have a limit of the $5 credit that they provide you which essentially means you get to use the api for free without concern of having to pay for it. Thank you for the explanation u/dimeford · More details and graphs of their research can be found here: https://brave.com/blog/most-powerful-search-api-for-ai/ Share",
+                    "Free tier and hard spending cap on the Brave Search API — can I make it stop instead of billing me? ... There are 500,000 OpenClaw instances on the public internet. one just sold on BreachForums for $25K. ... Search API costs: per-call price vs.",
+                    "Unlike Twitter when they made the API change. Fuckers. ... I wonder when this will kick in, I asked my bot about it and they replied: Still working! Just searched successfully. The results still show a free tier of 2,000 queries/month. Maybe the news you saw is about Brave's regular search engine (the browser), not the API?"
+                  ]
+                }
+              ]
+            },
+            "text": "Top result: Pricing - Brave Search API. Answers: $5.00 per 1,000,000 input tokens · Includes free $5 in credits every month. Credits are automatically applied to your account. Complete search results (URLs, text, news, images, and more), with additional LLM context optimized for AI ... Includes free $5 in credits every month. Credits are automatically applied to your account. ... Prepaid Prepaid — buy credits upfront and draw them down as you use the API. Answers grounded on a single search or multiple searches for better accuracy & reduced hallucinations. ... Includes free $5 in credits every month. Credits are automatically app..."
+          },
+          "ms": 1
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:28 PM (+08:00)\nQuestion: Search the web for the Brave Search API price.\nTool: websearch\nResult: 10 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "r5",
+                "probabilities": {
+                  "r1": 0.0706,
+                  "r2": 0.023,
+                  "r3": 0.1664,
+                  "r4": 0.1337,
+                  "r5": 0.1952,
+                  "r6": 0.0783,
+                  "r7": 0.0286,
+                  "r8": 0.0157,
+                  "r9": 0.1172,
+                  "r10": 0.0727,
+                  "none": 0.0986
+                },
+                "confidence": 0.0376
+              },
+              "next": {
+                "type": "choice",
+                "choice": "answer",
+                "probabilities": { "answer": 0.997, "search_again": 0.0009, "chat": 0.0009, "clarify": 0.0012 },
+                "confidence": 0.992
+              }
+            }
+          },
+          "ms": 317,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "label": "chat",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You answer a question using the tool result provided. Use the previous exchange only when the current question clearly refers back to it. If the current question starts a new topic, ignore the previous exchange completely, including any earlier request to save or remember something. Do not offer to save a note unless the current question asks for one. Be brief: at most 50 words, no markdown, and do not repeat the question or the same fact twice. Do not mention JSON or tool names. If the result contains a clear value, lead with it; the tool result is the current source of truth, so use it even if an earlier answer contradicts it. The user's local time is given above. Absolute times, when present, are already converted to the user's timezone. Always answer in the user's local time; do not mention UTC, GMT, ISO timestamps, or raw offsets. If the event time is earlier than the current local time, use the past tense. A result with a named timezone such as Pacific, Eastern, Central, Mountain, ET, CT, MT, or PT must be converted with convert_time before answering. Answer in the same language as the question. Current local time: 2026-12-13T20:28:34+08:00. User timezone offset: +08:00. User location: unavailable. If a result contains the answer, lead with it. If the question asks for a time and the result gives a timezone, call the convert_time tool; do not calculate it yourself. If no result gives the requested value, say you could not find an answer instead of guessing."
+              },
+              {
+                "role": "user",
+                "content": "Question: Search the web for the Brave Search API price.\nTool: websearch\nResult: {\"results\":[{\"title\":\"Brave Search API Pricing: Plans, Limits, Cost (2026)\",\"description\":\"Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit… Brave Search API costs $5 per 1,000 queries after a $5 monthly credit, with no volume discount and a separate queries-per-second limit that can reject requests even with quota remaining. Query 1,001 starts billing after the $5 monthly credit covers 1,000 queries. At 1,000,000 queries, Search costs $5 per 1,000 and Answers $4 per 1,000. Web research agents make 33.8 search calls per task on average. Before you trust the headline price on any plan, know that ...\"},{\"title\":\"Brave Search API pricing (2026): $5 per 1,000, $5 free a month · WebSearchAPIs\",\"description\":\"Brave Search API costs $5 per 1,000 requests with $5 of free credit each month; answers cost $4 per 1,000 plus tokens. For the same job at a fraction of the price, Keirolabs lite is $0.03–0.10 per 1,000 from its own index. ... The Brave Search API costs $5 per 1,000 requests, with $5 of free credit every month (about 1,000 searches); its AI answers cost $4 per 1,000 plus $5 per million input and output tokens. That matches Perplexity, You.com and Linkup at $5, sits below Exa auto ($7) and well above Keirolabs lite ($0.10–0.03). Prices checked November 14, 2026 on each vendor’s pricing page....\"},{\"title\":\"Brave Search API pricing and how to get a key | Serplify\",\"description\":\"Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup… Products SERP API Real-time Google SERP data as clean JSON. Website Traffic Real, targeted visitors from organic and social sources. SEO Traffic Real SERP clicks that lift your organic CTR. ... Brave Search API pricing as of November 2026: $5 per 1,000 searches, a $5 monthly credit instead of a free plan, rate limits, key setup and real monthly costs. The Brave Search API costs $5 per 1,000 requests on its Search plan, as of November 2026. The Answers plan...\"}]}"
+              }
+            ],
+            "tools": ["convert_time"],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "The Brave Search API costs $5 per 1,000 queries, which includes a $5 monthly credit covering the first 1,000 searches. AI answers cost $4 per 1,000 plus $5 per million input and output tokens.",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 1160,
+              "completion_tokens": 57,
+              "total_tokens": 1217,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 12.09999942779541
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1937,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "The Brave Search API costs $5 per 1,000 queries, which includes a $5 monthly credit covering the first 1,000 searches. AI answers cost $4 per 1,000 plus $5 per million input and output tokens."
+          }
+        }
+      ]
+    }
+  ]
+}

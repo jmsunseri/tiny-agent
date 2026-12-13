@@ -3,40 +3,42 @@
  *
  * Runs the real tools.criteria() and router.decide() with a state built the
  * same way engine.buildState() builds it, so the answer reflects production.
+ * One run holds both sets: the follow-ups from PAIRS (routed with the curated
+ * turn-1 exchange as their prior context) and the two-action prompts from
+ * MULTI.
+ *
+ * Writes docs/eval/results/routing.json.
  *
  * Usage:
- *   node tools/eval/router-check.mjs                        # newest pairs report
- *   node tools/eval/router-check.mjs --report=<path>
- *   node tools/eval/router-check.mjs --config=<path>
+ *   npm run eval -- routing
+ *   npm run eval -- routing --only=p1,multi-timer-weather   # check only
+ *   npm run eval -- routing --config=<path>
+ *
+ * --multi and --report=<path> are still accepted and do nothing: both sets run
+ * in one invocation now, and the prompts come from ./cases.mjs.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
-import { argValue, clayFromCreds, installEvalRuntime } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
-import { MULTI } from './cases.mjs';
+import { loadCredentials, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
+import { MULTI, PAIRS } from './cases.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
-const args = process.argv.slice(2);
+const argv = process.argv.slice(2);
 
-function newestPairsReport() {
-    if (!fs.existsSync(OUT_DIR)) return null;
-    const files = fs.readdirSync(OUT_DIR)
-        .filter(f => /^eval-report-pairs-.*\.json$/.test(f))
-        .map(f => ({ file: path.join(OUT_DIR, f), at: fs.statSync(path.join(OUT_DIR, f)).mtimeMs }))
-        .sort((a, b) => b.at - a.at);
-    return files.length ? files[0].file : null;
-}
+const EVAL_ID = argValue('eval', 'routing');
+const ONLY = argValue('only', null);
+const { creds } = loadCredentials(argValue('config', null));
 
-const { creds, source } = loadCredentials(argValue('config', null));
-const MULTI_MODE = args.includes('--multi');
-const reportPath = MULTI_MODE ? null : argValue('report', newestPairsReport());
-if (!MULTI_MODE && (!reportPath || !fs.existsSync(reportPath))) {
-    die('no pairs report. Run "node tools/eval/pairs.mjs" first.');
+for (const arg of argv) {
+    if (arg === '--multi' || arg.startsWith('--report=')) {
+        console.error('note: ' + arg + ' is ignored; the prompts come from tools/eval/cases.mjs');
+    }
 }
-const report = reportPath ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : null;
 
 // settings.readSettings() JSON.parses localStorage; hand it the real values
 // (never printed) so tools.criteria() matches production.
@@ -44,8 +46,10 @@ const clay = clayFromCreds(creds);
 installEvalRuntime({
     clay,
     persistent: false,
+    quiet: true,
 });
 
+const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 const tools = require('../../src/pkjs/agent/tools/index.js');
 const router = require('../../src/pkjs/agent/router.js');
 const engine = require('../../src/pkjs/agent/engine.js');
@@ -57,82 +61,106 @@ function buildState(prompt, priorContext) {
 }
 
 const criteria = tools.criteria();
-console.log('credentials: ' + source);
-console.log('report: ' + (reportPath || '(multi probes)'));
-console.log('router criteria: ' + Object.keys(criteria).join(', '));
-console.log('');
 
-const probes = MULTI_MODE
-    ? MULTI.map(item => ({
-        id: item.id,
-        prompt: item.prompt,
-        prior: null,
-        expect: item.expect,
-    }))
-    : report.perPair.map(pair => ({
+// A pair probe routes the follow-up alone, so its title names the turn it
+// follows; a multi probe carries its own short expectation and titles itself.
+const probes = [
+    ...PAIRS.map(pair => ({
         id: pair.id,
+        item: pair,
         prompt: pair.q2,
-        prior: 'User: ' + pair.q1 + '\nAssistant: ' + String(pair.turn1.text || '').trim(),
+        title: '“' + pair.q2 + '” after “' + pair.q1 + '”',
+        prior: 'User: ' + pair.q1 + '\nAssistant: ' + String(pair.expect1 || '').trim(),
+        priorAnswer: pair.expect1 || '',
         expect: null,
-    }));
+        promptSource: 'tools/eval/cases/pairs.mjs',
+        note: 'the prior exchange is the curated turn-1 answer (expect1), not a live turn-1 run',
+    })),
+    ...MULTI.map(entry => ({
+        id: entry.id,
+        item: entry,
+        prompt: entry.prompt,
+        title: undefined,
+        prior: null,
+        priorAnswer: null,
+        expect: entry.expect,
+        promptSource: 'tools/eval/cases/multi.mjs',
+        note: 'no prior exchange',
+    })),
+];
 
-let multiCount = 0;
-const rows = [];
-for (const probe of probes) {
+const selectedProbes = makeSelected(ONLY)(probes);
+if (!selectedProbes.length) {
+    die('no matching routing cases: ' + ONLY);
+}
+
+// The case being recorded right now. The model wrapper runs inside the awaited
+// flow, so exactly one case is active at a time.
+let active = null;
+const originalClef = cloudflare.clef;
+
+cloudflare.clef = function(state, questions, callback) {
+    const started = performance.now();
+    callWithRetry(() => run(cb => originalClef(state, questions, cb))).then(outcome => {
+        if (active) {
+            active.step('clef', {
+                label: 'router',
+                in: { state, questions: Object.keys(questions || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
+    });
+};
+
+const startedAt = new Date().toISOString();
+const cases = [];
+
+for (const probe of selectedProbes) {
+    const started = performance.now();
     const state = buildState(probe.prompt, probe.prior);
-    const decision = await new Promise(resolve => {
-        router.decide(state, criteria, (err, result) => resolve({ err, result }));
-    });
-    if (decision.err) {
-        rows.push({
-            id: probe.id,
-            prompt: probe.prompt,
-            prior: probe.prior || '',
-            expect: probe.expect || '',
-            error: decision.err.message || JSON.stringify(decision.err),
-        });
-        console.log(probe.id + '  ERROR ' + (decision.err.message || JSON.stringify(decision.err)));
-        continue;
-    }
-    const d = decision.result;
-    if (d.kind === 'multi') multiCount++;
-    rows.push({
-        id: probe.id,
+    const rec = beginCase(probe.item, {
         prompt: probe.prompt,
-        prior: probe.prior || '',
-        expect: probe.expect || '',
-        decision: d,
+        title: probe.title,
+        fixture: {
+            promptSource: probe.promptSource,
+            prior: probe.prior,
+            priorAnswer: probe.priorAnswer,
+            note: probe.note,
+        },
     });
-    console.log(probe.id + '  "' + probe.prompt + '"');
-    if (probe.expect) console.log('    expect: ' + probe.expect);
-    console.log('    kind=' + d.kind + '  tool=' + (d.tool || '-') +
-        '  needsSynthesis=' + d.needsSynthesis +
-        '  via=' + (d.via || '-') +
-        '  top=' + (d.topProbability != null ? Number(d.topProbability).toFixed(3) : '-') +
-        '  margin=' + (d.margin != null ? Number(d.margin).toFixed(3) : '-'));
-    const probs = d.probabilities || {};
-    const ranked = Object.keys(probs).sort((a, b) => probs[b] - probs[a]).slice(0, 3)
-        .map(k => k + '=' + Number(probs[k]).toFixed(2));
-    console.log('    top3: ' + ranked.join('  '));
-    console.log(d.kind === 'tool'
-        ? '    -> fast path: synthesis gets the previous exchange (current behaviour)'
-        : '    -> chat path: history.recentMessages(4) is included');
+    active = rec;
+
+    const routed = await run(callback => router.decide(state, criteria, callback));
+    if (routed.err) {
+        rec.error(errorInfo(routed.err).message, errorCause(routed.err));
+    } else {
+        const decision = routed.value || {};
+        rec.step('router', {
+            label: 'decide',
+            in: { criteria: Object.keys(criteria) },
+            out: decision,
+        });
+        // Only the multi probes carry an expectation; a pair probe records
+        // where the follow-up went and has nothing to fail.
+        if (probe.expect) {
+            rec.check('expectKind', 'multi', decision.kind, decision.kind === 'multi');
+        }
+    }
+
+    rec.end({ ms: performance.now() - started });
+    active = null;
+    cases.push(rec);
 }
 
-if (MULTI_MODE) {
-    console.log('');
-    console.log('multi route: ' + multiCount + '/' + probes.length);
-}
-
-ensureOutDir();
-const reportFile = MULTI_MODE ? 'router-multi-report.json' : 'router-report.json';
-const outputPath = path.join(OUT_DIR, reportFile);
-writeJsonReport(outputPath, {
-    generatedAt: new Date().toISOString(),
-    credentials: source,
-    mode: MULTI_MODE ? 'multi' : 'pairs',
-    sourceReport: MULTI_MODE ? null : reportPath,
-    multiCount: multiCount,
-    rows: rows,
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL },
+    only: ONLY,
+    secrets: secretsFrom(creds),
 });
-console.log('report: ' + outputPath);
+process.exit(exitCode);

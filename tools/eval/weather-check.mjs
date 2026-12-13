@@ -8,22 +8,24 @@
  * must use the Tomorrow row, and a named weekday must resolve to its row even
  * when that row is labelled "Tomorrow".
  *
+ * Writes docs/eval/results/weather.json.
+ *
  * Usage:
- *   npm run eval:weather
- *   npm run eval:weather -- --only=w-now-outside,w-paris-tomorrow
- *   npm run eval:weather -- --dry
- *   npm run eval:weather -- --strict
- *   npm run eval:weather -- --config=<path>
+ *   npm run eval -- weather
+ *   npm run eval -- weather --only=w-now-outside,w-paris-tomorrow   # check only
+ *   npm run eval -- weather --dry
  */
 
-import path from 'node:path';
 import dns from 'node:dns';
 import net from 'node:net';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
-import { writeJsonReport } from './reports.mjs';
+import { loadCredentials, die } from './config.mjs';
 import { WEATHER } from './cases.mjs';
 import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 // The Open-Meteo geocoding host has an IPv6 route that can blackhole Node's
 // fetch while curl succeeds over IPv4. Pin the harness to IPv4 so a named-place
@@ -36,10 +38,10 @@ if (typeof net.setDefaultAutoSelectFamily === 'function') {
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
+const EVAL_ID = argValue('eval', 'weather');
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
-const { creds, source } = loadCredentials(argValue('config', null));
+const { creds } = loadCredentials(argValue('config', null));
 
 // The same position the end-to-end eval seeds, so "here" questions work
 // without a phone. The exact coordinates only change the forecast values,
@@ -95,49 +97,20 @@ function runTool(fn) {
     return new Promise(resolve => fn(result => resolve(result)));
 }
 
-function compactAnswer(answer) {
-    if (!answer) {
-        return null;
-    }
-    const out = {};
-    for (const key of ['value', 'choice', 'noul', 'probabilities', 'confidence', 'p_null', 'span', 'grounding_method']) {
-        if (Object.prototype.hasOwnProperty.call(answer, key)) {
-            out[key] = answer[key];
-        }
-    }
-    return out;
-}
+// The case being recorded right now. The model wrappers run inside the
+// awaited flow, so exactly one case is active at a time.
+let active = null;
 
-function compactAnswers(answers) {
-    const out = {};
-    for (const key of Object.keys(answers || {})) {
-        out[key] = compactAnswer(answers[key]);
-    }
-    return out;
-}
-
-const stats = { clef: 0, clairic: 0, ms: 0, preflightSeen: false, traces: [] };
 const baseClef = cloudflare.clef;
 const baseClairic = cloudflare.clairic;
-
-function resetStats() {
-    stats.clef = 0;
-    stats.clairic = 0;
-    stats.ms = 0;
-    stats.preflightSeen = false;
-    stats.traces = [];
-}
 
 function clefStage(questions) {
     if (questions && questions.answer_source) {
         return 'controller';
     }
     if (questions && questions.needs_resolution) {
-        if (stats.preflightSeen) {
-            return 'router';
-        }
-        stats.preflightSeen = true;
-        return 'preflight';
+        return active && active.chain.some(step => step.stage === 'clef' && step.label === 'preflight') ?
+            'router' : 'preflight';
     }
     if (questions && questions.tool) {
         return 'router';
@@ -157,40 +130,37 @@ function clairicStage(fields) {
 
 cloudflare.clef = function(state, questions, callback) {
     const started = performance.now();
-    const stage = clefStage(questions);
-    stats.clef++;
-    baseClef(state, questions, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clef',
-            stage: stage,
-            ms: Math.round(ms),
-            state: state,
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
-        callback(err, result);
+    const label = clefStage(questions);
+    callWithRetry(() => run(cb => baseClef(state, questions, cb))).then(outcome => {
+        if (active) {
+            active.step('clef', {
+                label,
+                in: { state, questions: Object.keys(questions || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
     });
 };
 
 cloudflare.clairic = function(state, fields, referenceDate, callback) {
     const started = performance.now();
-    const stage = clairicStage(fields);
-    stats.clairic++;
-    baseClairic(state, fields, referenceDate, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clairic',
-            stage: stage,
-            ms: Math.round(ms),
-            state: state,
-            fields: fields ? Object.keys(fields) : [],
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
-        callback(err, result);
+    const label = clairicStage(fields);
+    callWithRetry(() => run(cb => baseClairic(state, fields, referenceDate, cb))).then(outcome => {
+        if (active) {
+            active.step('clairic', {
+                label,
+                in: { state, fields: Object.keys(fields || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
     });
 };
 
@@ -208,18 +178,29 @@ function contextFor(prompt, resolution) {
 }
 
 async function route(prompt) {
+    const resolverStarted = performance.now();
     const resolved = await run(callback => resolver.resolve(prompt, [], callback));
     if (resolved.err) {
-        return { error: resolved.err.message || String(resolved.err) };
+        active.step('resolver', {
+            in: { prompt },
+            ms: Math.round(performance.now() - resolverStarted),
+            error: errorInfo(resolved.err),
+        });
+        return { error: resolved.err };
     }
     const resolution = resolved.value || {};
+    active.step('resolver', {
+        in: { prompt },
+        out: resolution,
+        ms: Math.round(performance.now() - resolverStarted),
+    });
     const ctx = contextFor(prompt, resolution);
     let decision = resolution.decision;
     if (!decision && resolution.needed) {
         const state = engine.buildTurnState(ctx.resolvedPrompt, ctx.relevantContext, ctx);
         const routed = await run(callback => router.decide(state, tools.criteria(), callback));
         if (routed.err) {
-            return { error: routed.err.message || String(routed.err), resolution, ctx };
+            return { error: routed.err, resolution, ctx };
         }
         decision = routed.value;
     }
@@ -229,62 +210,69 @@ async function route(prompt) {
     if (decision && decision.polar) {
         ctx.polar = true;
     }
+    active.step('decision', {
+        out: decision ? {
+            tool: decision.tool || null,
+            kind: decision.kind || null,
+            needsSynthesis: typeof decision.needsSynthesis === 'boolean' ? decision.needsSynthesis : null,
+            usesPrior: !!decision.usesPrior,
+            polar: ctx.polar,
+        } : null,
+    });
     return { resolution, ctx, decision };
 }
 
 function extractStateFor(decision, ctx) {
-    return decision.usesPrior
-        ? engine.buildTurnState(ctx.resolvedPrompt, ctx.relevantContext, ctx)
-        : engine.buildTurnState(ctx.resolvedPrompt, '', ctx);
+    return decision.usesPrior ?
+        engine.buildTurnState(ctx.resolvedPrompt, ctx.relevantContext, ctx) :
+        engine.buildTurnState(ctx.resolvedPrompt, '', ctx);
 }
 
-function check(item, row) {
-    const failures = [];
-    if (item.expectTool && row.tool !== item.expectTool) {
-        failures.push('tool=' + (row.tool || '-'));
+function mentionsTomorrow(reply) {
+    return String(reply || '').toLowerCase().indexOf('tomorrow') !== -1;
+}
+
+function runChecks(rec, item, row) {
+    if (item.expectTool !== undefined) {
+        rec.check('expectTool', item.expectTool, row.tool, row.tool === item.expectTool);
     }
-    if (item.expectMode && row.mode !== item.expectMode) {
-        failures.push('mode=' + (row.mode || '-'));
+    if (item.expectMode !== undefined) {
+        rec.check('expectMode', item.expectMode, row.mode, row.mode === item.expectMode);
     }
-    if (typeof item.expectIndex === 'number' && row.index !== item.expectIndex) {
-        failures.push('index=' + (row.index == null ? '-' : row.index));
+    if (typeof item.expectIndex === 'number') {
+        rec.check('expectIndex', item.expectIndex, row.index, row.index === item.expectIndex);
     }
-    if (item.expectLocation &&
-        String(row.location || '').toLowerCase() !== item.expectLocation.toLowerCase()) {
-        failures.push('location=' + (row.location || '-'));
+    if (item.expectLocation) {
+        rec.check('expectLocation', item.expectLocation, row.location,
+            String(row.location || '').toLowerCase() === item.expectLocation.toLowerCase());
     }
-    if (typeof item.expectSynthesis === 'boolean' &&
-        row.needsSynthesis !== item.expectSynthesis) {
-        failures.push('needsSynthesis=' + row.needsSynthesis);
+    if (typeof item.expectSynthesis === 'boolean') {
+        rec.check('expectSynthesis', item.expectSynthesis, row.needsSynthesis,
+            row.needsSynthesis === item.expectSynthesis);
     }
-    if (typeof item.expectPolar === 'boolean' && row.polar !== item.expectPolar) {
-        failures.push('polar=' + row.polar);
+    if (typeof item.expectPolar === 'boolean') {
+        rec.check('expectPolar', item.expectPolar, row.polar, row.polar === item.expectPolar);
     }
-    if (item.expectNoTomorrow && /tomorrow/i.test(row.reply || '')) {
-        failures.push('reply mentions tomorrow');
+    if (item.expectNoTomorrow) {
+        rec.check('expectNoTomorrow', false, mentionsTomorrow(row.reply), !mentionsTomorrow(row.reply));
     }
-    // Every weather result should carry a rain chance. A non-zero chance must
-    // be stated, and a yes/no rain question must state it even when it is 0.
-    if (row.tool === 'weather' && row.mode && typeof row.rainChance !== 'number') {
-        failures.push('rainChance missing');
+    if (row.tool === 'weather' && row.mode) {
+        // Every weather result should carry a rain chance. A non-zero chance
+        // must be stated, and a yes/no rain question must state it even when
+        // it is 0.
+        rec.check('rainChance', 'a number', row.rainChance, typeof row.rainChance === 'number', 'app');
+        const rainExpected = row.maxRainChance > 0 || item.expectRainMention;
+        if (rainExpected) {
+            rec.check('replyMentionsRainChance', '%', row.reply,
+                String(row.reply || '').indexOf('%') !== -1, 'output');
+        }
     }
-    const rainExpected = row.maxRainChance > 0 || item.expectRainMention;
-    if (row.tool === 'weather' && row.mode && rainExpected && !/%/.test(row.reply || '')) {
-        failures.push('reply omits rain chance');
-    }
-    return failures;
 }
 
 const probes = selected(WEATHER);
 if (!probes.length) {
     die('no matching weather cases: ' + ONLY);
 }
-
-console.log('credentials: ' + source);
-console.log('chat model (not called by this probe): ' + creds.model);
-console.log('location fixture: ' + EVAL_LAT + ', ' + EVAL_LON);
-console.log('cases: ' + probes.map(item => item.id).join(', '));
-console.log('');
 
 if (DRY) {
     for (const item of probes) {
@@ -297,140 +285,80 @@ if (DRY) {
     process.exit(0);
 }
 
-const rows = [];
-let failures = 0;
+const startedAt = new Date().toISOString();
+const cases = [];
 
 for (const item of probes) {
     const prompt = promptFor(item);
-    resetStats();
     const started = performance.now();
-    const routed = await route(prompt);
-    const row = {
-        id: item.id,
-        prompt: prompt,
-        expect: item.expect || '',
-        tool: null,
-        kind: null,
-        polar: false,
-        needsSynthesis: null,
-        window: null,
-        resolvedPrompt: prompt,
-        extracted: null,
-        when: null,
-        mode: null,
-        index: null,
-        selected: '',
-        location: null,
-        rainChance: null,
-        rainAmount: null,
-        maxRainChance: null,
-        synthesisPayload: null,
-        production: null,
-        reply: '',
-        clef: 0,
-        clairic: 0,
-        ms: 0,
-        traces: [],
-        error: null,
-    };
+    const rec = beginCase(item, {
+        prompt,
+        fixture: { location: { lat: EVAL_LAT, lon: EVAL_LON }, now: new Date().toISOString() },
+    });
+    active = rec;
+    const row = { tool: null, mode: null, index: null, location: null, needsSynthesis: null, polar: false, maxRainChance: 0, reply: '' };
 
+    const routed = await route(prompt);
     if (routed.error) {
-        row.error = routed.error;
+        rec.error(errorInfo(routed.error).message, errorCause(routed.error));
     } else {
         const decision = routed.decision || {};
         const ctx = routed.ctx;
         const resolution = routed.resolution || {};
         row.tool = decision.tool || null;
-        row.kind = decision.kind || null;
         row.polar = !!ctx.polar;
         row.needsSynthesis = typeof decision.needsSynthesis === 'boolean' ? decision.needsSynthesis : null;
-        row.window = resolution.window ? { kind: resolution.window.kind, label: resolution.window.label } : null;
-        row.resolvedPrompt = ctx.resolvedPrompt;
-        row.production = row.needsSynthesis ? 'synthesis' : 'template';
 
         if (row.tool === 'weather') {
             const extracted = await run(callback =>
                 extract.run(weather.weather, extractStateFor(decision, ctx), callback));
             if (extracted.err) {
-                row.error = extracted.err.message || String(extracted.err);
+                rec.error(errorInfo(extracted.err).message, errorCause(extracted.err));
             } else {
                 const args = (extracted.value && extracted.value.args) || {};
-                row.extracted = args;
-                row.when = weather.whenFor(ctx, args.when);
+                const toolStarted = performance.now();
                 const result = await runTool(callback => tools.execute('weather', args, ctx, callback));
-                if (!result || !result.ok) {
-                    row.error = (result && result.error) || 'weather tool failed';
+                const ok = !!(result && result.ok);
+                rec.step('tool', {
+                    label: 'weather',
+                    in: { name: 'weather', args },
+                    out: { ok, data: result ? result.data : null, error: result ? result.error : null },
+                    ms: Math.round(performance.now() - toolStarted),
+                });
+                if (!ok) {
+                    rec.error((result && result.error) || 'weather tool failed', 'app');
                 } else {
                     const data = result.data || {};
                     row.mode = data.mode || null;
                     row.index = typeof data.index === 'number' ? data.index : null;
                     row.location = data.location || null;
                     const day = data.days && data.days[row.index];
-                    row.selected = day ? day.label : '';
                     row.rainChance = day && typeof day.rainChance === 'number' ? day.rainChance : null;
-                    row.rainAmount = day && typeof day.rainAmount === 'number' ? day.rainAmount : null;
-                    const chanceDays = data.mode === 'multi' ?
-                        (data.days || []).slice(0, 3) : [day];
-                    row.maxRainChance = chanceDays.reduce(function(max, item) {
-                        return item && typeof item.rainChance === 'number' ?
-                            Math.max(max, item.rainChance) : max;
-                    }, 0);
+                    const chanceDays = data.mode === 'multi' ? (data.days || []).slice(0, 3) : [day];
+                    row.maxRainChance = chanceDays.reduce((max, entry) =>
+                        entry && typeof entry.rainChance === 'number' ? Math.max(max, entry.rainChance) : max, 0);
                     row.reply = templates.forTool('weather', args, result, ctx).text;
+                    const production = row.needsSynthesis ? 'synthesis' : 'template';
+                    rec.step('reply', { out: { text: row.reply, production } });
                     if (row.needsSynthesis) {
-                        row.synthesisPayload = weather.weather.synthesisData(result);
+                        rec.step('synthesis', { out: { payload: weather.weather.synthesisData(result) } });
                     }
                 }
             }
-        } else {
-            row.error = 'routed to ' + (row.tool || row.kind || 'chat');
         }
+        runChecks(rec, item, row);
     }
 
-    row.clef = stats.clef;
-    row.clairic = stats.clairic;
-    row.ms = Math.round(performance.now() - started);
-    row.traces = stats.traces;
-    row.failures = check(item, row);
-    if (row.failures.length) {
-        failures++;
-    }
-    rows.push(row);
-
-    const flag = row.failures.length ? 'FAIL' : 'ok  ';
-    const reply = (row.reply || row.error || '').replace(/\s+/g, ' ').slice(0, 72);
-    console.log(flag + ' ' + row.id);
-    console.log('     prompt: ' + row.prompt);
-    console.log('     tool=' + (row.tool || '-') +
-        ' polar=' + (row.polar ? 'yes' : 'no') +
-        ' window=' + (row.window ? row.window.kind : '-') +
-        ' when=' + (row.when || '-') +
-        ' mode=' + (row.mode || '-') +
-        ' index=' + (row.index == null ? '-' : row.index) +
-        ' selected=' + (row.selected || '-') +
-        ' rain=' + (row.rainChance == null ? '-' : row.rainChance + '%') +
-        ' calls=' + row.clef + 'c/' + row.clairic + 'r' +
-        ' ' + row.ms + 'ms');
-    console.log('     reply: ' + reply);
-    if (row.failures.length) {
-        console.log('     FAIL: ' + row.failures.join(', '));
-    }
+    rec.end({ ms: performance.now() - started, reply: row.reply });
+    active = null;
+    cases.push(rec);
 }
 
-console.log('');
-console.log(failures + '/' + rows.length + ' case(s) failed.');
-
-ensureOutDir();
-const outputPath = path.join(OUT_DIR, 'weather-report.json');
-writeJsonReport(outputPath, {
-    generatedAt: new Date().toISOString(),
-    credentials: source,
-    chatModel: creds.model,
-    location: { lat: EVAL_LAT, lon: EVAL_LON },
-    cases: rows,
-    failures: failures,
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL },
+    only: ONLY,
+    secrets: secretsFrom(creds),
 });
-console.log('report: ' + outputPath);
-
-if (STRICT && failures) {
-    process.exit(1);
-}
+process.exit(exitCode);

@@ -1,0 +1,810 @@
+{
+  "eval": "notes-cleanup",
+  "command": "npm run eval -- notes-cleanup",
+  "startedAt": "2026-12-13T12:21:51.386Z",
+  "finishedAt": "2026-12-13T12:22:16.709Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "chat": "@cf/google/gemma-4-26b-a4b-it" },
+  "effort": "low",
+  "repeats": 1,
+  "cases": [
+    {
+      "id": "clean-prose-correction",
+      "title": "“Umm Make a note that I want to have uhhh pizza for dinner because I have friends coming over. Never mind i want to have burgers instead”",
+      "prompt": "Umm Make a note that I want to have uhhh pizza for dinner because I have friends coming over. Never mind i want to have burgers instead",
+      "reply": "Dinner plans: I want to have burgers for dinner because I have friends coming over.",
+      "hash": "8f92671f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1315,
+      "checks": [
+        { "check": "noteContains", "expected": "burgers", "actual": 29, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "friends coming over", "actual": 63, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "pizza", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "never mind", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "umm", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "uhhh", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "make a note", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Umm Make a note that I want to have uhhh pizza for dinner because I have friends coming over. Never mind i want to have burgers instead"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Dinner plans\",\"content\":\"I want to have burgers for dinner because I have friends coming over.\",\"items\":[]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 265,
+              "completion_tokens": 27,
+              "total_tokens": 292,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 3.1454544067382812
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1311,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": {
+            "raw": "Umm Make a note that I want to have uhhh pizza for dinner because I have friends coming over. Never mind i want to have burgers instead"
+          },
+          "out": {
+            "note": {
+              "title": "Dinner plans",
+              "content": "I want to have burgers for dinner because I have friends coming over.",
+              "items": []
+            },
+            "text": "Dinner plans: I want to have burgers for dinner because I have friends coming over."
+          },
+          "ms": 1312
+        }
+      ]
+    },
+    {
+      "id": "clean-fillers",
+      "title": "“uhh so um I need to call the dentist tomorrow at like ten”",
+      "prompt": "uhh so um I need to call the dentist tomorrow at like ten",
+      "reply": "Call dentist: Call the dentist tomorrow at ten.",
+      "hash": "d86ccede",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 4859,
+      "checks": [
+        { "check": "noteContains", "expected": "dentist", "actual": 5, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "ten", "actual": 43, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "uhh", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "um", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "uhh so um I need to call the dentist tomorrow at like ten" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Call dentist\",\"content\":\"Call the dentist tomorrow at ten.\"}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 249,
+              "completion_tokens": 17,
+              "total_tokens": 266,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.7272727489471436
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 4858,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "uhh so um I need to call the dentist tomorrow at like ten" },
+          "out": {
+            "note": {
+              "title": "Call dentist",
+              "content": "Call the dentist tomorrow at ten.",
+              "items": []
+            },
+            "text": "Call dentist: Call the dentist tomorrow at ten."
+          },
+          "ms": 4858
+        }
+      ]
+    },
+    {
+      "id": "clean-false-start",
+      "title": "“I need to buy, uh, I need to get milk and eggs”",
+      "prompt": "I need to buy, uh, I need to get milk and eggs",
+      "reply": "Grocery List: milk, eggs",
+      "hash": "c4571313",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1127,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 14, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 20, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "uh", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "I need to buy, uh, I need to get milk and eggs" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Grocery List\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 249,
+              "completion_tokens": 15,
+              "total_tokens": 264,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.672727346420288
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1126,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "I need to buy, uh, I need to get milk and eggs" },
+          "out": {
+            "note": {
+              "title": "Grocery List",
+              "content": "",
+              "items": ["milk", "eggs"]
+            },
+            "text": "Grocery List: milk, eggs"
+          },
+          "ms": 1127
+        }
+      ]
+    },
+    {
+      "id": "clean-spoken-list",
+      "title": "“milk, eggs, bread, and uhh carrots”",
+      "prompt": "milk, eggs, bread, and uhh carrots",
+      "reply": "Grocery List: milk, eggs, bread, carrots",
+      "hash": "029d03f9",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1233,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 14, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 20, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "bread", "actual": 26, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "carrots", "actual": 33, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "uhh", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "milk, eggs, bread, and uhh carrots" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Grocery List\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"bread\",\"carrots\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 246,
+              "completion_tokens": 20,
+              "total_tokens": 266,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.781818151473999
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1233,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "milk, eggs, bread, and uhh carrots" },
+          "out": {
+            "note": {
+              "title": "Grocery List",
+              "content": "",
+              "items": ["milk", "eggs", "bread", "carrots"]
+            },
+            "text": "Grocery List: milk, eggs, bread, carrots"
+          },
+          "ms": 1233
+        }
+      ]
+    },
+    {
+      "id": "clean-list-correction",
+      "title": "“get milk, eggs, no wait get oat milk instead of milk”",
+      "prompt": "get milk, eggs, no wait get oat milk instead of milk",
+      "reply": "Grocery List: oat milk, eggs",
+      "hash": "284f2d42",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 965,
+      "checks": [
+        { "check": "noteContains", "expected": "oat milk", "actual": 14, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 24, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "no wait", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "instead", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "get milk, eggs, no wait get oat milk instead of milk" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Grocery List\",\"content\":\"\",\"items\":[\"oat milk\",\"eggs\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 248,
+              "completion_tokens": 17,
+              "total_tokens": 265,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.718181848526001
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 965,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "get milk, eggs, no wait get oat milk instead of milk" },
+          "out": {
+            "note": {
+              "title": "Grocery List",
+              "content": "",
+              "items": ["oat milk", "eggs"]
+            },
+            "text": "Grocery List: oat milk, eggs"
+          },
+          "ms": 965
+        }
+      ]
+    },
+    {
+      "id": "clean-preserve-quantities",
+      "title": "“buy 2 kg of potatoes and 3 onions”",
+      "prompt": "buy 2 kg of potatoes and 3 onions",
+      "reply": "Groceries: 2 kg of potatoes, 3 onions",
+      "hash": "22f32376",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 6677,
+      "checks": [
+        { "check": "noteContains", "expected": "2", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "potatoes", "actual": 19, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "3", "actual": 29, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "onions", "actual": 31, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "buy 2 kg of potatoes and 3 onions" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"2 kg of potatoes\",\"3 onions\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 245,
+              "completion_tokens": 19,
+              "total_tokens": 264,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.7454545497894287
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 6676,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "buy 2 kg of potatoes and 3 onions" },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["2 kg of potatoes", "3 onions"]
+            },
+            "text": "Groceries: 2 kg of potatoes, 3 onions"
+          },
+          "ms": 6677
+        }
+      ]
+    },
+    {
+      "id": "clean-preserve-names",
+      "title": "“call Dr. Patel about the X-ray on Tuesday”",
+      "prompt": "call Dr. Patel about the X-ray on Tuesday",
+      "reply": "Call Dr. Patel: Call Dr. Patel about the X-ray on Tuesday",
+      "hash": "8eb24f64",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 4175,
+      "checks": [
+        { "check": "noteContains", "expected": "patel", "actual": 9, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "tuesday", "actual": 50, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "x-ray", "actual": 41, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "call Dr. Patel about the X-ray on Tuesday" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Call Dr. Patel\",\"content\":\"Call Dr. Patel about the X-ray on Tuesday\",\"items\":[]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 246,
+              "completion_tokens": 26,
+              "total_tokens": 272,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.9454545974731445
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 4175,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "call Dr. Patel about the X-ray on Tuesday" },
+          "out": {
+            "note": {
+              "title": "Call Dr. Patel",
+              "content": "Call Dr. Patel about the X-ray on Tuesday",
+              "items": []
+            },
+            "text": "Call Dr. Patel: Call Dr. Patel about the X-ray on Tuesday"
+          },
+          "ms": 4175
+        }
+      ]
+    },
+    {
+      "id": "clean-no-invention",
+      "title": "“I liked the blue jacket but the sleeves were too long”",
+      "prompt": "I liked the blue jacket but the sleeves were too long",
+      "reply": "Blue jacket feedback: I liked the blue jacket but the sleeves were too long.",
+      "hash": "90239d78",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1087,
+      "checks": [
+        { "check": "noteContains", "expected": "blue jacket", "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "sleeves", "actual": 54, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "red", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "return it", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "tailor", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "I liked the blue jacket but the sleeves were too long" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Blue jacket feedback\",\"content\":\"I liked the blue jacket but the sleeves were too long.\",\"items\":[]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 246,
+              "completion_tokens": 26,
+              "total_tokens": 272,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 2.072726249694824
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1086,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "I liked the blue jacket but the sleeves were too long" },
+          "out": {
+            "note": {
+              "title": "Blue jacket feedback",
+              "content": "I liked the blue jacket but the sleeves were too long.",
+              "items": []
+            },
+            "text": "Blue jacket feedback: I liked the blue jacket but the sleeves were too long."
+          },
+          "ms": 1087
+        }
+      ]
+    },
+    {
+      "id": "clean-command-lead-in",
+      "title": "“remember that the spare key is under the mat”",
+      "prompt": "remember that the spare key is under the mat",
+      "reply": "Spare Key Location: The spare key is under the mat.",
+      "hash": "3824d2d8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1128,
+      "checks": [
+        { "check": "noteContains", "expected": "spare key", "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "under the mat", "actual": 37, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "remember", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "remember that the spare key is under the mat" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Spare Key Location\",\"content\":\"The spare key is under the mat.\",\"items\":[]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 244,
+              "completion_tokens": 22,
+              "total_tokens": 266,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.8181819915771484
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1127,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "remember that the spare key is under the mat" },
+          "out": {
+            "note": {
+              "title": "Spare Key Location",
+              "content": "The spare key is under the mat.",
+              "items": []
+            },
+            "text": "Spare Key Location: The spare key is under the mat."
+          },
+          "ms": 1127
+        }
+      ]
+    },
+    {
+      "id": "clean-question-to-ask",
+      "title": "“make a note to ask Sarah whether the meeting is on Friday”",
+      "prompt": "make a note to ask Sarah whether the meeting is on Friday",
+      "reply": "Meeting with Sarah: Ask Sarah whether the meeting is on Friday.",
+      "hash": "843bbf95",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1117,
+      "checks": [
+        { "check": "noteContains", "expected": "sarah", "actual": 13, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "friday", "actual": 56, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "make a note", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "make a note to ask Sarah whether the meeting is on Friday" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Meeting with Sarah\",\"content\":\"Ask Sarah whether the meeting is on Friday.\",\"items\":[]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 247,
+              "completion_tokens": 23,
+              "total_tokens": 270,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.872727394104004
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1116,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "make a note to ask Sarah whether the meeting is on Friday" },
+          "out": {
+            "note": {
+              "title": "Meeting with Sarah",
+              "content": "Ask Sarah whether the meeting is on Friday.",
+              "items": []
+            },
+            "text": "Meeting with Sarah: Ask Sarah whether the meeting is on Friday."
+          },
+          "ms": 1117
+        }
+      ]
+    },
+    {
+      "id": "clean-preserve-language",
+      "title": "“äh mach eine Notiz dass ich morgen Brot kaufen muss”",
+      "prompt": "äh mach eine Notiz dass ich morgen Brot kaufen muss",
+      "reply": "Brot kaufen: Brot",
+      "hash": "6b6643c3",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 796,
+      "checks": [
+        { "check": "noteContains", "expected": "brot", "actual": 0, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "äh mach eine Notiz dass ich morgen Brot kaufen muss" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Brot kaufen\",\"content\":\"\",\"items\":[\"Brot\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 246,
+              "completion_tokens": 15,
+              "total_tokens": 261,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.6454546451568604
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 795,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "äh mach eine Notiz dass ich morgen Brot kaufen muss" },
+          "out": {
+            "note": {
+              "title": "Brot kaufen",
+              "content": "",
+              "items": ["Brot"]
+            },
+            "text": "Brot kaufen: Brot"
+          },
+          "ms": 795
+        }
+      ]
+    },
+    {
+      "id": "clean-only-fillers",
+      "title": "“uh um uhh”",
+      "prompt": "uh um uhh",
+      "reply": "Empty Note",
+      "hash": "28e9f586",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 841,
+      "checks": [
+        { "check": "noteExcludes", "expected": "uh um", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "chain": [
+        {
+          "stage": "chat",
+          "label": "cleanup",
+          "in": {
+            "model": "@cf/google/gemma-4-26b-a4b-it",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You clean up dictated notes for a Pebble smartwatch. Rewrite the note so it reads as the user intended when they spoke it. Remove filler words and false starts such as \"um\", \"uh\", \"you know\", and \"I mean\". Resolve corrections made mid-note: when the speaker changes their mind, keep only the final intention. Remove command lead-ins such as \"make a note that\" or \"remember that\". Keep the speaker's meaning, wording, names, numbers, and language. Do not add facts, opinions, or advice. Do not summarize. Use the title for a short name, 2 to 6 words, that identifies the note. Use content for general prose that is not a list. Use items for a collection the user will add to or remove from, such as a shopping list or packing list. Reply with JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              { "role": "user", "content": "uh um uhh" }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Empty Note\",\"content\":\"\",\"items\":[]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 239,
+              "completion_tokens": 12,
+              "total_tokens": 251,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 2.499999761581421
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 841,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "cleanNote",
+          "in": { "raw": "uh um uhh" },
+          "out": {
+            "note": {
+              "title": "Empty Note",
+              "content": "",
+              "items": []
+            },
+            "text": "Empty Note"
+          },
+          "ms": 841
+        }
+      ]
+    }
+  ]
+}

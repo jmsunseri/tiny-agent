@@ -12,34 +12,43 @@
  * an `expectReply` case asserts the exact acknowledgement, which names a
  * device only when the item went somewhere other than the default.
  *
+ * Writes docs/eval/results/timer.json.
+ *
  * Usage:
- *   npm run eval:timer
- *   npm run eval:timer -- --only=t-clock-8am,t-duration-10m
- *   npm run eval:timer -- --dry
- *   npm run eval:timer -- --strict
- *   npm run eval:timer -- --config=<path>
+ *   npm run eval -- timer
+ *   npm run eval -- timer --only=t-clock-8am,t-duration-10m   # check only
+ *   npm run eval -- timer --dry
+ *   npm run eval -- timer --config=<path>
  *
  * Exit codes:
- *   0  all cases matched (or --strict was not set)
- *   1  --strict and a case failed
+ *   0  every case passed
+ *   1  a case failed, errored or was uncertain
  */
 
-import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
+import { loadCredentials, die } from './config.mjs';
 import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
 import { TIMER } from './cases.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-
-
+const EVAL_ID = argValue('eval', 'timer');
 const ONLY = argValue('only', null);
 const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
-const { creds, source } = loadCredentials(argValue('config', null));
+const { creds } = loadCredentials(argValue('config', null));
+
+// The case being recorded right now. The model wrappers and the stubs run
+// inside the awaited flow, so exactly one case is active at a time.
+let active = null;
+// The router's question set carries the resolution questions, so the first
+// Clef call of a case is the resolver's pass and a later one is a re-route.
+let preflightSeen = false;
+let phoneCapture = [];
 
 const clay = clayFromCreds(creds, { TIMER_ON_PHONE: false, ALARM_ON_PHONE: false });
 const store = installEvalRuntime({
@@ -49,12 +58,13 @@ const store = installEvalRuntime({
     pebbleExtra: {
         invokeAction(request) {
             phoneCapture.push(request);
+            if (active) {
+                active.step('tool', { label: 'phone.invokeAction', in: request, out: { ok: true } });
+            }
             return Promise.resolve({ ok: true });
         },
     },
 });
-
-let phoneCapture = [];
 
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 const resolver = require('../../src/pkjs/agent/resolver.js');
@@ -75,13 +85,17 @@ let alarmCapture = null;
 // setTimer/setAlarm pair, or every watch case waits for a reply that never
 // comes and reports "The watch did not answer."
 watch.set = function(kind, target, title, sub, callback) {
-    const capture = { target: target, title: title || '', sub: sub || '' };
+    const capture = { kind: kind, target: target, title: title || '', sub: sub || '' };
     if (kind === 'timer') {
         timerCapture = capture;
     } else {
         alarmCapture = capture;
     }
-    callback({ ok: true, data: { id: 'eval-' + kind } });
+    const result = { ok: true, data: { id: 'eval-' + kind } };
+    if (active) {
+        active.step('tool', { label: 'watch.set', in: capture, out: result });
+    }
+    callback(result);
 };
 
 function setCaseSettings(item) {
@@ -91,53 +105,24 @@ function setCaseSettings(item) {
 
 const selected = makeSelected(ONLY);
 
-
+// tools.execute uses the single-argument (result) callback shape, unlike the
+// Cloudflare calls that use (err, value).
 function runTool(fn) {
     return new Promise(resolve => fn(result => resolve(result)));
 }
 
-function compactAnswer(answer) {
-    if (!answer) {
-        return null;
-    }
-    const out = {};
-    for (const key of ['value', 'choice', 'noul', 'probabilities', 'confidence', 'p_null', 'span', 'grounding_method']) {
-        if (Object.prototype.hasOwnProperty.call(answer, key)) {
-            out[key] = answer[key];
-        }
-    }
-    return out;
-}
-
-function compactAnswers(answers) {
-    const out = {};
-    for (const key of Object.keys(answers || {})) {
-        out[key] = compactAnswer(answers[key]);
-    }
-    return out;
-}
-
-const stats = { clef: 0, clairic: 0, ms: 0, preflightSeen: false, traces: [] };
 const baseClef = cloudflare.clef;
 const baseClairic = cloudflare.clairic;
-
-function resetStats() {
-    stats.clef = 0;
-    stats.clairic = 0;
-    stats.ms = 0;
-    stats.preflightSeen = false;
-    stats.traces = [];
-}
 
 function clefStage(questions) {
     if (questions && questions.answer_source) {
         return 'controller';
     }
     if (questions && questions.needs_resolution) {
-        if (stats.preflightSeen) {
+        if (preflightSeen) {
             return 'router';
         }
-        stats.preflightSeen = true;
+        preflightSeen = true;
         return 'preflight';
     }
     if (questions && questions.tool) {
@@ -158,40 +143,37 @@ function clairicStage(fields) {
 
 cloudflare.clef = function(state, questions, callback) {
     const started = performance.now();
-    const stage = clefStage(questions);
-    stats.clef++;
-    baseClef(state, questions, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clef',
-            stage: stage,
-            ms: Math.round(ms),
-            state: state,
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
-        callback(err, result);
+    const label = clefStage(questions);
+    callWithRetry(() => run(cb => baseClef(state, questions, cb))).then(outcome => {
+        if (active) {
+            active.step('clef', {
+                label,
+                in: { state, questions: Object.keys(questions || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
     });
 };
 
 cloudflare.clairic = function(state, fields, referenceDate, callback) {
     const started = performance.now();
-    const stage = clairicStage(fields);
-    stats.clairic++;
-    baseClairic(state, fields, referenceDate, function(err, result) {
-        const ms = performance.now() - started;
-        stats.ms += ms;
-        stats.traces.push({
-            kind: 'clairic',
-            stage: stage,
-            ms: Math.round(ms),
-            state: state,
-            fields: fields ? Object.keys(fields) : [],
-            answers: compactAnswers(result && result.answers),
-            error: err ? (err.message || String(err)) : null,
-        });
-        callback(err, result);
+    const label = clairicStage(fields);
+    callWithRetry(() => run(cb => baseClairic(state, fields, referenceDate, cb))).then(outcome => {
+        if (active) {
+            active.step('clairic', {
+                label,
+                in: { state, fields: Object.keys(fields || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
     });
 };
 
@@ -209,21 +191,50 @@ function contextFor(prompt, resolution) {
 }
 
 async function route(prompt) {
+    const resolverStarted = performance.now();
     const resolved = await run(callback => resolver.resolve(prompt, [], callback));
     if (resolved.err) {
-        return { error: resolved.err.message || String(resolved.err) };
+        active.step('resolver', {
+            in: { prompt },
+            ms: Math.round(performance.now() - resolverStarted),
+            error: errorInfo(resolved.err),
+        });
+        return { error: resolved.err };
     }
     const resolution = resolved.value || {};
+    active.step('resolver', {
+        in: { prompt },
+        out: resolution,
+        ms: Math.round(performance.now() - resolverStarted),
+    });
     const ctx = contextFor(prompt, resolution);
     let decision = resolution.decision;
     if (!decision && resolution.needed) {
         const state = engine.buildTurnState(ctx.resolvedPrompt, ctx.relevantContext, ctx);
-        const routed = await run(callback => router.decide(state, tools.criteria(), callback));
+        const criteria = tools.criteria();
+        const routerStarted = performance.now();
+        const routed = await run(callback => router.decide(state, criteria, callback));
         if (routed.err) {
-            return { error: routed.err.message || String(routed.err), resolution, ctx };
+            active.step('router', {
+                in: { state, criteria: Object.keys(criteria) },
+                ms: Math.round(performance.now() - routerStarted),
+                error: errorInfo(routed.err),
+            });
+            return { error: routed.err, resolution, ctx };
         }
         decision = routed.value;
     }
+    active.step('decision', {
+        out: decision ? {
+            tool: decision.tool || null,
+            kind: decision.kind || null,
+            reason: decision.reason || null,
+            via: decision.via || null,
+            needsSynthesis: typeof decision.needsSynthesis === 'boolean' ? decision.needsSynthesis : null,
+            usesPrior: !!decision.usesPrior,
+            topProbability: typeof decision.topProbability === 'number' ? decision.topProbability : null,
+        } : null,
+    });
     return { resolution, ctx, decision };
 }
 
@@ -248,47 +259,49 @@ function expectedClock(item) {
     };
 }
 
-function checkDestination(item, row, failures) {
-    if (!item.expectDestination) {
-        return;
-    }
-    if (row.destination !== item.expectDestination) {
-        failures.push('destination=' + (row.destination || '-'));
-    }
-    if (item.expectDestination === 'phone') {
-        if (row.wroteWatch) {
-            failures.push('used watch path');
-        }
-        if (!row.phoneCall) {
-            failures.push('phone path missing');
-        }
-    } else {
-        if (row.phoneCall) {
-            failures.push('used phone path');
-        }
-        if (!row.wroteWatch) {
-            failures.push('watch path missing');
-        }
+function clockOf(value) {
+    const clock = value ? localClock(value) : null;
+    return { hour: clock ? clock.hour : null, minute: clock ? clock.minute : null };
+}
+
+// The extracted datetime only has to carry the hour: the minute arrives in its
+// own field and the tool applies it.
+function checkExtractedClock(rec, expected, raw) {
+    const extracted = raw ? localClock(raw) : null;
+    rec.check('expectClock', { hour: expected.hour }, { hour: extracted ? extracted.hour : null },
+        !!extracted && extracted.hour === expected.hour);
+}
+
+function checkMinute(rec, item, args) {
+    if (typeof item.expectMinute === 'number') {
+        rec.check('expectMinute', item.expectMinute, args.minute == null ? null : args.minute,
+            Number(args.minute) === item.expectMinute);
+    } else if (args.minute != null) {
+        rec.check('expectMinute', 0, args.minute, Number(args.minute) === 0);
     }
 }
 
-function checkTimer(item, row, failures) {
+// The tool's own result must land on the expected clock time.
+function checkResultClock(rec, expected, endsAt) {
+    const target = clockOf(endsAt);
+    rec.check('resultClock', { hour: expected.hour, minute: expected.minute }, target,
+        target.hour === expected.hour && target.minute === expected.minute, 'app');
+}
+
+function checkTimer(rec, item, row) {
     const args = row.extracted && row.extracted.args ? row.extracted.args : {};
 
     if (item.expectMode) {
         const mode = String(args.mode || '').toLowerCase();
-        if (mode !== item.expectMode) {
-            failures.push('mode=' + (mode || '-'));
-        }
+        rec.check('expectMode', item.expectMode, mode, mode === item.expectMode);
     }
 
     if (typeof item.expectDuration === 'number') {
-        if (Number(args.duration_seconds) !== item.expectDuration) {
-            failures.push('duration=' + (args.duration_seconds == null ? '-' : args.duration_seconds));
-        }
-        if (row.seconds !== item.expectDuration) {
-            failures.push('seconds=' + (row.seconds == null ? '-' : row.seconds));
-        }
+        rec.check('expectDuration', item.expectDuration,
+            args.duration_seconds == null ? null : args.duration_seconds,
+            Number(args.duration_seconds) === item.expectDuration);
+        rec.check('timerSeconds', item.expectDuration, row.seconds,
+            row.seconds === item.expectDuration, 'app');
         return;
     }
 
@@ -296,119 +309,74 @@ function checkTimer(item, row, failures) {
         return;
     }
     const expected = expectedClock(item);
-    if (!args.ends_at) {
-        failures.push('missing ends_at');
-    } else {
-        const extracted = localClock(args.ends_at);
-        if (!extracted) {
-            failures.push('bad ends_at');
-        } else if (extracted.hour !== expected.hour) {
-            failures.push('ends_at hour=' + extracted.hour);
-        }
-    }
-    if (typeof item.expectMinute === 'number') {
-        if (Number(args.minute) !== item.expectMinute) {
-            failures.push('minute=' + (args.minute == null ? '-' : args.minute));
-        }
-    } else if (args.minute != null && Number(args.minute) !== 0) {
-        failures.push('minute=' + args.minute);
-    }
-    if (!row.endsAt) {
-        failures.push('missing result ends_at');
-    } else {
+    checkExtractedClock(rec, expected, args.ends_at);
+    checkMinute(rec, item, args);
+    checkResultClock(rec, expected, row.endsAt);
+
+    // The clock timer counts down to the next occurrence minus the two-second
+    // scheduling delay, so the seconds must match that arithmetic.
+    if (row.endsAt && row.now) {
         const target = new Date(row.endsAt);
-        const targetClock = localClock(row.endsAt);
-        if (!targetClock) {
-            failures.push('bad result ends_at');
-        } else if (targetClock.hour !== expected.hour || targetClock.minute !== expected.minute) {
-            failures.push('result clock=' + targetClock.hour + ':' + targetClock.minute);
-        }
-        if (row.now && !isNaN(target.getTime())) {
+        if (!isNaN(target.getTime())) {
             const expectedSeconds = Math.max(
                 1,
                 Math.ceil((target.getTime() - new Date(row.now).getTime()) / 1000) - 2
             );
-            if (typeof row.seconds !== 'number' || Math.abs(row.seconds - expectedSeconds) > 2) {
-                failures.push('seconds=' + (row.seconds == null ? '-' : row.seconds) +
-                    ' expected~' + expectedSeconds);
-            }
+            rec.check('timerSeconds', expectedSeconds, row.seconds,
+                typeof row.seconds === 'number' && Math.abs(row.seconds - expectedSeconds) <= 2, 'app');
         }
     }
 }
 
-function checkAlarm(item, row, failures) {
+function checkAlarm(rec, item, row) {
     const args = row.extracted && row.extracted.args ? row.extracted.args : {};
     if (!item.expectClock) {
         return;
     }
     const expected = expectedClock(item);
-    if (!args.time) {
-        failures.push('missing time');
-    } else {
-        const extracted = localClock(args.time);
-        if (!extracted) {
-            failures.push('bad time');
-        } else if (extracted.hour !== expected.hour) {
-            failures.push('time hour=' + extracted.hour);
-        }
-    }
-    if (typeof item.expectMinute === 'number') {
-        if (Number(args.minute) !== item.expectMinute) {
-            failures.push('minute=' + (args.minute == null ? '-' : args.minute));
-        }
-    } else if (args.minute != null && Number(args.minute) !== 0) {
-        failures.push('minute=' + args.minute);
-    }
-    if (!row.endsAt) {
-        failures.push('missing result time');
-    } else {
-        const targetClock = localClock(row.endsAt);
-        if (!targetClock) {
-            failures.push('bad result time');
-        } else if (targetClock.hour !== expected.hour || targetClock.minute !== expected.minute) {
-            failures.push('result clock=' + targetClock.hour + ':' + targetClock.minute);
-        }
-    }
+    checkExtractedClock(rec, expected, args.time);
+    checkMinute(rec, item, args);
+    checkResultClock(rec, expected, row.endsAt);
 }
 
-function check(item, row) {
-    const failures = [];
-    if (item.expectTool && row.tool !== item.expectTool) {
-        failures.push('tool=' + (row.tool || '-'));
+function checkDestination(rec, item, row) {
+    if (!item.expectDestination) {
+        return;
     }
-    if (item.control) {
-        return failures;
+    rec.check('expectDestination', item.expectDestination, row.destination,
+        row.destination === item.expectDestination);
+    // The item must land on exactly one path: the stubbed watch bridge or the
+    // stubbed phone action, never both and never neither.
+    const wantsPhone = item.expectDestination === 'phone';
+    rec.check('phonePath', wantsPhone, !!row.phoneCall, !!row.phoneCall === wantsPhone, 'app');
+    rec.check('watchPath', !wantsPhone, row.wroteWatch, row.wroteWatch === !wantsPhone, 'app');
+}
+
+function runChecks(rec, item, row) {
+    if (item.expectTool !== undefined) {
+        rec.check('expectTool', item.expectTool, row.tool, row.tool === item.expectTool);
     }
-    if (row.error) {
-        failures.push('error=' + row.error);
-        return failures;
+    if (item.control || !row.ranTool) {
+        return;
     }
     // The reply names a device only when the item went to the non-default one.
     // An exact string is the point: a default timer that says "on your watch"
     // must fail, not merely mention the right number of minutes.
-    if (item.expectReply && row.reply !== item.expectReply) {
-        failures.push('reply=' + JSON.stringify(row.reply || ''));
+    if (item.expectReply) {
+        rec.check('expectReply', item.expectReply, row.reply, row.reply === item.expectReply);
     }
     if (row.tool === 'set_timer') {
-        checkTimer(item, row, failures);
+        checkTimer(rec, item, row);
     } else if (row.tool === 'set_alarm') {
-        checkAlarm(item, row, failures);
+        checkAlarm(rec, item, row);
     }
-    checkDestination(item, row, failures);
-    return failures;
+    checkDestination(rec, item, row);
 }
 
 const probes = selected(TIMER);
 if (!probes.length) {
     die('no matching timer cases: ' + ONLY);
 }
-
-console.log('credentials: ' + source);
-console.log('chat model (not called by this probe): ' + creds.model);
-console.log('clef: production routing');
-console.log('clairic: production timer/alarm extraction');
-console.log('cases: ' + probes.map(item => item.id).join(', '));
-console.log('');
 
 if (DRY) {
     for (const item of probes) {
@@ -423,26 +391,38 @@ if (DRY) {
     process.exit(0);
 }
 
-const rows = [];
-let failures = 0;
+const startedAt = new Date().toISOString();
+const cases = [];
 
 for (const item of probes) {
     const prompt = item.prompt;
+    const started = performance.now();
     setCaseSettings(item);
-    resetStats();
     timerCapture = null;
     alarmCapture = null;
     phoneCapture = [];
-    const started = performance.now();
-    const routed = await route(prompt);
+    preflightSeen = false;
+
+    const rec = beginCase(item, {
+        prompt,
+        fixture: {
+            now: new Date().toISOString(),
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+            settings: {
+                TIMER_ON_PHONE: settings.getTimerOnPhone(),
+                ALARM_ON_PHONE: settings.getAlarmOnPhone(),
+            },
+            stubs: {
+                'watch.set': { ok: true, data: { id: 'eval-<kind>' } },
+                'Pebble.invokeAction': { ok: true },
+            },
+        },
+    });
+    active = rec;
+
     const row = {
-        id: item.id,
-        prompt: prompt,
-        expect: item.expect || '',
-        settings: item.settings || {},
         tool: null,
         kind: null,
-        resolvedPrompt: prompt,
         extracted: null,
         seconds: null,
         endsAt: null,
@@ -451,31 +431,27 @@ for (const item of probes) {
         wroteWatch: false,
         now: null,
         reply: '',
-        clef: 0,
-        clairicCalls: 0,
-        ms: 0,
-        traces: [],
-        failures: [],
-        error: null,
+        ranTool: false,
     };
 
+    const routed = await route(prompt);
     if (routed.error) {
-        row.error = routed.error;
+        rec.error(errorInfo(routed.error).message, errorCause(routed.error));
     } else {
         const decision = routed.decision || {};
         const ctx = routed.ctx;
         row.tool = decision.tool || null;
         row.kind = decision.kind || null;
-        row.resolvedPrompt = ctx.resolvedPrompt;
 
         if (item.control) {
             // Route-only control; no tool execution.
         } else if (row.tool === 'set_timer' || row.tool === 'set_alarm') {
             const tool = row.tool === 'set_timer' ? setTimerTool : setAlarmTool;
+            const extractStarted = performance.now();
             const extracted = await run(callback =>
                 extract.run(tool, extractStateFor(decision, ctx), callback));
             if (extracted.err) {
-                row.error = extracted.err.message || String(extracted.err);
+                rec.error(errorInfo(extracted.err).message, errorCause(extracted.err));
             } else {
                 const extraction = extracted.value || {};
                 const args = extraction.args || {};
@@ -484,14 +460,37 @@ for (const item of probes) {
                     issues: extraction.issues || [],
                     truncated: !!extraction.truncated,
                 };
+                rec.step('clairic', {
+                    label: 'extraction',
+                    out: {
+                        args: row.extracted.args,
+                        issues: row.extracted.issues,
+                        truncated: row.extracted.truncated,
+                    },
+                    ms: Math.round(performance.now() - extractStarted),
+                });
                 if (row.tool === 'set_timer') {
                     row.now = new Date().toISOString();
                 }
+                const toolStarted = performance.now();
                 const result = await runTool(callback =>
                     tools.execute(row.tool, args, ctx, callback));
-                if (!result || !result.ok) {
-                    row.error = (result && result.error) || (row.tool + ' tool failed');
-                    row.reply = row.error;
+                const ok = !!(result && result.ok);
+                rec.step('tool', {
+                    label: row.tool,
+                    in: { name: row.tool, args: args },
+                    out: {
+                        ok: ok,
+                        data: result ? result.data : null,
+                        text: result ? result.text : null,
+                        error: result ? result.error : null,
+                    },
+                    ms: Math.round(performance.now() - toolStarted),
+                });
+                if (!ok) {
+                    const message = (result && result.error) || (row.tool + ' tool failed');
+                    row.reply = message;
+                    rec.error(message, 'app');
                 } else {
                     const data = result.data || {};
                     row.destination = data.destination || null;
@@ -505,62 +504,25 @@ for (const item of probes) {
                     row.wroteWatch = row.tool === 'set_timer' ?
                         !!timerCapture : !!alarmCapture;
                     row.reply = result.text || '';
+                    row.ranTool = true;
+                    rec.step('reply', { out: { text: row.reply, source: 'tool' } });
                 }
             }
-        } else {
-            row.error = 'routed to ' + (row.tool || row.kind || 'chat');
         }
+        // A route to any other tool runs nothing here; expectTool records it.
+        runChecks(rec, item, row);
     }
 
-    row.clef = stats.clef;
-    row.clairicCalls = stats.clairic;
-    row.ms = Math.round(performance.now() - started);
-    row.traces = stats.traces;
-    row.failures = check(item, row);
-    if (row.failures.length) {
-        failures++;
-    }
-    rows.push(row);
-
-    const flag = row.failures.length ? 'FAIL' : 'ok  ';
-    const reply = (row.reply || row.error || '').replace(/\s+/g, ' ').slice(0, 80);
-    console.log(flag + ' ' + row.id);
-    console.log('     prompt: ' + row.prompt);
-    console.log('     tool=' + (row.tool || '-') +
-        ' destination=' + (row.destination || '-') +
-        ' seconds=' + (row.seconds == null ? '-' : row.seconds) +
-        ' ends_at=' + (row.endsAt || '-') +
-        ' calls=' + row.clef + 'c/' + row.clairicCalls + 'r' +
-        ' ' + row.ms + 'ms');
-    console.log('     reply: ' + reply);
-    if (row.extracted && row.extracted.args) {
-        console.log('     extracted: mode=' + (row.extracted.args.mode || '-') +
-            ' duration=' + (row.extracted.args.duration_seconds || '-') +
-            ' ends_at=' + (row.extracted.args.ends_at || '-') +
-            ' time=' + (row.extracted.args.time || '-') +
-            ' minute=' + (row.extracted.args.minute == null ? '-' : row.extracted.args.minute) +
-            ' destination=' + (row.extracted.args.destination || '-'));
-    }
-    if (row.failures.length) {
-        console.log('     FAIL: ' + row.failures.join(', '));
-    }
+    rec.end({ ms: performance.now() - started, reply: row.reply });
+    active = null;
+    cases.push(rec);
 }
 
-console.log('');
-console.log(failures + '/' + rows.length + ' case(s) failed.');
-const reportPath = path.join(OUT_DIR, 'timer-report.json');
-ensureOutDir();
-writeJsonReport(reportPath, {
-    generatedAt: new Date().toISOString(),
-    family: 'timer',
-    credentials: source,
-    chatModel: creds.model,
-    extractor: 'Clairic (production timer and alarm fields)',
-    cases: rows,
-    failures: failures,
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL },
+    only: ONLY,
+    secrets: secretsFrom(creds),
 });
-console.log('report: ' + reportPath);
-
-if (STRICT && failures) {
-    process.exit(1);
-}
+process.exit(exitCode);

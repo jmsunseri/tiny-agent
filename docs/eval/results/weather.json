@@ -1,0 +1,4441 @@
+{
+  "eval": "weather",
+  "command": "npm run eval -- weather",
+  "startedAt": "2026-12-13T12:15:03.285Z",
+  "finishedAt": "2026-12-13T12:17:24.258Z",
+  "commit": "4fe0986",
+  "dirty": true,
+  "changedFiles": [
+    "package.json",
+    "tools/eval/README.md",
+    "tools/eval/agenda-check.mjs",
+    "tools/eval/analyze.mjs",
+    "tools/eval/archive-old.mjs",
+    "tools/eval/catalog.mjs",
+    "tools/eval/config.mjs",
+    "tools/eval/context-check.mjs",
+    "tools/eval/dashboard-data.mjs",
+    "tools/eval/dashboard-template.html",
+    "tools/eval/dashboard.mjs",
+    "tools/eval/directions-check.mjs",
+    "tools/eval/e2e.mjs",
+    "tools/eval/events-check.mjs",
+    "tools/eval/fact-check.mjs",
+    "tools/eval/find-phone-check.mjs",
+    "tools/eval/harness.mjs",
+    "tools/eval/messages-check.mjs",
+    "tools/eval/model-score.mjs",
+    "tools/eval/nearby-check.mjs",
+    "tools/eval/notes-i18n-check.mjs",
+    "tools/eval/notes.mjs",
+    "tools/eval/pairs.mjs",
+    "tools/eval/preflight-check.mjs",
+    "tools/eval/router-check.mjs",
+    "tools/eval/run.mjs",
+    "tools/eval/smart-home-check.mjs",
+    "tools/eval/timer-check.mjs",
+    "tools/eval/weather-check.mjs",
+    "tools/eval/all.mjs",
+    "tools/eval/bench-index.mjs",
+    "tools/eval/bench.mjs",
+    "tools/eval/evals.mjs",
+    "tools/eval/freeze-run.mjs",
+    "tools/eval/freeze.mjs",
+    "tools/eval/result.mjs",
+    "tools/eval/serve.mjs",
+    "tools/eval/show.mjs",
+    "tools/eval/status.mjs"
+  ],
+  "models": { "clef": "@cf/cloudflare/clef-2", "clairic": "@cf/cloudflare/clairic" },
+  "cases": [
+    {
+      "id": "w-now-outside",
+      "title": "“how is it outside” → current conditions; no forecast language",
+      "prompt": "how is it outside",
+      "reply": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+      "hash": "599594df",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 57241,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "current", "actual": "current", "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "expectNoTomorrow", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 24, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:15:03.288Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:15 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: how is it outside",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.001,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0008,
+                  "get_alarms": 0.0011,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0008,
+                  "find_phone": 0.0009,
+                  "send_message": 0.0008,
+                  "set_reminder": 0.0007,
+                  "get_agenda": 0.001,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0008,
+                  "update_note": 0.0008,
+                  "get_notes": 0.0008,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0008,
+                  "weather": 0.9784,
+                  "websearch": 0.0009,
+                  "location": 0.0008,
+                  "chat": 0.0041,
+                  "multi": 0.0019
+                },
+                "confidence": 0.9553
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.1165 },
+              "uses_prior": { "type": "noul", "noul": 0.0056 },
+              "needs_resolution": { "type": "noul", "noul": 0.2435 },
+              "needs_context": { "type": "noul", "noul": 0.0168 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0057, "value": 0.8929, "news": 0.0361, "other": 0.0653 },
+                "confidence": 0.7372
+              },
+              "polar": { "type": "noul", "noul": 0.0099 }
+            }
+          },
+          "ms": 902,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "how is it outside" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9784,
+              "margin": 0.9743,
+              "lead": 0.9773000000000001,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.001,
+                "set_timer": 0.0007,
+                "set_alarm": 0.0007,
+                "get_timers": 0.0008,
+                "get_alarms": 0.0011,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0008,
+                "find_phone": 0.0009,
+                "send_message": 0.0008,
+                "set_reminder": 0.0007,
+                "get_agenda": 0.001,
+                "delete_reminder": 0.0007,
+                "save_note": 0.0008,
+                "update_note": 0.0008,
+                "get_notes": 0.0008,
+                "delete_note": 0.0008,
+                "undo_note_change": 0.0008,
+                "weather": 0.9784,
+                "websearch": 0.0009,
+                "location": 0.0008,
+                "chat": 0.0041,
+                "multi": 0.0019
+              },
+              "confidence": 0.9553,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 905
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:15:04+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: how is it outside",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9984872609421348,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9984872609421348,
+                "log_probability": -0.0015138844028115273,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 204
+              }
+            }
+          },
+          "ms": 54937,
+          "attempts": 3
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "current",
+              "index": 0
+            }
+          },
+          "ms": 1397
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-now-right-now",
+      "title": "“what's the weather right now” → current conditions",
+      "prompt": "what's the weather right now",
+      "reply": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+      "hash": "c545c5e5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 14299,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "current", "actual": "current", "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "expectNoTomorrow", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 24, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:16:00.529Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:16 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather right now",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0011,
+                  "set_timer": 0.0009,
+                  "set_alarm": 0.0009,
+                  "get_timers": 0.001,
+                  "get_alarms": 0.0011,
+                  "cancel_timer": 0.0008,
+                  "cancel_alarm": 0.0011,
+                  "find_phone": 0.001,
+                  "send_message": 0.0009,
+                  "set_reminder": 0.0008,
+                  "get_agenda": 0.0011,
+                  "delete_reminder": 0.0007,
+                  "save_note": 0.0009,
+                  "update_note": 0.0009,
+                  "get_notes": 0.0009,
+                  "delete_note": 0.0009,
+                  "undo_note_change": 0.0009,
+                  "weather": 0.979,
+                  "websearch": 0.001,
+                  "location": 0.001,
+                  "chat": 0.0017,
+                  "multi": 0.0014
+                },
+                "confidence": 0.9565
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0393 },
+              "uses_prior": { "type": "noul", "noul": 0.0058 },
+              "needs_resolution": { "type": "noul", "noul": 0.1221 },
+              "needs_context": { "type": "noul", "noul": 0.0103 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0024, "value": 0.8723, "news": 0.0301, "other": 0.0952 },
+                "confidence": 0.6945
+              },
+              "polar": { "type": "noul", "noul": 0.0063 }
+            }
+          },
+          "ms": 666,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what's the weather right now" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.979,
+              "margin": 0.9773,
+              "lead": 0.9779,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0011,
+                "set_timer": 0.0009,
+                "set_alarm": 0.0009,
+                "get_timers": 0.001,
+                "get_alarms": 0.0011,
+                "cancel_timer": 0.0008,
+                "cancel_alarm": 0.0011,
+                "find_phone": 0.001,
+                "send_message": 0.0009,
+                "set_reminder": 0.0008,
+                "get_agenda": 0.0011,
+                "delete_reminder": 0.0007,
+                "save_note": 0.0009,
+                "update_note": 0.0009,
+                "get_notes": 0.0009,
+                "delete_note": 0.0009,
+                "undo_note_change": 0.0009,
+                "weather": 0.979,
+                "websearch": 0.001,
+                "location": 0.001,
+                "chat": 0.0017,
+                "multi": 0.0014
+              },
+              "confidence": 0.9565,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 666
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:16:01+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what's the weather right now",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9989609796208705,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9989609796208705,
+                "log_probability": -0.001039560534991324,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 206
+              }
+            }
+          },
+          "ms": 13632,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "current",
+              "index": 0
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-now-plain",
+      "title": "“how the weather is outside” → current conditions",
+      "prompt": "how the weather is outside",
+      "reply": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+      "hash": "0708ddbb",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 25436,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "current", "actual": "current", "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "expectNoTomorrow", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 24, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:16:14.828Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:16 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: how the weather is outside",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0008,
+                  "set_timer": 0.0007,
+                  "set_alarm": 0.0007,
+                  "get_timers": 0.0009,
+                  "get_alarms": 0.0009,
+                  "cancel_timer": 0.0007,
+                  "cancel_alarm": 0.0009,
+                  "find_phone": 0.0008,
+                  "send_message": 0.0008,
+                  "set_reminder": 0.0006,
+                  "get_agenda": 0.0008,
+                  "delete_reminder": 0.0006,
+                  "save_note": 0.0007,
+                  "update_note": 0.0007,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0008,
+                  "undo_note_change": 0.0007,
+                  "weather": 0.9837,
+                  "websearch": 0.0008,
+                  "location": 0.0007,
+                  "chat": 0.001,
+                  "multi": 0.001
+                },
+                "confidence": 0.966
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0621 },
+              "uses_prior": { "type": "noul", "noul": 0.0041 },
+              "needs_resolution": { "type": "noul", "noul": 0.1028 },
+              "needs_context": { "type": "noul", "noul": 0.0071 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0027, "value": 0.8176, "news": 0.0567, "other": 0.123 },
+                "confidence": 0.5825
+              },
+              "polar": { "type": "noul", "noul": 0.0069 }
+            }
+          },
+          "ms": 411,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "how the weather is outside" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9837,
+              "margin": 0.9827,
+              "lead": 0.9828,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0008,
+                "set_timer": 0.0007,
+                "set_alarm": 0.0007,
+                "get_timers": 0.0009,
+                "get_alarms": 0.0009,
+                "cancel_timer": 0.0007,
+                "cancel_alarm": 0.0009,
+                "find_phone": 0.0008,
+                "send_message": 0.0008,
+                "set_reminder": 0.0006,
+                "get_agenda": 0.0008,
+                "delete_reminder": 0.0006,
+                "save_note": 0.0007,
+                "update_note": 0.0007,
+                "get_notes": 0.0007,
+                "delete_note": 0.0008,
+                "undo_note_change": 0.0007,
+                "weather": 0.9837,
+                "websearch": 0.0008,
+                "location": 0.0007,
+                "chat": 0.001,
+                "multi": 0.001
+              },
+              "confidence": 0.966,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 411
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:16:15+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: how the weather is outside",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9986683006355983,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9986683006355983,
+                "log_probability": -0.0013325868640094995,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 205
+              }
+            }
+          },
+          "ms": 25025,
+          "attempts": 2
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "current",
+              "index": 0
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-today",
+      "title": "“what's the weather today” → explicit today stays current",
+      "prompt": "what's the weather today",
+      "reply": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+      "hash": "a96b8e23",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 27401,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "current", "actual": "current", "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "expectNoTomorrow", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 24, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:16:40.264Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:16 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather today",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0013,
+                  "set_timer": 0.0009,
+                  "set_alarm": 0.0009,
+                  "get_timers": 0.001,
+                  "get_alarms": 0.0011,
+                  "cancel_timer": 0.001,
+                  "cancel_alarm": 0.001,
+                  "find_phone": 0.001,
+                  "send_message": 0.0011,
+                  "set_reminder": 0.0009,
+                  "get_agenda": 0.0014,
+                  "delete_reminder": 0.0008,
+                  "save_note": 0.001,
+                  "update_note": 0.0011,
+                  "get_notes": 0.001,
+                  "delete_note": 0.0011,
+                  "undo_note_change": 0.0009,
+                  "weather": 0.9735,
+                  "websearch": 0.0018,
+                  "location": 0.001,
+                  "chat": 0.0029,
+                  "multi": 0.0033
+                },
+                "confidence": 0.9452
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0938 },
+              "uses_prior": { "type": "noul", "noul": 0.0077 },
+              "needs_resolution": { "type": "noul", "noul": 0.8754 },
+              "needs_context": { "type": "noul", "noul": 0.0115 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0041, "value": 0.8522, "news": 0.025, "other": 0.1187 },
+                "confidence": 0.6547
+              },
+              "polar": { "type": "noul", "noul": 0.0109 }
+            }
+          },
+          "ms": 575,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:16 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather today",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ]
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "today",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"today\"",
+                "span": [198, 203],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000002260322940135999,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997616376601612,
+                "log_probability": -0.0002383907526564144,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9978138421247675,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9978138421247675,
+                "log_probability": -0.0021885510068386793,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999878063767645,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999878063767645,
+                "log_probability": -0.00012194366718176752,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9465126015397872,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9465126015397872,
+                "log_probability": -0.05497099459171295,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 224
+              },
+              "reference": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.16166998477497224,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.24619650509789281,
+                "log_probability": -1.4016252607107162,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.02293292173841806,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9586849734160652,
+                "log_probability": -0.042192752938717604,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9989581245983157,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9989581245983157,
+                "log_probability": -0.0010424185311421752,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              },
+              "prior_value": {
+                "type": "text",
+                "value": "25.0330, 121.5654",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 22,
+                "raw": "\"25.0330, 121.5654\"",
+                "span": [153, 170],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.1883408322796924,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.033153215843177826,
+                "log_probability": -3.4066155582113424,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 260
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.2157489301376013,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.43320104564396583,
+                "log_probability": -0.8365533500909805,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 265
+              },
+              "relation": {
+                "type": "enum",
+                "value": "time",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "\"time\"",
+                "span": [14, 18],
+                "p_null": 0.0000308335964028519,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.679154933853919,
+                "log_probability": -0.3869059979915619,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "topic": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00013981282507305034,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9964397687091012,
+                "log_probability": -0.0035665839968714863,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 3414,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what's the weather today" },
+          "out": {
+            "needed": true,
+            "needsContext": false,
+            "needsResolution": true,
+            "prompt": "what's the weather today",
+            "queryBase": "weather",
+            "queries": ["weather December 12 2026", "weather December 13 2026"],
+            "window": {
+              "kind": "today",
+              "start": 1797091200000,
+              "end": 1797177600000,
+              "label": "Sunday, December 13, 2026",
+              "utcDates": ["2026-12-12", "2026-12-13"]
+            },
+            "context": "",
+            "reference": "",
+            "attribute": "weather",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "weather",
+            "relation": "time",
+            "topic": "weather",
+            "place": "",
+            "targetKind": "value",
+            "polar": false,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9735,
+              "margin": 0.9706,
+              "lead": 0.9717,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0013,
+                "set_timer": 0.0009,
+                "set_alarm": 0.0009,
+                "get_timers": 0.001,
+                "get_alarms": 0.0011,
+                "cancel_timer": 0.001,
+                "cancel_alarm": 0.001,
+                "find_phone": 0.001,
+                "send_message": 0.0011,
+                "set_reminder": 0.0009,
+                "get_agenda": 0.0014,
+                "delete_reminder": 0.0008,
+                "save_note": 0.001,
+                "update_note": 0.0011,
+                "get_notes": 0.001,
+                "delete_note": 0.0011,
+                "undo_note_change": 0.0009,
+                "weather": 0.9735,
+                "websearch": 0.0018,
+                "location": 0.001,
+                "chat": 0.0029,
+                "multi": 0.0033
+              },
+              "confidence": 0.9452,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 3991
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:16:44+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what's the weather today\nTime window: Sunday, December 13, 2026 (2026-12-12T16:00:00.000Z to 2026-12-13T16:00:00.000Z).\nResolved topic: weather.\nResolved attribute: weather.",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9997639021543535,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997639021543535,
+                "log_probability": -0.0002361257211305201,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 285
+              }
+            }
+          },
+          "ms": 23410,
+          "attempts": 2
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "current",
+              "index": 0
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-rain-today",
+      "title": "“will it rain today” → yes/no rain question; the chance must be stated",
+      "prompt": "will it rain today",
+      "reply": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+      "hash": "14369407",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1939,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "current", "actual": "current", "ok": true },
+        { "check": "expectPolar", "expected": true, "actual": true, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 24, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:07.666Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: will it rain today",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0007,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0005,
+                  "get_timers": 0.0006,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0006,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0006,
+                  "send_message": 0.0006,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0007,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0006,
+                  "update_note": 0.0006,
+                  "get_notes": 0.0005,
+                  "delete_note": 0.0007,
+                  "undo_note_change": 0.0005,
+                  "weather": 0.9869,
+                  "websearch": 0.0008,
+                  "location": 0.0006,
+                  "chat": 0.0014,
+                  "multi": 0.0008
+                },
+                "confidence": 0.9727
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.2127 },
+              "uses_prior": { "type": "noul", "noul": 0.0088 },
+              "needs_resolution": { "type": "noul", "noul": 0.9267 },
+              "needs_context": { "type": "noul", "noul": 0.0133 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0502, "value": 0.7553, "news": 0.0277, "other": 0.1668 },
+                "confidence": 0.4689
+              },
+              "polar": { "type": "noul", "noul": 0.9864 }
+            }
+          },
+          "ms": 409,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: will it rain today",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ]
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "today",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"today\"",
+                "span": [192, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000012098648396679127,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9996971804575734,
+                "log_probability": -0.00030286540152246744,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9991947940627723,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9991947940627723,
+                "log_probability": -0.0008055302896536887,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9999061910914088,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999061910914088,
+                "log_probability": -0.00009381330892210826,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.946534385629826,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.946534385629826,
+                "log_probability": -0.054947979748249054,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 223
+              },
+              "reference": {
+                "type": "text",
+                "value": "today",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"today\"",
+                "span": [192, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.143619288732509,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.3526639631168628,
+                "log_probability": -1.0422396212816238,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "rain",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"rain\"",
+                "span": [187, 191],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0757357016494624,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.883899595474633,
+                "log_probability": -0.12341180257499218,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9975147177988484,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9975147177988484,
+                "log_probability": -0.0024883756414055824,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 258
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9989586003573122,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9989586003573122,
+                "log_probability": -0.0010419422760605812,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "today",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"today\"",
+                "span": [192, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.3172799424388273,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.24342661513233366,
+                "log_probability": -1.4129397571086884,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 264
+              },
+              "relation": {
+                "type": "enum",
+                "value": "time",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "\"time\"",
+                "span": [14, 18],
+                "p_null": 0.00016851944801215323,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.7309139472559492,
+                "log_probability": -0.3134595453739166,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "topic": {
+                "type": "text",
+                "value": "rain",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"rain\"",
+                "span": [187, 191],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00023049281424248502,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9932417071466348,
+                "log_probability": -0.006781233532819897,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 809,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "will it rain today" },
+          "out": {
+            "needed": true,
+            "needsContext": false,
+            "needsResolution": true,
+            "prompt": "will it rain today",
+            "queryBase": "today rain",
+            "queries": ["today rain December 12 2026", "today rain December 13 2026"],
+            "window": {
+              "kind": "today",
+              "start": 1797091200000,
+              "end": 1797177600000,
+              "label": "Sunday, December 13, 2026",
+              "utcDates": ["2026-12-12", "2026-12-13"]
+            },
+            "context": "",
+            "reference": "",
+            "attribute": "rain",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "today",
+            "relation": "time",
+            "topic": "rain",
+            "place": "",
+            "targetKind": "value",
+            "polar": true,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9869,
+              "margin": 0.9855,
+              "lead": 0.9861,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0007,
+                "set_timer": 0.0004,
+                "set_alarm": 0.0005,
+                "get_timers": 0.0006,
+                "get_alarms": 0.0005,
+                "cancel_timer": 0.0006,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0006,
+                "send_message": 0.0006,
+                "set_reminder": 0.0005,
+                "get_agenda": 0.0007,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0006,
+                "update_note": 0.0006,
+                "get_notes": 0.0005,
+                "delete_note": 0.0007,
+                "undo_note_change": 0.0005,
+                "weather": 0.9869,
+                "websearch": 0.0008,
+                "location": 0.0006,
+                "chat": 0.0014,
+                "multi": 0.0008
+              },
+              "confidence": 0.9727,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": true,
+              "via": "clef"
+            }
+          },
+          "ms": 1219
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": true }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:08+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: will it rain today\nTime window: Sunday, December 13, 2026 (2026-12-12T16:00:00.000Z to 2026-12-13T16:00:00.000Z).\nResolved topic: rain.\nResolved attribute: rain.",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9995032633448353,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9995032633448353,
+                "log_probability": -0.0004968600696884096,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 284
+              }
+            }
+          },
+          "ms": 720,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "current",
+              "index": 0
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-rain-tomorrow",
+      "title": "“will it rain tomorrow” → yes/no rain question; tomorrow's chance must be stated",
+      "prompt": "will it rain tomorrow",
+      "reply": "Tomorrow in your location: light drizzle, high 22°C, low 17°C, 98% chance of rain.",
+      "hash": "ef5da309",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2128,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "single", "actual": "single", "ok": true },
+        { "check": "expectIndex", "expected": 1, "actual": 1, "ok": true },
+        { "check": "expectPolar", "expected": true, "actual": true, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 98, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "Tomorrow in your location: light drizzle, high 22°C, low 17°C, 98% chance of rain.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:09.605Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: will it rain tomorrow",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0023,
+                  "set_timer": 0.0019,
+                  "set_alarm": 0.0018,
+                  "get_timers": 0.002,
+                  "get_alarms": 0.0016,
+                  "cancel_timer": 0.0022,
+                  "cancel_alarm": 0.0017,
+                  "find_phone": 0.0024,
+                  "send_message": 0.0024,
+                  "set_reminder": 0.0018,
+                  "get_agenda": 0.0026,
+                  "delete_reminder": 0.0019,
+                  "save_note": 0.0024,
+                  "update_note": 0.0031,
+                  "get_notes": 0.0022,
+                  "delete_note": 0.0032,
+                  "undo_note_change": 0.002,
+                  "weather": 0.9358,
+                  "websearch": 0.0119,
+                  "location": 0.0021,
+                  "chat": 0.0089,
+                  "multi": 0.0038
+                },
+                "confidence": 0.8701
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.2094 },
+              "uses_prior": { "type": "noul", "noul": 0.0605 },
+              "needs_resolution": { "type": "noul", "noul": 0.9388 },
+              "needs_context": { "type": "noul", "noul": 0.0178 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0353, "value": 0.8278, "news": 0.0181, "other": 0.1188 },
+                "confidence": 0.6012
+              },
+              "polar": { "type": "noul", "noul": 0.9781 }
+            }
+          },
+          "ms": 416,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: will it rain tomorrow",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ]
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "tomorrow",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"tomorrow\"",
+                "span": [192, 200],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 9.833213979700352e-9,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999817612235848,
+                "log_probability": -0.000018238942743664666,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.998965976104418,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.998965976104418,
+                "log_probability": -0.0010345588671043515,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998676952019034,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998676952019034,
+                "log_probability": -0.0001323135511483997,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9323759663294771,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9323759663294771,
+                "log_probability": -0.07001914829015732,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 223
+              },
+              "reference": {
+                "type": "text",
+                "value": "rain",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"rain\"",
+                "span": [187, 191],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.1431118038094097,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.33524880659955597,
+                "log_probability": -1.0928823165595531,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "rain",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"rain\"",
+                "span": [187, 191],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.042055832416590284,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9131430247325865,
+                "log_probability": -0.09086275706067681,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9959087357568722,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9959087357568722,
+                "log_probability": -0.0040996563620865345,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 258
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9984870232329668,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9984870232329668,
+                "log_probability": -0.0015141224721446633,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 259
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "rain",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"rain\"",
+                "span": [187, 191],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.051818878132227915,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.21797689557856526,
+                "log_probability": -1.523366205394268,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 264
+              },
+              "relation": {
+                "type": "enum",
+                "value": "time",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "\"time\"",
+                "span": [14, 18],
+                "p_null": 0.00006253144288514958,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8354033188706066,
+                "log_probability": -0.17984065413475037,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "topic": {
+                "type": "text",
+                "value": "rain",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"rain\"",
+                "span": [187, 191],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0002959422619115142,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9915332959524398,
+                "log_probability": -0.00850275019183755,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 1126,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "will it rain tomorrow" },
+          "out": {
+            "needed": true,
+            "needsContext": false,
+            "needsResolution": true,
+            "prompt": "will it rain tomorrow",
+            "queryBase": "rain",
+            "queries": ["rain December 13 2026", "rain December 14 2026"],
+            "window": {
+              "kind": "tomorrow",
+              "start": 1797177600000,
+              "end": 1797264000000,
+              "label": "Monday, December 14, 2026",
+              "utcDates": ["2026-12-13", "2026-12-14"]
+            },
+            "context": "",
+            "reference": "",
+            "attribute": "rain",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "rain",
+            "relation": "time",
+            "topic": "rain",
+            "place": "",
+            "targetKind": "value",
+            "polar": true,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9358,
+              "margin": 0.9269,
+              "lead": 0.9238999999999999,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0023,
+                "set_timer": 0.0019,
+                "set_alarm": 0.0018,
+                "get_timers": 0.002,
+                "get_alarms": 0.0016,
+                "cancel_timer": 0.0022,
+                "cancel_alarm": 0.0017,
+                "find_phone": 0.0024,
+                "send_message": 0.0024,
+                "set_reminder": 0.0018,
+                "get_agenda": 0.0026,
+                "delete_reminder": 0.0019,
+                "save_note": 0.0024,
+                "update_note": 0.0031,
+                "get_notes": 0.0022,
+                "delete_note": 0.0032,
+                "undo_note_change": 0.002,
+                "weather": 0.9358,
+                "websearch": 0.0119,
+                "location": 0.0021,
+                "chat": 0.0089,
+                "multi": 0.0038
+              },
+              "confidence": 0.8701,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": true,
+              "via": "clef"
+            }
+          },
+          "ms": 1542
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": true }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:11+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: will it rain tomorrow\nTime window: Monday, December 14, 2026 (2026-12-13T16:00:00.000Z to 2026-12-14T16:00:00.000Z).\nResolved topic: rain.\nResolved attribute: rain.",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9995023106101278,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9995023106101278,
+                "log_probability": -0.0004978132783435285,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 284
+              }
+            }
+          },
+          "ms": 585,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "single",
+              "index": 1
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "Tomorrow in your location: light drizzle, high 22°C, low 17°C, 98% chance of rain.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-paris-now",
+      "title": "“what's the weather in Paris” → named place, current conditions plus today's rain chance",
+      "prompt": "what's the weather in Paris",
+      "reply": "In Paris it is 12°C and overcast, feels like 9°C. Wind 17 km/h. 75% chance of rain today.",
+      "hash": "302f494b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3716,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "current", "actual": "current", "ok": true },
+        { "check": "expectLocation", "expected": "Paris", "actual": "Paris", "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "expectNoTomorrow", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 75, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "In Paris it is 12°C and overcast, feels like 9°C. Wind 17 km/h. 75% chance of rain today.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:11.733Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather in Paris",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0013,
+                  "set_timer": 0.0011,
+                  "set_alarm": 0.0012,
+                  "get_timers": 0.0012,
+                  "get_alarms": 0.0014,
+                  "cancel_timer": 0.0012,
+                  "cancel_alarm": 0.0013,
+                  "find_phone": 0.0013,
+                  "send_message": 0.0014,
+                  "set_reminder": 0.0011,
+                  "get_agenda": 0.0015,
+                  "delete_reminder": 0.001,
+                  "save_note": 0.0012,
+                  "update_note": 0.0015,
+                  "get_notes": 0.0013,
+                  "delete_note": 0.0014,
+                  "undo_note_change": 0.0012,
+                  "weather": 0.9627,
+                  "websearch": 0.0106,
+                  "location": 0.0014,
+                  "chat": 0.0018,
+                  "multi": 0.0019
+                },
+                "confidence": 0.9235
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.007 },
+              "uses_prior": { "type": "noul", "noul": 0.0028 },
+              "needs_resolution": { "type": "noul", "noul": 0.0051 },
+              "needs_context": { "type": "noul", "noul": 0.0043 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0014, "value": 0.9387, "news": 0.0141, "other": 0.0458 },
+                "confidence": 0.8447
+              },
+              "polar": { "type": "noul", "noul": 0.0041 }
+            }
+          },
+          "ms": 233,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what's the weather in Paris" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9627,
+              "margin": 0.9609,
+              "lead": 0.9521,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0013,
+                "set_timer": 0.0011,
+                "set_alarm": 0.0012,
+                "get_timers": 0.0012,
+                "get_alarms": 0.0014,
+                "cancel_timer": 0.0012,
+                "cancel_alarm": 0.0013,
+                "find_phone": 0.0013,
+                "send_message": 0.0014,
+                "set_reminder": 0.0011,
+                "get_agenda": 0.0015,
+                "delete_reminder": 0.001,
+                "save_note": 0.0012,
+                "update_note": 0.0015,
+                "get_notes": 0.0013,
+                "delete_note": 0.0014,
+                "undo_note_change": 0.0012,
+                "weather": 0.9627,
+                "websearch": 0.0106,
+                "location": 0.0014,
+                "chat": 0.0018,
+                "multi": 0.0019
+              },
+              "confidence": 0.9235,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 234
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:11+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what's the weather in Paris",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": "Paris",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Paris\"",
+                "span": [130, 135],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000214425247876134,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999861974169956,
+                "log_probability": -0.0001380353564854886,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 412,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": { "location": "Paris" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Paris",
+              "current": {
+                "temperature": 12,
+                "feelsLike": 9,
+                "code": 3,
+                "condition": "CLOUDY_DAY",
+                "summary": "overcast",
+                "windSpeed": 17,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 12,
+                  "low": 8,
+                  "code": 80,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light showers",
+                  "rainChance": 75,
+                  "rainAmount": 0.4
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 11,
+                  "low": 6,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 12,
+                  "low": 9,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 9,
+                  "low": 7,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 9,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "current",
+              "index": 0
+            }
+          },
+          "ms": 3071
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "In Paris it is 12°C and overcast, feels like 9°C. Wind 17 km/h. 75% chance of rain today.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-paris-tomorrow",
+      "title": "“what's the weather in Paris tomorrow” → named place, tomorrow row plus its rain chance",
+      "prompt": "what's the weather in Paris tomorrow",
+      "reply": "Tomorrow in Paris: overcast, high 11°C, low 6°C.",
+      "hash": "ac886f4d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1535,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "single", "actual": "single", "ok": true },
+        { "check": "expectIndex", "expected": 1, "actual": 1, "ok": true },
+        { "check": "expectLocation", "expected": "Paris", "actual": "Paris", "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 0, "ok": true, "cause": "app" }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:15.449Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather in Paris tomorrow",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.005,
+                  "set_timer": 0.005,
+                  "set_alarm": 0.005,
+                  "get_timers": 0.0044,
+                  "get_alarms": 0.0047,
+                  "cancel_timer": 0.0058,
+                  "cancel_alarm": 0.0044,
+                  "find_phone": 0.0051,
+                  "send_message": 0.0053,
+                  "set_reminder": 0.0043,
+                  "get_agenda": 0.0058,
+                  "delete_reminder": 0.0043,
+                  "save_note": 0.005,
+                  "update_note": 0.0068,
+                  "get_notes": 0.0056,
+                  "delete_note": 0.0068,
+                  "undo_note_change": 0.005,
+                  "weather": 0.824,
+                  "websearch": 0.0581,
+                  "location": 0.0052,
+                  "chat": 0.0148,
+                  "multi": 0.0096
+                },
+                "confidence": 0.6681
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0175 },
+              "uses_prior": { "type": "noul", "noul": 0.0068 },
+              "needs_resolution": { "type": "noul", "noul": 0.7526 },
+              "needs_context": { "type": "noul", "noul": 0.0088 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0026, "value": 0.9184, "news": 0.0107, "other": 0.0683 },
+                "confidence": 0.7976
+              },
+              "polar": { "type": "noul", "noul": 0.006 }
+            }
+          },
+          "ms": 242,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather in Paris tomorrow",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ]
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "tomorrow",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"tomorrow\"",
+                "span": [207, 215],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 5.602796437537268e-9,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999799731322095,
+                "log_probability": -0.00002002706833081902,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9990874519321972,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9990874519321972,
+                "log_probability": -0.0009129646932706237,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999828606428617,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999828606428617,
+                "log_probability": -0.0001714082609396428,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": "Paris",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Paris\"",
+                "span": [201, 206],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0015009665047492368,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9982517055428913,
+                "log_probability": -0.0017498245074420993,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "reference": {
+                "type": "text",
+                "value": "Paris",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Paris\"",
+                "span": [201, 206],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0015007310524562472,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.978877606523381,
+                "log_probability": -0.02134866314008832,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0008038716215229887,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9926481703278989,
+                "log_probability": -0.007378987560514361,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9978083825811845,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9978083825811845,
+                "log_probability": -0.0021940225269645452,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 261
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9913887326799776,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9913887326799776,
+                "log_probability": -0.008648558519780636,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 262
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "Paris",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"Paris\"",
+                "span": [201, 206],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0019202222390644434,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9829017095325229,
+                "log_probability": -0.017246154136955738,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 267
+              },
+              "relation": {
+                "type": "enum",
+                "value": "lookup",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"lookup\"",
+                "span": null,
+                "p_null": 0.00003975995232022186,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.36758382619715746,
+                "log_probability": -1.0008038878440857,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "topic": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0000012097160064270447,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9812690364080648,
+                "log_probability": -0.018908609912614338,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 882,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what's the weather in Paris tomorrow" },
+          "out": {
+            "needed": true,
+            "needsContext": false,
+            "needsResolution": true,
+            "prompt": "what's the weather in Paris tomorrow",
+            "queryBase": "Paris weather",
+            "queries": ["Paris weather December 13 2026", "Paris weather December 14 2026"],
+            "window": {
+              "kind": "tomorrow",
+              "start": 1797177600000,
+              "end": 1797264000000,
+              "label": "Monday, December 14, 2026",
+              "utcDates": ["2026-12-13", "2026-12-14"]
+            },
+            "context": "",
+            "reference": "Paris",
+            "attribute": "weather",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "Paris",
+            "relation": "lookup",
+            "topic": "weather",
+            "place": "Paris",
+            "targetKind": "value",
+            "polar": false,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.824,
+              "margin": 0.8091999999999999,
+              "lead": 0.7658999999999999,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.005,
+                "set_timer": 0.005,
+                "set_alarm": 0.005,
+                "get_timers": 0.0044,
+                "get_alarms": 0.0047,
+                "cancel_timer": 0.0058,
+                "cancel_alarm": 0.0044,
+                "find_phone": 0.0051,
+                "send_message": 0.0053,
+                "set_reminder": 0.0043,
+                "get_agenda": 0.0058,
+                "delete_reminder": 0.0043,
+                "save_note": 0.005,
+                "update_note": 0.0068,
+                "get_notes": 0.0056,
+                "delete_note": 0.0068,
+                "undo_note_change": 0.005,
+                "weather": 0.824,
+                "websearch": 0.0581,
+                "location": 0.0052,
+                "chat": 0.0148,
+                "multi": 0.0096
+              },
+              "confidence": 0.6681,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 1125
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:16+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what's the weather in Paris tomorrow\nTime window: Monday, December 14, 2026 (2026-12-13T16:00:00.000Z to 2026-12-14T16:00:00.000Z).\nResolved reference: Paris.\nResolved topic: weather.\nResolved attribute: weather.\nResolved place: Paris.",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": "Paris",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Paris\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 6.475884240756635e-7,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999865294980795,
+                "log_probability": -0.000013470592648445745,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 410,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": { "location": "Paris" }
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Paris",
+              "current": {
+                "temperature": 12,
+                "feelsLike": 9,
+                "code": 3,
+                "condition": "CLOUDY_DAY",
+                "summary": "overcast",
+                "windSpeed": 17,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 12,
+                  "low": 8,
+                  "code": 80,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light showers",
+                  "rainChance": 75,
+                  "rainAmount": 0.4
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 11,
+                  "low": 6,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 12,
+                  "low": 9,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 9,
+                  "low": 7,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 9,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "single",
+              "index": 1
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Tomorrow in Paris: overcast, high 11°C, low 6°C.", "production": "template" }
+        }
+      ]
+    },
+    {
+      "id": "w-weekday-tomorrow",
+      "title": "“what is the weather on Monday” → tomorrow's weekday resolves to the Tomorrow row",
+      "prompt": "what is the weather on Monday",
+      "reply": "Tomorrow in your location: light drizzle, high 22°C, low 17°C, 98% chance of rain.",
+      "hash": "9f7aa504",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1535,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "single", "actual": "single", "ok": true },
+        { "check": "expectIndex", "expected": 1, "actual": 1, "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 98, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "Tomorrow in your location: light drizzle, high 22°C, low 17°C, 98% chance of rain.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:16.985Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what is the weather on Monday",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0037,
+                  "set_timer": 0.0035,
+                  "set_alarm": 0.0034,
+                  "get_timers": 0.003,
+                  "get_alarms": 0.0033,
+                  "cancel_timer": 0.0035,
+                  "cancel_alarm": 0.0028,
+                  "find_phone": 0.0038,
+                  "send_message": 0.0041,
+                  "set_reminder": 0.0028,
+                  "get_agenda": 0.0045,
+                  "delete_reminder": 0.0029,
+                  "save_note": 0.004,
+                  "update_note": 0.0047,
+                  "get_notes": 0.0036,
+                  "delete_note": 0.0043,
+                  "undo_note_change": 0.0031,
+                  "weather": 0.9052,
+                  "websearch": 0.0172,
+                  "location": 0.0034,
+                  "chat": 0.0073,
+                  "multi": 0.0059
+                },
+                "confidence": 0.8114
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0593 },
+              "uses_prior": { "type": "noul", "noul": 0.0375 },
+              "needs_resolution": { "type": "noul", "noul": 0.4363 },
+              "needs_context": { "type": "noul", "noul": 0.0177 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0042, "value": 0.8734, "news": 0.0224, "other": 0.1 },
+                "confidence": 0.6978
+              },
+              "polar": { "type": "noul", "noul": 0.0128 }
+            }
+          },
+          "ms": 217,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what is the weather on Monday",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ]
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "y",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"y\"",
+                "span": null,
+                "grounding_method": "literal_source",
+                "p_null": 0.0000037265820924882136,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.662318196718104,
+                "log_probability": -0.412009178829976,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9982862091959742,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9982862091959742,
+                "log_probability": -0.001715261023491621,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": "monday",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"monday\"",
+                "span": null,
+                "p_null": 0.000004222815032189829,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9999853374212706,
+                "log_probability": -0.000014662686226074584,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9465174075366194,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9465174075366194,
+                "log_probability": -0.05496591702103615,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 225
+              },
+              "reference": {
+                "type": "text",
+                "value": "Monday",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"Monday\"",
+                "span": [202, 208],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.05218782067368997,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6837937876977283,
+                "log_probability": -0.3800988867878914,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [191, 198],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0005524201667191618,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9842164120579306,
+                "log_probability": -0.0159094751579687,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9946737584725507,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9946737584725507,
+                "log_probability": -0.005340476520359516,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 260
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9977797797074498,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9977797797074498,
+                "log_probability": -0.0022226886358112097,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 261
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "Monday",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"Monday\"",
+                "span": [202, 208],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.024551879319385964,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.421828188994643,
+                "log_probability": -0.8631571829319,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 266
+              },
+              "relation": {
+                "type": "enum",
+                "value": "time",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "\"time\"",
+                "span": [14, 18],
+                "p_null": 0.00001396825454957697,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6513402623844462,
+                "log_probability": -0.4287230968475342,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "topic": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [191, 198],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000016697528179989142,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9829743794735721,
+                "log_probability": -0.017172222782392055,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 747,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what is the weather on Monday" },
+          "out": {
+            "needed": true,
+            "needsContext": false,
+            "needsResolution": true,
+            "prompt": "what is the weather on Monday",
+            "queryBase": "Monday weather",
+            "queries": ["Monday weather December 13 2026", "Monday weather December 14 2026"],
+            "window": {
+              "kind": "weekday",
+              "start": 1797177600000,
+              "end": 1797264000000,
+              "label": "Monday, December 14, 2026",
+              "utcDates": ["2026-12-13", "2026-12-14"]
+            },
+            "context": "",
+            "reference": "Monday",
+            "attribute": "weather",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "Monday",
+            "relation": "time",
+            "topic": "weather",
+            "place": "",
+            "targetKind": "value",
+            "polar": false,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9052,
+              "margin": 0.8979,
+              "lead": 0.888,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0037,
+                "set_timer": 0.0035,
+                "set_alarm": 0.0034,
+                "get_timers": 0.003,
+                "get_alarms": 0.0033,
+                "cancel_timer": 0.0035,
+                "cancel_alarm": 0.0028,
+                "find_phone": 0.0038,
+                "send_message": 0.0041,
+                "set_reminder": 0.0028,
+                "get_agenda": 0.0045,
+                "delete_reminder": 0.0029,
+                "save_note": 0.004,
+                "update_note": 0.0047,
+                "get_notes": 0.0036,
+                "delete_note": 0.0043,
+                "undo_note_change": 0.0031,
+                "weather": 0.9052,
+                "websearch": 0.0172,
+                "location": 0.0034,
+                "chat": 0.0073,
+                "multi": 0.0059
+              },
+              "confidence": 0.8114,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 965
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:17+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what is the weather on Monday\nTime window: Monday, December 14, 2026 (2026-12-13T16:00:00.000Z to 2026-12-14T16:00:00.000Z).\nResolved reference: Monday.\nResolved topic: weather.\nResolved attribute: weather.",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.999954464125005,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.999954464125005,
+                "log_probability": -0.000045536911784438416,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 292
+              }
+            }
+          },
+          "ms": 569,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "single",
+              "index": 1
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "Tomorrow in your location: light drizzle, high 22°C, low 17°C, 98% chance of rain.",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-weekday-later",
+      "title": "“what is the weather on Tuesday” → a later weekday resolves to its forecast row",
+      "prompt": "what is the weather on Tuesday",
+      "reply": "Tuesday in your location: overcast, high 19°C, low 17°C, 1% chance of rain.",
+      "hash": "bf41ddde",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 902,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "single", "actual": "single", "ok": true },
+        { "check": "expectIndex", "expected": 2, "actual": 2, "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 1, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "Tuesday in your location: overcast, high 19°C, low 17°C, 1% chance of rain.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:18.520Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what is the weather on Tuesday",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0061,
+                  "set_timer": 0.0064,
+                  "set_alarm": 0.006,
+                  "get_timers": 0.0053,
+                  "get_alarms": 0.0061,
+                  "cancel_timer": 0.0083,
+                  "cancel_alarm": 0.0053,
+                  "find_phone": 0.0068,
+                  "send_message": 0.0071,
+                  "set_reminder": 0.0048,
+                  "get_agenda": 0.0076,
+                  "delete_reminder": 0.0048,
+                  "save_note": 0.0069,
+                  "update_note": 0.0091,
+                  "get_notes": 0.0073,
+                  "delete_note": 0.0091,
+                  "undo_note_change": 0.0061,
+                  "weather": 0.8298,
+                  "websearch": 0.0246,
+                  "location": 0.0065,
+                  "chat": 0.0158,
+                  "multi": 0.0102
+                },
+                "confidence": 0.6756
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0471 },
+              "uses_prior": { "type": "noul", "noul": 0.0297 },
+              "needs_resolution": { "type": "noul", "noul": 0.2224 },
+              "needs_context": { "type": "noul", "noul": 0.0221 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0029, "value": 0.9155, "news": 0.0127, "other": 0.0689 },
+                "confidence": 0.7907
+              },
+              "polar": { "type": "noul", "noul": 0.0096 }
+            }
+          },
+          "ms": 308,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what is the weather on Tuesday" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.8298,
+              "margin": 0.814,
+              "lead": 0.8052,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0061,
+                "set_timer": 0.0064,
+                "set_alarm": 0.006,
+                "get_timers": 0.0053,
+                "get_alarms": 0.0061,
+                "cancel_timer": 0.0083,
+                "cancel_alarm": 0.0053,
+                "find_phone": 0.0068,
+                "send_message": 0.0071,
+                "set_reminder": 0.0048,
+                "get_agenda": 0.0076,
+                "delete_reminder": 0.0048,
+                "save_note": 0.0069,
+                "update_note": 0.0091,
+                "get_notes": 0.0073,
+                "delete_note": 0.0091,
+                "undo_note_change": 0.0061,
+                "weather": 0.8298,
+                "websearch": 0.0246,
+                "location": 0.0065,
+                "chat": 0.0158,
+                "multi": 0.0102
+              },
+              "confidence": 0.6756,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 308
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:18+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what is the weather on Tuesday",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9992783512915766,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9992783512915766,
+                "log_probability": -0.0007219092221930623,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 206
+              }
+            }
+          },
+          "ms": 593,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "single",
+              "index": 2
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": { "text": "Tuesday in your location: overcast, high 19°C, low 17°C, 1% chance of rain.", "production": "template" }
+        }
+      ]
+    },
+    {
+      "id": "w-week",
+      "title": "“what's the weather this week” → multi-day forecast with per-day rain chances",
+      "prompt": "what's the weather this week",
+      "reply": "your location: Today drizzle 29/18°C 24% chance of rain; Tomorrow light drizzle 22/17°C 98% chance of rain; Tuesday overcast 19/17°C 1% chance of rain (high/low).",
+      "hash": "3c67f348",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2431,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "multi", "actual": "multi", "ok": true },
+        { "check": "expectPolar", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 24, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "your location: Today drizzle 29/18°C 24% chance of rain; Tomorrow light drizzle 22/17°C 98% chance of rain; Tuesday overcast 19/17°C 1% chance of rain (high/low).",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:19.421Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather this week",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0043,
+                  "set_timer": 0.0034,
+                  "set_alarm": 0.0032,
+                  "get_timers": 0.0032,
+                  "get_alarms": 0.0037,
+                  "cancel_timer": 0.0042,
+                  "cancel_alarm": 0.0032,
+                  "find_phone": 0.0038,
+                  "send_message": 0.0041,
+                  "set_reminder": 0.0029,
+                  "get_agenda": 0.0049,
+                  "delete_reminder": 0.0026,
+                  "save_note": 0.004,
+                  "update_note": 0.0046,
+                  "get_notes": 0.0038,
+                  "delete_note": 0.0041,
+                  "undo_note_change": 0.0033,
+                  "weather": 0.8685,
+                  "websearch": 0.0308,
+                  "location": 0.0035,
+                  "chat": 0.0164,
+                  "multi": 0.0175
+                },
+                "confidence": 0.7444
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0657 },
+              "uses_prior": { "type": "noul", "noul": 0.0079 },
+              "needs_resolution": { "type": "noul", "noul": 0.8945 },
+              "needs_context": { "type": "noul", "noul": 0.0112 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0058, "value": 0.8381, "news": 0.035, "other": 0.1211 },
+                "confidence": 0.6244
+              },
+              "polar": { "type": "noul", "noul": 0.0063 }
+            }
+          },
+          "ms": 303,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "resolver",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: what's the weather this week",
+            "fields": [
+              "window",
+              "date",
+              "weekday",
+              "place",
+              "reference",
+              "attribute",
+              "compare_to",
+              "prior_value",
+              "prior_subject",
+              "relation",
+              "topic"
+            ]
+          },
+          "out": {
+            "answers": {
+              "window": {
+                "type": "text",
+                "value": "this week",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"this week\"",
+                "span": [198, 207],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000018924603997097726,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8932321243555575,
+                "log_probability": -0.11290879419539124,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "date": {
+                "type": "date",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9968224725447529,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9968224725447529,
+                "log_probability": -0.0031825865153223276,
+                "confidence_method": "ar_sequence_probability",
+                "printed_value": null,
+                "normalization_method": "printed_temporal_v1"
+              },
+              "weekday": {
+                "type": "enum",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 2,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9998819967293698,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9998819967293698,
+                "log_probability": -0.00011801023356383666,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "place": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9525035186534107,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9525035186534107,
+                "log_probability": -0.048661477863788605,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 225
+              },
+              "reference": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.1625674071532944,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.3767775586478906,
+                "log_probability": -0.9761002957820892,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "attribute": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.007555114923421709,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9435418153957711,
+                "log_probability": -0.05811459571123123,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "compare_to": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9947324975869816,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9947324975869816,
+                "log_probability": -0.00528142461553216,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 260
+              },
+              "prior_value": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9874229232069222,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9874229232069222,
+                "log_probability": -0.012656837701797485,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 261
+              },
+              "prior_subject": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.013484815996146421,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.5139347009429549,
+                "log_probability": -0.665659062564373,
+                "confidence_method": "ar_sequence_probability",
+                "null_recovered": true,
+                "retry_input_tokens": 266
+              },
+              "relation": {
+                "type": "enum",
+                "value": "time",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 3,
+                "raw": "\"time\"",
+                "span": [14, 18],
+                "p_null": 0.00002030247803569677,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8354639700643752,
+                "log_probability": -0.17976805567741394,
+                "confidence_method": "ar_sequence_probability",
+                "span_method": "unique_literal_match"
+              },
+              "topic": {
+                "type": "text",
+                "value": "weather",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"weather\"",
+                "span": [190, 197],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.000021443363220596854,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9950496374014357,
+                "log_probability": -0.00496265623223735,
+                "confidence_method": "ar_sequence_probability"
+              }
+            }
+          },
+          "ms": 1381,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "what's the weather this week" },
+          "out": {
+            "needed": true,
+            "needsContext": false,
+            "needsResolution": true,
+            "prompt": "what's the weather this week",
+            "queryBase": "weather",
+            "queries": ["weather"],
+            "window": {
+              "kind": "this_week",
+              "start": 1796572800000,
+              "end": 1797177600000,
+              "label": "the week of Monday, December 7, 2026",
+              "utcDates": ["2026-12-06", "2026-12-13"]
+            },
+            "context": "",
+            "reference": "",
+            "attribute": "weather",
+            "compareTo": "",
+            "priorValue": "",
+            "priorSubject": "weather",
+            "relation": "time",
+            "topic": "weather",
+            "place": "",
+            "targetKind": "value",
+            "polar": false,
+            "inconsistent": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.8685,
+              "margin": 0.8521000000000001,
+              "lead": 0.8377,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0043,
+                "set_timer": 0.0034,
+                "set_alarm": 0.0032,
+                "get_timers": 0.0032,
+                "get_alarms": 0.0037,
+                "cancel_timer": 0.0042,
+                "cancel_alarm": 0.0032,
+                "find_phone": 0.0038,
+                "send_message": 0.0041,
+                "set_reminder": 0.0029,
+                "get_agenda": 0.0049,
+                "delete_reminder": 0.0026,
+                "save_note": 0.004,
+                "update_note": 0.0046,
+                "get_notes": 0.0038,
+                "delete_note": 0.0041,
+                "undo_note_change": 0.0033,
+                "weather": 0.8685,
+                "websearch": 0.0308,
+                "location": 0.0035,
+                "chat": 0.0164,
+                "multi": 0.0175
+              },
+              "confidence": 0.7444,
+              "needsSynthesis": false,
+              "usesPrior": false,
+              "needed": true,
+              "needsResolution": true,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": false,
+              "via": "clef"
+            }
+          },
+          "ms": 1684
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": false, "usesPrior": false, "polar": false }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:21+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: what's the weather this week\nTime window: the week of Monday, December 7, 2026 (2026-12-06T16:00:00.000Z to 2026-12-13T16:00:00.000Z).\nResolved topic: weather.\nResolved attribute: weather.",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9997952403759754,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9997952403759754,
+                "log_probability": -0.0002047805901383981,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 288
+              }
+            }
+          },
+          "ms": 747,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "multi",
+              "index": 0
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "your location: Today drizzle 29/18°C 24% chance of rain; Tomorrow light drizzle 22/17°C 98% chance of rain; Tuesday overcast 19/17°C 1% chance of rain (high/low).",
+            "production": "template"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-umbrella",
+      "title": "“should I bring an umbrella” → router asks for synthesis; the payload includes today's rain chance",
+      "prompt": "should I bring an umbrella",
+      "reply": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+      "hash": "fbc52c21",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2405,
+      "checks": [
+        { "check": "expectTool", "expected": "weather", "actual": "weather", "ok": true },
+        { "check": "expectMode", "expected": "current", "actual": "current", "ok": true },
+        { "check": "expectSynthesis", "expected": true, "actual": true, "ok": true },
+        { "check": "expectPolar", "expected": true, "actual": true, "ok": true },
+        { "check": "expectNoTomorrow", "expected": false, "actual": false, "ok": true },
+        { "check": "rainChance", "expected": "a number", "actual": 24, "ok": true, "cause": "app" },
+        {
+          "check": "replyMentionsRainChance",
+          "expected": "%",
+          "actual": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+          "ok": true,
+          "cause": "output"
+        }
+      ],
+      "fixture": {
+        "location": { "lat": 25.033, "lon": 121.5654 },
+        "now": "2026-12-13T12:17:21.853Z"
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "in": {
+            "state": "Current local time: Sunday, December 13 at 8:17 PM (+08:00).\nPreferred units: not specified\nLocation available: yes\nUser location (latitude, longitude): 25.0330, 121.5654.\n\nUser: should I bring an umbrella",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "weather",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0004,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0005,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0005,
+                  "delete_reminder": 0.0004,
+                  "save_note": 0.0005,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0005,
+                  "delete_note": 0.0005,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.9869,
+                  "websearch": 0.0005,
+                  "location": 0.0005,
+                  "chat": 0.0034,
+                  "multi": 0.0006
+                },
+                "confidence": 0.9728
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.8139 },
+              "uses_prior": { "type": "noul", "noul": 0.0106 },
+              "needs_resolution": { "type": "noul", "noul": 0.0552 },
+              "needs_context": { "type": "noul", "noul": 0.0107 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0083, "value": 0.5907, "news": 0.0638, "other": 0.3372 },
+                "confidence": 0.289
+              },
+              "polar": { "type": "noul", "noul": 0.9504 }
+            }
+          },
+          "ms": 561,
+          "attempts": 1
+        },
+        {
+          "stage": "resolver",
+          "in": { "prompt": "should I bring an umbrella" },
+          "out": {
+            "needed": false,
+            "needsContext": false,
+            "decision": {
+              "kind": "tool",
+              "reason": "confident",
+              "topProbability": 0.9869,
+              "margin": 0.9835,
+              "lead": 0.9864,
+              "tool": "weather",
+              "probabilities": {
+                "time": 0.0005,
+                "set_timer": 0.0004,
+                "set_alarm": 0.0004,
+                "get_timers": 0.0005,
+                "get_alarms": 0.0005,
+                "cancel_timer": 0.0005,
+                "cancel_alarm": 0.0005,
+                "find_phone": 0.0005,
+                "send_message": 0.0005,
+                "set_reminder": 0.0005,
+                "get_agenda": 0.0005,
+                "delete_reminder": 0.0004,
+                "save_note": 0.0005,
+                "update_note": 0.0005,
+                "get_notes": 0.0005,
+                "delete_note": 0.0005,
+                "undo_note_change": 0.0004,
+                "weather": 0.9869,
+                "websearch": 0.0005,
+                "location": 0.0005,
+                "chat": 0.0034,
+                "multi": 0.0006
+              },
+              "confidence": 0.9728,
+              "needsSynthesis": true,
+              "usesPrior": false,
+              "needed": false,
+              "needsResolution": false,
+              "needsContext": false,
+              "targetKind": "value",
+              "polar": true,
+              "via": "clef"
+            }
+          },
+          "ms": 561
+        },
+        {
+          "stage": "decision",
+          "out": { "tool": "weather", "kind": "tool", "needsSynthesis": true, "usesPrior": false, "polar": true }
+        },
+        {
+          "stage": "clairic",
+          "label": "weather-extract",
+          "in": {
+            "state": "Current local time: 2026-12-13T20:17:22+08:00\nPreferred units: not specified\nLocation available: yes\n\nUser: should I bring an umbrella",
+            "fields": ["location"]
+          },
+          "out": {
+            "answers": {
+              "location": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9982742103343167,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9982742103343167,
+                "log_probability": -0.0017272805562242866,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 205
+              }
+            }
+          },
+          "ms": 1842,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "weather",
+          "in": {
+            "name": "weather",
+            "args": {}
+          },
+          "out": {
+            "ok": true,
+            "data": {
+              "location": "Here",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "days": [
+                {
+                  "date": "2026-12-13",
+                  "label": "Today",
+                  "high": 29,
+                  "low": 18,
+                  "code": 53,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "drizzle",
+                  "rainChance": 24,
+                  "rainAmount": 1.2
+                },
+                {
+                  "date": "2026-12-14",
+                  "label": "Tomorrow",
+                  "high": 22,
+                  "low": 17,
+                  "code": 51,
+                  "condition": "LIGHT_RAIN",
+                  "summary": "light drizzle",
+                  "rainChance": 98,
+                  "rainAmount": 1.7
+                },
+                {
+                  "date": "2026-12-15",
+                  "label": "Tuesday",
+                  "high": 19,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 1,
+                  "rainAmount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "label": "Wednesday",
+                  "high": 23,
+                  "low": 17,
+                  "code": 3,
+                  "condition": "CLOUDY_DAY",
+                  "summary": "overcast",
+                  "rainChance": 0,
+                  "rainAmount": 0
+                }
+              ],
+              "mode": "current",
+              "index": 0
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "out": {
+            "text": "In your location it is 23°C and light drizzle, feels like 28°C. Wind 1 km/h. 24% chance of rain today.",
+            "production": "synthesis"
+          }
+        },
+        {
+          "stage": "synthesis",
+          "out": {
+            "payload": {
+              "location": "Here",
+              "mode": "current",
+              "current": {
+                "temperature": 23,
+                "feelsLike": 28,
+                "code": 51,
+                "condition": "LIGHT_RAIN",
+                "summary": "light drizzle",
+                "windSpeed": 1,
+                "windUnit": "km/h",
+                "unit": "°C"
+              },
+              "today": {
+                "date": "2026-12-13",
+                "label": "Today",
+                "high": 29,
+                "low": 18,
+                "code": 53,
+                "condition": "LIGHT_RAIN",
+                "summary": "drizzle",
+                "rainChance": 24,
+                "rainAmount": 1.2
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

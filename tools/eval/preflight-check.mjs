@@ -10,24 +10,35 @@
  * structural cost: Clef calls, input tokens, and summed Clef wall clock. It
  * also flags any prompt where the routing decision changed.
  *
+ * Writes docs/eval/results/preflight.json.
+ *
  * Usage:
- *   node tools/eval/preflight-check.mjs
- *   node tools/eval/preflight-check.mjs --ids=q02,q04,q05,q08 --config=<path>
+ *   npm run eval -- preflight
+ *   npm run eval -- preflight --ids=q02,q04,q05,q08 --config=<path>
+ *   npm run eval -- preflight --only=q02                # check only
  */
 
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, REPO_ROOT, die } from './config.mjs';
+import { loadCredentials, REPO_ROOT, die } from './config.mjs';
 import { argValue, clayFromCreds, installEvalRuntime, run } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
 import { QUESTIONS } from './cases.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
-const args = process.argv.slice(2);
 
-const { creds, source } = loadCredentials(argValue('config', null));
-const wanted = (argValue('ids', 'q02,q04,q05,q08') || '').split(',').filter(Boolean);
-const probes = QUESTIONS.filter(q => wanted.includes(q.id));
+const EVAL_ID = argValue('eval', 'preflight');
+const ONLY = argValue('only', null);
+const { creds } = loadCredentials(argValue('config', null));
+
+// --only wins over --ids: it is the check run, and it selects from every
+// question rather than the default four.
+const DEFAULT_IDS = 'q02,q04,q05,q08';
+const wanted = (ONLY || argValue('ids', null) || DEFAULT_IDS).split(',').filter(Boolean);
+const probes = QUESTIONS.filter(q => wanted.indexOf(q.id) !== -1);
 if (!probes.length) {
     die('no matching question ids: ' + wanted.join(', '));
 }
@@ -38,6 +49,7 @@ const clay = clayFromCreds(creds);
 installEvalRuntime({
     clay,
     persistent: false,
+    quiet: true,
 });
 
 const app = name => require(path.join(REPO_ROOT, 'src/pkjs/agent', name));
@@ -51,24 +63,58 @@ const stats = { clef: 0, clairic: 0, input: 0, ms: 0 };
 const originalClef = cloudflare.clef;
 const originalClairic = cloudflare.clairic;
 
+// The case being recorded right now, and which arm of the comparison is
+// running, so every captured call is labelled with both.
+let active = null;
+let arm = 'old';
+
+function clefStage(questions) {
+    if (questions && questions.tool) return 'router';
+    if (questions && questions.needs_resolution) return 'resolution';
+    return 'clef';
+}
+
 function instrument() {
     cloudflare.clef = function(state, questions, callback) {
         const started = performance.now();
         stats.clef++;
-        originalClef(state, questions, (err, result) => {
-            stats.ms += performance.now() - started;
-            if (result && result.usage && typeof result.usage.input_tokens === 'number') {
-                stats.input += result.usage.input_tokens;
+        callWithRetry(() => run(cb => originalClef(state, questions, cb))).then(outcome => {
+            const ms = performance.now() - started;
+            stats.ms += ms;
+            const usage = outcome.value && outcome.value.usage;
+            if (usage && typeof usage.input_tokens === 'number') {
+                stats.input += usage.input_tokens;
             }
-            callback(err, result);
+            if (active) {
+                active.step('clef', {
+                    label: arm + '-' + clefStage(questions),
+                    in: { state, questions: Object.keys(questions || {}) },
+                    out: outcome.value ? { answers: outcome.value.answers, usage: usage || null } : null,
+                    ms: Math.round(ms),
+                    error: errorInfo(outcome.err),
+                    attempts: outcome.attempts,
+                });
+            }
+            callback(outcome.err, outcome.value);
         });
     };
     cloudflare.clairic = function(state, fields, referenceDate, callback) {
         const started = performance.now();
         stats.clairic++;
-        originalClairic(state, fields, referenceDate, (err, result) => {
-            stats.ms += performance.now() - started;
-            callback(err, result);
+        callWithRetry(() => run(cb => originalClairic(state, fields, referenceDate, cb))).then(outcome => {
+            const ms = performance.now() - started;
+            stats.ms += ms;
+            if (active) {
+                active.step('clairic', {
+                    label: arm + '-facts',
+                    in: { state, fields: Object.keys(fields || {}), referenceDate },
+                    out: outcome.value ? { answers: outcome.value.answers } : null,
+                    ms: Math.round(ms),
+                    error: errorInfo(outcome.err),
+                    attempts: outcome.attempts,
+                });
+            }
+            callback(outcome.err, outcome.value);
         });
     };
 }
@@ -113,88 +159,90 @@ function shape(decision) {
 
 instrument();
 
+const startedAt = new Date().toISOString();
+const cases = [];
 const rows = [];
+
 for (const probe of probes) {
+    const started = performance.now();
     const prompt = probe.text;
+    // The question's own `expect` is the answer rubric, not a routing one, so
+    // the title is the prompt alone.
+    const rec = beginCase(probe, {
+        prompt,
+        title: '“' + prompt + '”',
+        fixture: {
+            promptSource: 'tools/eval/cases/questions.mjs',
+            probe: probe.probe,
+        },
+    });
+    active = rec;
 
     reset();
+    arm = 'old';
     const oldResult = await oldSequence(prompt);
     const oldStats = { ...stats };
 
     reset();
+    arm = 'new';
     const newResult = await newSequence(prompt);
     const newStats = { ...stats };
 
     const oldDecision = decisionOf(oldResult.value);
     const newDecision = decisionOf(newResult.value);
-    const comparable = oldDecision && newDecision && oldDecision.kind && newDecision.kind;
-    rows.push({
-        prompt,
-        old: { decision: oldDecision, ...oldStats },
-        new: { decision: newDecision, ...newStats },
-        comparable,
-        same: comparable &&
-            oldDecision.kind === newDecision.kind &&
-            (oldDecision.tool || '') === (newDecision.tool || ''),
-        skipped: !!(oldResult.value && oldResult.value.needed) ||
-            !!(newResult.value && newResult.value.needed),
+    const comparable = !!(oldDecision && newDecision && oldDecision.kind && newDecision.kind);
+    const skipped = !!(oldResult.value && oldResult.value.needed) ||
+        !!(newResult.value && newResult.value.needed);
+    const same = comparable &&
+        oldDecision.kind === newDecision.kind &&
+        (oldDecision.tool || '') === (newDecision.tool || '');
+
+    rec.step('decision', {
+        label: 'old',
+        out: { shape: shape(oldDecision), decision: oldDecision, stats: oldStats },
     });
-}
+    rec.step('decision', {
+        label: 'new',
+        out: { shape: shape(newDecision), decision: newDecision, stats: newStats },
+    });
 
-const pad = (v, w) => String(v == null ? '-' : v).padStart(w);
-console.log('credentials: ' + source);
-console.log('prompts: ' + probes.map(q => q.id).join(', '));
-console.log('');
-console.log(
-    'prompt'.padEnd(42) +
-    'two calls'.padEnd(18) +
-    'combined'.padEnd(18) +
-    pad('clef', 8) +
-    pad('input', 14) +
-    pad('ms', 14)
-);
-console.log('-'.repeat(114));
-
-for (const row of rows) {
-    if (row.skipped) {
-        console.log(row.prompt.padEnd(42) + 'SKIPPED: needs resolution');
-        continue;
+    if (oldResult.err) {
+        rec.error(errorInfo(oldResult.err).message, errorCause(oldResult.err));
+    } else if (newResult.err) {
+        rec.error(errorInfo(newResult.err).message, errorCause(newResult.err));
+    } else if (skipped) {
+        rec.exclude('the prompt needs resolution, so the two arms are not comparable');
+    } else if (!comparable) {
+        rec.error('neither arm returned a comparable routing decision', 'app');
+    } else {
+        rec.check('sameDecision', shape(oldDecision), shape(newDecision), same, 'routing');
     }
-    const flag = row.comparable && !row.same ? '!' : ' ';
-    console.log(
-        flag + row.prompt.padEnd(41) +
-        shape(row.old.decision).padEnd(18) +
-        shape(row.new.decision).padEnd(18) +
-        pad(`${row.old.clef}->${row.new.clef}`, 8) +
-        pad(`${row.old.input}->${row.new.input}`, 14) +
-        pad(`${row.old.ms.toFixed(0)}->${row.new.ms.toFixed(0)}`, 14)
-    );
+
+    rows.push({ id: probe.id, skipped, comparable, same, old: oldStats, new: newStats });
+    rec.end({ ms: performance.now() - started });
+    active = null;
+    cases.push(rec);
 }
 
+// The structural cost is the point of the comparison, and it belongs to the
+// whole run rather than to one case.
 const measured = rows.filter(row => !row.skipped);
 const sum = (key, side) => measured.reduce((total, row) => total + row[side][key], 0);
 const changed = measured.filter(row => row.comparable && !row.same);
-console.log('-'.repeat(114));
-console.log(
-    'totals: clef ' + sum('clef', 'old') + '->' + sum('clef', 'new') +
-    ', input tokens ' + sum('input', 'old') + '->' + sum('input', 'new') +
-    ', ms ' + sum('ms', 'old').toFixed(0) + '->' + sum('ms', 'new').toFixed(0)
-);
-console.log(changed.length + ' routing decision(s) changed; ! marks them.');
+const totals = {
+    measured: measured.length,
+    changed: changed.length,
+    clef: { old: sum('clef', 'old'), new: sum('clef', 'new') },
+    input: { old: sum('input', 'old'), new: sum('input', 'new') },
+    ms: { old: Math.round(sum('ms', 'old')), new: Math.round(sum('ms', 'new')) },
+};
 
-ensureOutDir();
-const reportPath = path.join(OUT_DIR, 'preflight-report.json');
-writeJsonReport(reportPath, {
-    generatedAt: new Date().toISOString(),
-    credentials: source,
-    prompts: probes.map(probe => probe.id),
-    rows: rows,
-    totals: {
-        measured: measured.length,
-        changed: changed.length,
-        clef: { old: sum('clef', 'old'), new: sum('clef', 'new') },
-        input: { old: sum('input', 'old'), new: sum('input', 'new') },
-        ms: { old: sum('ms', 'old'), new: sum('ms', 'new') }
-    }
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL },
+    only: ONLY,
+    secrets: secretsFrom(creds),
+    extra: { totals },
 });
-console.log('report: ' + reportPath);
+process.exit(exitCode);

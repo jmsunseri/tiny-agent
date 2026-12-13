@@ -7,34 +7,35 @@
  * payload is checked for a sentinel that belongs to an earlier turn, and the
  * controller/history payloads get deterministic size checks.
  *
+ * Writes docs/eval/results/context.json. The two deterministic payload checks
+ * belong to no single case, so they ride in the envelope under `checks`; a
+ * failure there still fails the run.
+ *
  * Usage:
- *   npm run eval:context
- *   npm run eval:context -- --dry
- *   npm run eval:context -- --only=ctx-clean,ctx-relative
- *   npm run eval:context -- --strict
- *   npm run eval:context -- --config=<path>
+ *   npm run eval -- context
+ *   npm run eval -- context --dry
+ *   npm run eval -- context --only=ctx-clean,ctx-relative   # check only
+ *   npm run eval -- context --config=<path>
  */
 
-import path from 'node:path';
 import { createRequire } from 'node:module';
-import { loadCredentials, ensureOutDir, OUT_DIR, die } from './config.mjs';
-import { argValue, clayFromCreds, installEvalRuntime } from './harness.mjs';
-import { writeJsonReport } from './reports.mjs';
+import { loadCredentials, die } from './config.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
 import { CONTEXT } from './cases.mjs';
+import {
+    beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
+    CLAIRIC_MODEL, CLEF_MODEL,
+} from './result.mjs';
 
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 
-
-
-const DRY = argv.includes('--dry');
-const STRICT = argv.includes('--strict');
+const EVAL_ID = argValue('eval', 'context');
 const ONLY = argValue('only', null);
-const { creds, source } = loadCredentials(argValue('config', null));
+const DRY = argv.includes('--dry');
+const { creds } = loadCredentials(argValue('config', null));
 
-const selectedCases = ONLY ?
-    CONTEXT.filter(item => ONLY.split(',').indexOf(item.id) !== -1) :
-    CONTEXT;
+const selectedCases = makeSelected(ONLY)(CONTEXT);
 if (!selectedCases.length) {
     die('no matching context cases: ' + ONLY);
 }
@@ -44,7 +45,6 @@ const MAX_CONTROLLER_CHARS = 3200;
 const MAX_CONTROLLER_DUPLICATES = 0;
 
 if (DRY) {
-    console.log('credentials: ' + source);
     console.log('cases: ' + selectedCases.map(item => item.id).join(', '));
     console.log('preflight budget: ' + MAX_PREFLIGHT_CHARS + ' chars');
     console.log('controller budget: ' + MAX_CONTROLLER_CHARS + ' chars');
@@ -70,24 +70,27 @@ const history = require('../../src/pkjs/agent/history.js');
 const cloudflare = require('../../src/pkjs/agent/cloudflare.js');
 const controller = require('../../src/pkjs/agent/controller.js');
 const tools = require('../../src/pkjs/agent/tools/index.js');
+const settings = require('../../src/pkjs/agent/settings.js');
 
-let activeCase = null;
-const records = [];
+// The case being recorded right now. The model wrappers run inside the awaited
+// flow, so exactly one case is active at a time. `records` holds what the
+// sentinel checks read: one entry per captured payload, in call order.
+let active = null;
+let records = [];
+let sentinel = '';
 
 function count(text, needle) {
     if (!needle) return 0;
     return String(text).split(needle).length - 1;
 }
 
-function record(kind, stage, text) {
+function capture(kind, stage, text) {
     const value = String(text || '');
     records.push({
-        case: activeCase,
         kind,
         stage,
         chars: value.length,
-        sentinel: count(value, activeCase ? String(activeCase.sentinel || '') : ''),
-        preview: value.slice(0, 240),
+        sentinel: count(value, sentinel),
     });
 }
 
@@ -101,7 +104,7 @@ function clefStage(questions) {
     if (questions && questions.needs_resolution) {
         // The first combined call is the preflight; later calls with the same
         // resolution questions are the second router pass.
-        const seen = records.some(entry => entry.case === activeCase && entry.stage === 'preflight');
+        const seen = records.some(entry => entry.stage === 'preflight');
         return seen ? 'router' : 'preflight';
     }
     if (questions && questions.tool) return 'router';
@@ -115,54 +118,137 @@ function clairicStage(fields) {
 }
 
 cloudflare.clef = function(state, questions, callback) {
-    record('clef', clefStage(questions), state);
-    originalClef(state, questions, callback);
+    const label = clefStage(questions);
+    capture('clef', label, state);
+    const started = performance.now();
+    callWithRetry(() => run(cb => originalClef(state, questions, cb))).then(outcome => {
+        if (active) {
+            active.step('clef', {
+                label,
+                in: { state, questions: Object.keys(questions || {}) },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
+    });
 };
 
 cloudflare.clairic = function(state, fields, referenceDate, callback) {
-    record('clairic', clairicStage(fields), state);
-    originalClairic(state, fields, referenceDate, callback);
+    const label = clairicStage(fields);
+    capture('clairic', label, state);
+    const started = performance.now();
+    callWithRetry(() => run(cb => originalClairic(state, fields, referenceDate, cb))).then(outcome => {
+        if (active) {
+            active.step('clairic', {
+                label,
+                in: { state, fields: Object.keys(fields || {}), referenceDate },
+                out: outcome.value ? { answers: outcome.value.answers } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
+    });
 };
 
 cloudflare.chat = function(model, messages, toolSchemas, options, callback) {
-    const text = JSON.stringify(messages || []);
-    record('chat', 'chat', text);
-    return originalChat.apply(null, arguments);
+    if (typeof options === 'function') {
+        callback = options;
+        options = {};
+    }
+    capture('chat', 'chat', JSON.stringify(messages || []));
+    const started = performance.now();
+    callWithRetry(() => run(cb => originalChat(model, messages, toolSchemas, options, cb))).then(outcome => {
+        if (active) {
+            active.step('chat', {
+                label: 'chat',
+                in: {
+                    model,
+                    messages,
+                    // chatTools() hands over {name}, the timezone tool is
+                    // wrapped as {function:{name}}; an unnamed schema would
+                    // write `undefined` into the file.
+                    tools: (toolSchemas || []).map(schema =>
+                        (schema && (schema.name || (schema.function && schema.function.name))) || null),
+                    options: options || {},
+                },
+                out: outcome.value ? {
+                    text: outcome.value.text,
+                    toolCalls: outcome.value.toolCalls,
+                    usage: outcome.value.usage,
+                    finishReason: outcome.value.finishReason,
+                    truncated: outcome.value.truncated,
+                } : null,
+                ms: Math.round(performance.now() - started),
+                error: errorInfo(outcome.err),
+                attempts: outcome.attempts,
+            });
+        }
+        callback(outcome.err, outcome.value);
+    });
 };
 
 tools.execute = function(name, args, ctx, callback) {
+    const started = performance.now();
     originalExecute(name, args, ctx, function(result) {
         const sourceName = result && result.data && result.data.source ?
             result.data.source : (result && result.ok ? 'ok' : 'error');
         records.push({
-            case: activeCase,
             kind: 'tool',
             stage: 'tool',
             chars: 0,
             sentinel: 0,
-            preview: name + ':' + sourceName,
+            name,
+            source: sourceName,
         });
+        if (active) {
+            active.step('tool', {
+                label: name,
+                in: { name, args },
+                out: result,
+                ms: Math.round(performance.now() - started),
+            });
+        }
         callback(result);
     });
 };
 
 function seedCase(item) {
     const threadId = history.clear();
+    const turns = [];
     if (item.prior) {
         for (const turn of item.prior) {
             history.append(turn[0], turn[1]);
+            turns.push({ role: turn[0], text: turn[1] });
         }
     }
     if (item.longTurns) {
         for (let i = 0; i < item.longTurns; i++) {
             const last = i === item.longTurns - 1;
-            history.append('user', 'Long prior question ' + i + ' ' + 'x'.repeat(440));
-            history.append('assistant',
-                (last ? item.sentinel + ' ' : '') +
-                'Long prior answer ' + i + ' ' + 'y'.repeat(440));
+            const question = 'Long prior question ' + i + ' ' + 'x'.repeat(440);
+            const answer = (last ? item.sentinel + ' ' : '') +
+                'Long prior answer ' + i + ' ' + 'y'.repeat(440);
+            history.append('user', question);
+            history.append('assistant', answer);
+            turns.push({ role: 'user', text: question });
+            turns.push({ role: 'assistant', text: answer });
         }
     }
-    return threadId;
+    return { threadId, turns };
+}
+
+// The filler in a long seeded turn is noise in the file; the head of each turn
+// plus its length says what was seeded.
+function seededTurns(turns) {
+    return turns.map(turn => ({
+        role: turn.role,
+        chars: turn.text.length,
+        text: turn.text.length > 200 ? turn.text.slice(0, 200) + '…' : turn.text,
+    }));
 }
 
 function runTurn(prompt, threadId) {
@@ -173,15 +259,36 @@ function runTurn(prompt, threadId) {
     }));
 }
 
-function verdict(item, entry) {
-    if (entry.stage === 'preflight') return 'ALLOW';
-    if (entry.stage === 'tool') return 'INFO';
-    if (item.expectContext) {
-        if (entry.stage === 'chat' && entry.sentinel !== 1) return 'DUP';
-        if (entry.sentinel > 1) return 'DUP';
-        return entry.sentinel === 1 ? 'OK' : 'PASS';
+// One check per captured payload, in the order the turn made the calls. The
+// preflight is allowed to see the seeded history and a tool result is not a
+// model payload, so neither can fail; both are recorded as the evidence they
+// were.
+function runChecks(rec, item) {
+    for (const entry of records) {
+        if (entry.kind === 'tool') continue;
+        if (entry.stage === 'preflight') {
+            rec.check('preflightMaySeeHistory', 'allowed', entry.sentinel, true, 'state');
+            continue;
+        }
+        if (item.expectContext) {
+            if (entry.stage === 'chat') {
+                rec.check('chatSeesPriorTurnOnce', 1, entry.sentinel, entry.sentinel === 1, 'state');
+            } else {
+                rec.check('priorTurnAtMostOnce.' + entry.stage, 1, entry.sentinel,
+                    entry.sentinel <= 1, 'state');
+            }
+        } else {
+            rec.check('noPriorTurn.' + entry.stage, 0, entry.sentinel, entry.sentinel === 0, 'state');
+        }
     }
-    return entry.sentinel === 0 ? 'PASS' : 'LEAK';
+    if (item.expectContext && !records.some(entry => entry.stage === 'chat')) {
+        rec.check('chatReached', true, false, false, 'routing');
+    }
+    const preflight = records.find(entry => entry.stage === 'preflight');
+    if (preflight) {
+        rec.check('preflightBudget', MAX_PREFLIGHT_CHARS, preflight.chars,
+            preflight.chars <= MAX_PREFLIGHT_CHARS, 'state');
+    }
 }
 
 function controllerCheck() {
@@ -232,98 +339,58 @@ function historyCheck() {
     };
 }
 
-const results = [];
+const startedAt = new Date().toISOString();
+const cases = [];
+
 for (const item of selectedCases) {
-    activeCase = item;
-    records.length = 0;
-    const threadId = seedCase(item);
-    const started = Date.now();
-    const turn = await runTurn(item.prompt, threadId);
-    results.push({
-        id: item.id,
+    const started = performance.now();
+    const seeded = seedCase(item);
+    const rec = beginCase(item, {
         prompt: item.prompt,
-        expect: item.expect,
-        expectContext: item.expectContext,
-        elapsedMs: Date.now() - started,
-        turn,
-        records: records.slice(),
+        fixture: {
+            sentinel: item.sentinel,
+            expectContext: !!item.expectContext,
+            priorTurns: seededTurns(seeded.turns),
+            longTurns: item.longTurns || 0,
+        },
     });
+    active = rec;
+    records = [];
+    sentinel = String(item.sentinel || '');
+
+    const turn = await runTurn(item.prompt, seeded.threadId);
+    if (turn.error) {
+        rec.error(errorInfo(turn.error).message, errorCause(turn.error));
+    } else {
+        rec.step('reply', { out: { text: turn.text || '' } });
+        runChecks(rec, item);
+    }
+
+    rec.end({ ms: performance.now() - started, reply: turn.text || '' });
+    active = null;
+    cases.push(rec);
 }
 
+// These two do not depend on a case: the controller payload and the history
+// window are the same whatever the prompt was.
 const checks = {
     controller: controllerCheck(),
     history: historyCheck(),
 };
-
-const failures = [];
-console.log('credentials: ' + source);
-console.log('');
-console.log('case'.padEnd(16) + 'stage'.padEnd(20) + 'chars'.padStart(7) +
-    'sentinel'.padStart(10) + '  verdict');
-console.log('-'.repeat(68));
-
-for (const result of results) {
-    if (result.turn.error) {
-        failures.push(result.id + ': ' + (result.turn.error.message || result.turn.error));
-        console.log(result.id.padEnd(16) + 'ERROR'.padEnd(20) +
-            '-'.padStart(7) + '-'.padStart(10) + '  ERROR');
-        continue;
-    }
-    for (const entry of result.records) {
-        const state = verdict(result, entry);
-        const label = entry.stage === 'tool' ? entry.preview : entry.stage;
-        if (state === 'LEAK' || state === 'DUP' || state === 'MISSING') {
-            failures.push(result.id + ' ' + entry.stage + ': ' + state);
-        }
-        console.log(result.id.padEnd(16) +
-            label.padEnd(20) +
-            String(entry.chars).padStart(7) +
-            String(entry.sentinel).padStart(10) +
-            '  ' + state);
-    }
-    if (result.expectContext && !result.records.some(entry => entry.stage === 'chat')) {
-        failures.push(result.id + ': chat stage was not reached');
-        console.log(result.id.padEnd(16) + 'chat'.padEnd(20) +
-            '-'.padStart(7) + '-'.padStart(10) + '  MISSING');
-    }
-    const preflight = result.records.find(entry => entry.stage === 'preflight');
-    if (preflight && preflight.chars > MAX_PREFLIGHT_CHARS) {
-        failures.push(result.id + ': preflight over budget');
-        console.log(result.id.padEnd(16) + 'preflight-budget'.padEnd(20) +
-            String(preflight.chars).padStart(7) + '-'.padStart(10) + '  BUDGET');
-    }
-    console.log(result.id.padEnd(16) + 'prompt'.padEnd(20) +
-        String(result.prompt.length).padStart(7) +
-        '-'.padStart(10) + '  INFO');
+if (!checks.controller.ok) {
+    console.error('controller payload over budget or duplicated');
+}
+if (!checks.history.ok) {
+    console.error('history window over budget or lost the newest turn');
 }
 
-console.log('');
-console.log('controller payload: ' + checks.controller.chars + ' chars, ' +
-    checks.controller.duplicates + ' duplicate result(s), budget ' +
-    checks.controller.budget + ' -> ' + (checks.controller.ok ? 'PASS' : 'BUDGET'));
-console.log('history window: ' + checks.history.messages + ' messages, ' +
-    checks.history.chars + ' chars, budget ' + checks.history.budget +
-    ' -> ' + (checks.history.ok ? 'PASS' : 'BUDGET'));
-if (!checks.controller.ok) failures.push('controller payload over budget or duplicated');
-if (!checks.history.ok) failures.push('history window over budget or lost the newest turn');
-
-ensureOutDir();
-const reportPath = path.join(OUT_DIR, 'context-report.json');
-writeJsonReport(reportPath, {
-    generatedAt: new Date().toISOString(),
-    credentials: source,
-    cases: results,
-    checks,
-    failures,
+const { exitCode } = finishEval(EVAL_ID, {
+    startedAt,
+    cases,
+    models: { clef: CLEF_MODEL, clairic: CLAIRIC_MODEL, chat: settings.getModelId() },
+    only: ONLY,
+    secrets: secretsFrom(creds),
+    extra: { checks },
 });
-
-console.log('');
-console.log('report: ' + reportPath);
-if (failures.length) {
-    console.log('failures: ' + failures.length);
-    for (const failure of failures) console.log('  ' + failure);
-    if (STRICT) process.exit(1);
-}
-if (STRICT && !failures.length) {
-    console.log('strict: PASS');
-}
+const payloadOk = checks.controller.ok && checks.history.ok;
+process.exit(exitCode || (payloadOk ? 0 : 1));

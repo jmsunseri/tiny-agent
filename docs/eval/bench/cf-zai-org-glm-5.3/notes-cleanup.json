@@ -1,0 +1,380 @@
+{
+  "eval": "notes-cleanup",
+  "mode": "bench",
+  "migrated": true,
+  "model": "@cf/zai-org/glm-5.3",
+  "effort": "low",
+  "command": "npm run eval:bench -- --eval=notes-cleanup --model=cf-zai-org-glm-5.3",
+  "startedAt": "2026-12-04T13:59:04.373Z",
+  "finishedAt": "2026-12-04T13:59:04.373Z",
+  "commit": "6783e65c9728c16d1ce365c15726ba93c1d20240",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/zai-org/glm-5.3", "judge": "@cf/cloudflare/clef" },
+  "judge": "@cf/cloudflare/clef",
+  "fixture": null,
+  "modelSummary": {
+    "index": 88,
+    "families": {
+      "search": {
+        "pass": 17,
+        "total": 19,
+        "turns": 21,
+        "promptTokens": 41368,
+        "completionTokens": 670,
+        "graded": true,
+        "judged": true,
+        "score": 0.783480934736842,
+        "review": 6,
+        "excluded": 2
+      },
+      "reference": { "pass": 4, "total": 5, "turns": 20, "promptTokens": 70809, "completionTokens": 1332, "graded": true },
+      "math": { "pass": 4, "total": 6, "turns": 6, "promptTokens": 30989, "completionTokens": 112, "graded": true },
+      "notes": { "pass": 31, "total": 31, "turns": 31, "graded": true }
+    },
+    "latency": { "p50Ms": 2876, "samples": 47, "note": "p50 over turns; live network in the path" },
+    "tokens": {
+      "prompt": 143166,
+      "completion": 2114,
+      "perTurn": { "prompt": 3046, "completion": 45 }
+    },
+    "costPer1kTurns": 4.46,
+    "catalog": {
+      "tier": "paid",
+      "priceIn": 1.4,
+      "priceOut": 4.4,
+      "contextTokens": 1048576,
+      "deprecated": false,
+      "deprecatedOn": null,
+      "inRegistry": true
+    }
+  },
+  "cases": [
+    {
+      "id": "clean-prose-correction",
+      "title": "“Umm Make a note that I want to have uhhh pizza for dinner because I have friends coming over. Never mind i want to have burgers instead”",
+      "prompt": "Umm Make a note that I want to have uhhh pizza for dinner because I have friends coming over. Never mind i want to have burgers instead",
+      "reply": "",
+      "hash": "8f92671f",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: burgers, friends coming over · must not contain: pizza, never mind, umm, uhhh, make a note",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": {
+        "raw": "Umm Make a note that I want to have uhhh pizza for dinner because I have friends coming over. Never mind i want to have burgers instead"
+      },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-fillers",
+      "title": "“uhh so um I need to call the dentist tomorrow at like ten”",
+      "prompt": "uhh so um I need to call the dentist tomorrow at like ten",
+      "reply": "",
+      "hash": "d86ccede",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: dentist, ten · must not contain: uhh, um",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "raw": "uhh so um I need to call the dentist tomorrow at like ten" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-false-start",
+      "title": "“I need to buy, uh, I need to get milk and eggs”",
+      "prompt": "I need to buy, uh, I need to get milk and eggs",
+      "reply": "",
+      "hash": "c4571313",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: milk, eggs · must not contain: uh",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "raw": "I need to buy, uh, I need to get milk and eggs" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-spoken-list",
+      "title": "“milk, eggs, bread, and uhh carrots”",
+      "prompt": "milk, eggs, bread, and uhh carrots",
+      "reply": "",
+      "hash": "029d03f9",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: milk, eggs, bread, carrots · must not contain: uhh",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "raw": "milk, eggs, bread, and uhh carrots" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-list-correction",
+      "title": "“get milk, eggs, no wait get oat milk instead of milk”",
+      "prompt": "get milk, eggs, no wait get oat milk instead of milk",
+      "reply": "",
+      "hash": "284f2d42",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: oat milk, eggs · must not contain: no wait, instead",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "raw": "get milk, eggs, no wait get oat milk instead of milk" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-preserve-quantities",
+      "title": "“buy 2 kg of potatoes and 3 onions”",
+      "prompt": "buy 2 kg of potatoes and 3 onions",
+      "reply": "",
+      "hash": "22f32376",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: 2, potatoes, 3, onions", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "raw": "buy 2 kg of potatoes and 3 onions" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-preserve-names",
+      "title": "“call Dr. Patel about the X-ray on Tuesday”",
+      "prompt": "call Dr. Patel about the X-ray on Tuesday",
+      "reply": "",
+      "hash": "8eb24f64",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: patel, tuesday, x-ray", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "raw": "call Dr. Patel about the X-ray on Tuesday" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-no-invention",
+      "title": "“I liked the blue jacket but the sleeves were too long”",
+      "prompt": "I liked the blue jacket but the sleeves were too long",
+      "reply": "",
+      "hash": "90239d78",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: blue jacket, sleeves · must not contain: red, return it, tailor",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "raw": "I liked the blue jacket but the sleeves were too long" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-command-lead-in",
+      "title": "“remember that the spare key is under the mat”",
+      "prompt": "remember that the spare key is under the mat",
+      "reply": "",
+      "hash": "3824d2d8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: spare key, under the mat · must not contain: remember",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "raw": "remember that the spare key is under the mat" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-question-to-ask",
+      "title": "“make a note to ask Sarah whether the meeting is on Friday”",
+      "prompt": "make a note to ask Sarah whether the meeting is on Friday",
+      "reply": "",
+      "hash": "843bbf95",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        {
+          "check": "expect",
+          "expected": "must contain: sarah, friday · must not contain: make a note",
+          "actual": "",
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "raw": "make a note to ask Sarah whether the meeting is on Friday" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-preserve-language",
+      "title": "“äh mach eine Notiz dass ich morgen Brot kaufen muss”",
+      "prompt": "äh mach eine Notiz dass ich morgen Brot kaufen muss",
+      "reply": "",
+      "hash": "6b6643c3",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must contain: brot", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "raw": "äh mach eine Notiz dass ich morgen Brot kaufen muss" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "clean-only-fillers",
+      "title": "“uh um uhh”",
+      "prompt": "uh um uhh",
+      "reply": "",
+      "hash": "28e9f586",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": null,
+      "checks": [
+        { "check": "expect", "expected": "must not contain: uh um", "actual": "", "ok": true, "cause": "state" }
+      ],
+      "fixture": { "raw": "uh um uhh" },
+      "chain": [
+        {
+          "stage": "legacy",
+          "out": {
+            "ok": true,
+            "failures": []
+          }
+        }
+      ]
+    }
+  ]
+}

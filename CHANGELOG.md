@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **“Tomorrow at 9” now lands tomorrow.** The extracted datetime’s date is
+  a guess for relative days too (“tomorrow” guessed a date nine days back,
+  “on Friday” guessed today), which the resolver facts-pass skip exposed.
+  The clock tools (timer, alarm, reminder) now extract structured
+  window/weekday/date fields in the same pass — read at near-full
+  confidence — and `util.applyClockDate` turns them into the calendar day
+  deterministically, preferring an already resolved window when one
+  exists. The agenda and timer evals execute tomorrow/weekday cases.
+
 - **Clock-time reminders no longer land at 11:11 for “eleven am”.** The
   extracted datetime’s minute is a low-confidence guess that can echo the
   hour or the current minute, and the extractor also guesses `in_seconds`

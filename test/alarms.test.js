@@ -210,6 +210,45 @@ describe("timer and alarm tools", () => {
 		expect(sent.getMinutes()).toBe(0);
 	});
 
+	it("puts a tomorrow alarm on tomorrow, not on the guessed date", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 19, 7, 39, 0));
+		let sent = null;
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = new Date(target);
+			callback({ ok: true, data: {} });
+		};
+		const when = new Date(2026, 11, 10, 9, 0, 0).toISOString();
+		await new Promise(resolve => alarms.setAlarm.run(
+			{ time: when, minute: 0, window: "tomorrow" },
+			{},
+			resolve
+		));
+		expect(sent.getDate()).toBe(20);
+		expect(sent.getHours()).toBe(9);
+		expect(sent.getMinutes()).toBe(0);
+	});
+
+	it("puts a tomorrow clock timer on tomorrow, not on the guessed date", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 19, 7, 39, 0));
+		let sent = null;
+		watch.set = (kind, target, title, sub, callback) => {
+			sent = { seconds: Math.round((target - Date.now()) / 1000) };
+			callback({ ok: true, data: {} });
+		};
+		const ends = new Date(2026, 11, 10, 9, 0, 0).toISOString();
+		const result = await new Promise(resolve => alarms.setTimer.run(
+			{ mode: "clock", ends_at: ends, minute: 0, window: "tomorrow" },
+			{},
+			resolve
+		));
+		// Dec 20 09:00 from Dec 19 07:39 is 25h21m, with the 2s delay removed
+		// by the tool's own arithmetic inside the rounded seconds.
+		expect(result.data.ends_at).toBe(new Date(2026, 11, 20, 9, 0, 0).toISOString());
+		expect(sent.seconds).toBe(91260);
+	});
+
 	it("lists running timers", async () => {
 		watch.list = (kind, callback) => callback({ ok: true, data: [
 			{ id: 11, title: "pasta", secondsLeft: 65 },

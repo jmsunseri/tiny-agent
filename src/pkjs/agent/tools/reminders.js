@@ -80,6 +80,7 @@ function setReminder(args, ctx, callback) {
         // The structured minute is authoritative; the datetime's minute is a
         // guess. Absent means the user named only an hour.
         util.applyMinute(date, args.minute);
+        util.applyClockDate(date, args, new Date(), ctx && ctx.timeWindow);
         if (date.getTime() <= (new Date()).getTime())
             date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
         when = date.toISOString();
@@ -556,6 +557,20 @@ exports.setReminder = {
             type: 'number',
             integer: true,
             instructions: 'The minute component of the reminder time, from 0 to 59. Set this whenever the user names a minute, including "11:30", "11 30", "eleven thirty", or "half past eleven". Set 0 when the user names only an hour such as "eleven am" or "11 am". Do not leave this null when the user names a minute.'
+        },
+        window: {
+            type: 'enum',
+            enum: ['today', 'tomorrow', 'yesterday', 'tonight', 'this_week', 'next', 'none'],
+            instructions: 'Which relative time window does the user mean? Use today for "today" or an unspecified current day. Use tomorrow for "tomorrow", tonight for "tonight", and next for "the next ..." (the first one after now). Use none when there is no relative time.'
+        },
+        weekday: {
+            type: 'enum',
+            enum: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+            instructions: 'The weekday the user names, for example "this Sunday" or "on Friday". Leave empty when the request uses another time word such as today, tomorrow, tonight, or this week, and when no weekday is named.'
+        },
+        date: {
+            type: 'date',
+            instructions: 'An explicit date the user names, if any, as YYYY-MM-DD. Leave empty when the date comes from a relative word like today or tomorrow.'
         },
         in_seconds: {
             type: 'number',

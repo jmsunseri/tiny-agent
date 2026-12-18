@@ -90,6 +90,22 @@ describe("tool contract", () => {
 		}
 	});
 
+	// The datetime's date is a guess for relative days too ("tomorrow"
+	// guessed a date nine days back). The structured window/weekday/date
+	// fields are what fix the calendar date deterministically.
+	it("pairs every datetime field with structured day fields", () => {
+		for (const tool of all) {
+			const fields = tool.fields || {};
+			const hasDatetime = Object.keys(fields).some(name => fields[name].type === "datetime");
+			if (!hasDatetime) {
+				continue;
+			}
+			expect(fields.window && fields.window.type, tool.name).toBe("enum");
+			expect(fields.weekday && fields.weekday.type, tool.name).toBe("enum");
+			expect(fields.date && fields.date.type, tool.name).toBe("date");
+		}
+	});
+
 	it("keeps every field spec usable by the extractor", () => {
 		for (const tool of all) {
 			const fields = tool.fields || {};

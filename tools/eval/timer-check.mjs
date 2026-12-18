@@ -282,10 +282,23 @@ function checkMinute(rec, item, args) {
 }
 
 // The tool's own result must land on the expected clock time.
-function checkResultClock(rec, expected, endsAt) {
+function checkResultClock(rec, expected, endsAt, item) {
     const target = clockOf(endsAt);
     rec.check('resultClock', { hour: expected.hour, minute: expected.minute }, target,
         target.hour === expected.hour && target.minute === expected.minute, 'app');
+    if (item && typeof item.expectDayOffset === 'number') {
+        const expectedDay = new Date();
+        expectedDay.setDate(expectedDay.getDate() + item.expectDayOffset);
+        const when = endsAt ? new Date(endsAt) : null;
+        const sameDay = !!when && !isNaN(when.getTime()) &&
+            when.getFullYear() === expectedDay.getFullYear() &&
+            when.getMonth() === expectedDay.getMonth() &&
+            when.getDate() === expectedDay.getDate();
+        rec.check('expectResultDay',
+            expectedDay.getFullYear() + '-' + (expectedDay.getMonth() + 1) + '-' + expectedDay.getDate(),
+            when ? when.getFullYear() + '-' + (when.getMonth() + 1) + '-' + when.getDate() : null,
+            sameDay, 'app');
+    }
 }
 
 function checkTimer(rec, item, row) {
@@ -311,7 +324,7 @@ function checkTimer(rec, item, row) {
     const expected = expectedClock(item);
     checkExtractedClock(rec, expected, args.ends_at);
     checkMinute(rec, item, args);
-    checkResultClock(rec, expected, row.endsAt);
+    checkResultClock(rec, expected, row.endsAt, item);
 
     // The clock timer counts down to the next occurrence minus the two-second
     // scheduling delay, so the seconds must match that arithmetic.
@@ -336,7 +349,7 @@ function checkAlarm(rec, item, row) {
     const expected = expectedClock(item);
     checkExtractedClock(rec, expected, args.time);
     checkMinute(rec, item, args);
-    checkResultClock(rec, expected, row.endsAt);
+    checkResultClock(rec, expected, row.endsAt, item);
 }
 
 function checkDestination(rec, item, row) {

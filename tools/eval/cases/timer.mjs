@@ -1,8 +1,8 @@
 // Timer probes for eval:timer. These run production Clef routing, live Clairic
 // extraction of the timer fields, then the deterministic set_timer tool. Clock
-// cases must provide structured ends_at/minute values; the tool computes the
-// next occurrence and subtracts 2 seconds. Duration cases must use
-// duration_seconds unchanged.
+// cases must provide structured ends_at/minute values (and, for a relative
+// day, the structured window field); the tool computes the next occurrence
+// and subtracts 2 seconds. Duration cases must use duration_seconds unchanged.
 export const TIMER = [
     {
         id: 't-clock-8am',
@@ -158,6 +158,25 @@ export const TIMER = [
         expectDestination: 'watch',
         expectReply: 'Alarm set for 7:00 AM on your watch.',
         expect: 'Spanish watch alarm overrides the phone default and is named in the reply',
+    },
+    {
+        id: 't-clock-tomorrow',
+        prompt: 'set a timer for 9 am tomorrow',
+        expectTool: 'set_timer',
+        expectMode: 'clock',
+        expectClock: { hour: 9, minute: 0 },
+        expectDayOffset: 1,
+        expect: 'a clock timer tomorrow lands tomorrow even when the datetime guesses another date',
+    },
+    {
+        id: 't-alarm-tomorrow',
+        prompt: 'set an alarm for 9 am tomorrow',
+        expectTool: 'set_alarm',
+        expectClock: { hour: 9, minute: 0 },
+        expectDayOffset: 1,
+        expectDestination: 'watch',
+        expectReply: 'Alarm set for 9:00 AM.',
+        expect: 'a tomorrow alarm lands tomorrow even when the datetime guesses another date',
     },
     {
         id: 't-control-alarm',

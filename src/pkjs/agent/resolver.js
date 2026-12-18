@@ -478,8 +478,9 @@ function resolveWithRouter(prompt, recentMessages, callback) {
         // A routed tool that extracts its own arguments and never reads the
         // resolved facts does not need this pass: the window/reference it
         // would build is discarded, and the extraction state already carries
-        // the prompt verbatim (typed datetime fields resolve relative times
-        // against the reference date themselves). Skipping removes one
+        // the prompt verbatim (the clock tools extract their own structured
+        // minute and window/weekday/date fields alongside the datetime, so
+        // the day is resolved in that same pass). Skipping removes one
         // sequential Clairic round trip from in front of the reply. A
         // context-dependent request still resolves: its arguments may come
         // from the previous turn. Tools with their own resolveArgs

@@ -250,6 +250,67 @@ describe("reminder tools", () => {
 		expect(target.getMinutes()).toBe(10);
 	});
 
+	// "tomorrow at 9" guessed Dec 10 in the datetime; the structured window
+	// names Dec 20 and is authoritative for the date.
+	it("puts a tomorrow reminder on tomorrow, not on the guessed date", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 19, 7, 39, 0));
+		let added = null;
+		lib.add = (what, when) => {
+			added = { what, when };
+			return "id";
+		};
+		const when = new Date(2026, 11, 10, 9, 0, 0).toISOString();
+		const result = await new Promise(resolve => reminders.setReminder.run(
+			{ what: "call mum", when, minute: 0, mode: "clock", window: "tomorrow" },
+			{},
+			resolve
+		));
+		const target = new Date(added.when);
+		expect(result.ok).toBe(true);
+		expect(target.getDate()).toBe(20);
+		expect(target.getHours()).toBe(9);
+		expect(target.getMinutes()).toBe(0);
+		expect(result.text).toContain("December 20");
+	});
+
+	it("puts a weekday reminder on the coming weekday", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 19, 7, 39, 0)); // Saturday
+		let added = null;
+		lib.add = (what, when) => {
+			added = { what, when };
+			return "id";
+		};
+		const when = new Date(2026, 11, 19, 9, 0, 0).toISOString();
+		await new Promise(resolve => reminders.setReminder.run(
+			{ what: "call mum", when, minute: 0, mode: "clock", window: "this_week", weekday: "friday" },
+			{},
+			resolve
+		));
+		const target = new Date(added.when);
+		expect(target.getDate()).toBe(25);
+		expect(target.getHours()).toBe(9);
+	});
+
+	it("uses the resolved time window for the date when extraction has none", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 19, 7, 39, 0));
+		let added = null;
+		lib.add = (what, when) => {
+			added = { what, when };
+			return "id";
+		};
+		const when = new Date(2026, 11, 10, 9, 0, 0).toISOString();
+		const ctx = { timeWindow: { kind: "tomorrow", start: new Date(2026, 11, 20).getTime() } };
+		await new Promise(resolve => reminders.setReminder.run(
+			{ what: "call mum", when, minute: 0, mode: "clock" },
+			ctx,
+			resolve
+		));
+		expect(new Date(added.when).getDate()).toBe(20);
+	});
+
 	it("offers the mode and structured minute to the chat model without requiring them", async () => {
 		const schema = tools.chatTools().find(tool => tool.name === "set_reminder");
 		expect(schema.parameters.properties.mode.enum).toEqual(["duration", "clock"]);

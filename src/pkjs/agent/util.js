@@ -8,6 +8,7 @@
  */
 
 var location = require('../location');
+var timeWindow = require('./time-window');
 
 function pad(value) {
     return value < 10 ? '0' + value : '' + value;
@@ -38,6 +39,70 @@ function applyMinute(date, value) {
         minute = 0;
     }
     date.setMinutes(Math.max(0, Math.min(59, Math.round(minute))), 0, 0);
+    return date;
+}
+
+var SINGLE_DAY_KINDS = {
+    today: true, tomorrow: true, tonight: true, weekday: true, date: true
+};
+
+// A YYYY-MM-DD string that names a real day, normalised, or null.
+function explicitDate(value) {
+    var parts = String(value || '').split('-');
+    if (parts.length !== 3) {
+        return null;
+    }
+    var year = Number(parts[0]);
+    var month = Number(parts[1]);
+    var day = Number(parts[2]);
+    if (!isFinite(year) || month < 1 || month > 12 || day < 1 || day > 31) {
+        return null;
+    }
+    var check = new Date(year, month - 1, day);
+    if (check.getFullYear() !== year || check.getMonth() !== month - 1 ||
+        check.getDate() !== day) {
+        return null;
+    }
+    return year + '-' + pad(month) + '-' + pad(day);
+}
+
+// The single local day a clock time belongs to, from the already resolved
+// window when there is one, else from the structured day fields. The
+// datetime's own date is a guess for relative days ("tomorrow" guessed a
+// date nine days back), so these fields are authoritative.
+function clockWindow(args, now, resolvedWindow) {
+    if (resolvedWindow && SINGLE_DAY_KINDS[resolvedWindow.kind] &&
+        isFinite(resolvedWindow.start)) {
+        return resolvedWindow;
+    }
+    if (!args) {
+        return null;
+    }
+    var offset = -now.getTimezoneOffset();
+    var date = explicitDate(args.date);
+    if (date) {
+        var byDate = timeWindow.build('date', date, now.getTime(), offset, null);
+        return byDate && isFinite(byDate.start) ? byDate : null;
+    }
+    var kind = tidy(String(args.window || '')).toLowerCase();
+    var weekday = args.weekday ? tidy(String(args.weekday)).toLowerCase() : '';
+    // A named weekday names the day even when the window came back as
+    // this_week, next, today, or none.
+    if (weekday && (kind === 'this_week' || kind === 'next' || kind === 'none' ||
+        kind === 'today' || kind === '')) {
+        kind = 'none';
+    }
+    var window = timeWindow.build(kind, null, now.getTime(), offset, weekday || null);
+    return window && SINGLE_DAY_KINDS[window.kind] && isFinite(window.start) ? window : null;
+}
+
+function applyClockDate(date, args, now, resolvedWindow) {
+    var window = clockWindow(args, now || new Date(), resolvedWindow);
+    if (!window) {
+        return date;
+    }
+    var start = new Date(window.start);
+    date.setFullYear(start.getFullYear(), start.getMonth(), start.getDate());
     return date;
 }
 
@@ -130,6 +195,7 @@ exports.pad = pad;
 exports.offsetLabel = offsetLabel;
 exports.clockLabel = clockLabel;
 exports.applyMinute = applyMinute;
+exports.applyClockDate = applyClockDate;
 exports.localParts = localParts;
 exports.tidy = tidy;
 exports.normalized = normalized;

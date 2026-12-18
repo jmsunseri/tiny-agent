@@ -119,6 +119,7 @@ function setTimer(args, ctx, callback) {
             return;
         }
         util.applyMinute(date, args.minute);
+        util.applyClockDate(date, args, new Date(), ctx && ctx.timeWindow);
         var computed = clockTimerSeconds(date, new Date());
         seconds = computed.seconds;
         target = computed.target.toISOString();
@@ -178,6 +179,7 @@ function setAlarm(args, ctx, callback) {
     // The extractor reports the minute separately from the date/time. When it
     // is absent, the user named only an hour, so use the top of the hour.
     util.applyMinute(date, args.minute);
+    util.applyClockDate(date, args, new Date(), ctx && ctx.timeWindow);
     if (date.getTime() <= (new Date()).getTime()) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     }
@@ -344,6 +346,27 @@ var destinationField = {
     instructions: 'Where to set this item. Use watch only when the user explicitly says watch or wrist. Use phone only when the user explicitly says phone or mobile. Leave this null when the user does not name a device, so the default chosen in settings is used.'
 };
 
+// The calendar day, extracted separately from the datetime: its date is a
+// guess for relative days ("tomorrow" guessed nine days back), while these
+// fields are read at near-full confidence and turned into the day
+// deterministically (see util.applyClockDate).
+var windowField = {
+    type: 'enum',
+    enum: ['today', 'tomorrow', 'yesterday', 'tonight', 'this_week', 'next', 'none'],
+    instructions: 'Which relative time window does the user mean? Use today for "today" or an unspecified current day. Use tomorrow for "tomorrow", tonight for "tonight", and next for "the next ..." (the first one after now). Use none when there is no relative time.'
+};
+
+var weekdayField = {
+    type: 'enum',
+    enum: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+    instructions: 'The weekday the user names, for example "this Sunday" or "on Friday". Leave empty when the request uses another time word such as today, tomorrow, tonight, or this week, and when no weekday is named.'
+};
+
+var dateField = {
+    type: 'date',
+    instructions: 'An explicit date the user names, if any, as YYYY-MM-DD. Leave empty when the date comes from a relative word like today or tomorrow.'
+};
+
 exports.setTimer = {
     name: 'set_timer',
     description: 'Start a countdown timer for a duration or until a clock time.',
@@ -368,6 +391,9 @@ exports.setTimer = {
             integer: true,
             instructions: 'The minute component of ends_at, from 0 to 59. Set this whenever the user names a minute, including "8:09", "8 09", "eight oh nine", or "half past eight". Set 0 when the user names only an hour such as "8 am" or "3 pm". Do not leave this null when the user names a minute.'
         },
+        window: windowField,
+        weekday: weekdayField,
+        date: dateField,
         name: nameField,
         destination: destinationField
     },
@@ -398,6 +424,9 @@ exports.setAlarm = {
             integer: true,
             instructions: 'The minute component of the alarm time, from 0 to 59. Set this whenever the user names a minute, including "7:30", "7 30", "seven thirty", or "half past seven". Set 0 when the user names only an hour such as "8 am" or "3 pm". Do not leave this null when the user names a minute.'
         },
+        window: windowField,
+        weekday: weekdayField,
+        date: dateField,
         name: nameField,
         destination: destinationField
     },

@@ -413,6 +413,29 @@ function runChecks(rec, item, row) {
         rec.check('resultClock', item.expectClock, clock,
             !!clock && clock.hour === item.expectClock.hour && clock.minute === item.expectClock.minute, 'app');
     }
+    if (item.expectWindowArg || item.expectWeekdayArg) {
+        const args = row.extracted && row.extracted.args ? row.extracted.args : {};
+        if (item.expectWindowArg) {
+            rec.check('expectWindowArg', item.expectWindowArg, args.window || null,
+                args.window === item.expectWindowArg);
+        }
+        if (item.expectWeekdayArg) {
+            rec.check('expectWeekdayArg', item.expectWeekdayArg, args.weekday || null,
+                args.weekday === item.expectWeekdayArg);
+        }
+    }
+    if (typeof item.expectDayOffset === 'number' || typeof item.expectWeekday === 'number') {
+        const expected = new Date(typeof item.expectDayOffset === 'number' ?
+            (() => { const d = new Date(); d.setDate(d.getDate() + item.expectDayOffset); return d.getTime(); })() :
+            comingWeekdayAt(item.expectWeekday, 0, 0));
+        const when = row.when ? new Date(row.when) : null;
+        const sameDay = !!when && when.getFullYear() === expected.getFullYear() &&
+            when.getMonth() === expected.getMonth() && when.getDate() === expected.getDate();
+        rec.check('expectResultDay',
+            expected.getFullYear() + '-' + (expected.getMonth() + 1) + '-' + expected.getDate(),
+            when ? when.getFullYear() + '-' + (when.getMonth() + 1) + '-' + when.getDate() : null,
+            sameDay, 'app');
+    }
     if (item.expectCalendarCalls === 0 || item.expectCalendarCalls === 1) {
         const read = row.calendarSubscribed;
         rec.check('expectCalendarCalls', item.expectCalendarCalls, read ? 1 : 0,

@@ -59,6 +59,50 @@ describe("util formatting", () => {
 		expect(date.getMinutes()).toBe(9);
 	});
 
+	// The datetime's date is a guess too: "tomorrow at 9" guessed Dec 10.
+	// The structured window/weekday/date fields, turned into a day by
+	// time-window.js, are authoritative for the calendar date.
+	it("applies a structured tomorrow window to the date", () => {
+		const now = new Date(2026, 11, 19, 7, 39, 0); // Saturday
+		const date = new Date(2026, 11, 10, 9, 0, 0);
+		util.applyClockDate(date, { window: "tomorrow" }, now, null);
+		expect(date.getFullYear()).toBe(2026);
+		expect(date.getMonth()).toBe(11);
+		expect(date.getDate()).toBe(20);
+		expect(date.getHours()).toBe(9);
+	});
+
+	it("applies a named weekday even when the window says this_week", () => {
+		const now = new Date(2026, 11, 19, 7, 39, 0); // Saturday
+		const date = new Date(2026, 11, 19, 9, 0, 0);
+		util.applyClockDate(date, { window: "this_week", weekday: "friday" }, now, null);
+		expect(date.getDate()).toBe(25);
+		expect(date.getHours()).toBe(9);
+	});
+
+	it("applies an explicit date and leaves other forms unchanged", () => {
+		const now = new Date(2026, 11, 19, 7, 39, 0);
+		const explicit = new Date(2026, 11, 19, 9, 0, 0);
+		util.applyClockDate(explicit, { window: "none", date: "2026-12-25" }, now, null);
+		expect(explicit.getDate()).toBe(25);
+
+		const plain = new Date(2026, 11, 19, 9, 0, 0);
+		util.applyClockDate(plain, {}, now, null);
+		expect(plain.getDate()).toBe(19);
+
+		const week = new Date(2026, 11, 19, 9, 0, 0);
+		util.applyClockDate(week, { window: "this_week" }, now, null);
+		expect(week.getDate()).toBe(19);
+	});
+
+	it("prefers an already resolved window over the extracted fields", () => {
+		const now = new Date(2026, 11, 19, 7, 39, 0);
+		const tomorrow = new Date(2026, 11, 20, 0, 0, 0);
+		const date = new Date(2026, 11, 10, 9, 0, 0);
+		util.applyClockDate(date, {}, now, { kind: "tomorrow", start: tomorrow.getTime() });
+		expect(date.getDate()).toBe(20);
+	});
+
 	it("ellipsizes only past the limit", () => {
 		expect(util.ellipsize("short", 10)).toBe("short");
 		expect(util.ellipsize("12345678901", 10)).toBe("1234567...");

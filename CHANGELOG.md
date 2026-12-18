@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Clock-time reminders no longer land at 11:11 for “eleven am”.** The
+  extracted datetime’s minute is a low-confidence guess that can echo the
+  hour or the current minute, and the extractor also guesses `in_seconds`
+  for a clock time. `set_reminder` now declares the same structured
+  `minute` and explicit `mode` (`duration`/`clock`) as the timer and alarm
+  tools: the mode decides which field to trust, and the structured minute
+  (0 when only an hour was named) overrides the datetime’s minute, so a
+  spoken 11:11 still keeps its minutes. `applyMinute` is shared from
+  `util.js`, and a tool-contract test requires every datetime tool to pair
+  its datetime with a structured minute (and a seconds field only behind an
+  explicit mode). The agenda eval now executes `set_reminder` cases for
+  hour-only, spoken-minute, and relative times.
+
 - **The resolver’s facts pass is skipped when the routed tool never reads
   it.** Deterministic tools that extract their own arguments (timers, alarms,
   notes, messages, reminders, and the other actions) — and multi-tool

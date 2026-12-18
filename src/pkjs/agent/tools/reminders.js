@@ -7,6 +7,7 @@ var indexFeed = require('../index-feed');
 var calendar = require('../../lib/calendar');
 var match = require('../../lib/match');
 var log = require('../log');
+var util = require('../util');
 var timeTool = require('./time');
 var replies = require('../replies');
 
@@ -52,19 +53,33 @@ function setReminder(args, ctx, callback) {
         callback({ ok: false, error: 'What should I remind you about?' });
         return;
     }
+    // The extractor also guesses the field the user did not name: a duration
+    // for a clock time, or the current time for a duration. The mode says
+    // which form the user actually gave, so it decides which field to trust
+    // (as set_timer does). Without a mode, in_seconds keeps winning.
+    var mode = String(args.mode || '').toLowerCase();
     var seconds = Number(args.in_seconds);
     if (!isFinite(seconds) || seconds <= 0)
+        seconds = 0;
+    if (mode === 'clock') {
+        seconds = 0;
+    }
+    else if (seconds === 0) {
         seconds = secondsFromPrompt(ctx.prompt);
+    }
     var when;
     if (seconds > 0) {
         when = new Date(Date.now() + (seconds * 1000)).toISOString();
     }
-    else if (args.when) {
+    else if (args.when && mode !== 'duration') {
         var date = new Date(args.when);
         if (isNaN(date.getTime())) {
             callback({ ok: false, error: 'I couldn\'t understand that time.' });
             return;
         }
+        // The structured minute is authoritative; the datetime's minute is a
+        // guess. Absent means the user named only an hour.
+        util.applyMinute(date, args.minute);
         if (date.getTime() <= (new Date()).getTime())
             date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
         when = date.toISOString();
@@ -518,6 +533,11 @@ exports.setReminder = {
     description: 'Set a reminder for a future time.',
     criteria: 'Remind the user to do something at a future time, or add a reminder to the timeline.',
     fields: {
+        mode: {
+            type: 'enum',
+            enum: ['duration', 'clock'],
+            instructions: 'Use duration when the user gives a length of time such as "in ten minutes" or "in an hour". Use clock when the user gives a date or clock time such as "at eleven am", "tomorrow at 9", or "at 3:30 pm".'
+        },
         what: {
             type: 'text',
             question: 'What should I remind you about?',
@@ -531,6 +551,11 @@ exports.setReminder = {
         when: {
             type: 'datetime',
             instructions: 'The local absolute date and time the reminder should arrive, in ISO 8601. Leave this null when the user gives a relative time such as "in ten minutes"; use in_seconds instead.'
+        },
+        minute: {
+            type: 'number',
+            integer: true,
+            instructions: 'The minute component of the reminder time, from 0 to 59. Set this whenever the user names a minute, including "11:30", "11 30", "eleven thirty", or "half past eleven". Set 0 when the user names only an hour such as "eleven am" or "11 am". Do not leave this null when the user names a minute.'
         },
         in_seconds: {
             type: 'number',

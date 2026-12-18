@@ -28,6 +28,19 @@ function clockLabel(hours, minutes) {
     return hour + ':' + pad(minutes) + ' ' + suffix;
 }
 
+// Set a date's minute (and zero seconds/ms) from the separately extracted
+// minute. The datetime's own minute is a guess that can echo the hour or the
+// current minute, so clock-time tools must not trust it: a missing minute
+// means the user named only an hour.
+function applyMinute(date, value) {
+    var minute = Number(value);
+    if (!isFinite(minute)) {
+        minute = 0;
+    }
+    date.setMinutes(Math.max(0, Math.min(59, Math.round(minute))), 0, 0);
+    return date;
+}
+
 function localParts(timestamp, offsetMinutes) {
     var date = new Date(timestamp + offsetMinutes * 60000);
     return {
@@ -116,6 +129,7 @@ function ellipsize(cleaned, limit) {
 exports.pad = pad;
 exports.offsetLabel = offsetLabel;
 exports.clockLabel = clockLabel;
+exports.applyMinute = applyMinute;
 exports.localParts = localParts;
 exports.tidy = tidy;
 exports.normalized = normalized;

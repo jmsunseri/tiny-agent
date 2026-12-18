@@ -37,6 +37,28 @@ describe("util formatting", () => {
 		expect(util.normalized(" a   b\n c ")).toBe("a b c");
 	});
 
+	it("applies a structured minute and zeroes the seconds", () => {
+		const date = new Date(2026, 11, 3, 11, 11, 42, 500);
+		util.applyMinute(date, 0);
+		expect(date.getMinutes()).toBe(0);
+		expect(date.getSeconds()).toBe(0);
+		expect(date.getMilliseconds()).toBe(0);
+		util.applyMinute(date, 11);
+		expect(date.getMinutes()).toBe(11);
+	});
+
+	it("defaults a missing minute to the top of the hour and clamps the rest", () => {
+		const date = new Date(2026, 11, 3, 11, 30, 0);
+		util.applyMinute(date, undefined);
+		expect(date.getMinutes()).toBe(0);
+		util.applyMinute(date, 75);
+		expect(date.getMinutes()).toBe(59);
+		util.applyMinute(date, -3);
+		expect(date.getMinutes()).toBe(0);
+		util.applyMinute(date, "9");
+		expect(date.getMinutes()).toBe(9);
+	});
+
 	it("ellipsizes only past the limit", () => {
 		expect(util.ellipsize("short", 10)).toBe("short");
 		expect(util.ellipsize("12345678901", 10)).toBe("1234567...");

@@ -7,6 +7,7 @@
 var watch = require('../../lib/watch');
 var indexFeed = require('../index-feed');
 var settings = require('../settings');
+var util = require('../util');
 var timeTool = require('./time');
 var replies = require('../replies');
 
@@ -82,15 +83,6 @@ function deviceSuffix(destination, onPhone) {
     return destination === fallback ? '' : ' on ' + destinationLabel(destination);
 }
 
-function applyMinute(date, value) {
-    var minute = Number(value);
-    if (!isFinite(minute)) {
-        minute = 0;
-    }
-    date.setMinutes(Math.max(0, Math.min(59, Math.round(minute))), 0, 0);
-    return date;
-}
-
 function nextOccurrence(date, now) {
     var target = new Date(date.getTime());
     if (target.getTime() <= now.getTime()) {
@@ -126,7 +118,7 @@ function setTimer(args, ctx, callback) {
             callback({ ok: false, error: 'I couldn\'t understand that time.' });
             return;
         }
-        applyMinute(date, args.minute);
+        util.applyMinute(date, args.minute);
         var computed = clockTimerSeconds(date, new Date());
         seconds = computed.seconds;
         target = computed.target.toISOString();
@@ -185,7 +177,7 @@ function setAlarm(args, ctx, callback) {
     }
     // The extractor reports the minute separately from the date/time. When it
     // is absent, the user named only an hour, so use the top of the hour.
-    applyMinute(date, args.minute);
+    util.applyMinute(date, args.minute);
     if (date.getTime() <= (new Date()).getTime()) {
         date = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     }

@@ -7,8 +7,10 @@
  * stubbed Calendar plugin. The cases check the scope rule (calendar questions
  * still include reminders; only an explicit reminder request filters), the
  * fused order, the calendar read/no-read decision, the calendar-failure
- * fallback, and the controls that keep public schedules and reminder creation
- * out of get_agenda (public schedules belong to web search).
+ * fallback, the clock time a set_reminder case lands on (the structured
+ * minute, not the extracted datetime's guessed minute), and the controls
+ * that keep public schedules out of get_agenda (public schedules belong to
+ * web search).
  *
  * Writes docs/eval/results/agenda.json.
  *
@@ -104,6 +106,16 @@ const extract = require('../../src/pkjs/agent/extract.js');
 const templates = require('../../src/pkjs/agent/templates.js');
 const replies = require('../../src/pkjs/agent/replies.js');
 const settings = require('../../src/pkjs/agent/settings.js');
+const timeline = require('../../src/pkjs/actions/timeline.js');
+
+// Executing set_reminder inserts a timeline pin; stub the pin service so the
+// case stays local (the local reminder list is the seeded store).
+timeline.insertUserPin = function(pin) {
+    if (active) {
+        active.step('tool', { label: 'timeline.insertUserPin', in: pin, out: { ok: true } });
+    }
+};
+timeline.deleteUserPin = function() {};
 
 const selected = makeSelected(ONLY);
 
@@ -369,6 +381,38 @@ function runChecks(rec, item, row) {
     if (typeof item.expectItems === 'number') {
         rec.check('expectItems', item.expectItems, row.items.length, row.items.length === item.expectItems);
     }
+    if (item.expectMode || typeof item.expectInSeconds === 'number') {
+        const args = row.extracted && row.extracted.args ? row.extracted.args : {};
+        if (item.expectMode) {
+            rec.check('expectMode', item.expectMode, args.mode || null, args.mode === item.expectMode);
+        }
+        if (typeof item.expectInSeconds === 'number') {
+            rec.check('expectInSeconds', item.expectInSeconds,
+                args.in_seconds == null ? null : args.in_seconds,
+                Number(args.in_seconds) === item.expectInSeconds);
+        }
+    }
+    if (item.expectClock) {
+        // The extracted datetime only has to carry the hour: the minute
+        // arrives in its own field and the tool applies it (see
+        // timer-check.mjs). The tool's own result must land on the expected
+        // clock time.
+        const args = row.extracted && row.extracted.args ? row.extracted.args : {};
+        const rawWhen = args.when ? new Date(args.when) : null;
+        const rawHour = rawWhen && !isNaN(rawWhen.getTime()) ? rawWhen.getHours() : null;
+        rec.check('expectClockHour', item.expectClock.hour, rawHour, rawHour === item.expectClock.hour);
+        if (typeof item.expectMinute === 'number') {
+            rec.check('expectMinute', item.expectMinute, args.minute == null ? null : args.minute,
+                Number(args.minute) === item.expectMinute);
+        } else if (args.minute != null) {
+            rec.check('expectMinute', 0, args.minute, Number(args.minute) === 0);
+        }
+        const when = row.when ? new Date(row.when) : null;
+        const clock = when && !isNaN(when.getTime()) ?
+            { hour: when.getHours(), minute: when.getMinutes() } : null;
+        rec.check('resultClock', item.expectClock, clock,
+            !!clock && clock.hour === item.expectClock.hour && clock.minute === item.expectClock.minute, 'app');
+    }
     if (item.expectCalendarCalls === 0 || item.expectCalendarCalls === 1) {
         const read = row.calendarSubscribed;
         rec.check('expectCalendarCalls', item.expectCalendarCalls, read ? 1 : 0,
@@ -426,6 +470,7 @@ async function runCase(item, attempt) {
         windowKind: null,
         type: null,
         items: [],
+        when: null,
         reply: '',
         code: null,
         error: null,
@@ -522,6 +567,7 @@ async function runCase(item, attempt) {
                         const data = result.data || {};
                         row.type = data.type || args.type || null;
                         row.items = data.items || [];
+                        row.when = data.when || null;
                         row.reply = result.text ||
                             templates.forTool(row.tool, args, result, ctx).text;
                     }

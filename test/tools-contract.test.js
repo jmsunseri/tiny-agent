@@ -58,6 +58,38 @@ describe("tool contract", () => {
 		}
 	});
 
+	// The extracted datetime's minute is a low-confidence guess (it echoed the
+	// hour for "eleven am", landing reminders at 11:11). A tool with a
+	// datetime field must also declare the structured minute that overrides
+	// it, so the next clock-time tool cannot repeat the mistake.
+	it("pairs every datetime field with a structured minute field", () => {
+		for (const tool of all) {
+			const fields = tool.fields || {};
+			const hasDatetime = Object.keys(fields).some(name => fields[name].type === "datetime");
+			if (!hasDatetime) {
+				continue;
+			}
+			expect(fields.minute && fields.minute.type, tool.name).toBe("number");
+		}
+	});
+
+	// The extractor guesses the field the user did not name (a duration for a
+	// clock time, the current time for a duration), so a tool taking both
+	// forms must say which one the user gave via an explicit mode.
+	it("pairs a datetime with a seconds field only behind an explicit mode", () => {
+		for (const tool of all) {
+			const fields = tool.fields || {};
+			const names = Object.keys(fields);
+			const hasDatetime = names.some(name => fields[name].type === "datetime");
+			const hasSeconds = names.some(name => name.endsWith("_seconds"));
+			if (!hasDatetime || !hasSeconds) {
+				continue;
+			}
+			expect(fields.mode && fields.mode.type, tool.name).toBe("enum");
+			expect(fields.mode.enum, tool.name).toEqual(expect.arrayContaining(["duration", "clock"]));
+		}
+	});
+
 	it("keeps every field spec usable by the extractor", () => {
 		for (const tool of all) {
 			const fields = tool.fields || {};

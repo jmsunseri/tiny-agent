@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T00:26:19.311Z",
+  "generatedAt": "2026-12-19T02:14:27.808Z",
   "catalogUrl": "https://developers.cloudflare.com/ai/models/?capabilities=Zero+data+retention&providers=cloudflare-hosted",
   "models": [
     {
@@ -169,8 +169,8 @@
       "priceOut": 1.2,
       "priceCached": 0.006,
       "contextTokens": 1048576,
-      "inRegistry": false,
-      "registryPaid": null,
+      "inRegistry": true,
+      "registryPaid": true,
       "free": false
     },
     {
@@ -685,6 +685,7 @@
   ],
   "registry": [
     { "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "label": "DeepSeek V4.1 Flash", "paid": true },
+    { "id": "@cf/deepseek-ai/deepseek-v4.1-flash-1214", "label": "DeepSeek V4.1 Flash 1214", "paid": true },
     { "id": "@cf/thinkingmachines/inkling-2-small", "label": "Inkling 2 Small", "paid": true },
     { "id": "@cf/zai-org/glm-5.3", "label": "GLM-5.3", "paid": true },
     { "id": "@cf/google/gemma-4-26b-a4b-it", "label": "Gemma 4 26B", "paid": false },

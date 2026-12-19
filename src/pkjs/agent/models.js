@@ -105,6 +105,14 @@ var MODELS = [
         budget: { none: 700, low: 700, high: 2048 }
     }),
     defineModel({
+        id: '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
+        label: 'DeepSeek V4.1 Flash 1214',
+        paid: true,
+        // Same provider and reasoning controls as the 1017 snapshot.
+        reasoning: effortParam({ none: 'none', low: 'low', high: 'high' }),
+        budget: { none: 700, low: 700, high: 2048 }
+    }),
+    defineModel({
         id: '@cf/thinkingmachines/inkling-2-small',
         label: 'Inkling 2 Small',
         paid: true,

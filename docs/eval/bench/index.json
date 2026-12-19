@@ -543,8 +543,8 @@
         "priceOut": 1.2,
         "priceCached": 0.006,
         "contextTokens": 1048576,
-        "inRegistry": false,
-        "registryPaid": null,
+        "inRegistry": true,
+        "registryPaid": true,
         "free": false
       },
       "cells": 6,

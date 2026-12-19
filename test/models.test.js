@@ -5,6 +5,7 @@ import cloudflare from "../src/pkjs/agent/cloudflare.js";
 const GEMMA = "@cf/google/gemma-4-26b-a4b-it";
 const GLM = "@cf/zai-org/glm-5.3";
 const DEEPSEEK = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+const DEEPSEEK_1214 = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
 
 function body(modelId, effort) {
 	return cloudflare.buildBody(models.find(modelId), [], [], effort);
@@ -22,12 +23,13 @@ describe("model registry", () => {
 		expect(free.map(model => model.id)).toContain(models.FREE_DEFAULT);
 	});
 
-	it("marks three models as paid and three as free", () => {
+	it("marks four models as paid and three as free", () => {
 		const paid = models.MODELS.filter(model => model.paid);
 		const free = models.MODELS.filter(model => !model.paid);
-		expect(paid).toHaveLength(3);
+		expect(paid).toHaveLength(4);
 		expect(free).toHaveLength(3);
 		expect(models.find(models.PAID_DEFAULT).paid).toBe(true);
+		expect(models.find(DEEPSEEK_1214).paid).toBe(true);
 	});
 });
 
@@ -53,6 +55,7 @@ describe("reasoning strategies", () => {
 
 	it("passes 'none' through for models that support disabling reasoning", () => {
 		expect(models.find(DEEPSEEK).reasoning("none").reasoning_effort).toBe("none");
+		expect(models.find(DEEPSEEK_1214).reasoning("none").reasoning_effort).toBe("none");
 	});
 
 	it("treats an unknown effort as the default", () => {

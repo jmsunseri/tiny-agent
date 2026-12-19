@@ -325,11 +325,11 @@ describe("Clay config", () => {
 		expect(config.some(item => item.messageKey === "CLEAR_NOTES")).toBe(false);
 	});
 
-	it("offers all six models in Options and notes their data policy", () => {
+	it("offers all seven models in Options and notes their data policy", () => {
 		const config = clayConfig.buildConfig(settings, []);
 		const select = config.find(item => item.messageKey === "CF_MODEL");
 		expect(select.group).toBe("options");
-		expect(select.options).toHaveLength(6);
+		expect(select.options).toHaveLength(7);
 		expect(select.options.map(option => option.value)).toContain(models.FREE_DEFAULT);
 		expect(select.description).toContain("zero data retention");
 	});
@@ -360,7 +360,7 @@ describe("Clay config", () => {
 			expect(option.label).toBe(model.paid ? model.label + " (Paid Tier)" : model.label);
 		}
 		const labels = select.options.map(option => option.label);
-		expect(labels.filter(label => label.endsWith("(Paid Tier)"))).toHaveLength(3);
+		expect(labels.filter(label => label.endsWith("(Paid Tier)"))).toHaveLength(4);
 	});
 
 	it("does not render a reasoning control", () => {

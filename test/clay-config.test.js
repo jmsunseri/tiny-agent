@@ -15,7 +15,7 @@ const settings = {
 	themeAccent: "#FF0000",
 	themeUserText: "#0000AA",
 	themeAgentText: "#AA0000",
-	VERSION: "0.5.1",
+	VERSION: "0.5.2",
 };
 
 describe("Clay config", () => {

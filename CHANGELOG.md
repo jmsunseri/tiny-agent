@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 — 2026-12-19
 
 - **“Tomorrow at 9” now lands tomorrow.** The extracted datetime’s date is
   a guess for relative days too (“tomorrow” guessed a date nine days back,
@@ -44,6 +44,29 @@
   **Save** alongside pending deletions, are refused if they would empty the
   note or exceed the character caps, snapshot the previous version for voice
   undo, and forward a notes-app copy like a voice edit when that option is on.
+
+- **Opening hours are answered by the nearby place search.** Closing-time
+  questions went to web search, which returns prose and no place record, so a
+  follow-up such as "what's the address" had nothing to resolve against and
+  fell back to the last nearby result (a different restaurant). The Maps search
+  the location tool already fetches carries the hours in field 203: today's
+  status line and seven pre-formatted day rows. `opening_hours` runs the same
+  lookup as a list answer and returns only the closest match, printing the
+  status line followed by today's own range when the status line does not
+  already name it, so "what time does it open" no longer repeats the closing
+  time. Both strings are shown verbatim, never parsed, and the reply carries
+  the Google attribution.
+- **Address and opening-hours follow-ups resolve the place just shown.**
+  Questions such as "what's its address" or "what time does it close" name no
+  place, but the place fact now keeps the hours, distance and metres alongside
+  the name and street. The new `address` mode answers from that fact with no
+  second search; both modes fall back to the resolver's reference, then to
+  asking which place, and a query that repeats the name or search term still
+  answers from the fact instead of searching again.
+- **The DeepSeek V4.1 Flash 1214 snapshot is offered as a paid model.** The
+  model picker in Clay now lists `@cf/deepseek-ai/deepseek-v4.1-flash-1214`
+  beside the 1017 snapshot, with the same reasoning controls and completion
+  budgets. The 1017 snapshot remains the paid default.
 
 ## 0.5.1 — 2026-12-12
 

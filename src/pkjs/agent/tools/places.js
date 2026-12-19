@@ -696,9 +696,11 @@ function placesText(result) {
 }
 
 // The status line Maps shows today already reads as an answer ("Open · Closes
-// 10 PM", "Closed · Opens 11 AM"), so it is used as it arrives. A place with
-// no status line still has its day ranges; a place with neither is reported as
-// unknown rather than guessed.
+// 10 PM", "Closed · Opens 11 AM"), so it is used as it arrives. It names only
+// the next transition though: while a place is open it says when the place
+// closes and never when it opened, so the day's own ranges follow it unless
+// they repeat it. A place with no status line still has its day ranges; a
+// place with neither is reported as unknown rather than guessed.
 function hoursText(result) {
     var data = result.data || {};
     var place = data.place;
@@ -711,7 +713,8 @@ function hoursText(result) {
     var today = text.clean(hours.today);
     var where = text.clean(place.distance) ? ', ' + text.clean(place.distance) : '';
     if (status) {
-        return name + where + '. ' + status + '.';
+        var ranges = today && today !== status ? ' Today ' + today + '.' : '';
+        return name + where + '. ' + status + '.' + ranges;
     }
     if (today) {
         return name + where + '. Today ' + today + '.';

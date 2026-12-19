@@ -347,16 +347,21 @@ function runChecks(rec, item, row) {
             } else if (!row.place.hours) {
                 rec.check('expectHours', 'hours on the place', null, false, 'app');
             } else {
-                // The template prints the payload's own status line or today's
-                // ranges, so the reply must carry that exact string. Comparing
-                // against the data keeps this language-neutral and fails when
-                // the reply loses the hours the tool returned.
-                const shown = row.place.hours.status || row.place.hours.today;
-                if (!shown) {
-                    rec.check('expectHours', 'a non-empty hours block', shown || '', false, 'app');
+                // The template prints the payload's own status line and today's
+                // ranges, so the reply must carry both exact strings: the status
+                // line names only the next transition and loses the opening
+                // time while the place is open. Comparing against the data keeps
+                // this language-neutral and fails when the reply drops hours the
+                // tool returned.
+                const shown = [row.place.hours.status, row.place.hours.today]
+                    .filter(Boolean);
+                if (!shown.length) {
+                    rec.check('expectHours', 'a non-empty hours block', '', false, 'app');
                 } else {
-                    rec.check('expectHoursInReply', shown, row.reply,
-                        String(row.reply || '').includes(shown), 'output');
+                    for (const value of shown) {
+                        rec.check('expectHoursInReply', value, row.reply,
+                            String(row.reply || '').includes(value), 'output');
+                    }
                 }
             }
         }

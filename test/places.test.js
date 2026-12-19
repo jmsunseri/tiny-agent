@@ -373,7 +373,21 @@ describe("location request", () => {
 			{ query: "ramen", mode: "opening_hours" }, result, {});
 		expect(reply.text).toContain("Corner Ramen");
 		expect(reply.text).toContain("Open · Closes 2 AM");
+		expect(reply.text).toContain("Today 11 AM–2 AM");
 		expect(reply.attribution).toBe("courtesy Google Maps");
+	});
+
+	it("keeps today's range when the status line only names the closing time", async () => {
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("Corner Ramen", "某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區",
+				hoursBlock([["7 AM–9 PM", [[7], [21]]]], "Open · Closes 9 PM")),
+		]));
+		const result = await runTool({ query: "ramen", mode: "opening_hours" });
+		expect(result.ok).toBe(true);
+		const reply = templates.forTool(tools.get("location"),
+			{ query: "ramen", mode: "opening_hours" }, result, {});
+		expect(reply.text).toBe("Corner Ramen, 15 m. Open · Closes 9 PM. Today 7 AM–9 PM.");
 	});
 
 	it("falls back to today's ranges when Maps gives no status line", async () => {

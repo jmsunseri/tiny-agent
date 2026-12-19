@@ -261,6 +261,7 @@ footer { padding: 16px 0 36px; color: var(--muted); font-size: 12.5px; border-to
       if (!isCandidate(summary)) return false;
       if (rejected[summary.id] && !state.filters.rejected) return false;
       if (summary.catalog && summary.catalog.deprecated && !state.filters.deprecated) return false;
+      if (!summary.catalog && !state.filters.allCatalog) return false;
       if (state.filters.q && summary.id.toLowerCase().indexOf(state.filters.q) === -1) return false;
       return true;
     });

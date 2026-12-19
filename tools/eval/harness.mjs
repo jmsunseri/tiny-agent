@@ -16,7 +16,10 @@
  * would need worker processes per case, not Promise.all.
  */
 
+import { createRequire } from 'node:module';
 import { installFreeze } from './freeze.mjs';
+
+const require = createRequire(import.meta.url);
 
 export const argv = process.argv.slice(2);
 
@@ -48,7 +51,38 @@ export function run(fn) {
     return new Promise(resolve => fn((err, value) => resolve({ err, value })));
 }
 
+// Bench runs cover models the app does not register yet. resolve() would swap an
+// unknown id for the free default and silently score the wrong model, so the
+// candidate gets an eval-only descriptor pushed into the same registry the app
+// reads. reasoning_effort with the app's three levels is what the current paid
+// and free Workers AI chat models accept; a model that rejects it fails its
+// run instead of being reported as a score.
+export function registerModel(models, id, options = {}) {
+    if (!id) return null;
+    const existing = models.find(id);
+    if (existing) return existing;
+    const levels = { none: 'none', low: 'low', high: 'high' };
+    const descriptor = models.defineModel({
+        id: id,
+        label: id,
+        paid: !!options.paid,
+        reasoning: effort => ({ reasoning_effort: levels[effort] || levels.low }),
+        budget: { none: 700, low: 700, high: 2048 },
+    });
+    models.MODELS.push(descriptor);
+    return descriptor;
+}
+
 export function clayFromCreds(creds, extra = {}) {
+    const modelId = extra.CF_MODEL || creds.model;
+    try {
+        registerModel(require('../../src/pkjs/agent/models.js'), modelId, {
+            paid: extra.CF_PAID_PLAN != null ? !!extra.CF_PAID_PLAN : !!creds.paid,
+        });
+    } catch (error) {
+        // A missing registry module is a real runner failure; let it surface.
+        throw error;
+    }
     return Object.assign({
         CF_ACCOUNT_ID: creds.cloudflareAccountId,
         CF_API_TOKEN: creds.cloudflareToken,

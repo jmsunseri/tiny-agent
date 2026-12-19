@@ -89,5 +89,24 @@ export function loadCredentials(explicitPath) {
     creds.effort = creds.effort || 'low';
     creds.repeats = Number(creds.repeats) > 0 ? Number(creds.repeats) : 1;
     creds.paid = !!creds.paid;
+    // A paid model needs the paid plan switch on or the app falls back to the
+    // free default. Bench runs name the model through the environment, so the
+    // catalog snapshot is the only place the tier is known for an unregistered
+    // candidate.
+    if (process.env.TINY_AGENT_EVAL_MODEL && !creds.paid) {
+        const catalogFile = path.join(REPO_ROOT, 'docs', 'eval', 'catalog.json');
+        if (fs.existsSync(catalogFile)) {
+            try {
+                const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
+                const row = (catalog.models || catalog.rows || []).find(model => model.id === creds.model);
+                if (row && row.free === false) {
+                    creds.paid = true;
+                }
+            } catch (error) {
+                // A damaged catalog snapshot leaves the tier unknown; the request
+                // reports the model failure instead of scoring silently.
+            }
+        }
+    }
     return { creds, source };
 }

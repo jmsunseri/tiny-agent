@@ -25,7 +25,7 @@
 import { createRequire } from 'node:module';
 import { CLEAN, EDIT, ROUTER } from './notes-cases.mjs';
 import { loadCredentials, die } from './config.mjs';
-import { argValue, clayFromCreds, installEvalRuntime, makeSelected, run } from './harness.mjs';
+import { argValue, clayFromCreds, installEvalRuntime, makeSelected, registerModel, run } from './harness.mjs';
 import {
     beginCase, callWithRetry, errorCause, errorInfo, finishEval, secretsFrom,
     CLAIRIC_MODEL, CLEF_MODEL,
@@ -64,11 +64,12 @@ if (['none', 'low', 'high'].indexOf(EFFORT) === -1) {
 const { creds } = loadCredentials(argValue('config', null));
 const models = require('../../src/pkjs/agent/models.js');
 const requested = argValue('model', null);
-// Bench runs cover models the app does not register, so an unknown id gets a
-// minimal descriptor. models.defaultFor() never existed; resolve() would have
-// silently swapped in the free default and scored the wrong model.
+// Bench runs cover models the app does not register, so an unknown id gets an
+// eval-only descriptor in the registry cloudflare.chat resolves against.
+// Otherwise resolve() would silently swap in the free default and score the
+// wrong model.
 const wanted = requested || creds.model || models.FREE_DEFAULT;
-const model = models.find(wanted) || { id: wanted, paid: false };
+const model = registerModel(models, wanted, { paid: !!creds.paid });
 // A paid model needs the paid plan switch on in settings or the app would
 // silently fall back to the free model. Let the API reject it instead.
 const paid = !!(creds.paid || model.paid);

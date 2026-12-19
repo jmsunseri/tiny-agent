@@ -473,6 +473,62 @@ describe("location request", () => {
 		expect(getText).not.toHaveBeenCalled();
 	});
 
+	it("answers an opening-hours follow-up from the place just shown without searching again", async () => {
+		const getText = vi.fn();
+		http.getText = getText;
+		history.setPlaceFact({
+			name: "Ramen Chikumo Xinyi Branch",
+			street: "No. 16號, Section 5, Xinyi Rd",
+			address: "No. 16號, Section 5, Xinyi Rd, Xinyi District, Taipei City",
+			distance: "242 m",
+			meters: 242,
+			hours: { today: "11 AM–2 AM", status: "Open · Closes 2 AM" },
+			lat: 25.0335,
+			lng: 121.571,
+			query: "ramen",
+		});
+		const result = await runTool({ mode: "opening_hours" }, {});
+		expect(result.ok).toBe(true);
+		expect(result.data.mode).toBe("hours");
+		expect(result.data.place.name).toBe("Ramen Chikumo Xinyi Branch");
+		expect(result.data.place.hours).toEqual({ today: "11 AM–2 AM", status: "Open · Closes 2 AM" });
+		const reply = templates.forTool(tools.get("location"), { mode: "opening_hours" }, result, {});
+		expect(reply.text).toBe("Ramen Chikumo Xinyi Branch, 242 m. Open · Closes 2 AM. Today 11 AM–2 AM.");
+		expect(reply.attribution).toBe("courtesy Google Maps");
+		expect(getText).not.toHaveBeenCalled();
+	});
+
+	it("reuses the place fact when an opening-hours follow-up repeats the search term", async () => {
+		const getText = vi.fn();
+		http.getText = getText;
+		history.setPlaceFact({
+			name: "Ramen Chikumo Xinyi Branch",
+			address: "No. 16號, Section 5, Xinyi Rd",
+			hours: { today: "11 AM–2 AM", status: "Open · Closes 2 AM" },
+			query: "ramen",
+		});
+		const result = await runTool({ query: "ramen", mode: "opening_hours" }, {});
+		expect(result.ok).toBe(true);
+		expect(result.data.place.name).toBe("Ramen Chikumo Xinyi Branch");
+		expect(getText).not.toHaveBeenCalled();
+	});
+
+	it("looks up a resolved reference for opening hours when no place was shown", async () => {
+		history.clearPlaceFact();
+		location.request = callback => callback(null, HERE);
+		stubResponse(placesBody([
+			businessItem("Corner Ramen", "某路2號", 25.0479, 121.5171, "臺北市中正區", "臺北市中正區",
+				hoursBlock([["11 AM–2 AM", [[11], [2]]]], "Open · Closes 2 AM")),
+		]));
+		const result = await runTool({ mode: "opening_hours" }, {
+			resolvedFacts: { reference: "Corner Ramen" },
+		});
+		expect(result.ok).toBe(true);
+		expect(result.data.place.name).toBe("Corner Ramen");
+		const reply = templates.forTool(tools.get("location"), { mode: "opening_hours" }, result, {});
+		expect(reply.text).toBe("Corner Ramen, 15 m. Open · Closes 2 AM. Today 11 AM–2 AM.");
+	});
+
 	it("asks which place when the address request names nothing and nothing was shown", async () => {
 		history.clearPlaceFact();
 		const result = await runTool({ mode: "address" }, {});

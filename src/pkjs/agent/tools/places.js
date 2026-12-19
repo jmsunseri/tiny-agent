@@ -421,6 +421,9 @@ function rememberPlace(ctx, query, places) {
         name: place.name,
         address: place.address,
         street: place.street,
+        distance: place.distance || '',
+        meters: typeof place.meters === 'number' ? place.meters : null,
+        hours: place.hours || null,
         lat: place.lat,
         lng: place.lng,
         query: query,
@@ -541,19 +544,15 @@ function nearbyBuild(query, origin, places) {
 // Google still matches a business named in another city, so the distance is
 // dropped when it falls outside the search box: "2097.7 km" is noise on a
 // watch, and the name the user gave is the identification that matters.
-function hoursBuild(query, origin, places) {
-    var place = places && places[0];
-    if (!place) {
-        return { ok: false, error: 'I couldn\'t find ' + query + ' near you.' };
-    }
+function hoursResult(place, query, origin) {
     var near = typeof place.meters === 'number' && place.meters <= SPAN_METERS;
     return {
         ok: true,
         text: null,
         data: {
             mode: 'hours',
-            query: query,
-            location: origin.label || 'your location',
+            query: query || text.clean(place.query) || text.clean(place.name),
+            location: (origin && origin.label) || 'your location',
             attribution: ATTRIBUTION,
             place: {
                 name: place.name,
@@ -565,6 +564,40 @@ function hoursBuild(query, origin, places) {
             }
         }
     };
+}
+
+function hoursBuild(query, origin, places) {
+    var place = places && places[0];
+    if (!place) {
+        return { ok: false, error: 'I couldn\'t find ' + query + ' near you.' };
+    }
+    return hoursResult(place, query, origin);
+}
+
+// A follow-up such as "what time does it close" names no place: it points at
+// the one just shown, which is what the place fact from the previous turn
+// holds. Answering from the fact needs no second search and cannot drift to a
+// different branch. A resolved reference or an explicit query covers a place
+// the fact does not describe.
+function hoursLookup(args, ctx, callback) {
+    var query = searchTerm(args);
+    var fact = history.getPlaceFact();
+    var known = fact && fact.hours && text.clean(fact.name);
+    if (known && (!query || text.clean(fact.name) === query || text.clean(fact.query) === query)) {
+        callback(hoursResult(fact));
+        return;
+    }
+    if (!query && fact && text.clean(fact.name)) {
+        query = text.clean(fact.name);
+    }
+    if (!query) {
+        query = searchTerm({ query: ctx && ctx.resolvedFacts && ctx.resolvedFacts.reference });
+    }
+    if (!query) {
+        callback({ ok: false, error: 'Which place should I check?' });
+        return;
+    }
+    lookup(query, ctx, hoursBuild, callback);
 }
 
 // "What's its address?" names no place: it points at the one just shown, which
@@ -653,11 +686,7 @@ function run(args, ctx, callback) {
     }
     var query = searchTerm(args);
     if (mode === 'opening_hours') {
-        if (!query) {
-            callback({ ok: false, error: 'Which place should I check?' });
-            return;
-        }
-        lookup(query, ctx, hoursBuild, callback);
+        hoursLookup(args, ctx, callback);
         return;
     }
     if (mode === 'address') {
@@ -774,12 +803,12 @@ exports.location = {
         query: {
             type: 'text',
             acceptGrounded: true,
-            instructions: 'The business, brand, or service type to search for, as a short term: "coffee", "pharmacy", "ramen", or "Starbucks". A business or brand name is allowed, and opening-hours questions put the business name here. Do not put a city, neighbourhood, landmark, or street address here. Leave empty when the user gives no type, as in a bare "what is near me", or when they are asking where they are.'
+            instructions: 'The business, brand, or service type to search for, as a short term: "coffee", "pharmacy", "ramen", or "Starbucks". A business or brand name is allowed, and opening-hours questions put the business name here. Do not put a city, neighbourhood, landmark, or street address here. Leave empty when the user gives no type, as in a bare "what is near me", when they are asking where they are, or when they are asking about the place just shown, such as "what time does it close" or "what\'s its address".'
         },
         mode: {
             type: 'enum',
             enum: ['current', 'nearby', 'named_place', 'opening_hours', 'address', 'directions'],
-            instructions: 'Classify the request. Use current when the user asks where they are, their current city, neighbourhood, or address, or their current location. Use nearby for a business or service around where the user is now. Use named_place if the user names a city, neighbourhood, landmark, or street address to search around. Use opening_hours if the user asks whether a place is open or when it opens or closes. Use address if the user asks for the street address of the place just shown, such as "what is its address" or "where is that". Use directions if the user asks how to get somewhere or for navigation.'
+            instructions: 'Classify the request. Use current when the user asks where they are, their current city, neighbourhood, or address, or their current location. Use nearby for a business or service around where they are now. Use named_place if the user names a city, neighbourhood, landmark, or street address to search around. Use opening_hours if the user asks whether a place is open or when it opens or closes, including about the place just shown. Use address if the user asks for the street address of the place just shown, such as "what is its address" or "where is that". Use directions if the user asks how to get somewhere or for navigation.'
         }
     },
     required: [],

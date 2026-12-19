@@ -1,0 +1,174 @@
+{
+  "eval": "multi",
+  "command": "npm run eval -- multi",
+  "startedAt": "2026-12-19T00:30:01.998Z",
+  "finishedAt": "2026-12-19T00:30:02.730Z",
+  "commit": "826ee8a",
+  "dirty": false,
+  "changedFiles": [],
+  "models": {
+    "chat": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+    "clef": "@cf/cloudflare/clef-2",
+    "clairic": "@cf/cloudflare/clairic"
+  },
+  "mode": "bench",
+  "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+  "judge": null,
+  "fixture": { "hash": "e3b0c44298fc", "createdAt": "2026-12-13T12:08:53.721Z" },
+  "cases": [
+    {
+      "id": "multi-timer-weather",
+      "title": "“Set a timer for 10 minutes and tell me the weather in Paris.” → multi: set_timer + weather",
+      "prompt": "Set a timer for 10 minutes and tell me the weather in Paris.",
+      "reply": "Hmm, one at a time.",
+      "hash": "c938d9e8",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 374,
+      "checks": [],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:30 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Set a timer for 10 minutes and tell me the weather in Paris.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "multi",
+                "probabilities": {
+                  "time": 0.0005,
+                  "set_timer": 0.0036,
+                  "set_alarm": 0.0004,
+                  "get_timers": 0.0005,
+                  "get_alarms": 0.0005,
+                  "cancel_timer": 0.0005,
+                  "cancel_alarm": 0.0005,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0005,
+                  "set_reminder": 0.0005,
+                  "get_agenda": 0.0006,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.0004,
+                  "update_note": 0.0005,
+                  "get_notes": 0.0005,
+                  "delete_note": 0.0005,
+                  "undo_note_change": 0.0004,
+                  "weather": 0.0077,
+                  "websearch": 0.0006,
+                  "location": 0.0006,
+                  "chat": 0.0012,
+                  "multi": 0.9788
+                },
+                "confidence": 0.9561
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.01 },
+              "uses_prior": { "type": "noul", "noul": 0.0042 },
+              "needs_resolution": { "type": "noul", "noul": 0.0103 },
+              "needs_context": { "type": "noul", "noul": 0.0056 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0361, "value": 0.4848, "news": 0.0659, "other": 0.4132 },
+                "confidence": 0.2152
+              },
+              "polar": { "type": "noul", "noul": 0.0067 }
+            }
+          },
+          "ms": 370,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "Hmm, one at a time.", "attribution": "" },
+          "ms": 374
+        }
+      ]
+    },
+    {
+      "id": "multi-note-timer",
+      "title": "“Add milk to my grocery list and set a timer for 10 minutes.” → multi: update_note + set_timer",
+      "prompt": "Add milk to my grocery list and set a timer for 10 minutes.",
+      "reply": "Let's do one thing first.",
+      "hash": "8a8c5681",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 355,
+      "checks": [],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:30 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: Add milk to my grocery list and set a timer for 10 minutes.",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "multi",
+                "probabilities": {
+                  "time": 0.0004,
+                  "set_timer": 0.002,
+                  "set_alarm": 0.0003,
+                  "get_timers": 0.0004,
+                  "get_alarms": 0.0004,
+                  "cancel_timer": 0.0004,
+                  "cancel_alarm": 0.0004,
+                  "find_phone": 0.0004,
+                  "send_message": 0.0004,
+                  "set_reminder": 0.0004,
+                  "get_agenda": 0.0004,
+                  "delete_reminder": 0.0003,
+                  "save_note": 0.007,
+                  "update_note": 0.4633,
+                  "get_notes": 0.0007,
+                  "delete_note": 0.0004,
+                  "undo_note_change": 0.0003,
+                  "weather": 0.0005,
+                  "websearch": 0.0004,
+                  "location": 0.0004,
+                  "chat": 0.0007,
+                  "multi": 0.5201
+                },
+                "confidence": 0.4607
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.005 },
+              "uses_prior": { "type": "noul", "noul": 0.0065 },
+              "needs_resolution": { "type": "noul", "noul": 0.0367 },
+              "needs_context": { "type": "noul", "noul": 0.0114 },
+              "target": {
+                "type": "choice",
+                "choice": "other",
+                "probabilities": { "time": 0.0457, "value": 0.0494, "news": 0.012, "other": 0.8929 },
+                "confidence": 0.7358
+              },
+              "polar": { "type": "noul", "noul": 0.0037 }
+            }
+          },
+          "ms": 354,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "Let's do one thing first.", "attribution": "" },
+          "ms": 355
+        }
+      ]
+    }
+  ]
+}

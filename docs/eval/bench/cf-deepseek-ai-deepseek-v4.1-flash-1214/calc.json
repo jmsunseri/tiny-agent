@@ -1,0 +1,2243 @@
+{
+  "eval": "calc",
+  "command": "npm run eval -- calc",
+  "startedAt": "2026-12-19T00:27:56.470Z",
+  "finishedAt": "2026-12-19T00:28:14.621Z",
+  "commit": "826ee8a",
+  "dirty": false,
+  "changedFiles": [],
+  "models": {
+    "chat": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+    "clef": "@cf/cloudflare/clef-2",
+    "clairic": "@cf/cloudflare/clairic"
+  },
+  "mode": "bench",
+  "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+  "judge": null,
+  "fixture": null,
+  "cases": [
+    {
+      "id": "calc-multiply",
+      "title": "“What is 4 times 2?”",
+      "prompt": "What is 4 times 2?",
+      "reply": "4 * 2 = 8",
+      "hash": "15bb0372",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1459,
+      "checks": [
+        { "check": "replyContains", "expected": "8", "actual": "4 * 2 = 8", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:27 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 4 times 2?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.002,
+                  "set_timer": 0.0021,
+                  "set_alarm": 0.002,
+                  "get_timers": 0.002,
+                  "get_alarms": 0.002,
+                  "cancel_timer": 0.0021,
+                  "cancel_alarm": 0.002,
+                  "find_phone": 0.0023,
+                  "send_message": 0.0024,
+                  "set_reminder": 0.0018,
+                  "get_agenda": 0.0022,
+                  "delete_reminder": 0.0017,
+                  "save_note": 0.0021,
+                  "update_note": 0.0023,
+                  "get_notes": 0.0022,
+                  "delete_note": 0.0025,
+                  "undo_note_change": 0.0019,
+                  "weather": 0.0022,
+                  "websearch": 0.0151,
+                  "location": 0.002,
+                  "chat": 0.9429,
+                  "multi": 0.0022
+                },
+                "confidence": 0.8841
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.003 },
+              "uses_prior": { "type": "noul", "noul": 0.0021 },
+              "needs_resolution": { "type": "noul", "noul": 0.0044 },
+              "needs_context": { "type": "noul", "noul": 0.004 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0002, "value": 0.9755, "news": 0.0003, "other": 0.024 },
+                "confidence": 0.9362
+              },
+              "polar": { "type": "noul", "noul": 0.0034 }
+            }
+          },
+          "ms": 558,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:27:57+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 4 times 2?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "4 * 2" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5139,
+              "completion_tokens": 52,
+              "total_tokens": 5191,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 140.69564819335938
+            }
+          },
+          "ms": 885,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "4 * 2" }
+          },
+          "out": {
+            "ok": true,
+            "text": "4 * 2 = 8",
+            "data": {
+              "expression": "4 * 2",
+              "result": 8,
+              "unit": null,
+              "formatted": "8",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 4
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "4 * 2 = 8", "attribution": "" },
+          "ms": 1458
+        }
+      ]
+    },
+    {
+      "id": "calc-add",
+      "title": "“What is 7 plus 5?”",
+      "prompt": "What is 7 plus 5?",
+      "reply": "12",
+      "hash": "9a93ccc8",
+      "verdict": "fail",
+      "cause": "routing",
+      "ms": 956,
+      "checks": [
+        { "check": "replyContains", "expected": "12", "actual": "12", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": [],
+          "ok": false,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:27 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 7 plus 5?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0024,
+                  "set_timer": 0.0025,
+                  "set_alarm": 0.0024,
+                  "get_timers": 0.0024,
+                  "get_alarms": 0.0023,
+                  "cancel_timer": 0.0024,
+                  "cancel_alarm": 0.0023,
+                  "find_phone": 0.0028,
+                  "send_message": 0.003,
+                  "set_reminder": 0.0023,
+                  "get_agenda": 0.0027,
+                  "delete_reminder": 0.002,
+                  "save_note": 0.0026,
+                  "update_note": 0.003,
+                  "get_notes": 0.0027,
+                  "delete_note": 0.0033,
+                  "undo_note_change": 0.0023,
+                  "weather": 0.0029,
+                  "websearch": 0.0222,
+                  "location": 0.0027,
+                  "chat": 0.9264,
+                  "multi": 0.0024
+                },
+                "confidence": 0.8522
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0034 },
+              "uses_prior": { "type": "noul", "noul": 0.0021 },
+              "needs_resolution": { "type": "noul", "noul": 0.0045 },
+              "needs_context": { "type": "noul", "noul": 0.0036 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0002, "value": 0.9827, "news": 0.0002, "other": 0.0169 },
+                "confidence": 0.9545
+              },
+              "polar": { "type": "noul", "noul": 0.0032 }
+            }
+          },
+          "ms": 205,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:27:58+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 7 plus 5?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "12",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 5139,
+              "completion_tokens": 6,
+              "total_tokens": 5145,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 135.67745971679688
+            }
+          },
+          "ms": 749,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "12", "attribution": "" },
+          "ms": 956
+        }
+      ]
+    },
+    {
+      "id": "calc-subtract",
+      "title": "“What is 20 minus 13?”",
+      "prompt": "What is 20 minus 13?",
+      "reply": "20 - 13 = 7",
+      "hash": "3e3eb801",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1249,
+      "checks": [
+        { "check": "replyContains", "expected": "7", "actual": "20 - 13 = 7", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:27 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 20 minus 13?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0025,
+                  "set_timer": 0.0025,
+                  "set_alarm": 0.0025,
+                  "get_timers": 0.0023,
+                  "get_alarms": 0.0024,
+                  "cancel_timer": 0.0026,
+                  "cancel_alarm": 0.0026,
+                  "find_phone": 0.0031,
+                  "send_message": 0.0033,
+                  "set_reminder": 0.0022,
+                  "get_agenda": 0.0029,
+                  "delete_reminder": 0.0022,
+                  "save_note": 0.0029,
+                  "update_note": 0.0028,
+                  "get_notes": 0.003,
+                  "delete_note": 0.0031,
+                  "undo_note_change": 0.0025,
+                  "weather": 0.0031,
+                  "websearch": 0.0083,
+                  "location": 0.0028,
+                  "chat": 0.938,
+                  "multi": 0.0024
+                },
+                "confidence": 0.8745
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0033 },
+              "uses_prior": { "type": "noul", "noul": 0.002 },
+              "needs_resolution": { "type": "noul", "noul": 0.0036 },
+              "needs_context": { "type": "noul", "noul": 0.0035 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0002, "value": 0.9848, "news": 0.0002, "other": 0.0148 },
+                "confidence": 0.96
+              },
+              "polar": { "type": "noul", "noul": 0.0036 }
+            }
+          },
+          "ms": 402,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:27:59+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 20 minus 13?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "20 - 13" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5139,
+              "completion_tokens": 41,
+              "total_tokens": 5180,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 139.4956512451172
+            }
+          },
+          "ms": 843,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "20 - 13" }
+          },
+          "out": {
+            "ok": true,
+            "text": "20 - 13 = 7",
+            "data": {
+              "expression": "20 - 13",
+              "result": 7,
+              "unit": null,
+              "formatted": "7",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "20 - 13 = 7", "attribution": "" },
+          "ms": 1249
+        }
+      ]
+    },
+    {
+      "id": "calc-divide",
+      "title": "“What is 144 divided by 12?”",
+      "prompt": "What is 144 divided by 12?",
+      "reply": "144 / 12 = 12",
+      "hash": "43af7f5b",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1032,
+      "checks": [
+        { "check": "replyContains", "expected": "12", "actual": "144 / 12 = 12", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 144 divided by 12?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0023,
+                  "set_timer": 0.0023,
+                  "set_alarm": 0.0023,
+                  "get_timers": 0.0022,
+                  "get_alarms": 0.0022,
+                  "cancel_timer": 0.0024,
+                  "cancel_alarm": 0.0024,
+                  "find_phone": 0.0028,
+                  "send_message": 0.0029,
+                  "set_reminder": 0.0021,
+                  "get_agenda": 0.0025,
+                  "delete_reminder": 0.0021,
+                  "save_note": 0.0026,
+                  "update_note": 0.0029,
+                  "get_notes": 0.0026,
+                  "delete_note": 0.0033,
+                  "undo_note_change": 0.0023,
+                  "weather": 0.0026,
+                  "websearch": 0.0176,
+                  "location": 0.0024,
+                  "chat": 0.9329,
+                  "multi": 0.0023
+                },
+                "confidence": 0.8645
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0038 },
+              "uses_prior": { "type": "noul", "noul": 0.0025 },
+              "needs_resolution": { "type": "noul", "noul": 0.0041 },
+              "needs_context": { "type": "noul", "noul": 0.0036 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0003, "value": 0.9849, "news": 0.0003, "other": 0.0145 },
+                "confidence": 0.9603
+              },
+              "polar": { "type": "noul", "noul": 0.0035 }
+            }
+          },
+          "ms": 193,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:00+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 144 divided by 12?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "144 / 12" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5140,
+              "completion_tokens": 41,
+              "total_tokens": 5181,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 139.52291870117188
+            }
+          },
+          "ms": 835,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "144 / 12" }
+          },
+          "out": {
+            "ok": true,
+            "text": "144 / 12 = 12",
+            "data": {
+              "expression": "144 / 12",
+              "result": 12,
+              "unit": null,
+              "formatted": "12",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "144 / 12 = 12", "attribution": "" },
+          "ms": 1032
+        }
+      ]
+    },
+    {
+      "id": "calc-units",
+      "title": "“What is 5 km plus 3000 m?”",
+      "prompt": "What is 5 km plus 3000 m?",
+      "reply": "5 km plus 3000 m is 8 km.",
+      "hash": "19a066c0",
+      "verdict": "fail",
+      "cause": "routing",
+      "ms": 1059,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "8",
+          "actual": "5 km plus 3000 m is 8 km.",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": [],
+          "ok": false,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 5 km plus 3000 m?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0013,
+                  "set_timer": 0.0016,
+                  "set_alarm": 0.0015,
+                  "get_timers": 0.0014,
+                  "get_alarms": 0.0013,
+                  "cancel_timer": 0.0018,
+                  "cancel_alarm": 0.0014,
+                  "find_phone": 0.0022,
+                  "send_message": 0.0029,
+                  "set_reminder": 0.0012,
+                  "get_agenda": 0.0019,
+                  "delete_reminder": 0.0012,
+                  "save_note": 0.0022,
+                  "update_note": 0.0023,
+                  "get_notes": 0.0018,
+                  "delete_note": 0.0032,
+                  "undo_note_change": 0.0015,
+                  "weather": 0.0017,
+                  "websearch": 0.0222,
+                  "location": 0.0017,
+                  "chat": 0.9422,
+                  "multi": 0.0015
+                },
+                "confidence": 0.883
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0049 },
+              "uses_prior": { "type": "noul", "noul": 0.0029 },
+              "needs_resolution": { "type": "noul", "noul": 0.0054 },
+              "needs_context": { "type": "noul", "noul": 0.0042 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0003, "value": 0.9558, "news": 0.0003, "other": 0.0436 },
+                "confidence": 0.8874
+              },
+              "polar": { "type": "noul", "noul": 0.0046 }
+            }
+          },
+          "ms": 201,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:01+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 5 km plus 3000 m?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "5 km plus 3000 m is 8 km.",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 5142,
+              "completion_tokens": 34,
+              "total_tokens": 5176,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 138.81382751464844
+            }
+          },
+          "ms": 856,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "5 km plus 3000 m is 8 km.", "attribution": "" },
+          "ms": 1059
+        }
+      ]
+    },
+    {
+      "id": "calc-large-product",
+      "title": "“What is 137 times 29?”",
+      "prompt": "What is 137 times 29?",
+      "reply": "137 * 29 = 3973",
+      "hash": "3639defd",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1199,
+      "checks": [
+        { "check": "replyContains", "expected": "3973", "actual": "137 * 29 = 3973", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: What is 137 times 29?",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0024,
+                  "set_timer": 0.0027,
+                  "set_alarm": 0.0025,
+                  "get_timers": 0.0023,
+                  "get_alarms": 0.0022,
+                  "cancel_timer": 0.003,
+                  "cancel_alarm": 0.0023,
+                  "find_phone": 0.0032,
+                  "send_message": 0.0034,
+                  "set_reminder": 0.0021,
+                  "get_agenda": 0.0031,
+                  "delete_reminder": 0.0023,
+                  "save_note": 0.003,
+                  "update_note": 0.0034,
+                  "get_notes": 0.0033,
+                  "delete_note": 0.0046,
+                  "undo_note_change": 0.0024,
+                  "weather": 0.003,
+                  "websearch": 0.0689,
+                  "location": 0.0028,
+                  "chat": 0.8745,
+                  "multi": 0.0026
+                },
+                "confidence": 0.7587
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0041 },
+              "uses_prior": { "type": "noul", "noul": 0.0033 },
+              "needs_resolution": { "type": "noul", "noul": 0.0055 },
+              "needs_context": { "type": "noul", "noul": 0.0056 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9768, "news": 0.0004, "other": 0.0224 },
+                "confidence": 0.9395
+              },
+              "polar": { "type": "noul", "noul": 0.0042 }
+            }
+          },
+          "ms": 391,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:02+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "What is 137 times 29?" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "137 * 29" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5139,
+              "completion_tokens": 41,
+              "total_tokens": 5180,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 139.4956512451172
+            }
+          },
+          "ms": 807,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "137 * 29" }
+          },
+          "out": {
+            "ok": true,
+            "text": "137 * 29 = 3973",
+            "data": {
+              "expression": "137 * 29",
+              "result": 3973,
+              "unit": null,
+              "formatted": "3973",
+              "fromUnit": null,
+              "fromValue": null,
+              "conversion": false
+            }
+          },
+          "ms": 0
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "137 * 29 = 3973", "attribution": "" },
+          "ms": 1199
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-spoken-decimal",
+      "title": "“how many meters is one point seven miles”",
+      "prompt": "how many meters is one point seven miles",
+      "reply": "1.7 mi = 2,735.9 m",
+      "hash": "2b1f9cc5",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3882,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "2,735.9",
+          "actual": "1.7 mi = 2,735.9 m",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["websearch", "calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many meters is one point seven miles",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0036,
+                  "set_timer": 0.0038,
+                  "set_alarm": 0.0037,
+                  "get_timers": 0.0036,
+                  "get_alarms": 0.0039,
+                  "cancel_timer": 0.0045,
+                  "cancel_alarm": 0.0037,
+                  "find_phone": 0.005,
+                  "send_message": 0.0052,
+                  "set_reminder": 0.0032,
+                  "get_agenda": 0.005,
+                  "delete_reminder": 0.0037,
+                  "save_note": 0.0046,
+                  "update_note": 0.0049,
+                  "get_notes": 0.0045,
+                  "delete_note": 0.0062,
+                  "undo_note_change": 0.0036,
+                  "weather": 0.0042,
+                  "websearch": 0.7449,
+                  "location": 0.0038,
+                  "chat": 0.1704,
+                  "multi": 0.004
+                },
+                "confidence": 0.5646
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0067 },
+              "uses_prior": { "type": "noul", "noul": 0.0044 },
+              "needs_resolution": { "type": "noul", "noul": 0.0066 },
+              "needs_context": { "type": "noul", "noul": 0.0071 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0005, "value": 0.9852, "news": 0.0004, "other": 0.0139 },
+                "confidence": 0.9611
+              },
+              "polar": { "type": "noul", "noul": 0.006 }
+            }
+          },
+          "ms": 243,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-19T08:28:03+08:00\nPreferred units: not specified\nThe phone could not provide a position: Location isn't available on this phone.\n\nUser: how many meters is one point seven miles",
+            "fields": ["query", "subject", "property", "against"]
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "how many meters is one point seven miles",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 11,
+                "raw": "\"how many meters is one point seven miles\"",
+                "span": [164, 204],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.0003788454552001209,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.8431753971098394,
+                "log_probability": -0.17058027962139022,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "one point seven miles",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 7,
+                "raw": "\"one point seven miles\"",
+                "span": [183, 204],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.06736487108071873,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.3711027258177204,
+                "log_probability": -0.9912763657048345,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "meters",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 5,
+                "raw": "\"meters\"",
+                "span": [173, 179],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.029123508366775182,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.40261411840056793,
+                "log_probability": -0.9097766983322799,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9902506107604753,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9902506107604753,
+                "log_probability": -0.009797225706279278,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 248
+              }
+            }
+          },
+          "ms": 1049,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "how many meters is one point seven miles", "subject": "one point seven miles", "property": "meters" }
+          },
+          "out": {
+            "ok": true,
+            "source": "wikipedia",
+            "text": "Wikipedia: List of mountain peaks of the Caribbean. This article comprises three sortable tables of major mountain peaks of the islands of the Caribbean Sea. The summit of a mountain or hill may be measured in three principal ways: The topographic elevation of a summit measures the height of the summit above a geodetic sea level. The first table below ranks the 20 highest major summits of the Caribbean by elevation. The topographic prominence of a summit is a measure of how high the summit rises above its surroundings. The second table below ranks the 20 most prominent summits of the Caribbean. The topographic isolation (or radius of dominan...",
+            "data": {
+              "query": "one point seven miles meters",
+              "source": "wikipedia",
+              "results": [
+                {
+                  "title": "List of mountain peaks of the Caribbean",
+                  "description": "This article comprises three sortable tables of major mountain peaks of the islands of the Caribbean Sea. The summit of a mountain or hill may be measured in three principal ways: The topographic elevation of a summit measures the height of the summit above a geodetic sea level. The first table below ranks the 20 highest major summits of the Caribbean by elevation. The topographic prominence of a summit is a measure of how high the summit rises above its surroundings. The second table below ranks the 20 most prominent summits of the Caribbean. The topographic isolation (or radius of dominance) of a summit measures how far the summit lies from its nearest point of equal elevation. The third table below ranks the 20 most isolated major summits of the Caribbean. == Highest major summits == Of the 20 highest major summits of the Caribbean, only Pico Duarte exceeds 3000 meters (9843 feet) elevation, six peaks exceed 2000 meters (6562 feet), and 15 peaks exceed 1000 meters (3281 feet) elevation. Of these 20 peaks, three are located in the Dominican Republic, three in Cuba, two in Haiti, two in Saint Kitts and Nevis, one each in Jamaica, Guadeloupe, Dominica, Martinique, Puerto Rico, Saint Vincent and the Grenadines, Saint Lucia, Trinidad and Tobago, Montserrat, and Venezuela. == Most prominent summits == Of the 20 most prominent summits of the Caribbean, only Pico Duarte exceeds 3000 meters (9843 feet) of topographic prominence. Four peaks exceed 2000 meters (6562 feet), seven peaks are ultra-prominent summits with at least 1500 meters (4921 feet), and 13 peaks exceed 1000 meters (3281 feet) of topographic prominence. Of these 20 peaks, three are located in the Dominican Republic, two in Haiti, two in Saint Kitts and Nevis, and one each in Jamaica, Cuba, Guadeloupe, Dominica, Martinique, Puerto Rico, Saint Lucia, Trinidad and Tobago, Montserrat, Venezuela, Saba, and Grenada. == Most isolated major summits == Of the 20 most isolated major summits of the Caribbean, Pico Duarte and La Grande Soufrière exceed 500 kilometers (310.7 miles) of topographic isolation, seven peaks exceed 200 kilometers (124.3 miles), and 14 peaks exceed 100 kilometers (62.14 miles) of topographic isolation. Of these 20 peaks, three are located in Cuba, two in the Dominican Republic, two in Haiti, two in Trinidad and Tobago, and one each in Guadeloupe, Puerto Rico, Jamaica, Saint Kitts and Nevis, Saint Vincent and the Grenadines, Granada, the British Virgin Islands, Martinique, Dominica, Montserrat, and Saint Lucia. == Gallery == == See also == List of mountain peaks of North America List of mountain peaks of Greenland List of mountain peaks of Canada List of mountain peaks of the Rocky Mountains List of mountain peaks of the United States List of mountain peaks of México List of mountain peaks of Central America List of mountain peaks of the Caribbean List of the ultra-prominent summits of the Caribbean List of extreme summits of the Caribbean Caribbean Geography of the Caribbean Geology of the Caribbean Category:Mountains of the Caribbean commons:Category:Mountains of the Caribbean Physical geography Topography Topographic elevation Topographic prominence Topographic isolation == Notes == == References == == External links == Bivouac.com Peakbagger.com Peaklist.org Peakware.com Summitpost.org"
+                }
+              ]
+            }
+          },
+          "ms": 1229
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00)\nQuestion: how many meters is one point seven miles\nTool: websearch\nResult: 1 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "none",
+                "probabilities": { "r1": 0.0079, "none": 0.9921 },
+                "confidence": 0.9686
+              },
+              "next": {
+                "type": "choice",
+                "choice": "search_again",
+                "probabilities": { "answer": 0.0059, "search_again": 0.9433, "chat": 0.0475, "clarify": 0.0033 },
+                "confidence": 0.856
+              }
+            }
+          },
+          "ms": 342,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:06+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many meters is one point seven miles" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "1.7 mi to m" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5139,
+              "completion_tokens": 43,
+              "total_tokens": 5182,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 139.7138214111328
+            }
+          },
+          "ms": 976,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "1.7 mi to m" }
+          },
+          "out": {
+            "ok": true,
+            "text": "1.7 mi = 2,735.9 m",
+            "data": {
+              "expression": "1.7 mi to m",
+              "result": 2735.8848,
+              "unit": "m",
+              "formatted": "2,735.9 m",
+              "fromUnit": "mi",
+              "fromValue": 1.7,
+              "conversion": true
+            }
+          },
+          "ms": 34
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "1.7 mi = 2,735.9 m", "attribution": "" },
+          "ms": 3882
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-spoken-hundred",
+      "title": "“how many miles is a hundred kilometers”",
+      "prompt": "how many miles is a hundred kilometers",
+      "reply": "100 km = 62.14 mi",
+      "hash": "b4a2b19e",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1049,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "62.14",
+          "actual": "100 km = 62.14 mi",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many miles is a hundred kilometers",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0021,
+                  "set_timer": 0.0024,
+                  "set_alarm": 0.0022,
+                  "get_timers": 0.0024,
+                  "get_alarms": 0.0024,
+                  "cancel_timer": 0.003,
+                  "cancel_alarm": 0.0022,
+                  "find_phone": 0.003,
+                  "send_message": 0.0031,
+                  "set_reminder": 0.0019,
+                  "get_agenda": 0.0029,
+                  "delete_reminder": 0.0023,
+                  "save_note": 0.0029,
+                  "update_note": 0.0027,
+                  "get_notes": 0.0027,
+                  "delete_note": 0.0037,
+                  "undo_note_change": 0.0021,
+                  "weather": 0.0026,
+                  "websearch": 0.5362,
+                  "location": 0.0024,
+                  "chat": 0.4125,
+                  "multi": 0.0023
+                },
+                "confidence": 0.432
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0076 },
+              "uses_prior": { "type": "noul", "noul": 0.0044 },
+              "needs_resolution": { "type": "noul", "noul": 0.0071 },
+              "needs_context": { "type": "noul", "noul": 0.0057 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0005, "value": 0.9889, "news": 0.0004, "other": 0.0102 },
+                "confidence": 0.9707
+              },
+              "polar": { "type": "noul", "noul": 0.0058 }
+            }
+          },
+          "ms": 192,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:07+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many miles is a hundred kilometers" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "100 km to mi" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5138,
+              "completion_tokens": 41,
+              "total_tokens": 5179,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 139.46836853027344
+            }
+          },
+          "ms": 854,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "100 km to mi" }
+          },
+          "out": {
+            "ok": true,
+            "text": "100 km = 62.14 mi",
+            "data": {
+              "expression": "100 km to mi",
+              "result": 62.13711922373339,
+              "unit": "mi",
+              "formatted": "62.14 mi",
+              "fromUnit": "km",
+              "fromValue": 100,
+              "conversion": true
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "100 km = 62.14 mi", "attribution": "" },
+          "ms": 1049
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-mass",
+      "title": "“how many pounds is two point five kilograms”",
+      "prompt": "how many pounds is two point five kilograms",
+      "reply": "2.5 kg = 5.512 lb",
+      "hash": "f413809a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1116,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "5.512",
+          "actual": "2.5 kg = 5.512 lb",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many pounds is two point five kilograms",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0025,
+                  "set_timer": 0.0026,
+                  "set_alarm": 0.0025,
+                  "get_timers": 0.0026,
+                  "get_alarms": 0.0026,
+                  "cancel_timer": 0.004,
+                  "cancel_alarm": 0.0029,
+                  "find_phone": 0.0046,
+                  "send_message": 0.0042,
+                  "set_reminder": 0.0024,
+                  "get_agenda": 0.0036,
+                  "delete_reminder": 0.0033,
+                  "save_note": 0.0038,
+                  "update_note": 0.0044,
+                  "get_notes": 0.0036,
+                  "delete_note": 0.0056,
+                  "undo_note_change": 0.0029,
+                  "weather": 0.0032,
+                  "websearch": 0.3652,
+                  "location": 0.0029,
+                  "chat": 0.5676,
+                  "multi": 0.003
+                },
+                "confidence": 0.4299
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0048 },
+              "uses_prior": { "type": "noul", "noul": 0.0039 },
+              "needs_resolution": { "type": "noul", "noul": 0.0058 },
+              "needs_context": { "type": "noul", "noul": 0.0063 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9718, "news": 0.0004, "other": 0.0274 },
+                "confidence": 0.9268
+              },
+              "polar": { "type": "noul", "noul": 0.005 }
+            }
+          },
+          "ms": 191,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:08+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many pounds is two point five kilograms" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "2.5 kg to lb" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5139,
+              "completion_tokens": 51,
+              "total_tokens": 5190,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 140.5865478515625
+            }
+          },
+          "ms": 920,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "2.5 kg to lb" }
+          },
+          "out": {
+            "ok": true,
+            "text": "2.5 kg = 5.512 lb",
+            "data": {
+              "expression": "2.5 kg to lb",
+              "result": 5.511556554621939,
+              "unit": "lb",
+              "formatted": "5.512 lb",
+              "fromUnit": "kg",
+              "fromValue": 2.5,
+              "conversion": true
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "2.5 kg = 5.512 lb", "attribution": "" },
+          "ms": 1115
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-temperature",
+      "title": "“what is 72 fahrenheit in celsius”",
+      "prompt": "what is 72 fahrenheit in celsius",
+      "reply": "72°F = 22.22°C",
+      "hash": "f1cc515d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1189,
+      "checks": [
+        { "check": "replyContains", "expected": "22.22", "actual": "72°F = 22.22°C", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: what is 72 fahrenheit in celsius",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0014,
+                  "set_timer": 0.0014,
+                  "set_alarm": 0.0013,
+                  "get_timers": 0.0013,
+                  "get_alarms": 0.0013,
+                  "cancel_timer": 0.0022,
+                  "cancel_alarm": 0.0015,
+                  "find_phone": 0.0022,
+                  "send_message": 0.0021,
+                  "set_reminder": 0.0014,
+                  "get_agenda": 0.0018,
+                  "delete_reminder": 0.0014,
+                  "save_note": 0.002,
+                  "update_note": 0.0019,
+                  "get_notes": 0.0019,
+                  "delete_note": 0.0032,
+                  "undo_note_change": 0.0017,
+                  "weather": 0.002,
+                  "websearch": 0.2218,
+                  "location": 0.0016,
+                  "chat": 0.7431,
+                  "multi": 0.0015
+                },
+                "confidence": 0.5824
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0089 },
+              "uses_prior": { "type": "noul", "noul": 0.0045 },
+              "needs_resolution": { "type": "noul", "noul": 0.0075 },
+              "needs_context": { "type": "noul", "noul": 0.0067 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9602, "news": 0.0005, "other": 0.0389 },
+                "confidence": 0.898
+              },
+              "polar": { "type": "noul", "noul": 0.0061 }
+            }
+          },
+          "ms": 351,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:09+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "what is 72 fahrenheit in celsius" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "72 F to C" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5139,
+              "completion_tokens": 41,
+              "total_tokens": 5180,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 139.4956512451172
+            }
+          },
+          "ms": 834,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "72 F to C" }
+          },
+          "out": {
+            "ok": true,
+            "text": "72°F = 22.22°C",
+            "data": {
+              "expression": "72 F to C",
+              "result": 22.22222222222222,
+              "unit": "c",
+              "formatted": "22.22°C",
+              "fromUnit": "f",
+              "fromValue": 72,
+              "conversion": true
+            }
+          },
+          "ms": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "72°F = 22.22°C", "attribution": "" },
+          "ms": 1189
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-volume",
+      "title": "“how many cups in a gallon”",
+      "prompt": "how many cups in a gallon",
+      "reply": "16 cups in a gallon.",
+      "hash": "a0ba40c9",
+      "verdict": "fail",
+      "cause": "routing",
+      "ms": 2694,
+      "checks": [
+        {
+          "check": "replyContains",
+          "expected": "16 cups",
+          "actual": "16 cups in a gallon.",
+          "ok": true,
+          "cause": "output",
+          "turn": 1
+        },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["websearch"],
+          "ok": false,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many cups in a gallon",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "websearch",
+                "probabilities": {
+                  "time": 0.0015,
+                  "set_timer": 0.0013,
+                  "set_alarm": 0.0012,
+                  "get_timers": 0.0015,
+                  "get_alarms": 0.0016,
+                  "cancel_timer": 0.0015,
+                  "cancel_alarm": 0.0014,
+                  "find_phone": 0.0017,
+                  "send_message": 0.0015,
+                  "set_reminder": 0.0012,
+                  "get_agenda": 0.0016,
+                  "delete_reminder": 0.0013,
+                  "save_note": 0.0015,
+                  "update_note": 0.0015,
+                  "get_notes": 0.0015,
+                  "delete_note": 0.0017,
+                  "undo_note_change": 0.0014,
+                  "weather": 0.0016,
+                  "websearch": 0.7168,
+                  "location": 0.0014,
+                  "chat": 0.2537,
+                  "multi": 0.0016
+                },
+                "confidence": 0.5582
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0064 },
+              "uses_prior": { "type": "noul", "noul": 0.0039 },
+              "needs_resolution": { "type": "noul", "noul": 0.0056 },
+              "needs_context": { "type": "noul", "noul": 0.0055 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0004, "value": 0.9841, "news": 0.0004, "other": 0.0151 },
+                "confidence": 0.9582
+              },
+              "polar": { "type": "noul", "noul": 0.0055 }
+            }
+          },
+          "ms": 183,
+          "attempts": 1
+        },
+        {
+          "stage": "clairic",
+          "label": "extract",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: 2026-12-19T08:28:10+08:00\nPreferred units: not specified\nThe phone could not provide a position: Location isn't available on this phone.\n\nUser: how many cups in a gallon",
+            "fields": ["query", "subject", "property", "against"]
+          },
+          "out": {
+            "answers": {
+              "query": {
+                "type": "text",
+                "value": "how many cups in a gallon",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 9,
+                "raw": "\"how many cups in a gallon\"",
+                "span": [164, 189],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00014649701340158704,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9830618585923081,
+                "log_probability": -0.017083232440199936,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "subject": {
+                "type": "text",
+                "value": "cups",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "\"cups\"",
+                "span": [173, 177],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.002258416245046871,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.6045087546188682,
+                "log_probability": -0.5033391266188119,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "property": {
+                "type": "text",
+                "value": "how many cups",
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 6,
+                "raw": "\"how many cups\"",
+                "span": [164, 177],
+                "grounding_method": "literal_source",
+                "span_method": "unique_literal_match",
+                "p_null": 0.00646709657729252,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.20942010353978116,
+                "log_probability": -1.5634129797108471,
+                "confidence_method": "ar_sequence_probability"
+              },
+              "against": {
+                "type": "text",
+                "value": null,
+                "valid": true,
+                "complete": true,
+                "decoder": "parallel-ar-json-scalar-v1",
+                "tokens": 4,
+                "raw": "null",
+                "span": null,
+                "p_null": 0.9939766161771663,
+                "p_null_method": "ar_first_token_null_probability",
+                "confidence": 0.9939766161771663,
+                "log_probability": -0.0060415975749492645,
+                "confidence_method": "ar_sequence_probability",
+                "retry_input_tokens": 246
+              }
+            }
+          },
+          "ms": 450,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "websearch",
+          "turn": 1,
+          "in": {
+            "name": "websearch",
+            "args": { "query": "how many cups in a gallon", "subject": "cups", "property": "how many cups" }
+          },
+          "out": {
+            "ok": true,
+            "source": "wikipedia",
+            "text": "Wikipedia: CUPS. CUPS (formerly an acronym for Common UNIX Printing System) is a modular printing system for Unix-like computer operating systems which enables a computer to act as a print server. A computer running CUPS is a host that can accept print jobs from client computers, process them, and send them to the appropriate printer. CUPS consists of a print spooler and scheduler, a filter system that converts the print data to a format that the printer will understand, and a backend system that sends this data to the print device. CUPS uses the Internet Printing Protocol (IPP) as the basis for managing pr...",
+            "data": {
+              "query": "cups how many cups",
+              "source": "wikipedia",
+              "results": [
+                {
+                  "title": "CUPS",
+                  "description": "CUPS (formerly an acronym for Common UNIX Printing System) is a modular printing system for Unix-like computer operating systems which enables a computer to act as a print server. A computer running CUPS is a host that can accept print jobs from client computers, process them, and send them to the appropriate printer. CUPS consists of a print spooler and scheduler, a filter system that converts the print data to a format that the printer will understand, and a backend system that sends this data to the print device. CUPS uses the Internet Printing Protocol (IPP) as the basis for managing print jobs and queues. It also provides the traditional command line interfaces for the System V and Berkeley print systems, and provides support for the Berkeley print system's Line Printer Daemon protocol and limited support for the Server Message Block (SMB) protocol. System administrators can configure the device drivers which CUPS supplies by editing text files in Adobe's PostScript Printer Description (PPD) format. There are a number of user interfaces for different platforms that can configure CUPS, and it has a built-in web-based interface. CUPS is free software, provided under the Apache License. == History == Michael Sweet, who owned Easy Software Products, started developing CUPS in 1997 and the first public betas appeared in 1999. The original design of CUPS used the Line Printer Daemon protocol (LPD), but due to limitations in LPD and vendor incompatibilities, the Internet Printing Protocol (IPP) was chosen instead. CUPS was initially called \"The Common UNIX Printing System\". This name was shortened to just \"CUPS\" beginning with CUPS 1.4 due to legal concerns with the UNIX trademark. CUPS was quickly adopted as the default printing system for most Linux distributions. In March 2002, Apple Inc. adopted CUPS as the printing system for Mac OS X 10.2. In February 2007, Apple Inc. hired chief developer Michael Sweet and purchased the CUPS source code. On December 20, 2019, Michael Sweet announced on his blog that he had left Apple. In 2020, the OpenPrinting organization forked the project, with Michael Sweet continuing work on it. Apple retained the builds for macOS, iOS, and iPadOS with latest release of Apple CUPS being version 2.3.6 on May 25, 2022. In 2024, a critical vulnerability involving remote code execution in CUPS was found impacting all GNU/Linux systems. == Overview == CUPS provides a mechanism that allows print jobs to be sent to printers in a standard fashion. The print data goes to a scheduler which sends jobs to a filter system that converts the print job into a format the printer will understand. The filter system then passes the data on to a backend—a special filter that sends print data to a device or network connection. The system makes extensive use of PostScript and rasterization of data to convert the data into a format suitable for the destination printer. CUPS offers a standard and modularised printing system that can process numerous data formats on the print server. Before CUPS, it was difficult to find a standard printer management system that would accommodate the very wide variety of printers on the market using their own printer languages and formats. For instance, the System V and Berkeley printing systems were largely incompatible with each other, and they required complicated scripts and workarounds to convert the program's data format to a printable format. They often could not detect the file format that was being sent to the printer and thus could not automatically and correctly convert the data stream. Additionally, data conversion was performed on individual workstations rather than a central server. CUPS allows printer manufacturers and printer-driver developers to create drivers more easily that work natively on the print server. Processing occurs on the server, allowing for easier network-based printing than with other Unix printing systems. With Samba installed, users can address printers on remote Windows computers, and generic PostScript drivers can be used for printing across the network. === Scheduler === The CUPS scheduler implements Internet Printing Protocol (IPP) over HTTP/1.1. A helper application (cups-lpd) converts Line Printer Daemon protocol (LPD) requests to IPP. The scheduler also provides a web-based interface for managing print jobs, the configuration of the server, and for documentation about CUPS itself. An authorization module controls which IPP and HTTP messages can pass through the system. Once the IPP/HTTP packets are authorized they are sent to the client module, which listens for and processes incoming connections. The client module is also responsible for executing external CGI programs as needed to support web-based printers, classes, and job status monitoring and administration. Once this module has processed its requests, it sends them to the IPP module which performs Uniform Resource Identifier (URI) validation to prevent a client from..."
+                }
+              ]
+            }
+          },
+          "ms": 877
+        },
+        {
+          "stage": "clef",
+          "label": "controller",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00)\nQuestion: how many cups in a gallon\nTool: websearch\nResult: 1 candidate results are listed in the choice options.",
+            "questions": ["answer_source", "next"]
+          },
+          "out": {
+            "answers": {
+              "answer_source": {
+                "type": "choice",
+                "choice": "none",
+                "probabilities": { "r1": 0.0062, "none": 0.9938 },
+                "confidence": 0.9754
+              },
+              "next": {
+                "type": "choice",
+                "choice": "search_again",
+                "probabilities": { "answer": 0.0103, "search_again": 0.9074, "chat": 0.0662, "clarify": 0.0161 },
+                "confidence": 0.7709
+              }
+            }
+          },
+          "ms": 317,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:12+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many cups in a gallon" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "16 cups in a gallon.",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 5137,
+              "completion_tokens": 14,
+              "total_tokens": 5151,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 136.49563598632812
+            }
+          },
+          "ms": 863,
+          "attempts": 1
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "16 cups in a gallon.", "attribution": "" },
+          "ms": 2694
+        }
+      ]
+    },
+    {
+      "id": "calc-convert-hours",
+      "title": "“how many minutes are in two hours”",
+      "prompt": "how many minutes are in two hours",
+      "reply": "2 h = 120 min",
+      "hash": "6126b801",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1253,
+      "checks": [
+        { "check": "replyContains", "expected": "120 min", "actual": "2 h = 120 min", "ok": true, "cause": "output", "turn": 1 },
+        {
+          "check": "requireTools",
+          "expected": "calculate",
+          "actual": ["calculate"],
+          "ok": true,
+          "cause": "routing",
+          "turn": 1
+        }
+      ],
+      "fixture": {
+        "history": []
+      },
+      "chain": [
+        {
+          "stage": "clef",
+          "label": "preflight",
+          "turn": 1,
+          "in": {
+            "state": "Current local time: Saturday, December 19 at 8:28 AM (+08:00).\nPreferred units: not specified\nLocation available: no\nUser location: unavailable.\n\nUser: how many minutes are in two hours",
+            "questions": ["tool", "needs_synthesis", "uses_prior", "needs_resolution", "needs_context", "target", "polar"]
+          },
+          "out": {
+            "answers": {
+              "tool": {
+                "type": "choice",
+                "choice": "chat",
+                "probabilities": {
+                  "time": 0.0034,
+                  "set_timer": 0.0037,
+                  "set_alarm": 0.0023,
+                  "get_timers": 0.0026,
+                  "get_alarms": 0.0024,
+                  "cancel_timer": 0.0025,
+                  "cancel_alarm": 0.0025,
+                  "find_phone": 0.0035,
+                  "send_message": 0.0036,
+                  "set_reminder": 0.0022,
+                  "get_agenda": 0.0031,
+                  "delete_reminder": 0.0023,
+                  "save_note": 0.0032,
+                  "update_note": 0.003,
+                  "get_notes": 0.0029,
+                  "delete_note": 0.0037,
+                  "undo_note_change": 0.0025,
+                  "weather": 0.0029,
+                  "websearch": 0.0581,
+                  "location": 0.0027,
+                  "chat": 0.8843,
+                  "multi": 0.0026
+                },
+                "confidence": 0.7753
+              },
+              "needs_synthesis": { "type": "noul", "noul": 0.0043 },
+              "uses_prior": { "type": "noul", "noul": 0.0026 },
+              "needs_resolution": { "type": "noul", "noul": 0.0035 },
+              "needs_context": { "type": "noul", "noul": 0.0033 },
+              "target": {
+                "type": "choice",
+                "choice": "value",
+                "probabilities": { "time": 0.0003, "value": 0.9803, "news": 0.0002, "other": 0.0192 },
+                "confidence": 0.9484
+              },
+              "polar": { "type": "noul", "noul": 0.0033 }
+            }
+          },
+          "ms": 340,
+          "attempts": 1
+        },
+        {
+          "stage": "chat",
+          "turn": 1,
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Tiny, a helpful assistant running on a Pebble smartwatch. The user's text is transcribed from voice input. Be extremely brief: at most 60 words, no markdown, no lists. Use the provided tools when they are needed. Never claim to have set a timer, alarm, or reminder unless you called the relevant tool. A bare place name or a short follow-up naming a place continues the current topic; do not call the weather tool unless the user asks about weather, current conditions, temperature, rain, or what to wear. Never say \"Noted\" unless the save_note or update_note tool actually ran; the app sends the acknowledgement itself. Never say \"Deleted\" unless the delete_note tool actually ran. Never read a note back unless the user asked to hear it. Alarms, timers, and reminders are different things; use the matching tool. Current local time: 2026-12-19T08:28:13+08:00. Times you gave earlier are already in the user's local timezone. A question about an earlier time refers to that time, not to the current clock. If the user names a place in the user's timezone, the time does not change. Preferred units: not specified. Respond in the user's language. The phone could not get a position: Location isn't available on this phone.."
+              },
+              { "role": "user", "content": "how many minutes are in two hours" }
+            ],
+            "tools": [
+              "time",
+              "calculate",
+              "set_timer",
+              "set_alarm",
+              "get_timers",
+              "get_alarms",
+              "cancel_timer",
+              "cancel_alarm",
+              "find_phone",
+              "send_message",
+              "set_reminder",
+              "get_agenda",
+              "delete_reminder",
+              "save_note",
+              "update_note",
+              "get_notes",
+              "delete_note",
+              "undo_note_change",
+              "weather",
+              "websearch",
+              "location",
+              "convert_time"
+            ],
+            "options": { "effort": "low", "toolChoice": "auto" }
+          },
+          "out": {
+            "text": "",
+            "toolCalls": [
+              {
+                "name": "calculate",
+                "arguments": { "expression": "2 hours to minutes" }
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 5138,
+              "completion_tokens": 41,
+              "total_tokens": 5179,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 139.46836853027344
+            }
+          },
+          "ms": 908,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "calculate",
+          "turn": 1,
+          "in": {
+            "name": "calculate",
+            "args": { "expression": "2 hours to minutes" }
+          },
+          "out": {
+            "ok": true,
+            "text": "2 h = 120 min",
+            "data": {
+              "expression": "2 hours to minutes",
+              "result": 120,
+              "unit": "min",
+              "formatted": "120 min",
+              "fromUnit": "h",
+              "fromValue": 2,
+              "conversion": true
+            }
+          },
+          "ms": 3
+        },
+        {
+          "stage": "reply",
+          "turn": 1,
+          "out": { "text": "2 h = 120 min", "attribution": "" },
+          "ms": 1253
+        }
+      ]
+    }
+  ]
+}

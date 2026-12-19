@@ -1,0 +1,1380 @@
+{
+  "eval": "notes-edit",
+  "command": "npm run eval -- notes-edit",
+  "startedAt": "2026-12-19T00:28:30.874Z",
+  "finishedAt": "2026-12-19T00:28:52.293Z",
+  "commit": "826ee8a",
+  "dirty": false,
+  "changedFiles": [],
+  "models": { "chat": "@cf/deepseek-ai/deepseek-v4.1-flash-1214" },
+  "mode": "bench",
+  "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+  "judge": null,
+  "fixture": null,
+  "effort": "low",
+  "repeats": 1,
+  "cases": [
+    {
+      "id": "edit-append-prose",
+      "title": "“also get garlic bread” → “I want pizza for dinner.”",
+      "prompt": "also get garlic bread",
+      "reply": "I want pizza for dinner:\nI want pizza for dinner.\ngarlic bread",
+      "hash": "d6fca6ff",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1605,
+      "checks": [
+        { "check": "noteContains", "expected": "pizza", "actual": 7, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "garlic bread", "actual": 50, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "I want pizza for dinner.", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "I want pizza for dinner.", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"\",\"content\":\"I want pizza for dinner.\",\"items\":[]}\n\nInstruction:\nalso get garlic bread"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"\",\"content\":\"I want pizza for dinner.\",\"items\":[\"garlic bread\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 239,
+              "completion_tokens": 145,
+              "total_tokens": 384,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 22.33636474609375
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1596,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "I want pizza for dinner.", "change": "also get garlic bread", "polish": true },
+          "out": {
+            "note": {
+              "title": "I want pizza for dinner",
+              "content": "I want pizza for dinner.",
+              "items": ["garlic bread"]
+            },
+            "text": "I want pizza for dinner:\nI want pizza for dinner.\ngarlic bread"
+          },
+          "ms": 1601
+        }
+      ]
+    },
+    {
+      "id": "edit-grocery-append",
+      "title": "“add carrots” → “Groceries:”",
+      "prompt": "add carrots",
+      "reply": "Groceries:\nmilk\neggs\ncarrots",
+      "hash": "046993a2",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 829,
+      "checks": [
+        { "check": "noteContains", "expected": "carrots", "actual": 21, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 16, "ok": true, "cause": "state" },
+        { "check": "linesMin", "expected": 3, "actual": 4, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}\n\nInstruction:\nadd carrots"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"carrots\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 240,
+              "completion_tokens": 62,
+              "total_tokens": 302,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 8.177453994750977
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 827,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs", "change": "add carrots", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk", "eggs", "carrots"]
+            },
+            "text": "Groceries:\nmilk\neggs\ncarrots"
+          },
+          "ms": 829
+        }
+      ]
+    },
+    {
+      "id": "edit-add-and-remove",
+      "title": "“add carrots and remove celery” → “Groceries:”",
+      "prompt": "add carrots and remove celery",
+      "reply": "Groceries:\nmilk\neggs\ncarrots",
+      "hash": "1bd44132",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1116,
+      "checks": [
+        { "check": "noteContains", "expected": "carrots", "actual": 21, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 16, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "celery", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\ncelery", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs\ncelery", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"celery\"]}\n\nInstruction:\nadd carrots and remove celery"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"carrots\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 246,
+              "completion_tokens": 75,
+              "total_tokens": 321,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 9.759272575378418
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1115,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs\ncelery", "change": "add carrots and remove celery", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk", "eggs", "carrots"]
+            },
+            "text": "Groceries:\nmilk\neggs\ncarrots"
+          },
+          "ms": 1115
+        }
+      ]
+    },
+    {
+      "id": "edit-remove-one",
+      "title": "“remove the eggs” → “Groceries:”",
+      "prompt": "remove the eggs",
+      "reply": "Groceries:\nmilk\nbread",
+      "hash": "da9b0165",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 631,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "bread", "actual": 16, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "eggs", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"bread\"]}\n\nInstruction:\nremove the eggs"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"bread\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 243,
+              "completion_tokens": 45,
+              "total_tokens": 288,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 6.404726505279541
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 631,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs\nbread", "change": "remove the eggs", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk", "bread"]
+            },
+            "text": "Groceries:\nmilk\nbread"
+          },
+          "ms": 631
+        }
+      ]
+    },
+    {
+      "id": "edit-no-duplicate",
+      "title": "“add milk” → “Groceries:”",
+      "prompt": "add milk",
+      "reply": "Groceries:\nmilk\neggs",
+      "hash": "4c119b4a",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 749,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 16, "ok": true, "cause": "state" },
+        {
+          "check": "countAtMost",
+          "expected": { "text": "milk", "max": 1 },
+          "actual": 1,
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}\n\nInstruction:\nadd milk"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 240,
+              "completion_tokens": 60,
+              "total_tokens": 300,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 7.9592719078063965
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 748,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs", "change": "add milk", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk", "eggs"]
+            },
+            "text": "Groceries:\nmilk\neggs"
+          },
+          "ms": 749
+        }
+      ]
+    },
+    {
+      "id": "edit-reorder",
+      "title": "“put bread first on the list” → “Groceries:”",
+      "prompt": "put bread first on the list",
+      "reply": "Groceries:\nbread\nmilk\neggs",
+      "hash": "5cdf4661",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 740,
+      "checks": [
+        { "check": "noteContains", "expected": "bread", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "milk", "actual": 17, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 22, "ok": true, "cause": "state" },
+        {
+          "check": "indexBefore",
+          "expected": ["bread", "milk"],
+          "actual": { "first": 11, "second": 17 },
+          "ok": true,
+          "cause": "state"
+        }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"bread\"]}\n\nInstruction:\nput bread first on the list"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"bread\",\"milk\",\"eggs\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 246,
+              "completion_tokens": 59,
+              "total_tokens": 305,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 8.01381778717041
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 739,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs\nbread", "change": "put bread first on the list", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["bread", "milk", "eggs"]
+            },
+            "text": "Groceries:\nbread\nmilk\neggs"
+          },
+          "ms": 739
+        }
+      ]
+    },
+    {
+      "id": "edit-replace-list",
+      "title": "“replace the list with bread and butter” → “Groceries:”",
+      "prompt": "replace the list with bread and butter",
+      "reply": "Groceries:\nbread\nbutter",
+      "hash": "ca7113f4",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 780,
+      "checks": [
+        { "check": "noteContains", "expected": "bread", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "butter", "actual": 17, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "milk", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "eggs", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}\n\nInstruction:\nreplace the list with bread and butter"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"bread\",\"butter\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 245,
+              "completion_tokens": 56,
+              "total_tokens": 301,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 7.659271717071533
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 779,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs", "change": "replace the list with bread and butter", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["bread", "butter"]
+            },
+            "text": "Groceries:\nbread\nbutter"
+          },
+          "ms": 779
+        }
+      ]
+    },
+    {
+      "id": "edit-quantity",
+      "title": "“actually get two litres of milk” → “Groceries:”",
+      "prompt": "actually get two litres of milk",
+      "reply": "Groceries:\ntwo litres of milk\neggs",
+      "hash": "fbdba9ad",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1044,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 25, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "litre", "actual": 15, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}\n\nInstruction:\nactually get two litres of milk"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"two litres of milk\",\"eggs\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 244,
+              "completion_tokens": 116,
+              "total_tokens": 360,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 14.177453994750977
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1043,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs", "change": "actually get two litres of milk", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["two litres of milk", "eggs"]
+            },
+            "text": "Groceries:\ntwo litres of milk\neggs"
+          },
+          "ms": 1043
+        }
+      ]
+    },
+    {
+      "id": "edit-negation",
+      "title": "“don't get eggs” → “Groceries:”",
+      "prompt": "don't get eggs",
+      "reply": "Groceries:\nmilk",
+      "hash": "38b895b1",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 750,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "eggs", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}\n\nInstruction:\ndon't get eggs"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 242,
+              "completion_tokens": 49,
+              "total_tokens": 291,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 6.813817501068115
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 748,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs", "change": "don't get eggs", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk"]
+            },
+            "text": "Groceries:\nmilk"
+          },
+          "ms": 748
+        }
+      ]
+    },
+    {
+      "id": "edit-prose-and-list",
+      "title": "“add Priya to the invites” → “Remember to book the hall for the party.”",
+      "prompt": "add Priya to the invites",
+      "reply": "Remember to book the hall for the party.:\nInvites: Sam, Alex, Priya",
+      "hash": "4af1c678",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1070,
+      "checks": [
+        { "check": "noteContains", "expected": "hall", "actual": 21, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "sam", "actual": 51, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "alex", "actual": 56, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "priya", "actual": 62, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Remember to book the hall for the party.\nInvites: Sam, Alex", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Remember to book the hall for the party.\nInvites: Sam, Alex", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Remember to book the hall for the party.\",\"content\":\"\",\"items\":[\"Invites: Sam, Alex\"]}\n\nInstruction:\nadd Priya to the invites"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Remember to book the hall for the party.\",\"content\":\"\",\"items\":[\"Invites: Sam, Alex, Priya\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 251,
+              "completion_tokens": 96,
+              "total_tokens": 347,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 12.186544418334961
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1069,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": {
+            "note": "Remember to book the hall for the party.\nInvites: Sam, Alex",
+            "change": "add Priya to the invites",
+            "polish": true
+          },
+          "out": {
+            "note": {
+              "title": "Remember to book the hall for the party.",
+              "content": "",
+              "items": ["Invites: Sam, Alex, Priya"]
+            },
+            "text": "Remember to book the hall for the party.:\nInvites: Sam, Alex, Priya"
+          },
+          "ms": 1069
+        }
+      ]
+    },
+    {
+      "id": "edit-multi-add",
+      "title": "“add carrots, celery, and bread” → “Groceries:”",
+      "prompt": "add carrots, celery, and bread",
+      "reply": "Groceries:\nmilk\ncarrots\ncelery\nbread",
+      "hash": "69266f80",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 921,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "carrots", "actual": 16, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "celery", "actual": 24, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "bread", "actual": 31, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\"]}\n\nInstruction:\nadd carrots, celery, and bread"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"carrots\",\"celery\",\"bread\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 242,
+              "completion_tokens": 68,
+              "total_tokens": 310,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 8.886545181274414
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 921,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk", "change": "add carrots, celery, and bread", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk", "carrots", "celery", "bread"]
+            },
+            "text": "Groceries:\nmilk\ncarrots\ncelery\nbread"
+          },
+          "ms": 921
+        }
+      ]
+    },
+    {
+      "id": "edit-ordinal",
+      "title": "“change the second item to oat milk” → “Groceries:”",
+      "prompt": "change the second item to oat milk",
+      "reply": "Groceries:\nmilk\noat milk\nbread",
+      "hash": "a93cc89d",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 949,
+      "checks": [
+        { "check": "noteContains", "expected": "oat milk", "actual": 16, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "bread", "actual": 25, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "eggs", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk\neggs\nbread", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"bread\"]}\n\nInstruction:\nchange the second item to oat milk"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"oat milk\",\"bread\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 247,
+              "completion_tokens": 85,
+              "total_tokens": 332,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 10.877453804016113
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 948,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk\neggs\nbread", "change": "change the second item to oat milk", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk", "oat milk", "bread"]
+            },
+            "text": "Groceries:\nmilk\noat milk\nbread"
+          },
+          "ms": 948
+        }
+      ]
+    },
+    {
+      "id": "edit-preserve-structure",
+      "title": "“make it Wednesday 11am” → “Call: dentist”",
+      "prompt": "make it Wednesday 11am",
+      "reply": "Call: dentist:\nWhen: Wednesday 11am",
+      "hash": "45d42446",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 695,
+      "checks": [
+        { "check": "noteContains", "expected": "dentist", "actual": 6, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "wednesday", "actual": 21, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "11", "actual": 31, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "tuesday", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "10am", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Call: dentist\nWhen: Tuesday 10am", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Call: dentist\nWhen: Tuesday 10am", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Call: dentist\",\"content\":\"\",\"items\":[\"When: Tuesday 10am\"]}\n\nInstruction:\nmake it Wednesday 11am"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Call: dentist\",\"content\":\"\",\"items\":[\"When: Wednesday 11am\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 245,
+              "completion_tokens": 51,
+              "total_tokens": 296,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 7.11381721496582
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 694,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Call: dentist\nWhen: Tuesday 10am", "change": "make it Wednesday 11am", "polish": true },
+          "out": {
+            "note": {
+              "title": "Call: dentist",
+              "content": "",
+              "items": ["When: Wednesday 11am"]
+            },
+            "text": "Call: dentist:\nWhen: Wednesday 11am"
+          },
+          "ms": 695
+        }
+      ]
+    },
+    {
+      "id": "edit-minimal-polish-off",
+      "title": "“add bread” → “uhh milk and eggs”",
+      "prompt": "add bread",
+      "reply": "uhh milk and eggs, bread",
+      "hash": "011568cc",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 3611,
+      "checks": [
+        { "check": "noteContains", "expected": "uhh", "actual": 0, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "milk", "actual": 4, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 13, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "bread", "actual": 19, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "uhh milk and eggs", "polish": false },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "uhh milk and eggs", "polish": false }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow-minimal",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply only the requested change. Preserve all other wording, order, and punctuation exactly. Keep list entries in items and general prose in content. Do not duplicate an item that is already in the note. Do not fix grammar, remove fillers, or rewrite anything else. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"\",\"content\":\"uhh milk and eggs\",\"items\":[]}\n\nInstruction:\nadd bread"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"\",\"content\":\"uhh milk and eggs, bread\",\"items\":[]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 184,
+              "completion_tokens": 405,
+              "total_tokens": 589,
+              "prompt_tokens_details": { "cached_tokens": 0 },
+              "neurons": 49.20000076293945
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 3608,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "uhh milk and eggs", "change": "add bread", "polish": false },
+          "out": {
+            "note": {
+              "title": "",
+              "content": "uhh milk and eggs, bread",
+              "items": []
+            },
+            "text": "uhh milk and eggs, bread"
+          },
+          "ms": 3609
+        }
+      ]
+    },
+    {
+      "id": "edit-no-invention",
+      "title": "“add carrots” → “Groceries:”",
+      "prompt": "add carrots",
+      "reply": "Groceries:\nmilk\ncarrots",
+      "hash": "d0163fdb",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 861,
+      "checks": [
+        { "check": "noteContains", "expected": "milk", "actual": 11, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "carrots", "actual": 16, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "bread", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "cheese", "actual": -1, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "wine", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Groceries:\nmilk", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Groceries:\nmilk", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\"]}\n\nInstruction:\nadd carrots"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Groceries\",\"content\":\"\",\"items\":[\"milk\",\"carrots\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 237,
+              "completion_tokens": 55,
+              "total_tokens": 292,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 7.3319993019104
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 860,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Groceries:\nmilk", "change": "add carrots", "polish": true },
+          "out": {
+            "note": {
+              "title": "Groceries",
+              "content": "",
+              "items": ["milk", "carrots"]
+            },
+            "text": "Groceries:\nmilk\ncarrots"
+          },
+          "ms": 861
+        }
+      ]
+    },
+    {
+      "id": "edit-change-with-reference",
+      "title": "“add carrots to the shopping thing” → “Shopping:”",
+      "prompt": "add carrots to the shopping thing",
+      "reply": "Shopping:\nmilk\neggs\ncarrots",
+      "hash": "4f5c8829",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 717,
+      "checks": [
+        { "check": "noteContains", "expected": "carrots", "actual": 20, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "milk", "actual": 10, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "eggs", "actual": 15, "ok": true, "cause": "state" },
+        { "check": "noteExcludes", "expected": "shopping thing", "actual": -1, "ok": true, "cause": "state" }
+      ],
+      "fixture": { "note": "Shopping:\nmilk\neggs", "polish": true },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": { "note": "Shopping:\nmilk\neggs", "polish": true }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Shopping\",\"content\":\"\",\"items\":[\"milk\",\"eggs\"]}\n\nInstruction:\nadd carrots to the shopping thing"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Shopping\",\"content\":\"\",\"items\":[\"milk\",\"eggs\",\"carrots\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 242,
+              "completion_tokens": 47,
+              "total_tokens": 289,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 6.595635414123535
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 716,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": { "note": "Shopping:\nmilk\neggs", "change": "add carrots to the shopping thing", "polish": true },
+          "out": {
+            "note": {
+              "title": "Shopping",
+              "content": "",
+              "items": ["milk", "eggs", "carrots"]
+            },
+            "text": "Shopping:\nmilk\neggs\ncarrots"
+          },
+          "ms": 717
+        }
+      ]
+    },
+    {
+      "id": "edit-near-max-note",
+      "title": "“add the plumber appointment on Thursday at 2pm and keep everything else” → “Trip packing list:”",
+      "prompt": "add the plumber appointment on Thursday at 2pm and keep everything else",
+      "reply": "Trip packing list:\nitem 01: a moderately long packing description\nitem 02: a moderately long packing description\nitem 03: a moderately long packing description\nitem 04: a moderately long packing description\nitem 05: a moderately long packing description\nitem 06: a moderately long packing description\nitem 07: a moderately long packing description\nitem 08: a moderately long packing description\nitem 09: a moderately long packing description\nitem 10: a moderately long packing description\nitem 11: a moderately long packing description\nitem 12: a moderately long packing description\nitem 13: a moderately long packing description\nitem 14: a moderately long packing description\nitem 15: a moderately long packing description\nitem 16: a moderately long packing description\nitem 17: a moderately long packing description\nitem 18: a moderately long packing description\nitem 19: a moderately long packing description\nitem 20: a moderately long packing description\nitem 21: a moderately long packing description\nitem 22: a moderately long packing description\nitem 23: a moderately long packing description\nitem 24: a moderately long packing description\nitem 25: a moderately long packing description\nitem 26: a moderately long packing description\nitem 27: a moderately long packing description\nitem 28: a moderately long packing description\nitem 29: a moderately long packing description\nitem 30: a moderately long packing description\nitem 31: a moderately long packing description\nitem 32: a moderately long packing description\nitem 33: a moderately long packing description\nitem 34: a moderately long packing description\nitem 35: a moderately long packing description\nitem 36: a moderately long packing description\nplumber appointment on Thursday at 2pm",
+      "hash": "9918affe",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 2880,
+      "checks": [
+        { "check": "noteContains", "expected": "plumber", "actual": 1711, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "thursday", "actual": 1734, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "item 01", "actual": 19, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "item 36", "actual": 1664, "ok": true, "cause": "state" },
+        { "check": "minChars", "expected": 1600, "actual": 1749, "ok": true, "cause": "state" }
+      ],
+      "fixture": {
+        "note": "Trip packing list:\nitem 01: a moderately long packing description\nitem 02: a moderately long packing description\nitem 03: a moderately long packing description\nitem 04: a moderately long packing description\nitem 05: a moderately long packing description\nitem 06: a moderately long packing description\nitem 07: a moderately long packing description\nitem 08: a moderately long packing description\nitem 09: a moderately long packing description\nitem 10: a moderately long packing description\nitem 11: a moderately long packing description\nitem 12: a moderately long packing description\nitem 13: a moderately long packing description\nitem 14: a moderately long packing description\nitem 15: a moderately long packing description\nitem 16: a moderately long packing description\nitem 17: a moderately long packing description\nitem 18: a moderately long packing description\nitem 19: a moderately long packing description\nitem 20: a moderately long packing description\nitem 21: a moderately long packing description\nitem 22: a moderately long packing description\nitem 23: a moderately long packing description\nitem 24: a moderately long packing description\nitem 25: a moderately long packing description\nitem 26: a moderately long packing description\nitem 27: a moderately long packing description\nitem 28: a moderately long packing description\nitem 29: a moderately long packing description\nitem 30: a moderately long packing description\nitem 31: a moderately long packing description\nitem 32: a moderately long packing description\nitem 33: a moderately long packing description\nitem 34: a moderately long packing description\nitem 35: a moderately long packing description\nitem 36: a moderately long packing description",
+        "polish": true
+      },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": {
+            "note": "Trip packing list:\nitem 01: a moderately long packing description\nitem 02: a moderately long packing description\nitem 03: a moderately long packing description\nitem 04: a moderately long packing description\nitem 05: a moderately long packing description\nitem 06: a moderately long packing description\nitem 07: a moderately long packing description\nitem 08: a moderately long packing description\nitem 09: a moderately long packing description\nitem 10: a moderately long packing description\nitem 11: a moderately long packing description\nitem 12: a moderately long packing description\nitem 13: a moderately long packing description\nitem 14: a moderately long packing description\nitem 15: a moderately long packing description\nitem 16: a moderately long packing description\nitem 17: a moderately long packing description\nitem 18: a moderately long packing description\nitem 19: a moderately long packing description\nitem 20: a moderately long packing description\nitem 21: a moderately long packing description\nitem 22: a moderately long packing description\nitem 23: a moderately long packing description\nitem 24: a moderately long packing description\nitem 25: a moderately long packing description\nitem 26: a moderately long packing description\nitem 27: a moderately long packing description\nitem 28: a moderately long packing description\nitem 29: a moderately long packing description\nitem 30: a moderately long packing description\nitem 31: a moderately long packing description\nitem 32: a moderately long packing description\nitem 33: a moderately long packing description\nitem 34: a moderately long packing description\nitem 35: a moderately long packing description\nitem 36: a moderately long packing description",
+            "polish": true
+          }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Trip packing list\",\"content\":\"\",\"items\":[\"item 01: a moderately long packing description\",\"item 02: a moderately long packing description\",\"item 03: a moderately long packing description\",\"item 04: a moderately long packing description\",\"item 05: a moderately long packing description\",\"item 06: a moderately long packing description\",\"item 07: a moderately long packing description\",\"item 08: a moderately long packing description\",\"item 09: a moderately long packing description\",\"item 10: a moderately long packing description\",\"item 11: a moderately long packing description\",\"item 12: a moderately long packing description\",\"item 13: a moderately long packing description\",\"item 14: a moderately long packing description\",\"item 15: a moderately long packing description\",\"item 16: a moderately long packing description\",\"item 17: a moderately long packing description\",\"item 18: a moderately long packing description\",\"item 19: a moderately long packing description\",\"item 20: a moderately long packing description\",\"item 21: a moderately long packing description\",\"item 22: a moderately long packing description\",\"item 23: a moderately long packing description\",\"item 24: a moderately long packing description\",\"item 25: a moderately long packing description\",\"item 26: a moderately long packing description\",\"item 27: a moderately long packing description\",\"item 28: a moderately long packing description\",\"item 29: a moderately long packing description\",\"item 30: a moderately long packing description\",\"item 31: a moderately long packing description\",\"item 32: a moderately long packing description\",\"item 33: a moderately long packing description\",\"item 34: a moderately long packing description\",\"item 35: a moderately long packing description\",\"item 36: a moderately long packing description\"]}\n\nInstruction:\nadd the plumber appointment on Thursday at 2pm and keep everything else"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Trip packing list\",\"content\":\"\",\"items\":[\"item 01: a moderately long packing description\",\"item 02: a moderately long packing description\",\"item 03: a moderately long packing description\",\"item 04: a moderately long packing description\",\"item 05: a moderately long packing description\",\"item 06: a moderately long packing description\",\"item 07: a moderately long packing description\",\"item 08: a moderately long packing description\",\"item 09: a moderately long packing description\",\"item 10: a moderately long packing description\",\"item 11: a moderately long packing description\",\"item 12: a moderately long packing description\",\"item 13: a moderately long packing description\",\"item 14: a moderately long packing description\",\"item 15: a moderately long packing description\",\"item 16: a moderately long packing description\",\"item 17: a moderately long packing description\",\"item 18: a moderately long packing description\",\"item 19: a moderately long packing description\",\"item 20: a moderately long packing description\",\"item 21: a moderately long packing description\",\"item 22: a moderately long packing description\",\"item 23: a moderately long packing description\",\"item 24: a moderately long packing description\",\"item 25: a moderately long packing description\",\"item 26: a moderately long packing description\",\"item 27: a moderately long packing description\",\"item 28: a moderately long packing description\",\"item 29: a moderately long packing description\",\"item 30: a moderately long packing description\",\"item 31: a moderately long packing description\",\"item 32: a moderately long packing description\",\"item 33: a moderately long packing description\",\"item 34: a moderately long packing description\",\"item 35: a moderately long packing description\",\"item 36: a moderately long packing description\",\"plumber appointment on Thursday at 2pm\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 607,
+              "completion_tokens": 505,
+              "total_tokens": 1112,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 66.5138168334961
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 2834,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": {
+            "note": "Trip packing list:\nitem 01: a moderately long packing description\nitem 02: a moderately long packing description\nitem 03: a moderately long packing description\nitem 04: a moderately long packing description\nitem 05: a moderately long packing description\nitem 06: a moderately long packing description\nitem 07: a moderately long packing description\nitem 08: a moderately long packing description\nitem 09: a moderately long packing description\nitem 10: a moderately long packing description\nitem 11: a moderately long packing description\nitem 12: a moderately long packing description\nitem 13: a moderately long packing description\nitem 14: a moderately long packing description\nitem 15: a moderately long packing description\nitem 16: a moderately long packing description\nitem 17: a moderately long packing description\nitem 18: a moderately long packing description\nitem 19: a moderately long packing description\nitem 20: a moderately long packing description\nitem 21: a moderately long packing description\nitem 22: a moderately long packing description\nitem 23: a moderately long packing description\nitem 24: a moderately long packing description\nitem 25: a moderately long packing description\nitem 26: a moderately long packing description\nitem 27: a moderately long packing description\nitem 28: a moderately long packing description\nitem 29: a moderately long packing description\nitem 30: a moderately long packing description\nitem 31: a moderately long packing description\nitem 32: a moderately long packing description\nitem 33: a moderately long packing description\nitem 34: a moderately long packing description\nitem 35: a moderately long packing description\nitem 36: a moderately long packing description",
+            "change": "add the plumber appointment on Thursday at 2pm and keep everything else",
+            "polish": true
+          },
+          "out": {
+            "note": {
+              "title": "Trip packing list",
+              "content": "",
+              "items": [
+                "item 01: a moderately long packing description",
+                "item 02: a moderately long packing description",
+                "item 03: a moderately long packing description",
+                "item 04: a moderately long packing description",
+                "item 05: a moderately long packing description",
+                "item 06: a moderately long packing description",
+                "item 07: a moderately long packing description",
+                "item 08: a moderately long packing description",
+                "item 09: a moderately long packing description",
+                "item 10: a moderately long packing description",
+                "item 11: a moderately long packing description",
+                "item 12: a moderately long packing description",
+                "item 13: a moderately long packing description",
+                "item 14: a moderately long packing description",
+                "item 15: a moderately long packing description",
+                "item 16: a moderately long packing description",
+                "item 17: a moderately long packing description",
+                "item 18: a moderately long packing description",
+                "item 19: a moderately long packing description",
+                "item 20: a moderately long packing description",
+                "item 21: a moderately long packing description",
+                "item 22: a moderately long packing description",
+                "item 23: a moderately long packing description",
+                "item 24: a moderately long packing description",
+                "item 25: a moderately long packing description",
+                "item 26: a moderately long packing description",
+                "item 27: a moderately long packing description",
+                "item 28: a moderately long packing description",
+                "item 29: a moderately long packing description",
+                "item 30: a moderately long packing description",
+                "item 31: a moderately long packing description",
+                "item 32: a moderately long packing description",
+                "item 33: a moderately long packing description",
+                "item 34: a moderately long packing description",
+                "item 35: a moderately long packing description",
+                "item 36: a moderately long packing description",
+                "plumber appointment on Thursday at 2pm"
+              ]
+            },
+            "text": "Trip packing list:\nitem 01: a moderately long packing description\nitem 02: a moderately long packing description\nitem 03: a moderately long packing description\nitem 04: a moderately long packing description\nitem 05: a moderately long packing description\nitem 06: a moderately long packing description\nitem 07: a moderately long packing description\nitem 08: a moderately long packing description\nitem 09: a moderately long packing description\nitem 10: a moderately long packing description\nitem 11: a moderately long packing description\nitem 12: a moderately long packing description\nitem 13: a moderately long packing description\nitem 14: a moderately long packing description\nitem 15: a moderately long packing description\nitem 16: a moderately long packing description\nitem 17: a moderately long packing description\nitem 18: a moderately long packing description\nitem 19: a moderately long packing description\nitem 20: a moderately long packing description\nitem 21: a moderately long packing description\nitem 22: a moderately long packing description\nitem 23: a moderately long packing description\nitem 24: a moderately long packing description\nitem 25: a moderately long packing description\nitem 26: a moderately long packing description\nitem 27: a moderately long packing description\nitem 28: a moderately long packing description\nitem 29: a moderately long packing description\nitem 30: a moderately long packing description\nitem 31: a moderately long packing description\nitem 32: a moderately long packing description\nitem 33: a moderately long packing description\nitem 34: a moderately long packing description\nitem 35: a moderately long packing description\nitem 36: a moderately long packing description\nplumber appointment on Thursday at 2pm"
+          },
+          "ms": 2880
+        }
+      ]
+    },
+    {
+      "id": "edit-long-note",
+      "title": "“add the plumber appointment on Thursday and keep everything else” → “Trip packing list:”",
+      "prompt": "add the plumber appointment on Thursday and keep everything else",
+      "reply": "Trip packing list:\npassport\ncharger\nsocks\nshirts\ntoothbrush\nphone\nheadphones\nbook\nsnacks\nwater bottle\nsun cream\nhat\nplumber appointment on Thursday",
+      "hash": "e0fd1b4c",
+      "verdict": "pass",
+      "cause": "output",
+      "ms": 1468,
+      "checks": [
+        { "check": "noteContains", "expected": "plumber", "actual": 116, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "thursday", "actual": 139, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "passport", "actual": 19, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "toothbrush", "actual": 49, "ok": true, "cause": "state" },
+        { "check": "noteContains", "expected": "water bottle", "actual": 89, "ok": true, "cause": "state" }
+      ],
+      "fixture": {
+        "note": "Trip packing list:\npassport\ncharger\nsocks\nshirts\n toothbrush\nphone\nheadphones\nbook\nsnacks\nwater bottle\nsun cream\nhat",
+        "polish": true
+      },
+      "chain": [
+        {
+          "stage": "fixture",
+          "in": {
+            "note": "Trip packing list:\npassport\ncharger\nsocks\nshirts\n toothbrush\nphone\nheadphones\nbook\nsnacks\nwater bottle\nsun cream\nhat",
+            "polish": true
+          }
+        },
+        {
+          "stage": "chat",
+          "label": "reflow",
+          "in": {
+            "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+            "effort": "low",
+            "tools": [],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You update a note for a Pebble smartwatch. You are given the current note as JSON and a spoken instruction. Apply the instruction: the speaker may add, remove, reorder, correct, or replace content. Keep every item and every wording the instruction does not change. Put list entries in items, one entry per array element. Put general prose in content. Do not add an item that is already present, and do not duplicate items. Keep the title unless the instruction renames the note. Do not add facts, opinions, or commentary. Also apply light dictation cleanup to the instruction: remove filler words and resolve self-corrections. Reply with the complete updated note as JSON only, in this shape: {\"title\":\"short name for the note\",\"content\":\"general prose, or empty\",\"items\":[\"one list item\",\"another\"]}. Do not wrap the JSON in code fences or add commentary."
+              },
+              {
+                "role": "user",
+                "content": "Note:\n{\"title\":\"Trip packing list\",\"content\":\"\",\"items\":[\"passport\",\"charger\",\"socks\",\"shirts\",\"toothbrush\",\"phone\",\"headphones\",\"book\",\"snacks\",\"water bottle\",\"sun cream\",\"hat\"]}\n\nInstruction:\nadd the plumber appointment on Thursday and keep everything else"
+              }
+            ]
+          },
+          "out": {
+            "text": "{\"title\":\"Trip packing list\",\"content\":\"\",\"items\":[\"passport\",\"charger\",\"socks\",\"shirts\",\"toothbrush\",\"phone\",\"headphones\",\"book\",\"snacks\",\"water bottle\",\"sun cream\",\"hat\",\"plumber appointment on Thursday\"]}",
+            "toolCalls": [],
+            "usage": {
+              "prompt_tokens": 277,
+              "completion_tokens": 181,
+              "total_tokens": 458,
+              "prompt_tokens_details": { "cached_tokens": 192 },
+              "neurons": 22.168363571166992
+            },
+            "finishReason": "stop",
+            "truncated": false
+          },
+          "ms": 1466,
+          "attempts": 1
+        },
+        {
+          "stage": "tool",
+          "label": "editNote",
+          "in": {
+            "note": "Trip packing list:\npassport\ncharger\nsocks\nshirts\n toothbrush\nphone\nheadphones\nbook\nsnacks\nwater bottle\nsun cream\nhat",
+            "change": "add the plumber appointment on Thursday and keep everything else",
+            "polish": true
+          },
+          "out": {
+            "note": {
+              "title": "Trip packing list",
+              "content": "",
+              "items": [
+                "passport",
+                "charger",
+                "socks",
+                "shirts",
+                "toothbrush",
+                "phone",
+                "headphones",
+                "book",
+                "snacks",
+                "water bottle",
+                "sun cream",
+                "hat",
+                "plumber appointment on Thursday"
+              ]
+            },
+            "text": "Trip packing list:\npassport\ncharger\nsocks\nshirts\ntoothbrush\nphone\nheadphones\nbook\nsnacks\nwater bottle\nsun cream\nhat\nplumber appointment on Thursday"
+          },
+          "ms": 1468
+        }
+      ]
+    }
+  ]
+}
